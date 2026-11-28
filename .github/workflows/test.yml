@@ -57,13 +57,15 @@ jobs:
   # Browser: kit/browser.mjs tries CHROME_PATH, then Google Chrome, then Playwright's Chromium (installed below).
   test:
     runs-on: ubuntu-latest
-    # Linux: npm test now runs past 45 min (test 24 on v0.6-integration was cancelled at 45 min while still passing; test-components alone takes about 545 s), so the job and each test-all step get more time
-    # With npm test -- --jobs 3 (backlog #156) the tests took 22-33 min here in the green runs of the v0.6.4-ci-parallel branch (39 min one at a time in run 41300438072); the cap is unchanged
+    # Linux: npm test took 53-58 min on Node 22/24 (Nov 2026; run 46104395297 was cancelled at 60 min), so the job got 90 min like Windows
+    # Now split in two shards by estimated step time (handoff #80); back to 60 min once a few runs fit in 40
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         node: [22, 24]
+        # two halves of npm test by estimated step time (tools/test-all.mjs --shard; handoff #80: one job took 53-58 min)
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -74,7 +76,7 @@ jobs:
       - run: npm ci --ignore-scripts   # no install scripts (SECURITY.md#install-scripts)
       - name: Stale English/Japanese document pairs (warnings only)
         # X.ja.md older than X.md (or the reverse) shows as a warning annotation; it does not fail the build (add --strict to make it fail)
-        if: matrix.node == 22
+        if: matrix.node == 22 && matrix.shard == 1
         run: node tools/i18n-pairs.mjs --check
       - name: Install Playwright Chromium
         run: npx playwright-core install --with-deps chromium
@@ -84,13 +86,14 @@ jobs:
           MOTION_TEST_ARTIFACTS: ${{ runner.temp }}/motion-test-artifacts
           TEST_STEP_TIMEOUT_S: '900'
         # --jobs 3: three test-all steps at a time on the 4-vCPU runner, timing-sensitive tests (// test-all: serial) last and alone (backlog #156)
-        run: npm test -- --jobs 3
+        # --shard: this job runs half of the steps (and the builds they need)
+        run: npm test -- --jobs 3 --shard ${{ matrix.shard }}/2
       - name: Upload screenshots on failure
         # Only small diagnostics (png, json, txt, log): built decks, audio and fonts copied into the work dirs made the artifact ~450 MB
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-artifacts-node${{ matrix.node }}
+          name: test-artifacts-node${{ matrix.node }}-shard${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/motion-test-artifacts/**/*.png
             ${{ runner.temp }}/motion-test-artifacts/**/*.json
@@ -179,7 +182,8 @@ jobs:
         env:
           MOTION_TEST_ARTIFACTS: ${{ runner.temp }}/motion-test-artifacts
           TEST_TIMEOUT_SCALE: '3'
-          TEST_STEP_TIMEOUT_S: '1800'
+          # 1800 s per step on push/full (120-min job); 900 s on branch runs, whose job stops at 40 min: a stuck step must be killed (and named in the list) before the job is cancelled (handoff #80, 46130728439)
+          TEST_STEP_TIMEOUT_S: ${{ (github.event_name == 'push' || inputs.full) && '1800' || '900' }}
         # --skip-os-independent except for a tag push (see the top)
         run: npm test -- --jobs 2 ${{ !(github.event_name == 'push' || inputs.full) && '--platform' || '' }} ${{ github.ref_type != 'tag' && '--skip-os-independent' || '' }}
       - name: Clean environment (the clean job's macOS leg)
