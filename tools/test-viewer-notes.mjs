@@ -219,9 +219,14 @@ const noteButtonsIn = (f) => f.evaluate(() => [...document.querySelectorAll('[da
   ok(await until(async () => { const b = await noteButtonsIn(f); return b.length === 1 && b[0].section === 'sec-h7q2xz'; }), 'bar closed: only the section with a note keeps its button');
   await f.locator('[data-egatari-viewer=note] button').first().click();   // a real click (the frame takes trusted clicks only)
   ok(await until(() => p.evaluate(() => !document.getElementById('note-panel').hidden && document.querySelectorAll('#note-panel textarea').length >= 1)), 'the button opens the note');
-  // deleting the quote keeps the highlight
+  // deleting the quote keeps the highlight. Handoff #118: on the macOS CI this failed once and could not be made to fail here (Chromium
+  // with the CPU 6 and 15 times slower, two runs side by side). So: press only once the note shows exactly its one quote, and on a
+  // failure print what was pressed and what the note and the record hold
+  await p.evaluate(() => { window.__t118 = []; addEventListener('click', (e) => { const t = e.target; window.__t118.push(String(t.className || t.tagName)); }, true); });
+  ok(await until(() => p.evaluate(() => document.querySelectorAll('#note-panel .n-quote').length === 1 && !!document.querySelector('#note-panel .n-qdel'))), 'the note shows its one quote');
   await p.click('#note-panel .n-qdel');
-  ok(await until(async () => { const r = await record(p); return r.highlights.length === 0 && r.notes[0].blocks.length === 1 && r.notes[0].blocks[0].text; }), 'quote deleted');
+  const quoteGone = await until(async () => { const r = await record(p); return r.highlights.length === 0 && r.notes[0].blocks.length === 1 && r.notes[0].blocks[0].text; });
+  ok(quoteGone, 'quote deleted' + (quoteGone ? '' : ' ' + JSON.stringify({ clicked: await p.evaluate(() => window.__t118), note: await p.evaluate(() => document.getElementById('note-panel').innerHTML.slice(0, 600)), record: (await record(p)).notes })));
   ok(await until(async () => (await quoteMarks()) === 0), 'and its underline is gone');
   await p.close();
 }
