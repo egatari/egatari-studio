@@ -51,7 +51,7 @@ TTS・動画のエクスポートの選択肢と環境変数の一覧は [refere
 この例なら `egatari tts <作業フォルダ> --engine studio-voice` で選ぶか、`voice.json` に `"engine": "studio-voice"` と書く。同じ名前の定義を置くと、組み込みのエンジンも上書きできる。サーバーには `POST /v1/audio/speech` で合成を頼む。`GET /v1/models` で起動を確認できなければ警告して合成を試す。WAV 以外の応答は ffmpeg で WAV にする。
 
 - `voiceBy: "name"` なら `voice.json` の `expert` と `novice` にサーバーが受け付ける声の名前を書き、`voice` として送る。`voiceBy: "ref"` なら今までどおり参照音声のパスを `ref_audio` として送る。別のパソコンで動くサーバーには、そのパソコンで読めるパスを使う（`--ref-dir`）。
-- API キーは `apiKeyEnv` に書いた名前の環境変数から読む。`apiKeyFile` で作業フォルダの外のファイルを指定することもできる（相対パスは `tts.json` のあるフォルダから）。API キーだけを 1 行で書くか、`apiKeyEnv` も指定して dotenv ファイルの同じ名前の変数から読む。CLI は API キーを Bearer トークンとして送る。`voice.json` には API キーを書かない。
+- API キーは `apiKeyEnv` に書いた名前の環境変数から読む。`apiKeyFile` で作業フォルダの外のファイルを指定することもできる（相対パスは `tts.json` のあるフォルダから）。API キーだけを 1 行で書くか、`apiKeyEnv` も指定して dotenv ファイルの同じ名前の変数から読む。CLI は API キーを Bearer トークンとして送る。送り先が localhost 以外で URL が http のときは、API キーが暗号化されずに送られるので警告を出す。`voice.json` には API キーを書かない。
 - 新しいエンジンの読み辞書は既定では使わない。`"yomi": true` を書くと日本語の台本に使う。組み込みと同じ名前を使う場合は日本語で引き続き有効で、`"yomi": false` で止められる。
 
 ## 手順

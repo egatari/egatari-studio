@@ -56,6 +56,14 @@ def ref_dir(cli: str | None = None) -> Path:
     return Path(d).expanduser() if d else DEFAULT_REF_DIR
 
 
+def plain_http_warning(url: str, api_key: str) -> str | None:
+    """API キーを localhost 以外へ http（TLS なし）で送るときの警告。送らないなら None。"""
+    if not api_key or urlparse(url).scheme != "http" or server_is_local(url):
+        return None
+    return (f"⚠ API キーを暗号化しない通信（http）で {urlparse(url).hostname} へ送ります。"
+            "https の URL にできるか確かめてください")
+
+
 def server_is_local(url: str = IRODORI_URL) -> bool:
     host = urlparse(url).hostname
     if host in ("localhost", "localhost."):
@@ -195,7 +203,7 @@ def synthesize_line(text: str, voice: Path | str, out_path: Path, server: Speech
             raise RuntimeError("応答の音声を WAV に変換できません")
 
 
-def trim_silence(path: Path):
+def trim_silence(path: Path, detail: bool = True):
     """先頭・末尾の無音を削る（インプレース）。発話の途中の間は削らない。
 
     残すと「TTS 由来の無音 + 意図した無音」が二重に乗り、段階の切り替わりが間延びする。
@@ -210,13 +218,13 @@ def trim_silence(path: Path):
         capture_output=True,
     )
     if result.returncode != 0:
-        print("  ⚠ 無音除去に失敗（元の音声を使用）")
+        print("  ⚠ 無音除去に失敗（元の音声を使用）" + (f": {result.stderr.decode(errors='replace')[-500:]}" if detail else ""))
         tmp_out.unlink(missing_ok=True)
         return
     tmp_out.replace(path)
 
 
-def normalize_level(path: Path):
+def normalize_level(path: Path, detail: bool = True):
     """1 行の音声を TARGET_LUFS に揃える（インプレース）。
 
     1 パス目で測り、2 パス目は linear=true の一律のゲインで当てる（行の中の抑揚は保つ）。
@@ -245,13 +253,13 @@ def normalize_level(path: Path):
         ["ffmpeg", "-y", "-i", str(path), "-af", af, "-ar", "44100", str(tmp_out)],
         capture_output=True)
     if result.returncode != 0:
-        print("  ⚠ 音量調整に失敗（元の音声を使用）")
+        print("  ⚠ 音量調整に失敗（元の音声を使用）" + (f": {result.stderr.decode(errors='replace')[-300:]}" if detail else ""))
         tmp_out.unlink(missing_ok=True)
         return
     tmp_out.replace(path)
 
 
-def concat_audio_with_pauses(seg_paths: list[Path], out_path: Path, pause_ms: int = PAUSE_MS):
+def concat_audio_with_pauses(seg_paths: list[Path], out_path: Path, pause_ms: int = PAUSE_MS, detail: bool = True):
     """複数の WAV を、行間に無音を挟んで 1 本に結合する。
 
     サンプルレートが違っても繋がるよう、concat demuxer ではなく concat フィルタを使う。
@@ -293,6 +301,8 @@ def concat_audio_with_pauses(seg_paths: list[Path], out_path: Path, pause_ms: in
     ]
     result = subprocess.run(cmd, capture_output=True)
     if result.returncode != 0:
+        if detail:   # 追加したエンジン（configured）では出さない：応答の中身が混ざりうるため
+            print(f"  ⚠ 音声結合エラー:\n{result.stderr.decode(errors='replace')[-2000:]}")
         result.check_returncode()
 
 

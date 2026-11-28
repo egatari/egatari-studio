@@ -268,15 +268,15 @@ def synth_segment(seg: dict, turns: list[list[str]], out: Path, dry: bool,
                 f = tmp / f"t{ti:02d}_p{pi:02d}.wav"
                 M.synthesize_line(p, voice, f, server)
                 if M.TRIM_SILENCE:
-                    M.trim_silence(f)
-                M.normalize_level(f)
+                    M.trim_silence(f, detail=not server.configured)
+                M.normalize_level(f, detail=not server.configured)
                 pieces.append(f)
                 t += M.media_duration(f)
         if not pieces:
             write_silence(out, 0.0)
             return 0.0, cues
         # 行間の無音は pieces に入れてあるので、ここでは間を足さない
-        M.concat_audio_with_pauses(pieces, out, pause_ms=0)
+        M.concat_audio_with_pauses(pieces, out, pause_ms=0, detail=not server.configured)
     dur = M.media_duration(out)
     return round(dur, 3), cues
 
@@ -402,6 +402,8 @@ def main():
     made = cached = kept = 0
     failed: list[tuple[str, str]] = []
     announce_host = not local and not args.dry_run
+    if not args.dry_run and (warning := M.plain_http_warning(server.url, server.api_key)):
+        print(warning, file=sys.stderr)
     for n, seg in enumerate(segs):
         key = seg["key"]
         if only and key not in only:
