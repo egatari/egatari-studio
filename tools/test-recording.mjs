@@ -740,10 +740,16 @@ try {
       ok(t.inputLatency === inputLatency * 1000 && r.inputLatency === inputLatency,
         `continuous: ${t.key} records the device input latency (${inputLatency} s)`);
       if (inputLatency === 0.15) {
-        const zero = clickCut({ ...t, inputLatency: 0 }, t.sampleRate, t.length);
-        ok(Math.abs(t.head - zero.head / t.sampleRate - 0.15) <= 1 / t.sampleRate &&
-          Math.abs(t.tail - zero.tail / t.sampleRate - 0.15) <= 1 / t.sampleRate,
-        `continuous: ${t.key} reported latency shifts both cuts by 150 ms`);
+        // 録音の長さで切り詰める前の位置で比べる。遅い CI では、止めた Enter から録音の終わりまでが 150 ms より短いことがあり、
+        // そのとき tail は録音の末尾で止まる（正しい動き）。切り詰めは「cuts equal clickCut」の照合が見ている
+        const open = 2 ** 40;
+        const zero = clickCut({ ...t, inputLatency: 0 }, t.sampleRate, open);
+        const shifted = clickCut(t, t.sampleRate, open);
+        const shift = { head: (shifted.head - zero.head) / t.sampleRate, tail: (shifted.tail - zero.tail) / t.sampleRate };
+        ok(Math.abs(shift.head - 0.15) <= 1 / t.sampleRate && Math.abs(shift.tail - 0.15) <= 1 / t.sampleRate &&
+          t.head === Math.min(shifted.head, t.length) / t.sampleRate && t.tail === Math.min(shifted.tail, t.length) / t.sampleRate,
+        `continuous: ${t.key} reported latency shifts both cuts by 150 ms ` +
+          JSON.stringify({ shift, head: t.head, tail: t.tail, length: t.length / t.sampleRate }));
       }
       if (!keys.slice(firstContinuous).includes(t.key)) continue;
       const down = timelines.events.find((e) => e.kind === 'keydown' && e.stopKey === t.key);
