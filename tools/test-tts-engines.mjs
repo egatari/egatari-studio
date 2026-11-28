@@ -246,7 +246,7 @@ HTTPAdapter.send = fake_send
         const probe = spawnSync('uv', ['run', '--quiet', '--frozen', '--project', path.join(ROOT, 'tts'), 'python', '-c',
           'import sys, json, core; print(json.dumps([core.plain_http_warning(u, k) for u, k in json.loads(sys.argv[1])]))',
           JSON.stringify([['http://tts.example.invalid/v1', 'k'], ['https://tts.example.invalid/v1', 'k'],
-            ['http://127.0.0.1:8882', 'k'], ['http://localhost:8882', 'k'], ['http://tts.example.invalid/v1', '']])],
+            ['http://127.0.0.1:9', 'k'], ['http://localhost:9', 'k'], ['http://tts.example.invalid/v1', '']])],
           { cwd: path.join(ROOT, 'tts'), encoding: 'utf8' });
         assert.equal(probe.status, 0, probe.stderr);
         const [plain, ...quiet] = JSON.parse(probe.stdout);
