@@ -172,15 +172,17 @@ export function registryWarnings(index, root = ROOT) {
   const lock = lockAt(root);
   for (const c of index.components || []) {
     if (c.source !== 'registry') continue;
-    if (typeof c.name !== 'string' || !RE.registryName.test(c.name)) { warnings.push(`component ${c.tag}: "${String(c.name).slice(0, 80)}" is not a registry name; not checked`); continue; }
+    if (typeof c.name !== 'string' || !RE.registryName.test(c.name)) { warnings.push(`component ${c.tag || '(library)'}: "${String(c.name).slice(0, 80)}" is not a registry name; not checked`); continue; }
     const known = !!lock && Object.prototype.hasOwnProperty.call(lock.components, c.name);
     const v = known ? versionForSha(lock, c.name, c.sha256, c.version) : null;
     let bytes = null;
     if (v) { try { bytes = readContained(regDir, path.join(resolveComponent(path, root, lock, c.name, v), 'index.js'), null, { max: READ_LIMITS.component }); } catch { bytes = null; } }
-    if (!known) warnings.push(`component ${c.tag} (${c.name} ${c.version}) is not in this registry`);
-    else if (!v) warnings.push(`component ${c.tag}: this registry has a different version (hash differs from ${c.version})`);
-    else if (bytes === null) warnings.push(`component ${c.tag} (${c.name} ${v}) is in ${LOCK_FILE} but not in vendor/components`);
-    else if (crypto.createHash('sha256').update(normalizeEol(bytes)).digest('hex') !== lock.components[c.name].sha256[v]) warnings.push(`component ${c.tag}: vendor/components/${c.name}/${v}/index.js does not match ${LOCK_FILE}`);
+    // 組み直しには、記録の hash に合う写しが要る（format spec §3.3）。ファイルはこのままで再生できる
+    const what = c.tag || `${c.name}@${c.version}`;
+    if (!known) warnings.push(`component ${what} (${c.name} ${c.version}) is not in this registry; the file still plays as it is, but rebuilding it needs that version`);
+    else if (!v) warnings.push(`component ${what}: this registry has a different version (hash differs from ${c.version}); the file still plays as it is, but rebuilding it needs a copy whose hash matches`);
+    else if (bytes === null) warnings.push(`component ${what} (${c.name} ${v}) is in ${LOCK_FILE} but not in vendor/components`);
+    else if (crypto.createHash('sha256').update(normalizeEol(bytes)).digest('hex') !== lock.components[c.name].sha256[v]) warnings.push(`component ${what}: vendor/components/${c.name}/${v}/index.js does not match ${LOCK_FILE}`);
   }
   for (const t of index.themes || []) {
     if (t.source === 'registry' && !(typeof t.name === 'string' && RE.registryName.test(t.name))) warnings.push(`theme "${String(t.name).slice(0, 80)}" is not a registry name`);

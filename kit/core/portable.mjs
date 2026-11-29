@@ -68,6 +68,27 @@ const fail = (code, msg, details) => { throw new FormatError(code, msg, details)
 const dict = () => Object.create(null);
 const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// バージョンの順（SemVer 2.0.0 §11。VERSION_RE の形：x.y.z と、あれば -pre）。pre のあるものはないものより前
+export function cmpSemver(a, b) {
+  const [ca, pa] = splitPre(a), [cb, pb] = splitPre(b);
+  for (let i = 0; i < 3; i++) if (ca[i] !== cb[i]) return ca[i] < cb[i] ? -1 : 1;
+  if (pa === pb) return 0;
+  if (pa === null) return 1;
+  if (pb === null) return -1;
+  const xa = pa.split('.'), xb = pb.split('.');
+  for (let i = 0; i < Math.min(xa.length, xb.length); i++) {
+    const na = /^\d+$/.test(xa[i]), nb = /^\d+$/.test(xb[i]);
+    if (na && nb) { const d = Number(xa[i]) - Number(xb[i]); if (d) return d < 0 ? -1 : 1; continue; }
+    if (na !== nb) return na ? -1 : 1;
+    if (xa[i] !== xb[i]) return xa[i] < xb[i] ? -1 : 1;
+  }
+  return xa.length === xb.length ? 0 : (xa.length < xb.length ? -1 : 1);
+}
+function splitPre(v) {
+  const s = String(v), k = s.indexOf('-');
+  const core = (k < 0 ? s : s.slice(0, k)).split('.').map(Number);
+  return [core, k < 0 ? null : s.slice(k + 1)];
+}
 
 // ---------------------------------------------------------------- 文字・バイト・ハッシュ
 const enc = new TextEncoder();
@@ -909,6 +930,12 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   }
   const r = (opts.build || coreBuild)(env, srcPath, { ...opts, ...(componentVersions ? { componentVersions } : {}), ...(themeVersions ? { themeVersions } : {}), budget, embedAudio: false, audioRef, deckMeta: metaPh, runtimePrefix: prefixPh, ...(AT && AT.ARTICLE_CSS ? { articleCss: AT.ARTICLE_CSS } : {}), ...(art0 && art0.html ? { articleHtml: art0.html } : {}), policyMeta: policyMeta(policyText()) });
   for (const w of r.stats.warn) warnings.push(w);
+  // 固定したパーツのバージョン（設定のファイルの components。展開したフォルダでは元のファイルの記録）が手元にない：別のバージョンで書き出さない
+  // （format spec §3.3。組み立てはプレビューのためにカタログの版で続けている）。バージョンを替えるのは作成者が components を書き換えたとき（§7.2 段 C）
+  if (Array.isArray(r.stats.partsUnresolved) && r.stats.partsUnresolved.length) {
+    const u = r.stats.partsUnresolved;
+    fail('component-unresolved', `Cannot write the file: ${u.map((x) => `${x.name} ${x.version}`).join(', ')} ${u.length === 1 ? 'is' : 'are'} not available here, and another version is never used silently (format spec §3.3). The original file still plays as it is. To use another version, change "components" in ${FORMAT.CONFIG_FILE}${u.some((x) => x.used) ? ` (available now: ${u.filter((x) => x.used).map((x) => `${x.name} ${x.used}`).join(', ')})` : ''}.`, { unresolved: u });
+  }
   let html = r.html;
   if (new RegExp(`\\bid\\s*=\\s*["']?(?:${[IX_ID, RD_ID, BP, FORMAT.SIGNATURES_ID].map(reEsc).join('|')})`, 'i').test(html)) fail('reserved-id', `the deck uses a reserved id (${IX_ID}, ${RD_ID}, ${BP}…)`);
   // 本文（§9C.6）：組み立てと同じ env で読む（読んだ本文のファイル・文献・画像が依存の閉包に入る）。誤り（§9C.8）があれば書き出さない
@@ -1118,8 +1145,13 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   // 展開して、もう一度まとめても同じバイト）。作業フォルダの設定のファイルは変えない（作業フォルダは固定がなければ既定の版に付いていく）。
   // 作業フォルダに components があれば、それをそのまま使う（組み立てもそれで版を選んだ）
   if (r.stats.componentsCatalogue) {
-    const pins = { ...(isObj(econf.components) ? econf.components : {}) };
-    for (const p of r.stats.parts) if (p.source === 'registry') pins[p.name] = p.version;
+    // 使ったパーツだけ（§3.3：index.components の registry の項目とちょうど同じ）。作業フォルダの設定のファイルの、使わなくなったパーツの固定は写さない
+    const pins = {};
+    // 同じライブラリの 2 つのバージョンが入るとき（§6.1）は、その名前だけ小さい順の配列にする。1 つなら今までどおり字（今のファイルのバイトは変わらない）。
+    // 組み立てはライブラリのバージョンをパーツの requires から決めるので、配列は記録（§3.3：index.components のとおり）のためのもの
+    const seen = new Map();
+    for (const p of r.stats.parts) if (p.source === 'registry') { if (!seen.has(p.name)) seen.set(p.name, new Set()); seen.get(p.name).add(p.version); }
+    for (const [name, vs] of seen) pins[name] = vs.size === 1 ? [...vs][0] : [...vs].sort(cmpSemver);
     files[CFG] = utf8(updateConfig(new TextDecoder().decode(files[CFG]), { componentsCatalogue: r.stats.componentsCatalogue, components: pins }));
   }
   if (!own(econf, 'components') && !r.stats.componentsCatalogue) {
