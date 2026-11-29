@@ -1,7 +1,7 @@
 // AI への指示（instruction pack）が出すパーツと、新しい教材の既定のカタログ（パーツライブラリ 2.x）が合っているか（#165 の続き）
 // test-all: os-independent（--skip-os-independent で外す：確かめるのは指示とカタログの中身が合うこと。見本を組む・ブラウザで動かす所は、
-//   macOS でも test-components（各パーツの demo.html）と組み立て・品質チェックの段が走らせる）
-//   node tools/test-pack-catalogue.mjs [出力先] [名前 …]
+//   macOS でも test-components（代表のパーツの demo.html。全部はタグの実行の Linux と --all-parts）と組み立て・品質チェックの段が走らせる）
+//   node tools/test-pack-catalogue.mjs [出力先] [--no-demos] [名前 …]
 // 新しい教材は egatari.json の "componentsCatalogue": "2"（components2.lock.json の default）で組む。指示はその既定のカタログの manifest から作る。
 // 確かめること：
 //   - 指示の材料（kit/core/llm-pack-data.mjs の tiers.catalogue）が components2.lock.json の default と同じ
@@ -20,6 +20,9 @@ import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args = process.argv.slice(2);
+// --no-demos：指示とカタログの中身が合うことだけを確かめる（見本を組む・ブラウザで回すのは全部のパーツの実行だけ。test-all の --all-parts、handoff #123）
+const noDemos = args.includes('--no-demos');
+if (noDemos) args.splice(args.indexOf('--no-demos'), 1);
 // 出力先は区切り（/）を含む最初の引数。ほかの引数はパーツの名前（m-bars か bars）
 const out = path.resolve(args[0] && /[\\/]/.test(args[0]) ? args.shift() : fs.mkdtempSync(path.join(os.tmpdir(), 'test-pack-catalogue-')));
 fs.mkdirSync(out, { recursive: true });
@@ -36,6 +39,7 @@ const nameOf = (tag) => Object.keys(cat.parts).find((n) => { const p = lock2.par
 const missing = offered.filter((t) => !nameOf(t));
 ok(offered.length > 20 && missing.length === 0, `every part the pack offers (${offered.length}, standard and every set) is an element of catalogue ${lock2.default}${missing.length ? ': missing ' + missing.join(' ') : ''}`);
 
+if (noDemos) { console.log(fail ? `test-pack-catalogue: ${fail} failed` : 'test-pack-catalogue: the pack and the catalogue agree (demos not run: --no-demos)'); process.exit(fail ? 1 : 0); }
 const picked = args.length ? offered.filter((t) => args.includes(t) || args.includes(t.slice(2))) : offered;
 const run = (file, a) => new Promise((resolve) => execFile(process.execPath, [path.join(ROOT, file), ...a], { encoding: 'utf8', maxBuffer: 64 << 20 }, (e, stdout, stderr) => resolve({ status: e ? (e.code ?? 1) : 0, stdout, stderr })));
 const decks = [];
