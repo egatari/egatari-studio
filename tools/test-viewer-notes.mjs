@@ -97,12 +97,16 @@ const key = (p, k) => p.keyboard.press(k);
   ok(await until(() => p.evaluate(() => { const a = document.getElementById('note-area'); return !a.hidden && !!a.querySelector('textarea'); })), 'pressing it shows the memo area with a field');
   const geo = await p.evaluate(() => { const a = document.getElementById('note-area').getBoundingClientRect(), f = document.getElementById('lesson').getBoundingClientRect(); return { a: [a.left, a.top, a.width, a.height], f: [f.left, f.top, f.width, f.height] }; });
   ok(geo.a[1] >= geo.f[1] + geo.f[3] - 1, 'the memo area is below the slide ' + JSON.stringify(geo));
+  // handoff #118: on the macOS CI the typing once did not reach the note. Click only once the memo area has stopped moving
+  const box = () => p.evaluate(() => JSON.stringify(document.querySelector('#note-area textarea').getBoundingClientRect()));
+  await until(async () => { const a = await box(); await sleep(150); return a === await box(); });
   await p.click('#note-area textarea');
+  const focusOn = await p.evaluate(() => { const a = document.activeElement; return a ? a.tagName + (a.id ? '#' + a.id : '') + (a.className ? '.' + a.className : '') : 'none'; });
   await p.keyboard.type('最初のメモ。ArrowRight で動かない');
   const before = await slideAt(p);
   await key(p, 'ArrowLeft'); await key(p, 'ArrowRight');
   ok(await slideAt(p) === before, 'arrows while typing stay in the note');
-  ok(await until(async () => { const n = await notesOf(p); return n && n.length === 1 && n[0].blocks[0].text.startsWith('最初のメモ'); }), 'saved after a pause');
+  ok(await until(async () => { const n = await notesOf(p); return n && n.length === 1 && n[0].blocks[0].text.startsWith('最初のメモ'); }), 'saved after a pause' + ((await notesOf(p) || []).length ? '' : ' (nothing saved; the focus was on ' + focusOn + ', the field holds ' + JSON.stringify(await p.evaluate(() => document.querySelector('#note-area textarea').value)) + ')'));
   await shot(p, 'notes-1');
   await key(p, 'Escape');
   ok(await p.evaluate(() => document.activeElement && document.activeElement.id === 'b-note'), 'Esc leaves the note (to the メモ button)');
@@ -300,7 +304,10 @@ async function draw(p, pts) {
   await p.mouse.up();
 }
 async function download(p, button) {
-  const [d] = await Promise.all([p.waitForEvent('download'), p.click(button)]);
+  const [d] = await Promise.all([p.waitForEvent('download').catch(async (e) => {
+    // handoff #118: once on the slow CI the backup never came. Did the page make it (the status line says 保存) or not?
+    throw new Error(`no download from ${button}; the page's status line: ${JSON.stringify(await p.evaluate(() => document.getElementById('x-status').textContent).catch(() => '?'))}, the dialog open: ${await p.evaluate(() => document.getElementById('m-export').open).catch(() => '?')} (${e.message.split('\n')[0]})`);
+  }), p.click(button)]);
   // WebKit gives the name in NFD (バ as ハ and ゛, as macOS stores names): compare in NFC
   const f = path.join(work, d.suggestedFilename().normalize('NFC')); await d.saveAs(f); return f;
 }
