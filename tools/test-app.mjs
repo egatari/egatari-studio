@@ -904,7 +904,7 @@ try {
       await page.evaluate(async () => { const root = await navigator.storage.getDirectory(); const d = await root.getDirectoryHandle('pf', { create: true }); window.__APP_TEST.saveHandle = await d.getFileHandle('new-lesson.html', { create: true }); });
       await menuClick('#b-saveas');
       await page.waitForSelector('#dlg[open] #saveas-new');
-      await page.check('#saveas-new');
+      await clickUntil(page, '#saveas-new', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#saveas-new', { timeout: scaled(2500) }));
       await clickDlg(page, '#dlg-save');
       await page.waitForFunction((id) => window.__APP_TEST.state().portable.docId !== id, pmin.index.docId, { timeout: scaled(30000) });
       const nl = await readPortable(new Uint8Array(Buffer.from(await page.evaluate(async () => { const u = new Uint8Array(await (await window.__APP_TEST.saveHandle.getFile()).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }), 'base64')));
@@ -983,7 +983,7 @@ try {
       ok(!(await page.$('#dev-narr')) && !(await pstate()).portable.dirty, 'rights: declined → the drawer does not open, nothing changed');
       await page.click('#b-narr');
       await page.waitForSelector('#dlg[open]');
-      await page.check('#dlg-confirm');
+      await clickUntil(page, '#dlg-confirm', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#dlg-confirm', { timeout: scaled(2500) }));
       ok(!(await page.isDisabled('#dlg-ok')), 'rights: confirmed → "Start editing" enabled');
       await clickDlg(page, '#dlg-ok');
       await page.waitForSelector('#dev-narr .dev-turn .dv-text');
@@ -1980,7 +1980,7 @@ try {
         n0 = await builds();
         await po.click('#notice-theme #b-theme-load');
         await po.waitForSelector('#theme-load[open] #theme-load-zip');
-        await po.click('#theme-load-zip');
+        await clickDlg(po, '#theme-load-zip');
         await afterBuild(n0);
         s = await pst();
         html = await appHtml();
@@ -2257,7 +2257,7 @@ try {
     await clickCommand(p1, '#b-save');
     await p1.waitForSelector('#dlg[open] #dl-save-note', { timeout: scaled(20000) });
     ok(true, 'single file: the first save says once that saving downloads the file');
-    await p1.click('#dlg button.pri');
+    await clickDlg(p1, '#dlg button.pri');
     const dl = await dlWait;
     const dlr = await readPortable(new Uint8Array(fs.readFileSync(await dl.path())));
     ok(dl.suggestedFilename() === 'dl' + FORMAT.FILE_EXT && dlr.docId === pmin.index.docId, `single file: Save without a file handle or picker downloads ${dl.suggestedFilename()} (same docId)`);

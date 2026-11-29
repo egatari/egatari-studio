@@ -16,7 +16,7 @@ import { packKb } from '../kit/core/llm-pack.mjs';
 import { rankParts } from '../kit/core/new-deck.mjs';
 import { newDeckPack } from '../kit/core/new-deck-pack.mjs';
 import { PARTS_GALLERY } from '../app/parts-gallery.js';
-import { clickUntil, clickDlg, clickCommand, clickShows } from './click-retry.mjs';
+import { clickUntil, clickDlg, clickCommand, clickShows, clickMenuItem } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -55,10 +55,9 @@ export async function refusedCopy(p, ok, { want, change = null, stepBtn = null, 
   });
   // 前に写せたときの「✓ コピーしました」が元の字に戻ってから（約 2 秒）
   await p.waitForFunction(([b, d]) => !d.includes(document.querySelector(b).textContent), [button, DONE_LABEL], { timeout: scaled(5000) });
-  if (change && await p.isHidden(button)) await p.click(change);
+  if (change && await p.isHidden(button)) await clickShows(p, change, button);
   const label0 = await p.textContent(button);
-  await p.click(button);
-  await p.waitForSelector(`#dlg[open] #${box}:not([hidden])`);
+  await clickShows(p, button, `#dlg[open] #${box}:not([hidden])`);
   // 写せなかったときは、ボタンの字を「✓ コピーしました」に替えない（handoff #110）
   ok((await p.textContent(button)) === label0 && !(await p.$eval(button, (b) => b.classList.contains('copied'))), `${what}: when the clipboard is refused, the button keeps its label “${label0}” (no “✓ Copied”)`);
   const r = await p.evaluate(([box, msg]) => { const b = document.getElementById(box), m = document.getElementById(msg);
@@ -69,8 +68,7 @@ export async function refusedCopy(p, ok, { want, change = null, stepBtn = null, 
   if (stepBtn) ok((await p.getAttribute(stepBtn, 'aria-current')) === 'step' && await p.isVisible(button), `${what}: the step stays open while the text is shown`);
   if (shot) { await p.evaluate((msg) => document.getElementById(msg).scrollIntoView({ block: 'center' }), msg); await p.screenshot({ path: shot }); }
   await p.evaluate(() => { navigator.clipboard.writeText = window.__origCopy.w; document.execCommand = window.__origCopy.e; delete navigator.clipboard.writeText; });
-  await p.click(button);
-  await p.waitForFunction(([msg, src, flags]) => new RegExp(src, flags).test(document.getElementById(msg).textContent), [msg, copied.source, copied.flags]);
+  await clickUntil(p, button, () => p.waitForFunction(([msg, src, flags]) => new RegExp(src, flags).test(document.getElementById(msg).textContent), [msg, copied.source, copied.flags], { timeout: scaled(2500) }));
   ok(await p.isHidden('#' + box), `${what}: once copying works again, the text box is hidden`);
   ok(DONE_LABEL.includes(await p.textContent(button)), `${what}: once copying works again, the button shows “✓ Copied”: ${await p.textContent(button)}`);
   await p.waitForFunction(([b, l]) => document.querySelector(b).textContent === l, [button, label0], { timeout: 10000 });
@@ -516,8 +514,7 @@ async function testReplace({ ctx, BASE, ok, watch, bdeck, bnarr, shotDir }) {
     await clickUntil(p, '#sl-add', () => p.waitForSelector('#sl-add-menu:not([hidden])', { timeout: scaled(2500) }));
     ok((await p.textContent('#sl-add')) === 'Insert slide ▾' && (await p.textContent('#sl-add-tpl-h')) === 'From a template' && (await p.textContent('#sl-add-ai')) === 'Create with an AI chatbot…' && await p.$('#sl-add-title-body'),
       'llm insert: the slide list’s “Insert slide ▾” offers From a template (the slide templates) and Create with an AI chatbot');
-    await p.click('#sl-add-ai');
-    await p.waitForSelector('#dlg[open] #paste-insert-n');
+    await clickShows(p, '#sl-add-ai', '#dlg[open] #paste-insert-n');
     ok((await p.textContent('#dlg-title')) === 'Insert slides' && (await p.textContent('#paste-insert-where')) === `Insert after slide 1, “${heads3[0]}”` && /^Describe the slides to add/.test(await p.textContent('#ai-howto'))
       && !(await p.isChecked('#paste-with-pack')) && await p.isHidden('#paste-pack-parts') && !(await p.$('#dlg-body input[type=radio]')) && (await p.textContent('#dlg-import')) === 'Insert',
       'llm insert: the dialog says where (after the selected slide 1), explains first, has no mode choice, and leaves the instructions out by default');
@@ -537,14 +534,14 @@ async function testReplace({ ctx, BASE, ok, watch, bdeck, bnarr, shotDir }) {
     await copyAgain(insReq, 'Copy the instructions', 'insert');
     await refusedCopy(p, ok, { want: insReq, change: '#paste-change2', stepBtn: '#paste-step2-btn', what: 'llm insert step 2' });
     await clickShows(p, '#paste-change2', '#paste-copy-guide');
-    await p.check('#paste-with-pack');
+    await clickShows(p, '#paste-with-pack', '#paste-pack-parts');
     ok(await p.isVisible('#paste-pack-parts'), 'llm insert: ticking “Send to a different chat” shows the subjects');
     await p.click('#paste-copy-guide');
     await p.waitForFunction((c) => navigator.clipboard.readText().then((t) => t.replace(/\r\n/g, '\n') !== c).catch(() => false), insReq);
     const insPack = (await p.evaluate(() => navigator.clipboard.readText().catch(() => ''))).replace(/\r\n/g, '\n');
     ok(insPack.startsWith('# Instructions for the AI') && insPack.endsWith(insReq) && !insPack.includes('# What I want'), 'llm insert: with the instructions, the pack comes first and the insert request replaces “What I want” at the end');
     await clickShows(p, '#paste-change2', '#paste-copy-guide');
-    await p.uncheck('#paste-with-pack');
+    await clickUntil(p, '#paste-with-pack', () => p.waitForFunction(() => document.getElementById('paste-with-pack')?.checked === false, null, { timeout: scaled(2500) }));
     if (shotDir) await p.screenshot({ path: path.join(shotDir, 'insert-ai.png') });
     await clickShows(p, '#paste-step-paste-btn', '#paste-deck');
     // 出力：コードブロックを 1 つずつ（それぞれの欄に）。id のないスライド 2 枚
@@ -567,7 +564,7 @@ async function testReplace({ ctx, BASE, ok, watch, bdeck, bnarr, shotDir }) {
     await p.click('#sl-o-4');
     await clickUntil(p, '#sl-add', () => p.waitForSelector('#sl-add-menu:not([hidden])', { timeout: scaled(2500) }));
     if (shotDir) await p.screenshot({ path: path.join(shotDir, 'insert-menu.png') });
-    await p.click('#sl-add-quote');
+    await clickMenuItem(p, '#sl-add-quote');
     for (let t0 = Date.now(); Date.now() - t0 < 20000; await p.waitForTimeout(100)) if ((await read('deck.html')).match(/<section class="slide/g).length === 6) break;
     const D5 = await read('deck.html');
     const ids5 = [...D5.matchAll(/<section class="slide[^"]*" id="(s-[a-z2-7]{6})"/g)].map((m) => m[1]);

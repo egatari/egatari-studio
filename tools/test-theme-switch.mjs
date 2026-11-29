@@ -22,7 +22,7 @@ import { nodeEnv } from '../kit/build.mjs';
 import { exportPortable, readPortable, scanDocument, replaceIndexText } from '../kit/core/portable.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { parseThemesLock } from '../kit/core/themes-lock.mjs';
-import { clickCommand, clickDlg, clickMenuOpen, clickUntil } from './click-retry.mjs';
+import { clickCommand, clickDlg, clickMenuOpen, clickUntil, clickShows } from './click-retry.mjs';
 import { writeZip } from '../kit/core/zip-read.mjs';
 import { themeOf, withTheme } from '../app/theme-switch.js';
 import { scaled } from './wait-scale.mjs';
@@ -136,7 +136,7 @@ try {
     const deck0 = await memFile(page, 'deck.html'), cfg0 = await memFile(page, CFG);
     const e0 = await emph(page);
     ok(themeOf(deck0) === 'default' && cfg0.includes(FOREIGN), `1 file: starts at default (--emph ${e0})`);
-    await page.click('#b-slidemenu');
+    await clickMenuOpen(page, '#b-slidemenu');
     const item = await page.textContent('#b-theme-switch');
     ok(item === 'テーマを変更…' && (await page.getAttribute('#b-theme-switch', 'aria-disabled')) === 'false', `menu: スライド ▾ has 「${item}」, enabled`);
     await page.keyboard.press('Escape');
@@ -262,11 +262,10 @@ try {
     // テーマを変更 → テーマを読み込む… → 読み込みの窓 → ZIP ファイルを選ぶ… → テーマを変更の窓に戻り、一覧に加わる
     await clickCommand(page, '#b-theme-switch');
     await page.waitForSelector('#dlg[open] #theme-switch-load');
-    await page.click('#theme-switch-load');
-    await page.waitForSelector('#theme-load[open] #theme-load-zip');
+    await clickShows(page, '#theme-switch-load', '#theme-load[open] #theme-load-zip');
     ok((await page.textContent('#theme-load-title')) === 'テーマを読み込む', 'zip: 「テーマを読み込む…」 in テーマを変更 opens the same Load theme dialog');
     const n = await loads(page);
-    await page.click('#theme-load-zip');
+    await clickDlg(page, '#theme-load-zip');
     await page.waitForSelector('#dlg[open] #theme-opt-zipteal', { timeout: scaled(30000) });
     await waitLoads(page, n).catch(() => {});
     const rows = await page.$$eval('#theme-switch-list > *', (a) => a.map((x) => x.textContent.trim()));
@@ -278,11 +277,10 @@ try {
     // 新規作成の ③ の一覧と同じ（値と見せる名前。「テーマを読み込む…」を除く）
     await clickCommand(page, '#b-new');
     await page.waitForSelector('#dlg[open] #paste-step-kind');
-    await page.check('#paste-cat-other');
-    await page.click('#paste-next-kind');
+    await clickUntil(page, '#paste-cat-other', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#paste-cat-other', { timeout: scaled(2500) }));
+    await clickShows(page, '#paste-next-kind', '#paste-title');
     await page.fill('#paste-title', 'theme');
-    await page.click('#paste-next-content');
-    await page.waitForSelector('#paste-theme', { state: 'visible' });
+    await clickShows(page, '#paste-next-content', '#paste-theme');
     const newList = await page.$$eval('#paste-theme option', (a) => a.filter((o) => !o.value.startsWith('\u0000')).map((o) => [o.value, o.textContent]));
     const group = await page.$$eval('#paste-theme optgroup', (a) => a.map((g) => [g.label, [...g.children].map((o) => o.value)]));
     ok(JSON.stringify(newList) === JSON.stringify(switchList) && JSON.stringify(group) === JSON.stringify([['自分のテーマ', ['zipteal']]]), 'lists: New ③ and テーマを変更 list the same themes in the same order, own themes under 「自分のテーマ」 ' + JSON.stringify(switchList));

@@ -20,7 +20,7 @@ import { buildPortable } from '../kit/build.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { readPortable } from '../kit/core/portable.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
-import { clickDlg, clickCommand } from './click-retry.mjs';
+import { clickDlg, clickCommand, clickShows, clickUntil } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -181,13 +181,13 @@ try {
     ok((await page.textContent('#dlg-title')) === 'このファイルは、あなたが作ったものですか。', 'first save: the question is 「このファイルは、あなたが作ったものですか。」');
     ok((await page.textContent('label:has(#edit-role-creator)')) === 'はい、自分で作りました' && (await page.textContent('label:has(#edit-role-other)')) === 'いいえ、ほかの人のファイルを直しています', 'first save: the two answers');
     ok(await page.isDisabled('#dlg-save') && !(await page.isVisible('#edit-own')), 'first save: Save is disabled and the license block is hidden until an answer is chosen');
-    await page.check('#edit-role-creator');
+    await clickShows(page, '#edit-role-creator', '#edit-own');
     ok(await page.isVisible('#edit-own') && (await page.textContent('#edit-license-title')) === 'ライセンスを付けますか' && (await page.textContent('#edit-license-later')) === 'あとで「ファイルの情報…」で変えられます', 'first save, yes: the license question with the note that it can be changed later');
     const lics = await page.$$eval('#edit-own input[name=edit-license]', (xs) => xs.map((x) => x.value + '=' + x.closest('label').textContent));
     ok(same(lics, ['CC-BY-4.0=CC BY 4.0', 'CC-BY-NC-4.0=CC BY-NC 4.0', 'none=ライセンスを付けない（すべての権利を留保）']), 'first save, yes: CC BY 4.0, CC BY-NC 4.0 and no license ' + JSON.stringify(lics));
     ok(await page.isDisabled('#dlg-save'), 'first save, yes: Save stays disabled until a license is chosen (no silent default)');
     ok((await page.inputValue('#edit-creators')) === 'Test Author' && (await page.inputValue('#edit-copyright')) === '', 'first save, yes: the creators and copyright fields show the current values');
-    await page.check('#edit-own input[value="CC-BY-NC-4.0"]');
+    await clickUntil(page, '#edit-own input[value="CC-BY-NC-4.0"]', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#edit-own input[value="CC-BY-NC-4.0"]', { timeout: scaled(2500) }));
     await page.fill('#edit-creators', 'Test Author\n\n  Second Author ');
     await page.fill('#edit-copyright', '© 2026 Test Author');
     ok(!(await page.isDisabled('#dlg-save')), 'first save, yes: Save is enabled once a license is chosen');
@@ -210,8 +210,8 @@ try {
     ok(await editScript(page, '（直した 2）'), 'first save (no license): the script is edited');
     const sv = page.evaluate(() => window.__APP_TEST.save('save'));
     await page.waitForSelector('#dlg[open] #edit-role-creator', { timeout: scaled(15000) });
-    await page.check('#edit-role-creator');
-    await page.check('#edit-license-none');
+    await clickShows(page, '#edit-role-creator', '#edit-own');
+    await clickUntil(page, '#edit-license-none', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#edit-license-none', { timeout: scaled(2500) }));
     await clickDlg(page, '#dlg-save');
     await sv;
     await page.waitForFunction(() => window.__APP_TEST.state().portable && !window.__APP_TEST.state().portable.dirty, null, { timeout: scaled(60000) });
@@ -226,7 +226,7 @@ try {
     ok(await editScript(page, '（直した 3）'), 'first save (licensed): the script is edited');
     const sv = page.evaluate(() => window.__APP_TEST.save('save'));
     await page.waitForSelector('#dlg[open] #edit-role-creator', { timeout: scaled(15000) });
-    await page.check('#edit-role-creator').catch(async (e) => { await page.__diag('choosing 「はい」'); throw e; });
+    await clickUntil(page, '#edit-role-creator', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#edit-role-creator', { timeout: scaled(2500) })).catch(async (e) => { await page.__diag('choosing 「はい」'); throw e; });
     ok(!(await page.$('#edit-own')) && !(await page.isDisabled('#dlg-save')), 'first save, licensed file: no license question, Save is enabled');
     await clickDlg(page, '#dlg-cancel');
     await sv;
@@ -459,7 +459,7 @@ try {
       ok((await page.textContent('#dlg-title')) === '配布したこのファイルを、ほかの人が使ったり直したりしてもよいですか', 'step 2, Back: step 1 again');
       await clickDlg(page, '#dlg-yes');
       await page.waitForSelector('#dlg[open] #lic-name', { timeout: scaled(10000) });
-      await page.check('#lic-CC-BY-NC-4\\.0');
+      await clickUntil(page, '#lic-CC-BY-NC-4\\.0', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#lic-CC-BY-NC-4\\.0', { timeout: scaled(2500) }));
       await page.fill('#lic-name', '山田 花子');
       ok(!(await page.isDisabled('#dlg-save')), 'step 2: Save is enabled once a name is typed');
       await clickDlg(page, '#dlg-save');
@@ -477,7 +477,7 @@ try {
     ok(await editScript(page, '（直した 9）'), 'never again: the script is edited');
     const { sv, shown } = await startSave(page, '#dlg[open] #lic-never');
     if (shown) {
-      await page.check('#lic-never');
+      await clickUntil(page, '#lic-never', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#lic-never', { timeout: scaled(2500) }));
       await clickDlg(page, '#dlg-no');
       await finish(page, sv);
       ok(await page.evaluate(() => localStorage.getItem('egatari-license-ask-off')) === '1', 'never again: kept for this device');
@@ -497,7 +497,7 @@ try {
     const sv = page.evaluate(() => window.__APP_TEST.save('save'));
     await page.waitForSelector('#dlg[open] #edit-role-creator', { timeout: scaled(15000) });
     ok((await page.textContent('#dlg-title')) === 'このファイルは、あなたが作ったものですか。', 'licensed file: the existing question, not the license-only one');
-    await page.check('#edit-role-creator');
+    await clickUntil(page, '#edit-role-creator', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#edit-role-creator', { timeout: scaled(2500) }));
     ok(!(await page.$('#dlg[open] #edit-own')) && !(await page.isDisabled('#dlg-save')), 'licensed file: no license question');
     await clickDlg(page, '#dlg-save');
     await finish(page, sv);

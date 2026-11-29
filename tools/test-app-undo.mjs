@@ -21,7 +21,7 @@ import { exportPortable } from '../kit/core/portable.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { analyzeSlideIds } from '../kit/core/build-core.mjs';
 import { findMatches } from '../kit/core/find-replace.mjs';
-import { clickCommand, clickDlg } from './click-retry.mjs';
+import { clickCommand, clickDlg, clickShows } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -200,8 +200,7 @@ try {
     ok(at > 0, 'ja: Next moves the preview to the slide of the match (' + at + ')');
     const before = { deck: await memFile(page, 'deck.html'), narr: await memFile(page, 'narration.md') };
     await page.fill('#find-r', '学習の<率>&');
-    await page.click('#find-all');
-    await page.waitForSelector('#dlg[open] #find-confirm');
+    await clickShows(page, '#find-all', '#dlg[open] #find-confirm');
     ok(await page.textContent('#find-confirm') === `${f0.n} 件を置換します。元に戻すで戻せます`, 'ja: Replace all asks first: ' + await page.textContent('#find-confirm'));
     n = await loads(page);
     await clickDlg(page, '#dlg-replace');

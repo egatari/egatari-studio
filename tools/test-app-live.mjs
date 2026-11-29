@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FORMAT } from '../kit/core/format.mjs';
-import { clickDlg } from './click-retry.mjs';
+import { clickDlg, clickShows } from './click-retry.mjs';
 import { LIVE_BLOCK_ID, parseLiveSetupString, liveSetupIds } from '../kit/core/live.mjs';
 import Ajv from 'ajv/dist/2020.js';
 import { scaled } from './wait-scale.mjs';
@@ -41,20 +41,18 @@ export async function testAppLive({ page, ctx, BASE, ok, opfs, menuClick, frame,
     const setWindow = async (f, t) => {
       for (const [id, d] of [['#live-from', f], ['#live-to', t]]) await page.$eval(id, (e, v) => { e.value = v; e.dispatchEvent(new Event('change')); }, localInput(d));
     };
-    const openManual = async () => { if (!(await page.$eval('#live-manual', (d) => d.open))) await page.click('#live-manual > summary'); };
+    const openManual = async () => { if (!(await page.$eval('#live-manual', (d) => d.open))) await clickShows(page, '#live-manual > summary', '#live-paste'); };
     // ファイル ▾ → エクスポート ▸ → 参加者用（再生のみ）…：窓の「ライブ（質問・投票）を付ける」に印を付けると、同じ窓にライブの設定が出る（ui-redesign）
     const openLive = async () => {
       await menuClick('#b-export-play');
       await page.waitForSelector('#dlg[open] #play-live');
-      await page.check('#play-live');
-      await page.waitForSelector('#dlg[open] #play-live-box #live-panel');
+      await clickShows(page, '#play-live', '#dlg[open] #play-live-box #live-panel');
     };
     ok(!(await page.$('#b-export-live')), 'live: there is no separate “Distribute with Live…” command');
     await menuClick('#b-export-play');
     await page.waitForSelector('#dlg[open] #play-live');
     ok(!(await page.isChecked('#play-live')) && !(await page.$('#live-panel')), 'live: the participant export dialog starts with Live unticked and no Live settings');
-    await page.check('#play-live');
-    await page.waitForSelector('#dlg[open] #play-live-box #live-panel');
+    await clickShows(page, '#play-live', '#dlg[open] #play-live-box #live-panel');
     ok(await page.isVisible('#live-make') && !(await page.$('#live-export')) && !(await page.$('#live-import-results')), 'live: ticking it shows the Live settings in the same dialog (its own export button and results import are not there)');
     ok(await page.inputValue('#live-endpoint') === FORMAT.LIVE_ENDPOINT, `live panel: the endpoint defaults to ${FORMAT.LIVE_ENDPOINT}`);
 
@@ -133,7 +131,7 @@ export async function testAppLive({ page, ctx, BASE, ok, opfs, menuClick, frame,
       for (let i = 0; i < 50 && !(cfg0 && cfg0.includes(room2)); i++) { await page.waitForTimeout(100); cfg0 = await opfs.read(FORMAT.CONFIG_FILE); }
       ok(!!cfg0 && cfg0.includes(room2) && !cfg0.includes(key2) && !cfg0.includes(setup2), `one-way save: ${FORMAT.CONFIG_FILE} keeps the room, not the key nor the setup secret`);
       await page.evaluate(async () => { window.__APP_TEST.saveHandle = await window.__testDir.getFileHandle('oneway.play.ega.html', { create: true }); });
-      await page.click('#dlg-export');
+      await clickDlg(page, '#dlg-export');
       let h1 = '';
       for (let i = 0; i < 300 && h1.length < 1000; i++) { await page.waitForTimeout(100); h1 = (await opfs.read('oneway.play.ega.html')) || ''; }
       await page.evaluate(() => { window.__APP_TEST.saveHandle = null; });
@@ -145,7 +143,7 @@ export async function testAppLive({ page, ctx, BASE, ok, opfs, menuClick, frame,
       await page.evaluate(async () => { window.__APP_TEST.saveHandle = await window.__testDir.getFileHandle('oneway-plain.play.ega.html', { create: true }); });
       await menuClick('#b-export-play');
       await page.waitForSelector('#dlg[open] #play-live');
-      await page.click('#dlg-export');
+      await clickDlg(page, '#dlg-export');
       let h2 = '';
       for (let i = 0; i < 300 && h2.length < 1000; i++) { await page.waitForTimeout(100); h2 = (await opfs.read('oneway-plain.play.ega.html')) || ''; }
       await page.evaluate(() => { window.__APP_TEST.saveHandle = null; });
@@ -258,7 +256,7 @@ export async function testAppLive({ page, ctx, BASE, ok, opfs, menuClick, frame,
     await shot(page, 'live-panel.png');
     // 部屋を付けて書き出す
     await page.evaluate(async () => { window.__APP_TEST.saveHandle = await window.__testDir.getFileHandle('live.play.ega.html', { create: true }); });
-    await page.click('#dlg-export');
+    await clickDlg(page, '#dlg-export');
     let html = '';
     for (let i = 0; i < 300 && html.length < 1000; i++) { await page.waitForTimeout(100); html = (await opfs.read('live.play.ega.html')) || ''; }
     await page.evaluate(() => { window.__APP_TEST.saveHandle = null; });
@@ -281,7 +279,7 @@ export async function testAppLive({ page, ctx, BASE, ok, opfs, menuClick, frame,
     await page.evaluate(async () => { window.__APP_TEST.saveHandle = await window.__testDir.getFileHandle('plain.play.ega.html', { create: true }); });
     await menuClick('#b-export-play');
     await page.waitForSelector('#dlg[open] #play-live');
-    await page.click('#dlg-export');
+    await clickDlg(page, '#dlg-export');
     let plain = '';
     for (let i = 0; i < 300 && plain.length < 1000; i++) { await page.waitForTimeout(100); plain = (await opfs.read('plain.play.ega.html')) || ''; }
     await page.evaluate(() => { window.__APP_TEST.saveHandle = null; });

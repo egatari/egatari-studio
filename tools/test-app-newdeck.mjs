@@ -32,7 +32,7 @@ import { READ_LIMITS } from '../kit/core/bounded-read-core.mjs';
 import { exportName } from '../kit/core/export-name.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { slidesOf } from './test-app-outline.mjs';
-import { clickDlg, clickCommand, clickUntil } from './click-retry.mjs';
+import { clickDlg, clickCommand, clickUntil, clickShows } from './click-retry.mjs';
 import { generate, makeSkillZip } from './make-llm-guide.mjs';
 import { scaled } from './wait-scale.mjs';
 
@@ -346,7 +346,7 @@ export async function testNewDeckFlow({ browser, BASE, ok, watch, shotDir }) {
     const sid = F2['deck.html'].match(/<section class="slide[^"]*" id="(s-[a-z2-7]{6})">\s*<h2>導入から 3 か月の結果/)[1];
     const sec = F2['deck.html'].match(new RegExp(`<section class="slide[^"]*" id="${sid}">[\\s\\S]*?</section>`))[0].replace('導入から 3 か月の結果', '3 か月の結果');
     // もう出力を持っている：③ の見出しを押して開く（① ② はそのまま）
-    await p2.click('#paste-step-paste-btn');
+    await clickShows(p2, '#paste-step-paste-btn', '#paste-deck');
     ok((await flowState(p2)) === '1:shut:-:-:nobody:- 2:shut:-:pending:nobody:- paste:open:step:-:body:-' && await p2.evaluate(() => document.activeElement && document.activeElement.id === 'paste-deck'),
       'S7: pressing the heading of step 3 opens it alone, with the focus in the slides field: ' + await flowState(p2));
     await p2.fill('#paste-deck', 'Here is the fixed slide.\n\n```deck.html\n' + sec + '\n```\n');
@@ -606,16 +606,16 @@ export async function testNewDeckFlow({ browser, BASE, ok, watch, shotDir }) {
     const cfgNow = () => p9.evaluate(async () => (await (await window.__sdir.getFileHandle('egatari.json')).getFile()).text());
     await clickCommand(p9, '#b-new');
     await p9.waitForSelector('#dlg[open] #paste-step-kind');
-    await p9.check('#paste-cat-teaching');
-    await p9.check('#paste-sub-class');
-    await p9.click('#paste-next-kind');
+    await clickShows(p9, '#paste-cat-teaching', '#paste-sub-class');
+    await clickUntil(p9, '#paste-sub-class', () => p9.waitForFunction((s) => document.querySelector(s)?.checked === true, '#paste-sub-class', { timeout: scaled(2500) }));
+    await clickShows(p9, '#paste-next-kind', '#paste-title');
     await p9.fill('#paste-title', 'てこのはたらき');
-    await p9.click('#paste-next-content');
-    await p9.click('#paste-next-theme');
+    await clickShows(p9, '#paste-next-content', '#paste-theme');
+    await clickShows(p9, '#paste-next-theme', '#paste-step-send.current');
     const l9 = await labels(p9);
     ok(l9.purposes === '' && l9.subjects === '' && l9.school === '' && (await cfgNow()) === cfg9,
       'S9 ④: New… starts with nothing chosen even when the open lesson recorded three subjects; the record is not touched');
-    await p9.click('#dlg-cancel');
+    await clickDlg(p9, '#dlg-cancel');
     ok((await cfgNow()) === cfg9, 'S9: the record is still unchanged after closing');
 
     // ================================================================ S10 研修の講師（en）：小分類「研修・使い方の説明」でタイマーを推す。外せば指示に入らない
@@ -701,7 +701,7 @@ export async function testNewDeckFlow({ browser, BASE, ok, watch, shotDir }) {
     await p12.click('#panel-body #b-fixreq');
     await p12.waitForSelector('#dlg[open] #fix-text');
     ok((await p12.inputValue('#fix-text')).includes('[9]'), 'S12: the fix request quotes the orphan step');
-    await p12.click('#dlg-cancel');
+    await clickDlg(p12, '#dlg-cancel');
 
     // ================================================================ S13 ふつうの流れ（en）：⑤ で「Read from a file」から .md の出力を選ぶ
     const p13 = await open('en', 's13');
