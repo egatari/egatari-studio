@@ -88,6 +88,18 @@ const slideAt = async (p) => (await (await p.$('#lesson')).contentFrame()).evalu
 const record = (p) => p.evaluate(() => window.__play.state().markup.record);
 const notesOf = async (p) => { const r = await record(p); return r ? r.notes : null; };
 const key = (p, k) => p.keyboard.press(k);
+// handoff #118: on a starved macOS runner a click right after the layout changed (the lesson's frame shrank for the note, a dialog
+// opened) sometimes never reached the page: no click event at all (Chromium only; the lesson's frame is another process and the
+// click went by the old hit-test regions). A person clicks what has been painted, so: wait for two painted frames, click, and if
+// the page saw no click on that element, say so and press once more
+async function press(p, sel) {
+  await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await p.evaluate((sel) => { window.__pressed = false; document.querySelector(sel).addEventListener('click', () => { window.__pressed = true; }, { once: true, capture: true }); }, sel);
+  await p.click(sel);
+  if (await until(() => p.evaluate(() => window.__pressed), 1500)) return;
+  console.log(`  [info] the click on ${sel} did not reach the page; pressing again`);
+  await p.click(sel);
+}
 
 {
   const p = await newPage();
@@ -100,7 +112,7 @@ const key = (p, k) => p.keyboard.press(k);
   // handoff #118: on the macOS CI the typing once did not reach the note. Click only once the memo area has stopped moving
   const box = () => p.evaluate(() => JSON.stringify(document.querySelector('#note-area textarea').getBoundingClientRect()));
   await until(async () => { const a = await box(); await sleep(150); return a === await box(); });
-  await p.click('#note-area textarea');
+  await press(p, '#note-area textarea');
   const focusOn = await p.evaluate(() => { const a = document.activeElement; return a ? a.tagName + (a.id ? '#' + a.id : '') + (a.className ? '.' + a.className : '') : 'none'; });
   await p.keyboard.type('最初のメモ。ArrowRight で動かない');
   const before = await slideAt(p);
@@ -116,7 +128,7 @@ const key = (p, k) => p.keyboard.press(k);
   const s0 = (await notesOf(p))[0].at.slide;
   await p.evaluate(() => { const f = document.getElementById('lesson'); f.contentWindow.postMessage({ egatari: 'seek', slide: 1, step: null, t: null }, '*'); });
   ok(await until(() => p.evaluate((s0) => { const a = document.querySelector('#note-area textarea'); return a && a.value === ''; }, s0)), 'another slide: an empty note');
-  await p.click('#note-area textarea'); await p.keyboard.type('二枚目'); await key(p, 'Escape');
+  await press(p, '#note-area textarea'); await p.keyboard.type('二枚目'); await key(p, 'Escape');
   ok(await until(async () => (await notesOf(p)).length === 2), 'two notes');
   await p.evaluate(() => { const f = document.getElementById('lesson'); f.contentWindow.postMessage({ egatari: 'seek', slide: 0, step: null, t: null }, '*'); });
   ok(await until(() => p.evaluate(() => (document.querySelector('#note-area textarea') || {}).value === '最初のメモ。ArrowRight で動かない')), 'back on the first slide: its note');
@@ -228,7 +240,7 @@ const noteButtonsIn = (f) => f.evaluate(() => [...document.querySelectorAll('[da
   // failure print what was pressed and what the note and the record hold
   await p.evaluate(() => { window.__t118 = []; addEventListener('click', (e) => { const t = e.target; window.__t118.push(String(t.className || t.tagName)); }, true); });
   ok(await until(() => p.evaluate(() => document.querySelectorAll('#note-panel .n-quote').length === 1 && !!document.querySelector('#note-panel .n-qdel'))), 'the note shows its one quote');
-  await p.click('#note-panel .n-qdel');
+  await press(p, '#note-panel .n-qdel');
   const quoteGone = await until(async () => { const r = await record(p); return r.highlights.length === 0 && r.notes[0].blocks.length === 1 && r.notes[0].blocks[0].text; });
   ok(quoteGone, 'quote deleted' + (quoteGone ? '' : ' ' + JSON.stringify({ clicked: await p.evaluate(() => window.__t118), note: await p.evaluate(() => document.getElementById('note-panel').innerHTML.slice(0, 600)), record: (await record(p)).notes })));
   ok(await until(async () => (await quoteMarks()) === 0), 'and its underline is gone');
@@ -307,7 +319,7 @@ async function download(p, button) {
   const [d] = await Promise.all([p.waitForEvent('download').catch(async (e) => {
     // handoff #118: once on the slow CI the backup never came. Did the page make it (the status line says 保存) or not?
     throw new Error(`no download from ${button}; the page's status line: ${JSON.stringify(await p.evaluate(() => document.getElementById('x-status').textContent).catch(() => '?'))}, the dialog open: ${await p.evaluate(() => document.getElementById('m-export').open).catch(() => '?')} (${e.message.split('\n')[0]})`);
-  }), p.click(button)]);
+  }), press(p, button)]);
   // WebKit gives the name in NFD (バ as ハ and ゛, as macOS stores names): compare in NFC
   const f = path.join(work, d.suggestedFilename().normalize('NFC')); await d.saveAs(f); return f;
 }
