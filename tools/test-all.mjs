@@ -78,7 +78,9 @@ const partsWhy = args.includes('--all-parts') ? '--all-parts' : tagRun ? `tag ru
 //   bars：軸と箱のある図（base の上のグラフ。軸を横切る字・箱に近い字の確かめ）
 //   kanbun・gendai：test-components にこのパーツだけの確かめがある（振り仮名・送り仮名の重なり、線が札に入らない）
 //   map-japan：大きな SVG と多い段階（決定性：飛んで戻った描画が画素まで同じ）
-// 2 つのバージョン・再生専用・物の色・2.x の受け口は、見本でなく決まったファイルで test-portable・test-parts-host が毎回確かめる
+// 2 つのバージョン・再生専用・2.x の受け口は、見本でなく決まったファイルで test-portable・test-parts-host が毎回確かめる
+// TODO（handoff #117・#123）：物の色（§8.4 の分野の決まった色）を使う最初のパーツ m-molecule（extra）を取り込んだら、ここか test-parts-host の決まったファイルに足す
+// 代表でないパーツの「段階に入るたびに戻る」は、パーツの CI が全部のパーツについて持つまで、タグの実行の Linux だけで確かめる（#123 はそれまで開けておく）
 const REPRESENTATIVE_PARTS = ['bars', 'gendai', 'kanbun', 'kobun', 'map-japan', 'menu'];
 const partsLine = allParts ? `test-all: parts: every part's demo (${partsWhy})` : `test-all: parts: representative parts ${REPRESENTATIVE_PARTS.join(' ')} (${partsWhy})`;
 console.log(partsLine);
