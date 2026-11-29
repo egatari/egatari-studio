@@ -22,7 +22,7 @@ import { FORMAT } from '../kit/core/format.mjs';
 import { scanDocument, replaceIndexText, readPortable } from '../kit/core/portable.mjs';
 import { PLAYER, EDITS_SHOWN_SINCE, compareVersions, playerShowsEdits } from '../kit/core/player.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
-import { clickDlg } from './click-retry.mjs';
+import { clickDlg, clickShows } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -117,7 +117,8 @@ async function openAndEditScript(page, label, key, suffix) {
 async function saveAsOther(page, label, by) {
   const saving = page.evaluate(() => window.__APP_TEST.save('save'));
   await page.waitForSelector('#dlg[open] #edit-role-other', { timeout: scaled(15000) });
-  await page.check('#edit-role-other');
+  // 重ねはプレビューの iframe の上に出るので、macOS の CI では押したものが iframe に届くことがある（click-retry.mjs の冒頭。handoff #119）。選ぶと出る欄で確かめて押し直す
+  await clickShows(page, '#edit-role-other', '#edit-fields');
   await page.fill('#edit-by', by);
   await clickDlg(page, '#dlg-save');
   const notice = await Promise.race([saving.then(() => false), page.waitForSelector('#dlg[open] #old-player', { timeout: scaled(30000) }).then(() => true, () => false)]);

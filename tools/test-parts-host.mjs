@@ -409,9 +409,11 @@ for (const mode of ['talk', 'learn']) {
   await cp.locator('[data-extend="-60"]').click();
   // 縮めると自動再生の終わりの時計が残り 0 で掛け直され（kit/deck.js の scheduleAutoEnd）、次の段階へ進む。進むまで待つ（固定の 80 ms では、遅い macOS の CI で
   // 時計と描画が間に合わずに落ちた）。縮めなければ 60 秒待つので、5 秒の期限で「縮めると進む」を見分けられる
-  // 進んだ後も自動再生は続くので、遅い CI では見る前に段階 2 を越えていることがある（段階 2 だけを待つと取りこぼした）。「進んだ」＝段階 2 以上で見る
-  await cp.waitForFunction(() => DECK.state().step >= 2, null, { timeout: scaled(5000) }).catch(() => {});
-  ok(await cp.evaluate(() => DECK.state().step >= 2), `${mode}: shortening the elapsed autoplay wait advances`);
+  // 進んだ後も自動再生は続く。段階 2 は 0.2 秒で終わり、次のスライド（Other）の段階 0 へ移るので、step は 0 に戻る。
+  // 遅い CI では、待ちが解けてから見直すまでにそこまで進み、step だけを見ると落ちた（handoff #120）。「進んだ」＝段階 2 以上か、次のスライド
+  const advanced = () => { const s = DECK.state(); return s.slide > 1 || s.step >= 2; };
+  const moved = await cp.waitForFunction(advanced, null, { timeout: scaled(5000) }).then(() => true, () => false);
+  ok(moved, `${mode}: shortening the elapsed autoplay wait advances ` + JSON.stringify(await cp.evaluate(() => DECK.state())));
   await cp.evaluate(() => DECK.autoplay(false));
 
   // Stub the live layer with its real aggregate store; no connection, service or server is involved.
