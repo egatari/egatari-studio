@@ -15,7 +15,7 @@ import { launch } from '../kit/browser.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { readPortable } from '../kit/core/portable.mjs';
 import { themeOf } from '../app/theme-switch.js';
-import { clickDlg, clickCommand } from './click-retry.mjs';
+import { clickDlg, clickCommand, clickUntil } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -65,7 +65,7 @@ async function switchTo(page, name) {
   await clickCommand(page, '#b-theme-switch');
   await page.waitForSelector('#dlg[open] #theme-switch-list');
   const n = (await state(page)).loads;
-  await page.check(`#theme-opt-${name}`);
+  await clickUntil(page, `#theme-opt-${name}`, () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, `#theme-opt-${name}`, { timeout: scaled(2500) }));
   await clickDlg(page, '#dlg-change');
   const rights = await page.waitForSelector('#dlg[open] #rights-list', { timeout: scaled(1500) }).catch(() => null);
   if (rights) await clickDlg(page, '#dlg-ok');

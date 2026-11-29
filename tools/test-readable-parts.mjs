@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { launch } from '../kit/browser.mjs';
+import { clickDlg } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -101,7 +102,7 @@ try {
       // 作業フォルダのパーツのコードは、動かす前に聞かれる（app/main.js の codeConsent）：「実行」を押す
       const opened = page.evaluate(() => window.__APP_TEST_OPEN(window.__testDir));
       await page.waitForSelector('#dlg[open] #dlg-run', { timeout: scaled(30000) });
-      await page.click('#dlg-run');
+      await clickDlg(page, '#dlg-run');
       assert.equal(await opened, true);
       await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return s.allowed && !s.building && s.loads > 0 && s.frameLoaded === s.loads; }, null, { timeout: scaled(60000) });
       const ax = await page.evaluate(() => window.__APP_TEST.exportPortable());

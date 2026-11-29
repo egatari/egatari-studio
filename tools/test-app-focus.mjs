@@ -14,6 +14,7 @@ import { answerCreator } from './edit-role-answer.mjs';
 import { nodeEnv } from '../kit/build.mjs';
 import { exportPortable } from '../kit/core/portable.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
+import { clickMenuOpen, clickDlg } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -56,8 +57,8 @@ const WAYS = ['click', 'double click', 'Enter', 'Enter twice'];
 
 // 一覧を開き、項目を見えるようにする（入れ子はクリックで開く）
 async function openTo(page, it) {
-  await page.click(it.menu);
-  if (it.sub) await page.click(it.sub);
+  await clickMenuOpen(page, it.menu);
+  if (it.sub) await clickMenuOpen(page, it.sub);
   await page.waitForSelector(it.item, { state: 'visible', timeout: scaled(5000) });
 }
 async function center(page, sel) {
@@ -112,7 +113,7 @@ async function editText(page) {
   const next = /<[^>]*>/.test(src.text) ? src.text.replace(/>([^<]+)</, '>$1（直し）<') : src.text + '（直し）';
   const call = page.evaluate(([r, h, text]) => window.__APP_TEST.api('POST', '/__dev/edit', { range: r, h, text }), [range, src.h, next]);
   const rights = await Promise.race([call.then(() => null), page.waitForSelector('#dlg[open] #rights-list', { timeout: scaled(30000) }).catch(() => null)]);
-  if (rights) await page.click('#dlg-ok');
+  if (rights) await clickDlg(page, '#dlg-ok');
   await call;
   await page.waitForFunction(() => window.__APP_TEST.state().portable && window.__APP_TEST.state().portable.dirty, null, { timeout: scaled(30000) });
   await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return !s.building && s.frameLoaded === s.loads; }, null, { timeout: scaled(30000) });

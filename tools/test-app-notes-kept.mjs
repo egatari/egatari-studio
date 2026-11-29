@@ -149,7 +149,7 @@ try {
   ok(/1 件のファイル/.test(info), `help counts the other file only (${info.slice(0, 40)})`);
   await a.click('#b-notes-delete');
   await a.waitForSelector('#dlg[open]');
-  await a.click('#dlg [data-id="delete"], #dlg button.pri');
+  await clickDlg(a, '#dlg [data-id="delete"], #dlg button.pri');
   await a.waitForFunction(() => /ありません/.test(document.querySelector('#notes-help-info')?.textContent || ''), null, { timeout: scaled(10000) });
   k = await kept(a);
   ok(!k.some((m) => m.docId === 'other-doc'), 'Delete all removes the other file\'s comments');

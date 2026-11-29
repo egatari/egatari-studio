@@ -23,7 +23,7 @@ import { colabVideoUrl } from '../kit/core/colab-core.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { exportName } from '../kit/core/export-name.mjs';
 import { silentWav } from './portable-fixtures.mjs';
-import { clickDlg, clickCommand } from './click-retry.mjs';
+import { clickDlg, clickCommand, clickUntil } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -141,7 +141,7 @@ try {
     const n1 = (await state(page)).loads;
     await clickCommand(page, '#b-theme-switch');
     await page.waitForSelector('#dlg[open] #theme-switch-list');
-    await page.check('#theme-opt-sumi');
+    await clickUntil(page, '#theme-opt-sumi', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#theme-opt-sumi', { timeout: scaled(2500) }));
     await clickDlg(page, '#dlg-change');
     const rights = await page.waitForSelector('#dlg[open] #rights-list', { timeout: scaled(1500) }).catch(() => null);
     if (rights) await clickDlg(page, '#dlg-ok');

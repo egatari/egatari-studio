@@ -22,7 +22,7 @@ import { tierA } from '../kit/core/tier-a.mjs';
 import { updateConfig, merge as configMerge } from '../kit/core/config-file.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { addEdit, requiresChangeNote } from '../app/rights.js';
-import { clickDlg } from './click-retry.mjs';
+import { clickDlg, clickShows, clickUntil } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -176,7 +176,8 @@ try {
       if (asked) {
         ok((await page.textContent('#dlg-title')) === 'このファイルは、あなたが作ったものですか。' && (await page.textContent('#edit-role-creators')) === '作成者：Test Author', `${label}: the question names the creators`);
         ok(await page.isDisabled('#dlg-save'), `${label}: Save is disabled until one answer is chosen`);
-        await page.check('#edit-role-' + answer.role);
+        if (answer.role === 'other') await clickShows(page, '#edit-role-other', '#edit-fields');
+        else await clickUntil(page, '#edit-role-creator', () => page.waitForFunction(() => document.getElementById('edit-role-creator').checked, null, { timeout: scaled(2500) }));
         if (answer.role === 'other') {
           ok(await page.isVisible('#edit-by') && await page.isVisible('#edit-required'), `${label}: name and note fields, and the license note (CC BY 4.0)`);
           if (answer.by) await page.fill('#edit-by', answer.by);
@@ -226,7 +227,7 @@ try {
   await post;
   const sv = pe.evaluate(() => window.__APP_TEST.save('save'));
   await pe.waitForSelector('#dlg[open] #edit-role-other', { timeout: scaled(15000) });
-  await pe.check('#edit-role-other');
+  await clickShows(pe, '#edit-role-other', '#edit-fields');
   ok((await pe.textContent('#dlg-title')) === 'Did you make this file?' && (await pe.textContent('#edit-required')).startsWith('The license of this file (CC-BY-4.0) asks you to indicate changes.'), 'en: the question and the license note');
   await clickDlg(pe, '#dlg-cancel');
   await sv;

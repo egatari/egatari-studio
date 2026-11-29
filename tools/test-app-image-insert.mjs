@@ -21,7 +21,7 @@ import { nodeEnv } from '../kit/build.mjs';
 import { exportPortable } from '../kit/core/portable.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { insertImage, dataUrl } from '../kit/core/image-insert.mjs';
-import { clickCommand, clickDlg } from './click-retry.mjs';
+import { clickCommand, clickDlg, clickUntil } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -143,10 +143,10 @@ try {
     await page.waitForFunction(() => document.getElementById('img-big').hidden && document.getElementById('img-err').hidden, null, { timeout: scaled(5000) }).catch(() => {});
     d = await dialog(page);
     ok(d.big === '' && d.err === '' && d.preview, 'ja: pasting a small PNG replaces it (no size notice, a preview)');
-    await page.check('#img-deco');
+    await clickUntil(page, '#img-deco', () => page.waitForFunction((s) => document.querySelector(s)?.checked === true, '#img-deco', { timeout: scaled(2500) }));
     d = await dialog(page);
     ok(d.altDisabled && !d.disabled && d.why === '', 'ja: 「飾りの画像」 disables the alt field and enables 挿入');
-    await page.uncheck('#img-deco');
+    await clickUntil(page, '#img-deco', () => page.waitForFunction((s) => document.querySelector(s)?.checked === false, '#img-deco', { timeout: scaled(2500) }));
     await page.fill('#img-alt', '勾配の向きを示す図');
     d = await dialog(page);
     ok(!d.altDisabled && !d.disabled, 'ja: typing alt text enables 挿入');

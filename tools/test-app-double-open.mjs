@@ -15,6 +15,7 @@ import { answerCreator } from './edit-role-answer.mjs';
 import { nodeEnv } from '../kit/build.mjs';
 import { exportPortable } from '../kit/core/portable.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
+import { clickDlg, clickShows, clickUntil } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -77,7 +78,7 @@ async function twice(page, name, { item, field, put, read, close = '#dlg-cancel'
   const open = dialog ? await page.evaluate(() => document.getElementById('dlg').open) : true;
   ok(kept && n === 1 && open, `${name}: pressing it again keeps what is being typed (kept ${kept}, fields ${n}, open ${open})`);
   if (dialog && open) {
-    await page.click(close);
+    await clickDlg(page, close);
     await page.waitForFunction(() => !document.getElementById('dlg').open, null, { timeout: scaled(5000) }).catch(() => {});
   }
   // 閉じた後の続き（once が離れるまで）を待つ
@@ -99,9 +100,9 @@ try {
       put: async (p) => { last = await p.evaluate(() => { const s = document.getElementById('scorm-checks'); s.value = s.options[s.options.length - 1].value; return s.value; }); },
       read: async (p) => (await p.inputValue('#scorm-checks')) === last && last !== 'none' });
     await twice(page, 'participant export', { item: '#b-export-play', field: '#play-live',
-      put: (p) => p.check('#play-live'), read: (p) => p.isChecked('#play-live') });
+      put: (p) => clickShows(p, '#play-live', '#play-live-box #live-panel'), read: (p) => p.isChecked('#play-live') });
     await twice(page, 'save as', { item: '#b-saveas', field: '#saveas-new',
-      put: (p) => p.check('#saveas-new'), read: (p) => p.isChecked('#saveas-new') });
+      put: (p) => clickUntil(p, '#saveas-new', () => p.waitForFunction((s) => document.querySelector(s)?.checked === true, '#saveas-new', { timeout: scaled(2500) })), read: (p) => p.isChecked('#saveas-new') });
     await twice(page, 'revise (AI)', { item: '#b-revise-cmd', field: '#paste-wish',
       put: (p) => p.fill('#paste-wish', '二度押しの直してほしいこと'), read: async (p) => (await p.inputValue('#paste-wish')) === '二度押しの直してほしいこと' });
   });
