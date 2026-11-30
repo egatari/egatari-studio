@@ -198,9 +198,11 @@ try {
       const zp = path.join(work, `folder-${v}.zip`);
       await dl.saveAs(zp);
       const idx = (await readZip(new Uint8Array(fs.readFileSync(zp)), { maxMembers: 10, maxMemberBytes: () => 64 * 1048576, maxTotalBytes: 128 * 1048576, accept: () => true })).files.get('index.html');
-      return { before, meta: JSON.parse(/<script type="application\/json" id="deck-meta">([\s\S]*?)<\/script>/.exec(new TextDecoder().decode(idx))[1]) };
+      return { before, name: dl.suggestedFilename(), meta: JSON.parse(/<script type="application\/json" id="deck-meta">([\s\S]*?)<\/script>/.exec(new TextDecoder().decode(idx))[1]) };
     };
     const a = await exportWith('answered');
+    // 作業フォルダの題名は日本語：名前は ASCII の字だけ（handoff #124：題 → egatari-<docId の頭 8 字>。LMS に出る題は imsmanifest.xml のまま）
+    ok(/[^\x00-\x7f]/.test(title) && a.name === `egatari-${DOC_ID.slice(0, 8)}.scorm.zip`, `folder: a Japanese title gives an ASCII-only name (${a.name})`);
     const c1 = await conf();
     ok(a.before === 'none' && JSON.stringify(c1.metadata.completion) === '{"visitedFraction":0.9,"played":true,"checks":"answered"}' && c1.docId === DOC_ID && a.meta.completion.checks === 'answered',
       `folder: "all answered" is written to egatari.json metadata.completion.checks (other members kept) and into the package (${JSON.stringify(c1.metadata.completion)})`);

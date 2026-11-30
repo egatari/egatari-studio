@@ -42,3 +42,17 @@ export function exportName(title, fallback, ext) {
   }
   return 'untitled' + e;
 }
+
+// LMS に入れる包み（SCORM の zip）の既定の名前：ASCII の字だけ（handoff #124：ILIAS は日本語の名前の zip を取り込めなかった）。
+// candidates を順に見て、整えた名前（exportName と同じ決まり）が ASCII の印字できる字だけなら、それを使う。どれも違えば egatari-<docId の頭 8 字>。
+// LMS に出る題は imsmanifest.xml の title（日本語のまま）。作成者が付けた名前（-o など）はここを通さない
+const ASCII_RE = /^[\x20-\x7e]+$/;
+export function asciiPackageName(candidates, docId, ext) {
+  const e = String(ext || '');
+  for (const cand of candidates || []) {
+    const n = fit(clean(cand), e);
+    if (n && ASCII_RE.test(n) && !RESERVED.test(n)) return n + e;
+  }
+  const id = /^[0-9a-f]{8}/.exec(String(docId || ''));
+  return `egatari${id ? '-' + id[0] : ''}${e}`;
+}

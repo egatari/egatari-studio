@@ -42,7 +42,7 @@ import { liveResultsWarning } from './core/live-results.mjs';
 import { addLive, liveRuntime, mergeLive, parseRoomBlock } from './core/live.mjs';
 import { FORMAT } from './core/format.mjs';
 import { updateConfig, configObject, merge as configMerge } from './core/config-file.mjs';
-import { exportName, titleOf } from './core/export-name.mjs';
+import { exportName, titleOf, asciiPackageName } from './core/export-name.mjs';
 import { safeWriteFile, backupFile } from './safe-fs.mjs';
 import { readRegular, readRegularText, regularStat, READ_LIMITS } from './bounded-read.mjs';
 import { userThemeDirs } from './theme-dirs.mjs';
@@ -290,9 +290,11 @@ export function writeOutput(srcPath, out, data) {
 // 1 ファイルの既定の書き出し先：原稿のフォルダの最上位に、教材の題名から作った名前（kit/core/export-name.mjs。編集アプリと同じ）で置く。
 // 題名がなければデッキの名前。その名前に今あるものが普通のファイルでなければ（フォルダ・リンクなど）デッキの名前に替える。
 // 名前は必ず .ega.html / .play.ega.html で終わるので、deck.html・narration.md など原稿のファイルには当たらない
-export function defaultPortableOut(srcPath, playOnlyOut = false, title = '') {
+export function defaultPortableOut(srcPath, playOnlyOut = false, title = '', docId = '') {
   const p = path.parse(path.resolve(srcPath));
   const ext = playOnlyOut === 'scorm' ? SCORM_EXT : playOnlyOut ? FORMAT.PLAY_EXT : FORMAT.FILE_EXT;
+  // SCORM の zip は ASCII の名前だけ（handoff #124）：題名 → 作業フォルダの名前 → egatari-<docId の頭 8 字>
+  if (playOnlyOut === 'scorm') return path.join(p.dir, asciiPackageName([title, path.basename(p.dir)], docId, ext));
   const byTitle = path.join(p.dir, exportName(title, p.name, ext));
   let st = null;
   try { st = fs.lstatSync(byTitle); } catch { /* まだない */ }
@@ -382,7 +384,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // LMS 用（SCORM 1.2）：再生専用の出力をそのまま zip に入れる（kit/core/scorm.mjs）
     let pkg = null;
     if (opts.scorm) try { pkg = scormPackage(r.html); } catch (e) { console.error(`scorm: ${e.code ? `[${e.code}] ` : ''}${e.message}`); process.exit(1); }
-    const out = path.resolve(opts.out || defaultPortableOut(src, pkg ? 'scorm' : opts.playOnly, r.index?.metadata?.title || titleOf(r.html)));
+    const out = path.resolve(opts.out || defaultPortableOut(src, pkg ? 'scorm' : opts.playOnly, r.index?.metadata?.title || titleOf(r.html), pkg ? pkg.docId : ''));
     try { writeOutput(src, out, pkg ? pkg.zip : r.html); } catch (e) { console.error(`portable: ${e.message}`); process.exit(1); }
     const s = r.stats;
     if (r.writes[FORMAT.CONFIG_FILE]) console.log(`  docId ${r.index.docId} -> ${path.join(path.dirname(path.resolve(src)), FORMAT.CONFIG_FILE)}（keep this file with the deck）`);
