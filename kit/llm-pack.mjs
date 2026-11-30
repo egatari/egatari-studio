@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { fromSamplePack, sampleProblems } from './core/new-deck-pack.mjs';
 import { CATEGORIES } from './core/new-deck.mjs';
 import { readRegularText, READ_LIMITS } from './bounded-read.mjs';
-import { buildPack, SETS, membersOfSet, packKb, kbOf, packSize, BRIEF, STANDARD, FREE_CORE, TEACHING_FULL, freeFull, TIERS, PACK_CAP_KB, FREE_PASTE_UNITS, pasteUnits, fitSize, loadedParts, partsPackOpts, fitPack, normalizeSets, SINGLE_SET_DROP_ORDER } from './core/llm-pack.mjs';
+import { buildPack, SETS, membersOfSet, packKb, kbOf, packSize, BRIEF, STANDARD, FREE_CORE, TEACHING_FULL, freeFull, TIERS, PACK_CAP_KB, FREE_PASTE_UNITS, pasteUnits, fitSize, loadedParts, partsPackOpts, fitPack, normalizeSets, SINGLE_SET_DROP_ORDER, SET_DROP_ORDER } from './core/llm-pack.mjs';
 
 // 前の系列 → 束
 const SERIES_SETS = { academic: ['stats', 'math'], business: ['business'], kokugo: ['kokugo'], english: ['english'], info: [], social: ['maps'], music: ['music'] };
@@ -46,7 +46,8 @@ plus the packs of the chosen part sets (${SETS.join(', ')};
          over the limit, the core four (${FREE_CORE.join(', ')}) get only their
          catalogue line too; if still over, with one part set the standard
          parts outside the core four are left out in a fixed order
-         (${SINGLE_SET_DROP_ORDER.filter((t) => !FREE_CORE.includes(t)).join(', ')}),
+         (${SINGLE_SET_DROP_ORDER.filter((t) => !FREE_CORE.includes(t)).join(', ')};
+         ${Object.entries(SET_DROP_ORDER).map(([s, o]) => `${s}: ${o.filter((t) => !FREE_CORE.includes(t)).join(', ')}`).join('; ')}),
          never the set's own parts; with two or more sets, specialized parts
          are left out, largest first. stderr says what was shortened or left out
 --no-fit the light instructions as assembled, without fitting it to the limit
