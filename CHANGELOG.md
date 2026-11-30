@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- Unreleased changes are fragments in changes/*.md (see CONTRIBUTING.md "Changelog"); node tools/changelog.mjs --release X.Y.Z moves them here. -->
 
+## [0.6.23] - 2026-12-01
+
+### Added
+
+- `egatari tts` can select OpenAI-compatible speech engines from a personal `tts.json`, with per-run URL and model overrides, optional Bearer authentication (with a warning when the key would go over plain http to a non-local host), and support for servers that take a voice name.
+- `egatari check` warns when a working folder's configuration files may contain API keys. This CLI-only warning reports the file and line.
+
+### Changed
+
+- Format spec copy (`vendor/egatari-spec`): the snapshot **wd-2026-11-30** (egatari-spec 737c4ff). Studio follows Egatari 1.0 WD 2026-11-30 except §3.3 resolving components on rebuild (a rebuild uses only a copy whose hash matches the file's record, never another version silently; the copy of `egatari.json` in a file lists every version of a library), which comes in v0.6.24. The other change since wd-2026-11-28 (§8.4 colours fixed by a field's convention are object colours) does not change what Studio does.
+
 ## [0.6.22] - 2026-11-28
 
 ### Added
@@ -1786,7 +1797,8 @@ First public release.
 - Docs: README (English and Japanese), the contract (`docs/contract.md`), a reference of every option, syntax and key (`docs/reference.md`, `docs/reference.ja.md`), guides for the dev server and video, CONTRIBUTING, SECURITY, issue forms
 - Tests (`npm test`) and GitHub Actions running them on Node 22 and 24, plus a TTS dry-run through video export
 
-[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.6.22...HEAD
+[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.6.23...HEAD
+[0.6.23]: https://github.com/egatari/egatari-studio/compare/v0.6.22...v0.6.23
 [0.6.22]: https://github.com/egatari/egatari-studio/compare/v0.6.21...v0.6.22
 [0.6.21]: https://github.com/egatari/egatari-studio/compare/v0.6.20...v0.6.21
 [0.6.20]: https://github.com/egatari/egatari-studio/compare/v0.6.19...v0.6.20
