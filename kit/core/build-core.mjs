@@ -31,7 +31,7 @@ const RUNTIME_FORMAT_ALL = Object.freeze({ ...RUNTIME_FORMAT, attachTypes: runti
 import { faviconLink, wantsFavicon } from './favicon.mjs';
 import { KATEX_RANGES } from './katex-ranges.mjs';
 import { readLock, vendorDir, resolveComponent, pickVersion, configPins, yankedInfo } from './components-lock.mjs';
-import { readLock2, pickCatalogue, resolveParts, readDefineMeta, metaMismatch, renderFields, subsetCode, lessonText, deckElements, catalogueHint, notInCatalogueError, partGlyphDecls, pickGlyphs } from './parts2.mjs';
+import { readLock2, pickCatalogue, resolveParts, readDefineMeta, metaMismatch, renderFields, subsetCode, lessonText, deckElements, catalogueHint, notInCatalogueError, partGlyphDecls, pickGlyphs, placementEscape, PLACEMENT_UNSAFE } from './parts2.mjs';
 import { readThemesLock, themesVendorDir, pickThemeVersion, configThemePins, themeUpdate, themePinnedWarning, excludedFromThemeHash, CSS_URL_RE, themeUrlRel } from './themes-lock.mjs';
 import { documentReasons, SCRIPTING } from './code-scan.mjs';
 import { NotRegularFileError, ReadOverError, utf8Length } from './bounded-read-core.mjs';
@@ -965,7 +965,7 @@ export function build(env0, srcPath, opts = {}) {
 
   // 部品：使われている <m-名前> を探して読み込む
   const used = [...new Set([...html.matchAll(/<(m-[a-z0-9-]+)[\s>]/g)].map((m) => m[1]))];
-  let compJs = '';
+  let compJs = '', partsElements = '', legacyJs = '';
   const localComps = [];
   const componentVersions = {};
   // Manifest input capability also travels with the built player and portable index.
@@ -1009,6 +1009,7 @@ export function build(env0, srcPath, opts = {}) {
         }
         html = parts2.html;
         compJs = parts2.js;
+        partsElements = parts2.elements;
         for (const p of parts2.parts) {
           if (p.source === 'registry' && manifestInput(P.join(ROOT, 'vendor', 'components-2', `manifest-${pc.catalogue}.json`), p.name)) {
             p.viewerInput = true;
@@ -1073,7 +1074,8 @@ export function build(env0, srcPath, opts = {}) {
       : componentVersions[name] ? `vendor/components/${name}/${componentVersions[name]}/index.js` : P.relative(ROOT, file);
     if (env.within(file, deckDir)) localComps.push(where.split(P.sep).join('/'));
     if (componentVersions[name] && manifestInput(P.join(ROOT, 'vendor', 'components', 'manifest.json'), name)) viewerInputs[tag] = true;
-    compJs += `\n// ---- ${tag} (${where.split(P.sep).join('/')})\n` + (file === lib && libText !== null ? libText : env.readText(file)).replace(/<\/script/gi, '<\\/script');
+    const legacyCode = `\n// ---- ${tag} (${where.split(P.sep).join('/')})\n` + (file === lib && libText !== null ? libText : env.readText(file)).replace(/<\/script/gi, '<\\/script');
+    compJs += legacyCode; legacyJs += legacyCode;
   }
   if (notInCatalogue.length) throw notInCatalogueError(notInCatalogue);
   // 原稿の中の <script> の部品定義も含めて、SVG の中の式（svgMath）を使うなら KaTeX を実行時にも読み込む
@@ -1190,13 +1192,16 @@ export function build(env0, srcPath, opts = {}) {
     j('deck-meta', opts.deckMeta || { version: env.version, ...folderCompletion() }),
     // マクロは原稿（macros.tex・<script type="text/x-tex-macros">）から来る。< を \u003c にして </script で抜けられないように
     needKatexJs ? `<script>${scriptSafe(read(env.katexDir, 'katex.min.js'))}\nkatex.__macros=${JSON.stringify(macros).replace(/</g, '\\u003c')};</script>` : '',
+    // 部品庫 2.0 の登録簿とパーツ（format spec §6.1 Placement）：同梱のプレーヤーの script より前
+    partsElements,
     // DECK.FORMAT：形式の識別子（kit/core/format.mjs。deck.js は形式の名前を書かずにここから読む）
     `<script>\nwindow.DECK = window.DECK || {}; DECK.VIEWER_INPUT = ${JSON.stringify(viewerInputs)}; DECK.FORMAT = ${JSON.stringify(RUNTIME_FORMAT_ALL).replace(/</g, '\\u003c')};\n${leanPlayer ? '' : scriptSafe(read(KIT, 'shape.js'))}\n${Object.entries(RUNTIME_MODULES).map(([f, name]) => scriptSafe(classicModule(read(KIT, f), name))).join('\n')}\n${Object.entries(RUNTIME_NAMESPACES).map(([f, name]) => scriptSafe(classicNamespace(read(KIT, f), name))).join('\n')}\n${scriptSafe(leanPlayer ? playerWithoutPartBase(read(KIT, 'deck.js')) : read(KIT, 'deck.js'))}\n</script>`,
     `<script>\n${scriptSafe(read(KIT, 'presenter.js'))}\n</script>`,
     `<script>\n${scriptSafe(read(KIT, 'tools.js'))}\n</script>`,
     `<script>\n${scriptSafe(read(KIT, 'panes.js'))}\n</script>`,
     `<script>\n${scriptSafe(read(KIT, 'track.js'))}\n</script>`,
-    compJs ? `<script>${scriptSafe(compJs)}\n</script>` : '',
+    // 1.x の部品（DECK.define。同梱のプレーヤーの後）。2.0 のパーツは上の要素にある
+    legacyJs ? `<script>${scriptSafe(legacyJs)}\n</script>` : '',
   ].filter(Boolean);
   const scripts = scriptList.join('\n');
   // 入れる場所は、正規表現ではなく解析した文書の要素の境目（注釈・属性・<template> の中の <head> や <script> の文字に飲み込まれない）。
@@ -1335,7 +1340,11 @@ function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins
     try { return env.abcjs.render(src, opt, key); }
     catch (e) { warn.push(`abcjs (build-time field ${key}): ${String(e.message).split('\n')[0]}; its field is left unrendered`); return {}; }
   } };
-  let js = `// ---- egatariParts registry (kit/parts-registry.js; format spec §6.1)\n${env.readText(P.join(ROOT, 'kit', 'parts-registry.js'))}`;
+  // §6.1 Placement：登録簿は <script data-egatari-registry>、パーツは依存の順に 1 つずつ <script data-egatari-part="name@version">（中身は placementEscape したコードだけ）。
+  // js は字の切り出し・KaTeX の要否などで読むための、つないだ字（ファイルには書かない）
+  const registryCode = env.readText(P.join(ROOT, 'kit', 'parts-registry.js'));
+  const elements = [`<script data-egatari-registry>${placementEscape(registryCode)}</script>`];
+  let js = registryCode;
   const renderTags = new Map();
   let baseText = null;
   for (const p of r.parts) {
@@ -1370,12 +1379,14 @@ function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins
       else if (s.blocks.length) { code = s.code; rec.subset = { keys: s.keys, ...(s.names ? { names: s.names } : {}), blocks: s.blocks, code: s.code }; rec.code = code; }
     }
     if (p.tag && meta.build && meta.build.fields) renderTags.set(p.tag, { part: rec, build: meta.build });
-    js += `\n// ---- ${p.name}@${p.version} (${where})\n` + code;
+    if (p.source === 'embedded' && PLACEMENT_UNSAFE.test(code)) { warn.push(`refused: part ${p.name}@${p.version} (${where}): the code contains <\\/script, <\\!-- or a CR, which a file cannot carry so that readers get the code back (format spec §6.1 Placement); the part is not written`); continue; }
+    js += '\n' + code;
+    elements.push(`<script data-egatari-part="${p.name}@${p.version}">${placementEscape(code)}</script>`);
     parts.push(rec);
   }
   if (renderTags.size) html = renderBuildFields(html, renderTags, renderers, warn);
 
-  return { html, js: js.replace(/<\/script/gi, '<\\/script'), legacy, localFiles, catalogue, parts, missing: r.missing };
+  return { html, js, elements: elements.join('\n'), legacy, localFiles, catalogue, parts, missing: r.missing };
 }
 // 要素の子の <script type="application/json"> を読み、宣言した欄を描いて書き戻す（後ろから。位置をずらさない）
 function renderBuildFields(html, renderTags, renderers, warn) {

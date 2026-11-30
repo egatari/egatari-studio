@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { readTarGz, safePath } from './components-tar.mjs';
 import { LOCK_FILE, VENDOR_COMPONENTS, NAME_RE, lockProblems, yankedProblems, resolveComponent } from '../kit/core/components-lock.mjs';
 import { identityBytes, normalizeEol, toCrlf } from '../kit/core/identity-hash.mjs';
+import { PLACEMENT_UNSAFE } from '../kit/core/parts2.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const SOURCE = 'https://github.com/egatari/components';
@@ -76,6 +77,8 @@ export function verifyRelease(tag, manifestBytes, tarball) {
     const idx = files.get(`${name}/index.js`);
     if (!idx) throw new Error(`tarball: ${name}/index.js is missing`);
     if (!isObj(c) || sha(normalizeEol(idx)) !== c.sha256) throw new Error(`manifest.json: components.${name}.sha256 does not match ${name}/index.js`);
+    // format spec §6.1 Placement：ファイルの中で逃がしたコードを読み手が元に戻せるよう、<\/script・<\!--・CR を持つパーツは取り込まない（公開の道具も断る）
+    if (PLACEMENT_UNSAFE.test(new TextDecoder().decode(idx))) throw new Error(`${name}/index.js contains <\\/script, <\\!-- or a CR, which a file cannot carry so that readers get the code back (format spec §6.1 Placement); the release cannot be imported`);
     components[name] = { sha256: c.sha256, crlfSha256: sha(toCrlf(normalizeEol(idx))), files: new Map() };
   }
   let license = null;

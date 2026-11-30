@@ -14,6 +14,11 @@
 //   組み立てが読む index.js は、同じ版ならどの写しでも同じ（components.lock.json の content.<版> の写しを使い続ける：組んだ教材は変わらない）
 import { parse } from 'parse5';
 export const LOCK2_FILE = 'components2.lock.json';
+// ファイルの中のパーツの置き方（format spec §6.1 Placement）：要素の中身は E(code)。E は </script（大文字小文字とも）→ <\/script と <!-- → <\!-- の 2 つだけ。
+// 読み手は逆にして元のコードに戻し、sha256・subset.sha256（どちらも逃がす前のコード）と照らす。逆にできるように、元のコードは <\/script・<\!--・CR を持たない
+export const placementEscape = (code) => String(code).replace(/<\/script/gi, (m) => '<\\/' + m.slice(2)).replace(/<!--/g, '<\\!--');
+export const placementUnescape = (text) => String(text).replace(/<\\\/script/gi, (m) => '</' + m.slice(3)).replace(/<\\!--/g, '<!--');
+export const PLACEMENT_UNSAFE = /<\\\/script|<\\!--|\r/i;
 // カタログの manifest と使用条件だけの場所。パーツのコードは resolveComponent で引く。
 export const VENDOR_PARTS2 = ['vendor', 'components-2'];
 const NAME_RE = /^[a-z][a-z0-9-]{0,63}$/;

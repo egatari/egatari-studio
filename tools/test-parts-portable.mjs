@@ -62,7 +62,7 @@ try {
   // 見本は 2.0.0 を選んでいる：既定（2.1.0）が変わっても、教材が選んだカタログのまま書く
   assert.equal(cfg.componentsCatalogue, '2.0.0');
   assert.equal(cfg.components.base, '1.0.0');
-  assert.ok(!/class MotionElement|DECK\.define =|DECK\.mtext =|DECK\.svgMath =|DECK\.shape =|DECK\.tween =/.test(r.html.slice(0, r.html.indexOf('// ---- egatariParts registry'))));
+  assert.ok(!/class MotionElement|DECK\.define =|DECK\.mtext =|DECK\.svgMath =|DECK\.shape =|DECK\.tween =/.test(r.html.slice(0, r.html.indexOf('<script data-egatari-registry>'))));
   assert.match(build(path.join(ROOT, 'examples/minimal/deck.html'), { subset: false }).html, /DECK\.define =/);
   // どのスクリプトも構文として正しい（実行はしない）。登録簿とパーツの JS も含む。
   for (const m of r.html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) if (!/\btype=/.test(m[0].slice(0, m[0].indexOf('>')))) new vm.Script(m[1]);
