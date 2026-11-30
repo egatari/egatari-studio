@@ -395,6 +395,20 @@ ok('同じライブラリの 2 つのバージョン：設定のファイルに�
   const b = await buildPortable(path.join(U, 'deck.html'), { out: path.join(U, 'out', 'b' + FORMAT.FILE_EXT) });
   assert.deepEqual(ids(b.index), ids(a.index), 'the rebuild keeps both versions');
   assert.equal(b.html, a.html, 'pack(unpack(x)) === x');
+  // 展開は記録（名前・バージョン・sha256）を .cache/ に控え、書き出しには入らない（handoff #121）
+  const recPath = path.join(U, ...PF.UNPACKED_RECORD.split('/'));
+  const rec = JSON.parse(fs.readFileSync(recPath, 'utf8'));
+  assert.deepEqual(rec.components.map((c) => `${c.name}@${c.version}:${c.sha256}`).sort(), ids(a.index), 'the record lists the registry parts with their hashes');
+  assert.ok(!Object.keys(b.files).some((f) => f.startsWith('.cache/')), 'the record is not exported');
+  // 手元の同じバージョンの写しの hash が記録と違う（ほかの作り手の写しなど）：書き出しを断る（§3.3）
+  const tampered = { ...rec, components: rec.components.map((c) => (c.name === 'bars' ? { ...c, sha256: 'f'.repeat(64) } : c)) };
+  fs.writeFileSync(recPath, JSON.stringify(tampered));
+  let herr = null;
+  try { await buildPortable(path.join(U, 'deck.html'), { out: path.join(U, 'out', 'c' + FORMAT.FILE_EXT) }); } catch (e) { herr = e; }
+  assert.equal(herr && herr.code, 'component-unresolved', String(herr && herr.message));
+  assert.match(herr.message, /bars 2\.0\.0 \(the copy here has a different hash from the file's record\)/);
+  assert.match(herr.message, /still plays as it is/);
+  fs.writeFileSync(recPath, JSON.stringify(rec));
   // 作業フォルダの設定のファイルは変えない
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(D, FORMAT.CONFIG_FILE), 'utf8')).components, { bars: '2.0.0', balance: '2.0.2' });
 });

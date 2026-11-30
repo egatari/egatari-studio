@@ -61,6 +61,9 @@ export const LIMITS = Object.freeze({
 // 書き出しで「大きい」と知らせる大きさ（章ごとに分けることを勧める）
 export const WARN_BYTES = 30 * MiB;
 
+// 展開したフォルダに unpack が控える、ファイルが記録した部品庫のパーツ（{docId, components: [{name, version, sha256}]}。.cache/ は書き出しに入らない）
+export const UNPACKED_RECORD = '.cache/unpacked/components.json';
+
 export class FormatError extends Error {
   constructor(code, message, details) { super(message); this.name = 'FormatError'; this.code = code; if (details) this.details = details; }
 }
@@ -932,9 +935,22 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   for (const w of r.stats.warn) warnings.push(w);
   // 固定したパーツのバージョン（設定のファイルの components。展開したフォルダでは元のファイルの記録）が手元にない：別のバージョンで書き出さない
   // （format spec §3.3。組み立てはプレビューのためにカタログの版で続けている）。バージョンを替えるのは作成者が components を書き換えたとき（§7.2 段 C）
-  if (Array.isArray(r.stats.partsUnresolved) && r.stats.partsUnresolved.length) {
-    const u = r.stats.partsUnresolved;
-    fail('component-unresolved', `Cannot write the file: ${u.map((x) => `${x.name} ${x.version}`).join(', ')} ${u.length === 1 ? 'is' : 'are'} not available here, and another version is never used silently (format spec §3.3). The original file still plays as it is. To use another version, change "components" in ${FORMAT.CONFIG_FILE}${u.some((x) => x.used) ? ` (available now: ${u.filter((x) => x.used).map((x) => `${x.name} ${x.used}`).join(', ')})` : ''}.`, { unresolved: u });
+  // 展開したフォルダ（tools/portable.mjs の unpack が控えた記録 UNPACKED_RECORD）：同じ名前とバージョンでも、手元の写しの hash が記録と違えば使わない（§3.3）
+  const unresolved = Array.isArray(r.stats.partsUnresolved) ? [...r.stats.partsUnresolved] : [];
+  {
+    const recPath = P.join(deckDir, ...UNPACKED_RECORD.split('/'));
+    let rec = null;
+    if (Array.isArray(r.stats.parts) && env.exists(recPath) && inDeck(recPath)) { try { rec = parseJsonStrict(env.readText(recPath)); } catch { rec = null; } }
+    const list = isObj(rec) && Array.isArray(rec.components) ? rec.components.filter((c) => isObj(c) && typeof c.name === 'string' && typeof c.version === 'string' && typeof c.sha256 === 'string') : [];
+    for (const p of r.stats.parts || []) {
+      if (p.source !== 'registry' || typeof p.sha256 !== 'string') continue;
+      const c = list.find((x) => x.name === p.name && x.version === p.version);
+      if (c && c.sha256 !== p.sha256) unresolved.push({ name: p.name, version: p.version, used: null, hash: true });
+    }
+  }
+  if (unresolved.length) {
+    const u = unresolved;
+    fail('component-unresolved', `Cannot write the file: ${u.map((x) => `${x.name} ${x.version}${x.hash ? ' (the copy here has a different hash from the file\'s record)' : ''}`).join(', ')} ${u.length === 1 ? 'is' : 'are'} not available here, and another version is never used silently (format spec §3.3). The original file still plays as it is. To use another version, change "components" in ${FORMAT.CONFIG_FILE}${u.some((x) => x.used) ? ` (available now: ${u.filter((x) => x.used).map((x) => `${x.name} ${x.used}`).join(', ')})` : ''}.`, { unresolved: u });
   }
   let html = r.html;
   if (new RegExp(`\\bid\\s*=\\s*["']?(?:${[IX_ID, RD_ID, BP, FORMAT.SIGNATURES_ID].map(reEsc).join('|')})`, 'i').test(html)) fail('reserved-id', `the deck uses a reserved id (${IX_ID}, ${RD_ID}, ${BP}…)`);
