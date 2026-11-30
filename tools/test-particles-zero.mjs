@@ -42,7 +42,7 @@ for (const [label, css] of SIZES) {
   } catch (e) { errs.push('build: ' + String(e.stderr || e.message).split('\n')[0]); }
   if (!errs.length) {
     const html = fs.readFileSync(built, 'utf8');
-    const v = /\/\/ ---- particles@(\d+)\.(\d+)\.(\d+)/.exec(html);
+    const v = /<script data-egatari-part="particles@(\d+)\.(\d+)\.(\d+)">/.exec(html);   // format spec §6.1 Placement
     if (label === SIZES[0][0]) ok(v && (+v[1] > 2 || (+v[1] === 2 && (+v[2] > 0 || +v[3] >= 2))), `the lesson uses m-particles 2.0.2 or later (${v ? v.slice(1).join('.') : 'not found'})`);
     const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
     p.on('console', (m) => { if (m.type() === 'error' && /negative value/i.test(m.text())) errs.push(m.text().slice(0, 140)); });

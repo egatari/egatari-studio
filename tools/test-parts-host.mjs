@@ -57,6 +57,20 @@ ok(regAt >= 0 && regAt < html.indexOf('<script data-egatari-part="shape@1.0.0">'
   const sha = (await import('node:crypto')).createHash('sha256').update(placementUnescape(m[1]).replace(/\r\n?/g, '\n')).digest('hex');
   ok(m && sha === lock2.parts.bars[v].sha256, `the element holds E(code): undone, it hashes to the recorded sha256 of bars@${v}`);
 }
+{
+  // 信頼する範囲（組み立てが入れた実行系）は、パーツの要素も 1 つずつ数える（前は 1 つに数え、実行系の全体を作成者のコードと読んで、編集アプリがコードの確かめを出したまま止まった）
+  const { build: buildDeck } = await import('../kit/build.mjs');
+  const fx = path.join(out, 'crlf');
+  fs.cpSync(path.join(ROOT, 'tools/fixtures/parts2'), fx, { recursive: true, filter: (s) => !/[\\/](out|\.cache)$/.test(s) });
+  const r0 = buildDeck(path.join(fx, 'deck.html'), { subset: false, noAudio: true });
+  ok(!r0.stats.codeReasons.some((x) => /trusted part/.test(x)), `the runtime range is read as inserted: registry, parts and player (${r0.stats.codeReasons.filter((x) => /trusted/.test(x)).join('; ') || 'ok'})`);
+  // Windows で作った CRLF のパーツ：LF にそろえて書く（断らない。ファイルに CR を書かない）
+  const pf = path.join(fx, 'components/probe/index.js');
+  fs.writeFileSync(pf, fs.readFileSync(pf, 'utf8').replace(/\r?\n/g, '\r\n'));
+  const r1 = buildDeck(path.join(fx, 'deck.html'), { subset: false, noAudio: true });
+  const el = /<script data-egatari-part="probe@[^"]+">([\s\S]*?)<\/script>/.exec(r1.html);
+  ok(el && !el[1].includes('\r') && !r1.stats.warn.some((w) => /refused: part probe/.test(w)), 'an embedded part saved with CRLF is written with LF, not refused');
+}
 const at = (n) => order.findIndex((x) => x.startsWith(n + '@'));
 ok(at('shape') >= 0 && at('shape') < at('base') && at('base') < at('bars') && at('base') < at('markup-reader') && at('markup-reader') < at('flow') && at('boom') < at('orphan') && at('probe') > at('base'),
   `parts in dependency order: ${order.join(' ')}`);

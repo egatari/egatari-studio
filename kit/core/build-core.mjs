@@ -965,7 +965,7 @@ export function build(env0, srcPath, opts = {}) {
 
   // 部品：使われている <m-名前> を探して読み込む
   const used = [...new Set([...html.matchAll(/<(m-[a-z0-9-]+)[\s>]/g)].map((m) => m[1]))];
-  let compJs = '', partsElements = '', legacyJs = '';
+  let compJs = '', partsElements = [], legacyJs = '';
   const localComps = [];
   const componentVersions = {};
   // Manifest input capability also travels with the built player and portable index.
@@ -1193,7 +1193,8 @@ export function build(env0, srcPath, opts = {}) {
     // マクロは原稿（macros.tex・<script type="text/x-tex-macros">）から来る。< を \u003c にして </script で抜けられないように
     needKatexJs ? `<script>${scriptSafe(read(env.katexDir, 'katex.min.js'))}\nkatex.__macros=${JSON.stringify(macros).replace(/</g, '\\u003c')};</script>` : '',
     // 部品庫 2.0 の登録簿とパーツ（format spec §6.1 Placement）：同梱のプレーヤーの script より前
-    partsElements,
+    // （1 つの要素が scriptList の 1 項目。信頼する範囲の tags と数が合うように）
+    ...partsElements,
     // DECK.FORMAT：形式の識別子（kit/core/format.mjs。deck.js は形式の名前を書かずにここから読む）
     `<script>\nwindow.DECK = window.DECK || {}; DECK.VIEWER_INPUT = ${JSON.stringify(viewerInputs)}; DECK.FORMAT = ${JSON.stringify(RUNTIME_FORMAT_ALL).replace(/</g, '\\u003c')};\n${leanPlayer ? '' : scriptSafe(read(KIT, 'shape.js'))}\n${Object.entries(RUNTIME_MODULES).map(([f, name]) => scriptSafe(classicModule(read(KIT, f), name))).join('\n')}\n${Object.entries(RUNTIME_NAMESPACES).map(([f, name]) => scriptSafe(classicNamespace(read(KIT, f), name))).join('\n')}\n${scriptSafe(leanPlayer ? playerWithoutPartBase(read(KIT, 'deck.js')) : read(KIT, 'deck.js'))}\n</script>`,
     `<script>\n${scriptSafe(read(KIT, 'presenter.js'))}\n</script>`,
@@ -1356,6 +1357,8 @@ function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins
       if (!f || !env.exists(f) || !env.within(f, base)) { warn.push(`part ${p.name}@${p.version}: the content table has no available index.js`); continue; }
       code = env.readText(f); where = P.relative(ROOT, f).split(P.sep).join('/');
     }
+    // 改行は LF にそろえる（Windows で作った・取り出した CRLF のファイルも同じコード。sha256 も LF にそろえて照らす。§6.1 Placement はファイルに CR を書かない）
+    code = code.replace(/\r\n?/g, '\n');
     const meta = p.meta || {};
     // 部品庫のパーツも meta を字で読み、固定のファイルの記録と照らす（索引の name・version・requires・tag は字で読んだもの。§6.1）
     let read = p.source === 'embedded' ? { meta: p.meta } : readDefineMeta(code);
@@ -1379,14 +1382,14 @@ function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins
       else if (s.blocks.length) { code = s.code; rec.subset = { keys: s.keys, ...(s.names ? { names: s.names } : {}), blocks: s.blocks, code: s.code }; rec.code = code; }
     }
     if (p.tag && meta.build && meta.build.fields) renderTags.set(p.tag, { part: rec, build: meta.build });
-    if (p.source === 'embedded' && PLACEMENT_UNSAFE.test(code)) { warn.push(`refused: part ${p.name}@${p.version} (${where}): the code contains <\\/script, <\\!-- or a CR, which a file cannot carry so that readers get the code back (format spec §6.1 Placement); the part is not written`); continue; }
+    if (p.source === 'embedded' && PLACEMENT_UNSAFE.test(code)) { warn.push(`refused: part ${p.name}@${p.version} (${where}): the code contains <\\/script or <\\!--, which a file cannot carry so that readers get the code back (format spec §6.1 Placement); the part is not written`); continue; }
     js += '\n' + code;
     elements.push(`<script data-egatari-part="${p.name}@${p.version}">${placementEscape(code)}</script>`);
     parts.push(rec);
   }
   if (renderTags.size) html = renderBuildFields(html, renderTags, renderers, warn);
 
-  return { html, js, elements: elements.join('\n'), legacy, localFiles, catalogue, parts, missing: r.missing };
+  return { html, js, elements, legacy, localFiles, catalogue, parts, missing: r.missing };
 }
 // 要素の子の <script type="application/json"> を読み、宣言した欄を描いて書き戻す（後ろから。位置をずらさない）
 function renderBuildFields(html, renderTags, renderers, warn) {

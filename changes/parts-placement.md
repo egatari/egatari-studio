@@ -5,4 +5,4 @@
 
 ### Fixed
 
-- A part in a working folder whose code contains `<\/script`, `<\!--` or a carriage return is not written, and the build says why: a file could not carry it so that readers get the code back. `components:update` refuses a parts release with such a part.
+- A part in a working folder whose code contains `<\/script` or `<\!--` is not written, and the build says why: a file could not carry it so that readers get the code back. A part saved with Windows line ends (CRLF) is written with LF, as before. `components:update` refuses a parts release with such a part or with a carriage return.
