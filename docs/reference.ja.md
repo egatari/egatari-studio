@@ -1,4 +1,4 @@
-<!-- i18n: pair=reference.md sha256=c7037b11b9695e02 -->
+<!-- i18n: pair=reference.md sha256=12b83d1b35a5cce5 -->
 # リファレンス
 
 [English](reference.md) | 日本語
@@ -579,7 +579,7 @@ Egatari の品質管理は、**規格**（[書き方の指示](authoring-with-ll
 |---|---|
 | `--portable` | Egatari ファイルを書く（既定 `<作業フォルダ>/<タイトル>.ega.html`。作業フォルダの最上位。`-o` で場所） |
 | `--play-only` | 再生専用のコピーを書く（既定 `<作業フォルダ>/<タイトル>.play.ega.html`）：原稿は入れず、ランタイムとその音声だけ。原稿や拡張のデータを渡したくない参加者向け |
-| `--scorm` | LMS 用の SCORM 1.2 のパッケージを書く（既定 `<作業フォルダ>/<タイトル>.scorm.zip`。名前は ASCII の字だけ：タイトルが ASCII ならタイトル、そうでなければ作業フォルダの名前、それもだめなら `egatari-<docId の頭 8 字>`。`-o` はそのまま。[SCORM 1.2 の包み方](https://github.com/egatari/egatari-spec/blob/main/bindings/scorm12.md)）：`imsmanifest.xml`（SCO が 1 つ。識別子は `egatari-<docId>`、題はファイルのタイトル）と、再生専用のコピーを `index.html` として（`--play-only` が書くものとバイトまで同じ）。項目の並びと時刻を固定し、圧縮しないので、同じファイルからは同じバイトになる。`adlcp:masteryscore` は書かない：プレーヤーが `metadata.completion` のとおりに「完了」を送り、点数はパーツの問いの正解の割合だけ（合格・不合格は決めない）。出力は `metadata.completion.checks` の条件も言う。`deck-meta.tracking` に `scorm12` がないとき、再開のデータが 4096 字を超えうるとき（およそ 8,000 ステップより多い）は断る。[LMS で進み具合を取る（SCORM）](distributing.ja.md#lms-で進み具合を取るscorm) |
+| `--scorm` | LMS 用の SCORM 1.2 のパッケージを書く（既定 `<作業フォルダ>/<タイトル>.scorm.zip`。名前は ASCII の英字・数字・`-`・`_`・`.` だけ（ほかの字は `-`）：タイトルが ASCII ならタイトル、そうでなければ作業フォルダの名前、それもだめなら `egatari-<docId の頭 8 字>`。`-o` はそのまま。[SCORM 1.2 の包み方](https://github.com/egatari/egatari-spec/blob/main/bindings/scorm12.md)）：`imsmanifest.xml`（SCO が 1 つ。識別子は `egatari-<docId>`、題はファイルのタイトル）と、再生専用のコピーを `index.html` として（`--play-only` が書くものとバイトまで同じ）。項目の並びと時刻を固定し、圧縮しないので、同じファイルからは同じバイトになる。`adlcp:masteryscore` は書かない：プレーヤーが `metadata.completion` のとおりに「完了」を送り、点数はパーツの問いの正解の割合だけ（合格・不合格は決めない）。出力は `metadata.completion.checks` の条件も言う。`deck-meta.tracking` に `scorm12` がないとき、再開のデータが 4096 字を超えうるとき（およそ 8,000 ステップより多い）は断る。[LMS で進み具合を取る（SCORM）](distributing.ja.md#lms-で進み具合を取るscorm) |
 | `--without-live-results` | `--portable` と一緒に：ライブの結果（参加者の質問と答え）の添付を入れない。付けないと、結果の入る Egatari ファイルには知らせを出す。再生専用のコピーには決して入らない（[ライブ](distributing.ja.md#ライブ授業中の質問と投票下書き)） |
 | `--update-themes` | `egatari.json` が前のバージョンに固定した同梱のテーマ（下の `themes`）を今のバージョンにしてビルドし、固定も書き換える。変わる色を出す |
 

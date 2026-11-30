@@ -92,7 +92,10 @@ ok(r1.status === 0 && /scorm: SCORM 1\.2 package \(imsmanifest\.xml \+ index\.ht
 const zn = zipName(D);
 // 名前は ASCII の字だけ（handoff #124：ILIAS は日本語の名前の zip を取り込めなかった）。日本語の題名なら作業フォルダの名前（ここでは default）
 ok(zn === 'default.scorm.zip', `the zip name is ASCII only: a Japanese title gives the working folder's name, <folder>${SCORM_EXT} (${zn})`);
-ok(asciiPackageName(['Seasons & SCORM', 'x'], DOC_ID, SCORM_EXT) === 'Seasons & SCORM.scorm.zip', 'an ASCII title is used as it is');
+ok(asciiPackageName(['Seasons', 'x'], DOC_ID, SCORM_EXT) === 'Seasons.scorm.zip', 'an ASCII title of letters is used as it is');
+ok(asciiPackageName(['My Lesson (v2)', 'x'], DOC_ID, SCORM_EXT) === 'My-Lesson-v2.scorm.zip', 'spaces and parentheses become single hyphens, trimmed at the ends (spec SCORM 1.2 binding §1: letters, digits, -, _ and .)');
+ok(asciiPackageName(["Tom's #1 & co.", 'x'], DOC_ID, SCORM_EXT) === 'Tom-s-1-co.scorm.zip', "', #, & and a trailing . are not kept");
+ok(asciiPackageName(['(( ))', 'unit_3.b'], DOC_ID, SCORM_EXT) === 'unit_3.b.scorm.zip', 'a candidate with nothing left is skipped');
 ok(asciiPackageName(['季節の教材', '教材のフォルダ'], DOC_ID, SCORM_EXT) === 'egatari-3b1f7c2e.scorm.zip', 'no ASCII candidate: egatari-<the first 8 characters of the docId>');
 ok(asciiPackageName(['Café 季節'], DOC_ID, SCORM_EXT) === 'egatari-3b1f7c2e.scorm.zip', 'a candidate with any non-ASCII character is skipped');
 {
