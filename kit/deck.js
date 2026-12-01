@@ -1132,7 +1132,9 @@ function morphPlan(from, i){
   return (morphCache[key] = plan);
 }
 function applyMorph(plan, t){
-  var Tm = T.morph, e = prog(t, 0, Tm), out = 1 - prog(t, 0, Tm * .45), inn = prog(t, Tm * .45, Tm * .55);
+  // 対応しない要素：先の分を先に出し始め（0〜0.6）、元の分は遅れて消す（0.4〜1）。重なる間は両方がほぼ不透明なので、
+  // 両方にある見出しの帯や地は途中で白く抜けない（元のスライドを下に描いたまま先を重ねる。contract §1・§8、handoff #126）
+  var Tm = T.morph, e = prog(t, 0, Tm), inn = prog(t, 0, Tm * .6), out = 1 - prog(t, Tm * .4, Tm * .6);
   plan.pairs.forEach(function(p){
     p.src.style.filter = "opacity(0)";
     p.dst.style.transformOrigin = "0 0";
