@@ -460,6 +460,28 @@ ok('品質チェック：data-steps・data-anim・data-mode="lecture"・blue/red
   assert.match(JSON.parse(e.stdout).results.find((x) => x.code === 'legacyLectureMode').msg, /Show later steps faintly/);
 });
 
+ok('品質チェック：data-step の要素に書いた transform・opacity（style 属性・SVG の opacity 属性・<style> の規則）は警告（handoff #128）。SVG の transform 属性・表の行・static のスライド・:hover は数えない', async () => {
+  const { stepStyles } = await import('../kit/core/step-style.mjs');
+  const src = fs.readFileSync(path.join(D, 'deck.html'), 'utf8');
+  assert.deepEqual(stepStyles(src), [], 'the minimal deck has none');
+  const got = (h) => stepStyles(h).map((x) => [x.what, x.how, x.sel || null, x.n]).sort();
+  assert.deepEqual(got(`<style>.spin{transform:rotate(3deg)} li[data-step]{opacity:.8} .x:hover{transform:none} .other{transform:none}</style>
+<section class="slide"><div data-step="1" class="spin" style="opacity:.5;color:red">a</div><p data-step="2" style="transform:translate(1px,0)">b</p>
+<svg><g data-step="2" transform="translate(4,4)" opacity=".4"></g></svg><table><tr data-step="1" style="transform:scale(2)"></tr></table><div class="x" data-step="1"></div></section>
+<section class="slide static"><p data-step="1" style="transform:scale(2)">c</p></section>`),
+  [['opacity', 'attr', null, 1], ['opacity', 'rule', 'li[data-step]', 1], ['opacity', 'style', null, 1], ['transform', 'rule', '.spin', 1], ['transform', 'style', null, 1]].sort());
+  const d = path.join(work, 'step-style');
+  makeDeck(d);
+  fs.writeFileSync(path.join(d, 'deck.html'), src.replace('<p data-step="1">次の段階</p>', '<p data-step="1" style="transform:rotate(2deg)">次の段階</p>'));
+  if (NO_BROWSER) { console.log('SKIP quality check of step styles'); return; }
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'kit', 'check.mjs'), path.join(d, 'deck.html'), '--json'], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  const mine = JSON.parse(r.stdout).results.filter((x) => x.code === 'stepStyleLost');
+  assert.equal(mine.length, 1, JSON.stringify(mine));
+  assert.equal(mine[0].sev, 'warn');
+  assert.match(mine[0].msg, /外側に data-step の箱を置き/);
+  assert.equal(r.status, 0, 'a warning, not an error');
+});
+
 // ---------------------------------------------------------------- 記事だけの教材（§9C・§4）
 ok('記事だけの教材：index.article があれば entry はいらない。どちらもなければ断る。本文の道具を持たない書き手は記事のある教材を作り直さない', async () => {
   const fx = (k, f) => PF.parseJsonStrict(fs.readFileSync(path.join(SPEC, 'fixtures', 'index', k, f), 'utf8'));

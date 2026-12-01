@@ -9,6 +9,7 @@
 //   コマンド版は台本の段階を実行系（DECK.NARRATION）から取る。ここは narration.md から取り、どのスライドにも合わない節は見ない（それは組み立ての知らせ）
 import { analyzeSlideIds, isJapanese } from './build-core.mjs';
 import { legacyVocabulary } from './legacy-vocab.mjs';
+import { stepStyles } from './step-style.mjs';
 import { colorsOutsideVocabulary } from './color-vocab.mjs';
 import { kickerFindings } from './kicker.mjs';
 import { cautionFindings } from './caution.mjs';
@@ -38,6 +39,7 @@ export function sourceFindings({ deck, narration = '', voiceLang } = {}) {
     else if (s.rule === 'index') add(s.index, 'warn', 'legacyIndex', { key: s.key, line: s.line });
   }
   for (const x of legacyVocabulary(deck)) add(null, 'warn', x.code, x);
+  for (const x of stepStyles(deck)) add(null, 'warn', x.code, x);
   // 情報なので修正依頼（kit/core/llm-fix.mjs）には入らない（kit/check.mjs と同じ）
   for (const x of colorsOutsideVocabulary(deck)) {
     add(null, 'info', 'colorOutside', { kind: x.kind, n: x.n, line: x.line, items: x.items, list: x.items.slice(0, 6).map((v) => v.what).join(', ') + (x.items.length > 6 ? ', …' : '') });

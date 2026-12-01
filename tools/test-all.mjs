@@ -190,6 +190,8 @@ const steps = [
   ['test-theme-switch', ['tools/test-theme-switch.mjs', path.join(tmp, 'theme-switch')]],
   // Egatari ファイルを順につなぐ（handoff #132）：id・要素の id・パスの付け直し、台本・音声・リンクがついてくる、音声が古くならない、断るもの
   ['test-join', ['tools/test-join.mjs', path.join(tmp, 'join')]],
+  // スポットが沈めるのは本文だけ・SVG の中の data-step の transform 属性を消さない（handoff #128）
+  ['test-spot-body', ['tools/test-spot-body.mjs', path.join(tmp, 'spot-body')]],
   // モーフの切り替え（handoff #126）：対応しない要素の帯・地が途中で白く抜けない（sumi・business・default の 9 コマ）
   ['test-morph-frames', ['tools/test-morph-frames.mjs', path.join(tmp, 'morph-frames')]],
   ['test-a11y', ['tools/test-a11y.mjs', MIN, path.join(tmp, 'a11y')]],
