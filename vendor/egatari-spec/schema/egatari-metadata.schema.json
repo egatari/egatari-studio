@@ -114,25 +114,18 @@
       }
     },
     "derivedFrom": {
-      "type": "object",
-      "required": [
-        "docId",
-        "sourceSha256"
-      ],
-      "properties": {
-        "docId": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      "oneOf": [
+        {
+          "$ref": "#/$defs/derivation"
         },
-        "sourceSha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "anchor": {
-          "type": "string",
-          "pattern": "^.+:(0|[1-9][0-9]{0,2}|concl)$"
+        {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/derivation"
+          }
         }
-      }
+      ]
     },
     "authorship": {
       "type": "object",
@@ -312,5 +305,28 @@
         ]
       }
     ]
+  },
+  "$defs": {
+    "derivation": {
+      "type": "object",
+      "required": [
+        "docId",
+        "sourceSha256"
+      ],
+      "properties": {
+        "docId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "anchor": {
+          "type": "string",
+          "pattern": "^.+:(0|[1-9][0-9]{0,2}|concl)$"
+        }
+      }
+    }
   }
 }

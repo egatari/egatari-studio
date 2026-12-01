@@ -1,0 +1,25 @@
+{
+  "read": {
+    "playOnly": true
+  },
+  "edit": "none",
+  "play": true,
+  "miniPlayer": {
+    "registry": {
+      "defined": [
+        "shape@1.0.0",
+        "base@1.3.0",
+        "bars@2.1.1",
+        "markup-reader@1.0.3",
+        "flow@2.1.2"
+      ],
+      "failed": []
+    },
+    "reports": [],
+    "steps": {
+      "s-bars": 3,
+      "s-flow": 3
+    },
+    "deterministic": true
+  }
+}
