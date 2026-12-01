@@ -395,6 +395,7 @@ const ja = {
     macro: `${d.file} の数式のマクロ ${d.macro} が、前のファイルと違う定義なので、つなげません`,
     attachment: `${d.file} の添付 ${String(d.path || '').replace(/^attachments\//, '')} が、前のファイルの同じ名前の添付と中身が違うので、つなげません`,
     'local-part': `${d.file} のパーツかテーマのファイル ${d.path} が、前のファイルの同じ名前のものと違うので、つなげません`,
+    'bad-position': '入れる場所が、今のファイルのスライドの範囲の外です。場所を選び直してください',
   }[c] || `${d.file || 'このファイル'} はつなげません`),
   joinNote: (n) => ({
     theme: `${n.file}：テーマ ${n.from} を、今のファイルの ${n.to} に合わせました`,
@@ -953,6 +954,7 @@ const en = {
     macro: `${d.file} defines the math macro ${d.macro} differently from an earlier file, so it cannot be joined`,
     attachment: `${d.file} has an attachment ${String(d.path || '').replace(/^attachments\//, '')} with the same name as an earlier file's but different contents`,
     'local-part': `${d.file} has its own part or theme file ${d.path} that differs from an earlier file's`,
+    'bad-position': 'The place to put the files is outside this file\'s slides. Choose the place again',
   }[c] || `${d.file || 'This file'} cannot be joined`),
   joinNote: (n) => ({
     theme: `${n.file}: its theme ${n.from} was matched to this file's ${n.to}`,

@@ -242,6 +242,24 @@ try {
     const first = (dk2.match(/<section\b[^>]*\bid="([^"]+)"/) || [])[1];
     ok(st2.derivedFrom.map((x) => x.docId).join() === [ib.docId, ia.docId].join() && first !== 's-intro1' && /はじめへ/.test(dk2.slice(0, dk2.indexOf('s-intro1'))), `editor: at the start, b's slides come first and derivedFrom starts with b (${first})`);
     await ctx2.close();
+    // 今のスライドの後ろ：開いたばかりの a は 1 枚目にいる → a1、b、b、a2
+    const ctx3 = await browser.newContext({ viewport: { width: 1440, height: 860 }, locale: 'ja-JP' });
+    page = await ctx3.newPage();
+    page.on('pageerror', (e) => errs.push(e.message));
+    await page.goto(`http://127.0.0.1:${srv.address().port}/`);
+    await page.waitForSelector('#drop');
+    ok(await open(fa), 'editor: a.ega.html opens in a third page');
+    await page.waitForFunction((d) => { const s = window.__APP_TEST.state(); return s.portable && s.portable.docId === d && !s.building && s.pos && s.pos.i === 0; }, ia.docId, { timeout: scaled(60000) });
+    await pick([fb]);
+    await clickCommand(page, '#b-join');
+    const afterLabel = await page.textContent('label:has(#join-at-after)');
+    await page.check('#join-at-after');
+    await clickDlg(page, '#dlg-pick');
+    await page.waitForFunction((d) => { const s = window.__APP_TEST.state(); return s.portable && s.portable.docId !== d && !s.building; }, ia.docId, { timeout: scaled(90000) });
+    const dk3 = Buffer.from((await page.evaluate(() => window.__APP_TEST.files()))['deck.html'], 'base64').toString('utf8');
+    const ids3 = [...dk3.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
+    ok(/1 枚目/.test(afterLabel) && ids3.length === 4 && ids3[0] === 's-intro1' && ids3[3] === 's-step22' && !['s-intro1', 's-step22'].includes(ids3[1]), `editor: after the current slide (${afterLabel.trim()}): a1, b, b, a2 (${ids3.join(' ')})`);
+    await ctx3.close();
   } finally { await browser.close(); srv.close(); }
   ok(errs.length === 0, `editor: no page errors (${errs.join(' / ')})`);
 }
