@@ -396,7 +396,7 @@ CSS はほかのフォント（端末に入っているフォントなど）も�
 
 ### 印刷と PDF
 
-印刷（`tools/pdf.mjs` かブラウザ）では、各スライドを最終状態で 1 ページ（1280×720）ずつ出す。強調・書き込み・ツール・プログレスバーは出さない。
+印刷（`egatari pdf` かブラウザ）では、各スライドを最終状態で 1 ページ（1280×720）ずつ出す。強調・書き込み・ツール・プログレスバーは出さない。
 
 ### 実行時の API（スクリプトと品質チェック用）
 
@@ -657,7 +657,7 @@ Egatari ファイルの読み取り（unpack と[編集アプリ](editor.ja.md#e
 | `node tools/test-check-predict.mjs [作業フォルダ]` | 予想の警告（`predictAnswerWithCount`・`predictAnswerNeverShown`）：`answer-step` の読み方（`m-predict` と同じ）、前者は `1`・`-1`・`1.4` で出て、属性なし・`0`・`2`・`3`・`abc`・空では出ない。後者は `steps` が答えのステップより小さいときに出る（そのときは前者の代わり）。`npm run check` と編集アプリの道筋（`sourceFindings`）が同じ指摘を出す。修正依頼に R-steps と一緒に入る。日本語と英語の言葉 |
 | `node tools/test-themes.mjs [作業フォルダ] [--shots <フォルダ>]` | 同梱のどのテーマでも、サンプルがビルドでき、品質チェックを通る。役割の色のコントラスト・色覚の模擬・ペンの色（[テーマ](#テーマ)）。`tokens.css` の `look` の形が `kit/core/theme-shapes.mjs` と同じ。数字の表を出し、`--shots` ならテーマごとの 1 枚の画像も |
 | `node tools/test-fonts.mjs [作業フォルダ]` | フォント：選んだフォントだけが入る（`theme.json` の `fonts` か CSS の名指し）、英語のスライドと日本語のスライドの `<em>`・`<i>` の中のラテン文字の Source Sans 3 の斜体、ファイルに入っていないフォントの `fontNotEmbedded` |
-| `node tools/pdf.mjs <ビルドした.html> <出力.pdf>` | PDF。1 枚 1 ページ |
+| `egatari pdf <フォルダ \| ビルドした.html \| ファイル.ega.html> [出力.pdf]` | PDF。1 枚 1 ページ（既定は `<フォルダ>/out/deck.pdf`、ファイルならその横の `<名前>.pdf`） |
 | `node tools/shot.mjs <ビルドした.html> <出力.png> [i] [k] [mode]` | スライド i（0 始まり）、ステップ k の最終状態の PNG |
 | `npm run sheet -- <作業フォルダ \| deck.html \| ビルドした.html \| .ega.html> [out.png] [--mode talk] [--cols 4] [--width 640] [--tiles] [--steps]` | コンタクトシート：全スライドの最終ステップを 1 枚の PNG に（番号は 1 始まり、キーが短ければ併記。タイルの幅は既定 640 px。出力は `<作業フォルダ>/out/sheet.png`）。`--tiles` で 1 枚ずつの PNG を `<out>-tiles/` にも書く。`--steps` を付けると、図かパーツのあるスライドだけ、全ステップを横に 1 行（1 スライド 1 行）に並べる（図の決まりをステップごとに確認する。タイルの幅は既定 320 px、出力は `<作業フォルダ>/out/steps.png`）。出力の場所と枚数を印字する |
 | `npm run comment-shots -- <作業フォルダ \| deck.html> [id …] [--all]` | `comments.json` の未対応のコメント（id を並べればそれだけ、`--all` なら全部）ごとに、そのステップの最終状態にピン（と手書きの線を全部）を描いた PNG：`<作業フォルダ>/.cache/comment-shots/<id>.png`（ピンの周りのスライドの 480×300 を 2 倍で。線があれば少なくとも全部の線の外接矩形＋48 px。ピンがなければスライド全体）、`<id>-full.png`、`index.json`。ステップがなくなったコメントは撮らずに知らせる |

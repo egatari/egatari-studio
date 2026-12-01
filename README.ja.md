@@ -58,7 +58,7 @@ Node.js 22.23.4 以上が要る（[要るもの](#requirements)）。ほかの�
 - **品質管理**：規格（R-fit・R-steps など）がスライドと台本の満たすことを決め、品質チェック `kit/check.mjs`（`npm run check`）がはみ出し・文字の大きさ・ステップ・台本の抜け・配色のコントラスト・パーツの再現性・強調・モーフを調べる
 - **開発サーバー**：ブラウザの上で文言と台本を編集し、AI エージェントへのメモを保存できる
 - **Egatari ファイル（`.ega.html`）**：`--portable` で（作業フォルダの最上位に、題名から作った名前で。書いた場所は表示される）、オフラインで再生でき、原稿と音声も中に持つ 1 つの HTML を書く。作業フォルダに戻せる（`npm run portable -- unpack|pack`）。`--play-only` は編集できるスライドと台本を入れないコピー。Egatari ファイルの公開の形式 **Egatari（絵語り）**（[仕様](https://github.com/egatari/egatari-spec)、1.0 の草案）に従う。[参照](docs/reference.ja.md#1-ファイル--portable)
-- **出力**：単一の HTML（字・数式と、原稿が参照するローカルの画像・動画・CSS を埋め込み済み、オフラインで開ける）。印刷か `tools/pdf.mjs` で PDF
+- **出力**：単一の HTML（字・数式と、原稿が参照するローカルの画像・動画・CSS を埋め込み済み、オフラインで開ける）。印刷か `egatari pdf` で PDF
 
 **リファレンス**：選択肢・記法・キー・環境変数をすべて 1 ページに：[docs/reference.ja.md](docs/reference.ja.md)
 
@@ -92,7 +92,7 @@ Node.js 22.23.4 以上が要る（[要るもの](#requirements)）。ほかの�
 - **言語：** ふだんはブラウザの言語に合わせる。右上の **English / 日本語** のボタン（または `?lang=en`・`?lang=ja`）で切り替える
 - **ツールの列：** ファイル ▾（新規作成…・開く…・保存・名前を付けて保存…・エクスポート ▸ 参加者用（再生専用）…／スライドを印刷・PDF に保存／本を印刷（本のないファイルは台本を印刷）・ファイルの情報…・フォルダで作業する…）、スライド ▾（スライドの挿入…・複製・削除・修正…）、品質チェック（警告の数）、プレビュー ▾（スライドショー・動画で確認、発表者ビュー（台本と次のステップを表示するウィンドウ）で確認）
 
-できないこと：自分の参照音声での TTS（`tts/synth.py`）・動画・`npm run check`（品質チェックのコマンド版）・`tools/pdf.mjs` はコマンドで行い、プレビューはフォルダの音声を鳴らさない（鳴らすのは音声のパネル）。ブラウザ版の品質チェックは一部の項目（はみ出し・文字の大きさ・字数・台本の抜け・コントラスト）だけで、目安にとどまる（全部は `npm run check`）。エクスポートするファイルは、コマンドでビルドしたものと同じくフォントをサブセット化する（サブセット化のツール、約 2 MB は初めてのエクスポートで読み込む）。リポジトリのパーツとテーマはアプリをビルドしたときのもの。作業フォルダの中のパーツ・テーマはフォルダから読む。
+できないこと：自分の参照音声での TTS（`tts/synth.py`）・動画・`npm run check`（品質チェックのコマンド版）・`egatari pdf` はコマンドで行い、プレビューはフォルダの音声を鳴らさない（鳴らすのは音声のパネル）。ブラウザ版の品質チェックは一部の項目（はみ出し・文字の大きさ・字数・台本の抜け・コントラスト）だけで、目安にとどまる（全部は `npm run check`）。エクスポートするファイルは、コマンドでビルドしたものと同じくフォントをサブセット化する（サブセット化のツール、約 2 MB は初めてのエクスポートで読み込む）。リポジトリのパーツとテーマはアプリをビルドしたときのもの。作業フォルダの中のパーツ・テーマはフォルダから読む。
 
 ![編集アプリ](docs/images/editor-app.png)
 
@@ -269,7 +269,7 @@ node kit/build.mjs examples/minimal/deck.html --theme mylab
 **段 1（スライド）**
 
 - [Node.js](https://nodejs.org/) 22 以上で、最新のセキュリティ修正を含むバージョン（[SECURITY.md](SECURITY.md) 参照）
-- Google Chrome か Microsoft Edge：`kit/check.mjs`・`tools/pdf.mjs`・スクリーンショット・テストで使う（`playwright-core` で Chrome、なければ Edge を探す）。ビルドと発表には、ファイルを開くブラウザがあればよい。どちらもなければ `npx playwright-core install chromium` を実行する（Playwright の Chromium を代わりに使う）か、`CHROME_PATH=/path/to/chrome-or-chromium` を指定する
+- Google Chrome か Microsoft Edge：`kit/check.mjs`・`egatari pdf`・スクリーンショット・テストで使う（`playwright-core` で Chrome、なければ Edge を探す）。ビルドと発表には、ファイルを開くブラウザがあればよい。どちらもなければ `npx playwright-core install chromium` を実行する（Playwright の Chromium を代わりに使う）か、`CHROME_PATH=/path/to/chrome-or-chromium` を指定する
 - あると良い：[uv](https://docs.astral.sh/uv/)。`node tools/get-fonts.mjs` で BIZ UDPゴシック（と BIZ UDP明朝）の TTF を取ってくると、build が uv で `pyftsubset` を動かし、使っている字だけを埋め込む。TTF（または uv）がなければ `@fontsource` の分割ファイル（WOFF2）のうち使う字を含むものを埋め込む。ファイルは大きくなるが見た目は同じ
 
 **Windows**
@@ -286,7 +286,7 @@ Edge は最初からあるので、Chrome がなくても品質チェックと P
 **ブラウザ**
 
 - ビルドした HTML の発表：Chrome/Edge 119 以上、Firefox 128 以上、Safari 18 以上（テーマが `--base` から淡色などを導くのに使う CSS の相対色の記法と `color-mix()` に対応しているもの）。それより古いブラウザでも表示はできるが、色はテーマの `--base` から導いたものではなく、既定のテーマから計算した固定の予備の色になる
-- PDF（`tools/pdf.mjs`）・動画（`render/`）・`kit/check.mjs`・テストは Google Chrome（または Playwright の Chromium）だけで作り、確認している（Edge も同じエンジン）
+- PDF（`egatari pdf`）・動画（`render/`）・`kit/check.mjs`・テストは Google Chrome（または Playwright の Chromium）だけで作り、確認している（Edge も同じエンジン）
 
 **段 2（動画）**
 
@@ -307,7 +307,7 @@ node kit/build.mjs examples/minimal/deck.html       # → examples/minimal/out/d
 open examples/minimal/out/deck.html                 # macOS。ほかの OS ではファイルをブラウザで開く
 
 node kit/check.mjs examples/minimal/deck.html       # 品質チェック。最後の行が「エラー 0」になる
-node tools/pdf.mjs examples/minimal/out/deck.html examples/minimal/out/deck.pdf   # PDF（1 スライド 1 ページ）
+node bin/egatari.mjs pdf examples/minimal           # PDF（1 スライド 1 ページ）→ examples/minimal/out/deck.pdf
 npm run sheet -- examples/minimal                        # 全スライドの最後のステップを 1 枚の PNG に（品質チェックで見えないものを目で見る）
 node server/dev.mjs examples/minimal/deck.html      # 開発サーバー http://127.0.0.1:8730/（Ctrl+C で止める）
 ```

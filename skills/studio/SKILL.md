@@ -48,7 +48,7 @@ CLI では R-output の灰色の枠（コードブロック）の代わりに作
 作業の初めに 1 回 `npx egatari@0.6.x doctor` を動かし、表示を読む：
 
 - `npx` が見つからない、または `NG node`：Node.js が無いか古い。表示のバージョンのものを <https://nodejs.org/> からインストールするよう利用者に依頼する。インストールできなければ、書くのは `egatari:make` だけで済ませ、作業フォルダを Chrome か Edge の <https://studio.egatari.org/> で開くよう依頼する（品質チェック・ビルド・音声はそこでできる）
-- `NG browser … なし / not found`：check・sheet・comment-shots・video に要る。表示の手順（Chrome か Edge をインストールする、`npx playwright-core install chromium`、または `CHROME_PATH`）を案内する
+- `NG browser … なし / not found`：check・sheet・pdf・comment-shots・video に要る。表示の手順（Chrome か Edge をインストールする、`npx playwright-core install chromium`、または `CHROME_PATH`）を案内する
 - 「ブラウザを起動できない：サンドボックスの外で動かす」（doctor の `NG browser … 起動できない`、または check の出力）：ブラウザはインストールされているがサンドボックスが止めている。Codex では、そのコマンド（`npx egatari@0.6.x check …` など）をサンドボックスの外で動かす許可を利用者に求める。ブラウザをダウンロードしない・インストールし直さない。品質チェックの代わりを自分で書かない。許可が得られなければ、`check --no-browser` で原稿だけの検査をし、見た目と動きの検査をしていないことを利用者にそのまま伝える
 - `-- uv`：音声（`tts`）にだけ要る。`-- ffmpeg`：動画（`video`）にだけ要る。その作業をするときに、表示のインストールの方法を案内する
 - 包みを取れない（ネットに接続できないなど）ときは、出た表示をそのまま利用者に見せる
@@ -102,7 +102,7 @@ CLI では R-output の灰色の枠（コードブロック）の代わりに作
    - 初めて作るときに `<deck>/egatari.json` にファイルの id（docId）ができるので、作業フォルダに保存しておく
    - ファイルの情報は構成案で聞いたものを使い、ここで止めて聞かない
    - 「再生専用」「生徒に配る」と言われたら、`npx egatari@0.6.x build <deck> --play-only` → `<deck>/<題名>.play.ega.html` も作る：編集できるスライドと台本を含まない再生専用。参加者（生徒など）に配布するのはこちら
-   - 「ただの HTML にして」と言われたときだけ、`npx egatari@0.6.x build <deck>/deck.html` → `<deck>/out/deck.html`（単一の HTML。印刷で PDF）
+   - 「ただの HTML にして」と言われたときだけ、`npx egatari@0.6.x build <deck>/deck.html` → `<deck>/out/deck.html`（単一の HTML）
 10. **終わりの報告**：`.ega.html` のパス（再生専用も作ったならそのパスも）を書き、<https://studio.egatari.org/> で開くと編集や音声の追加ができると添える。ライセンスと著作権を聞いて答えがなかったときは、書かずに作ったことと、`egatari.json` の `metadata` に書いて作り直せば含まれることを添える
 
 ## CLI：品質チェック
@@ -177,6 +177,10 @@ CLI では R-output の灰色の枠（コードブロック）の代わりに作
 ## CLI：音声を付ける
 
 ローカルで付けるときは [音声の手順](references/audio-local.md) を読む。
+
+## PDF にする
+
+「PDF にして」と言われたら `npx egatari@0.6.x pdf <deck>` → `<deck>/out/deck.pdf`（各スライドの最終状態を 1 ページずつ、1280×720。ブラウザの印刷と同じ）。Egatari ファイルや組んだ HTML も渡せる（`npx egatari@0.6.x pdf <file>.ega.html` → その横の `<file>.pdf`。出力の名前は 2 つ目の引数か `--out`）。表示のページ数がスライドの数と合うかを見る。PDF を作るスクリプト（Playwright・Puppeteer など）を自分で書かない：ブラウザは doctor と同じものを使う。
 
 ## 動画にする
 

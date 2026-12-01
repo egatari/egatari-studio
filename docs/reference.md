@@ -396,7 +396,7 @@ Current screen (left; always shows the later steps of the slide faintly, like `l
 
 ### Print and PDF
 
-Printing (`tools/pdf.mjs`, or the browser) shows each slide in its final state, one 1280×720 page per slide, without emphasis, ink, tools or the progress bar.
+Printing (`egatari pdf`, or the browser) shows each slide in its final state, one 1280×720 page per slide, without emphasis, ink, tools or the progress bar.
 
 ### Run-time API (for scripts and tests)
 
@@ -658,7 +658,7 @@ Outputs: `clip_NNNN.mp4`, `clip_NNNN.png`, `timeline.out.json` (`source, fps, sa
 | `node tools/test-check-predict.mjs [workdir]` | the prediction warnings (`predictAnswerWithCount`, `predictAnswerNeverShown`): how `answer-step` is read (as `m-predict` reads it), the first fires on `1`, `-1` and `1.4` and stays quiet with no attribute, `0`, `2`, `3`, `abc` and an empty value; the second fires when `steps` is below the answer step (and then replaces the first); the same findings from `npm run check` and the editor's path (`sourceFindings`); in the fix request with R-steps; the Japanese and English messages |
 | `node tools/test-themes.mjs [workdir] [--shots <dir>]` | every bundled theme: a sample builds and passes the quality check; role-colour contrast, colour-vision simulation and the pen colours (see [Themes](#themes)); the `look` shapes in `tokens.css` match `kit/core/theme-shapes.mjs`; prints the numbers, and with `--shots` a contact sheet per theme |
 | `node tools/test-fonts.mjs [workdir]` | fonts: only the chosen fonts are embedded (from `theme.json` `fonts` or named in CSS), Source Sans 3 italic in English slides and for Latin text in `<em>`/`<i>` of Japanese ones, and `fontNotEmbedded` for a font that is not in the file |
-| `node tools/pdf.mjs <built.html> <out.pdf>` | PDF, one page per slide |
+| `egatari pdf <folder \| built.html \| file.ega.html> [out.pdf]` | PDF, one page per slide (default `<folder>/out/deck.pdf`, or `<name>.pdf` next to the file) |
 | `node tools/shot.mjs <built.html> <out.png> [i] [k] [mode]` | PNG of slide i (0-based), step k, final state |
 | `npm run sheet -- <working folder \| deck.html \| built.html \| .ega.html> [out.png] [--mode talk] [--cols 4] [--width 640] [--tiles] [--steps]` | contact sheet: one PNG with every slide at its final step (1-based number, and the key if short; default tile width 640 px; output `<deck>/out/sheet.png`); `--tiles` also writes each slide's PNG to `<out>-tiles/`. `--steps` instead lays out every step of each slide that has a figure or part, side by side, one row per slide (default tile width 320 px; output `<deck>/out/steps.png`) to check a figure's constraints step by step. Prints the path and the slide count |
 | `npm run comment-shots -- <working folder \| deck.html> [id …] [--all]` | for each open comment in `comments.json` (or the listed ids, or all with `--all`), PNGs of its step's final state with its pin (and ink strokes) drawn: `<deck>/.cache/comment-shots/<id>.png` (480×300 of the slide around the pin at 2×, at least the bounding box of its strokes plus 48 px, the whole slide without a pin), `<id>-full.png` and `index.json`. A comment whose step is gone is reported, not shot |
