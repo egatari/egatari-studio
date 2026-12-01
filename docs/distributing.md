@@ -1,4 +1,4 @@
-<!-- i18n: pair=distributing.ja.md sha256=6fd99cb84d5615dc -->
+<!-- i18n: pair=distributing.ja.md sha256=4b878e93df84311b -->
 # Handing an Egatari file to participants
 
 English | [日本語](distributing.ja.md)
@@ -38,7 +38,7 @@ An Egatari file goes out as one HTML file: the [Egatari file (`.ega.html`)](refe
 
 To see in the LMS who started and who completed a file, hand it out as a **SCORM 1.2 package** instead of a plain file. Moodle tracks SCORM 1.2 without plugins, and most other LMSs take it too.
 
-- **Make it.** In the editor, **File ▾ → Export ▸ For an LMS (SCORM)…**, then **Download**. On the command line, `egatari build <working folder> --scorm` (or `node kit/build.mjs … --scorm`) writes `<title>.scorm.zip` in the working folder. An Egatari file with unsaved changes asks you to save first, as the play-only export does.
+- **Make it.** In the editor, **File ▾ → Export ▸ For an LMS (SCORM)…**, then **Download**. On the command line, `egatari build <working folder> --scorm` (or `node kit/build.mjs … --scorm`) writes a `.scorm.zip` in the working folder. The file name uses only ASCII letters, digits, `-`, `_` and `.` (other characters in an ASCII name become `-`), because some LMSs (ILIAS) refuse a package with other characters in its name: the title if it is ASCII, otherwise the working folder's name, otherwise `egatari-` and the first 8 characters of the docId. The editor names the download the same way, starting from the file's name. The title that the LMS shows stays as it is, in any language. An Egatari file with unsaved changes asks you to save first, as the play-only export does.
 - **What is inside.** The zip holds the play-only copy as `index.html`, byte for byte the file `--play-only` writes (if **Questions** in the dialog differs from the file's settings, only `completion.checks` in its `deck-meta` differs), and `imsmanifest.xml` (one SCO; its identifier is `egatari-<docId>`, its title the file's title). Extracting `index.html` gives the play-only file back. The same file always gives the same zip (fixed order and times, no compression).
 - **Add it to the LMS.** In Moodle: **Add an activity or resource → SCORM package**; in ILIAS: **SCORM/AICC learning module**. Choose the zip.
 - **ILIAS's “percentage”.** If no SCO (this file) is selected for learning progress in the module's settings, learners who have not started also show 100%. Tick the SCO, and it shows 100% when completed and 0% before (an ILIAS rule; the file cannot change it).

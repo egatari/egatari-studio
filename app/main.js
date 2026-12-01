@@ -50,7 +50,7 @@ import { createBuildClient, BUILD_TIMEOUT_MS } from './build-client.js';
 import { FORMAT } from '../kit/core/format.mjs';
 import { colabVideoUrl } from '../kit/core/colab-core.mjs';
 import { updateConfig, merge as configMerge, configObject } from '../kit/core/config-file.mjs';
-import { exportName, titleOf } from '../kit/core/export-name.mjs';
+import { exportName, titleOf, asciiPackageName } from '../kit/core/export-name.mjs';
 import { scormPackage, completionRule, SCORM_EXT, CHECKS } from '../kit/core/scorm.mjs';
 import { AUDIO_LIMITS } from '../kit/core/audio-core.mjs';
 import { readFileBounded, fetchBounded, READ_LIMITS } from './bounded-read.js';
@@ -2797,7 +2797,7 @@ async function scormExport() {
     writes = c.writes;
     pkg = scormPackage(c.html, { checks: pick });
     const base = c.name.toLowerCase().endsWith(FORMAT.FILE_EXT) ? c.name.slice(0, -FORMAT.FILE_EXT.length) : c.name.replace(/\.html?$/i, '');
-    name = exportName(base, deckBase(), SCORM_EXT);
+    name = asciiPackageName([base, pkg.title], pkg.docId, SCORM_EXT);   // ASCII の名前だけ（handoff #124）：ファイルの名前 → 題 → egatari-<docId の頭 8 字>
   } catch (e) { status(''); toast(T.exportFailed + ': ' + (e && T.scormRefused[e.code] ? T.scormRefused[e.code] : failText(e)), true); return; }
   if (!live()) { status(''); toast(T.api.cancelled, true); return; }
   try {
