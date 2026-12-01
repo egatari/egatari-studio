@@ -24,7 +24,7 @@ import { newDeckFiles } from '../kit/templates/new-deck.mjs';
 import { TILES, purposesFrom, componentsOff } from '../kit/core/purposes.mjs';
 import { assemble } from '../kit/core/llm-pack-assemble.mjs';
 import { generate, LIMITS, overMessage, sizeReport, pairsOf } from './make-llm-guide.mjs';
-import { buildPack, setPart, PURPOSES, SETS, PACK_VERSION, PACK_CAP_KB, PAID_PACK_KB, FREE_PASTE_UNITS, pasteUnits, fitSize, SINGLE_SET_DROP_ORDER, FREE_CORE, TEACHING_FULL, teachingFull, freeFull, BRIEF, STANDARD, loadedParts, TIERS, partsPackOpts, packSize, fitPack, rankedOpts } from '../kit/core/llm-pack.mjs';
+import { buildPack, setPart, PURPOSES, SETS, PACK_VERSION, PACK_CAP_KB, PAID_PACK_KB, FREE_PASTE_UNITS, pasteUnits, fitSize, SINGLE_SET_DROP_ORDER, SET_DROP_ORDER, dropOrderOf, FREE_CORE, TEACHING_FULL, teachingFull, freeFull, BRIEF, STANDARD, loadedParts, TIERS, partsPackOpts, packSize, fitPack, rankedOpts } from '../kit/core/llm-pack.mjs';
 import { rankedPack as rankedPackOf } from '../kit/core/llm-pack-assemble.mjs';
 import { sampleUsage } from './make-llm-guide.mjs';
 import { packWithRequest } from '../kit/core/llm-request.mjs';
@@ -70,6 +70,25 @@ const ofSet = (s) => Object.keys(PACK_DATA.en.components).filter((t) => PACK_DAT
 const described = (text) => [...text.matchAll(/^### `<(m-[a-z0-9]+(?:-[a-z0-9]+)*)>`$/gm)].map((x) => x[1]).sort();   // 拡張の節（### `<m-flow>`：この束の拡張）は数えない
 const rowsOf = (text) => [...new Set([...text.matchAll(/^\| `<(m-[a-z0-9]+(?:-[a-z0-9]+)*)>` \|/gm)].map((x) => x[1]))].sort();
 const named = (text, t) => new RegExp(t + '(?![a-z-])').test(text);
+
+// 束ごとの外す順（handoff #106）：math は m-timeline と m-kpi を m-tree・m-pie より先に外す。ほかの束は SINGLE_SET_DROP_ORDER のまま。
+// 今のカタログでは math の英語の指示は m-venn まで外せば収まる（上の SINGLE_SET_EXPECTED）ので、大きさを仮に与えて順だけを確かめる
+ok('drop order per set: math leaves out m-timeline and m-kpi before m-tree and m-pie; other sets keep the common order', () => {
+  const order = dropOrderOf('math');
+  assert.deepEqual([...order].sort(), [...SINGLE_SET_DROP_ORDER].sort(), 'the math order has the same parts as the common order');
+  assert.ok(order.indexOf('m-timeline') < order.indexOf('m-tree') && order.indexOf('m-kpi') < order.indexOf('m-tree') && order.indexOf('m-kpi') < order.indexOf('m-pie'), order.join(' '));
+  assert.equal(dropOrderOf('stats'), SINGLE_SET_DROP_ORDER);
+  assert.deepEqual(Object.keys(SET_DROP_ORDER), ['math']);
+  // 仮の大きさ：パーツ 1 つ 100、目安は 6 つ外せば収まる大きさ。math は fishbone・quad・cycle・venn・timeline・kpi で止まり、tree と pie は残る
+  const ticked = [...new Set([...FREE_CORE, ...SINGLE_SET_DROP_ORDER, ...ofSet('math')])];
+  const sizeOf = (tags) => tags.length * 100;
+  const cap = (ticked.length - 6) * 100;
+  const math = fitPack(ticked, 'free', { sizeOf: (t) => sizeOf(t), capBytes: cap });
+  assert.deepEqual(math.dropped, ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-timeline', 'm-kpi'], 'math: ' + math.dropped.join(' '));
+  const st = [...new Set([...FREE_CORE, ...SINGLE_SET_DROP_ORDER, ...ofSet('stats')])];
+  const stats = fitPack(st, 'free', { sizeOf: (t) => sizeOf(t), capBytes: (st.length - 6) * 100 });
+  assert.deepEqual(stats.dropped, ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree', 'm-timeline'], 'stats: ' + stats.dropped.join(' '));
+});
 
 ok('categories: Teaching / Research / Business / Guides / Other (no “Academic”); 13 subcategories set the structure', () => {
   assert.deepEqual(CATEGORIES.map((c) => c.label.ja), ['授業・研修', '研究発表', 'ビジネス', '手引き', 'その他']);

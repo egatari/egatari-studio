@@ -196,13 +196,13 @@ export function trimCandidates(ticked, { sizeOf, capBytes, keep = new Set() }) {
 }
 
 // 目安に収める（backlog #125）：無料のプランで目安を越えたら、まず中核の 4 つ（棒グラフ・比べる表・流れ図・目次）の説明も短くする（short）。
-// それでも越えるなら、束が 1 つのときは中核の 4 つのほかの標準のパーツを SINGLE_SET_DROP_ORDER の順に（選んだ束のパーツは外さない）、
+// それでも越えるなら、束が 1 つのときは中核の 4 つのほかの標準のパーツを、その束の外す順（dropOrderOf。ふつうは SINGLE_SET_DROP_ORDER）に（選んだ束のパーツは外さない）、
 // 束が 2 つ以上のときは印の付いた専門のパーツだけ（外したときに減る大きさの大きい順。標準のパーツは候補にしない）。
 // sizeOf(tags, short) は選んだパーツで組んだ指示のバイト数。keep：ほかに候補にしないパーツ（サンプルから引き継いだパーツ。backlog #130。束が 1 つのときも外さない）。→ {short, candidates}
 export function fitPlan(data, ticked, plan, { sizeOf, capBytes, keep: also = [] }) {
   const short = planName(plan) === 'free' && sizeOf(ticked, false) > capBytes;
   const sets = new Set(ticked.filter((t) => data.en.components[t] && data.en.components[t].set !== STANDARD).map((t) => data.en.components[t].set));
-  if (planName(plan) === 'free' && sets.size === 1) return { short, candidates: singleSetCandidates(ticked, { sizeOf: (tags) => sizeOf(tags, short), capBytes, keep: also }) };
+  if (planName(plan) === 'free' && sets.size === 1) return { short, candidates: singleSetCandidates(ticked, { sizeOf: (tags) => sizeOf(tags, short), capBytes, keep: also, order: dropOrderOf([...sets][0]) }) };
   const keep = new Set(ticked.filter((t) => !data.en.components[t] || data.en.components[t].set === STANDARD || also.includes(t)));
   return { short, candidates: trimCandidates(ticked, { sizeOf: (tags) => sizeOf(tags, short), capBytes, keep }) };
 }
@@ -215,10 +215,17 @@ export function fitPlan(data, ticked, plan, { sizeOf, capBytes, keep: also = [] 
 // maintainers の順の 1 番目「選んでいない束のパーツを先に外す」は、今は起きない（新規作成もコマンドも、指示に入る専門のパーツはどれも選んだ束のもの）
 // ので書かない。束を 2 つ以上選んだときは今までどおり（trimCandidates：専門のパーツだけを、減る大きさの大きい順に）
 export const SINGLE_SET_DROP_ORDER = Object.freeze(['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree', 'm-timeline', 'm-menu', 'm-kpi', 'm-compare', 'm-cards', 'm-pie', 'm-scatter', 'm-curves']);
-function singleSetCandidates(ticked, { sizeOf, capBytes, keep = [] }) {
+// 束ごとの外す順（handoff #106、規格化の判断 2026-11-30）：ここにない束は SINGLE_SET_DROP_ORDER。
+// math：樹形図（m-tree、確率・場合の数）と円グラフ（m-pie、割合・データの活用）は授業で効くので残し、数学で使う場面のほぼない
+// m-timeline と m-kpi を先に外す（m-construct を足した英語の無料の指示で、足りない約 800 単位をこの 2 つの 868 で作る）
+export const SET_DROP_ORDER = Object.freeze({
+  math: Object.freeze(['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-timeline', 'm-kpi', 'm-tree', 'm-menu', 'm-compare', 'm-cards', 'm-pie', 'm-scatter', 'm-curves']),
+});
+export const dropOrderOf = (set) => (Object.prototype.hasOwnProperty.call(SET_DROP_ORDER, set) ? SET_DROP_ORDER[set] : SINGLE_SET_DROP_ORDER);
+function singleSetCandidates(ticked, { sizeOf, capBytes, keep = [], order = SINGLE_SET_DROP_ORDER }) {
   const out = [];
   if (sizeOf(ticked) <= capBytes) return out;
-  for (const t of SINGLE_SET_DROP_ORDER) {
+  for (const t of order) {
     if (FREE_CORE.includes(t) || !ticked.includes(t) || keep.includes(t)) continue;
     out.push(t);
     if (sizeOf(ticked.filter((x) => !out.includes(x))) <= capBytes) break;
