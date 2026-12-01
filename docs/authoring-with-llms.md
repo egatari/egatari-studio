@@ -24,19 +24,19 @@ This file and the part set packs together are the **full pack**: the standards, 
 
 | Pack | Size | Cap | Paste length | Cap |
 |---|---:|---:|---:|---:|
-| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.5 KB | 45 KB | 30,183 | 31,000 |
-| Light instructions: standard + stats (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-tree left out) | 32.6 KB | 45 KB | 30,869 | 31,000 |
-| Light instructions: standard + data (the core four shortened too) | 29.6 KB | 45 KB | 30,327 | 31,000 |
-| Light instructions: standard + algo (the core four shortened too) | 26.8 KB | 45 KB | 27,402 | 31,000 |
-| Light instructions: standard + ml (the core four shortened too) | 28.5 KB | 45 KB | 29,136 | 31,000 |
-| Light instructions: standard + math (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn left out) | 32.8 KB | 45 KB | 30,920 | 31,000 |
-| Light instructions: standard + maps (the core four shortened too) | 31.9 KB | 45 KB | 30,843 | 31,000 |
-| Light instructions: standard + kokugo (the core four shortened too; m-fishbone left out) | 33.9 KB | 45 KB | 30,811 | 31,000 |
-| Light instructions: standard + english (the core four shortened too) | 26.7 KB | 45 KB | 26,941 | 31,000 |
-| Light instructions: standard + music (the core four shortened too) | 28.4 KB | 45 KB | 28,071 | 31,000 |
-| Light instructions: standard + business (the core four shortened too) | 29.5 KB | 45 KB | 29,251 | 31,000 |
-| Light instructions: standard + tools (the core four shortened too) | 30.4 KB | 45 KB | 30,455 | 31,000 |
-| Light instructions: standard + science (the core four shortened too; m-fishbone, m-quad, m-cycle left out) | 35.9 KB | 45 KB | 30,810 | 31,000 |
+| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.5 KB | 45 KB | 30,181 | 31,000 |
+| Light instructions: standard + stats (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-tree left out) | 32.6 KB | 45 KB | 30,867 | 31,000 |
+| Light instructions: standard + data (the core four shortened too) | 29.6 KB | 45 KB | 30,325 | 31,000 |
+| Light instructions: standard + algo (the core four shortened too) | 26.8 KB | 45 KB | 27,400 | 31,000 |
+| Light instructions: standard + ml (the core four shortened too) | 28.5 KB | 45 KB | 29,134 | 31,000 |
+| Light instructions: standard + math (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn left out) | 32.8 KB | 45 KB | 30,918 | 31,000 |
+| Light instructions: standard + maps (the core four shortened too) | 31.9 KB | 45 KB | 30,841 | 31,000 |
+| Light instructions: standard + kokugo (the core four shortened too; m-fishbone left out) | 33.9 KB | 45 KB | 30,809 | 31,000 |
+| Light instructions: standard + english (the core four shortened too) | 26.7 KB | 45 KB | 26,939 | 31,000 |
+| Light instructions: standard + music (the core four shortened too) | 28.4 KB | 45 KB | 28,069 | 31,000 |
+| Light instructions: standard + business (the core four shortened too) | 29.5 KB | 45 KB | 29,249 | 31,000 |
+| Light instructions: standard + tools (the core four shortened too) | 30.4 KB | 45 KB | 30,453 | 31,000 |
+| Light instructions: standard + science (the core four shortened too; m-fishbone, m-quad, m-cycle left out) | 35.9 KB | 45 KB | 30,808 | 31,000 |
 | Detailed instructions: every standard part | 54.1 KB | 150 KB | — | — |
 | Detailed instructions: every part set (this file and every set pack) | 129.0 KB | 150 KB | — | — |
 
@@ -48,7 +48,7 @@ The Expert/Novice dialogue of R-dialogue (written only when asked for) follows t
 
 # Instructions for the AI
 
-Pack version: `da7ac17a`
+Pack version: `d3a28b5e`
 
 You will write one short **Egatari file**: HTML slides with step-by-step reveals (`deck.html`) and a spoken script for it (`narration.md`). Both are built and quality-checked automatically; only what is described here is available. Write slides and script in the language the user asks for. Standards have ids such as **R-fit**; a fix request names the standards a draft broke. The user's request is in **What I want** at the end (or in the conversation before it): choose sensibly for any field that is empty or missing, and if both A and B are left, follow the one with content.
 
@@ -671,7 +671,7 @@ Shared and distinct traits. Per-point values: `m-compare`.
   - Never a turn that is only “I see”, or that repeats the previous turn. Example: `Novice: So a larger rate always gets there faster?` `Expert: Not always. Too large, and each step jumps across the valley, like striding downhill onto the opposite slope.`
 - `{note:…}`: presenter directions.
 - `{cue}`: a sync point inside a step, one per entry of the part’s `cues(k)` (only where a part’s README asks for it; otherwise omit).
-- `{mark:ID}`, `{mark:ID|effect}`, `{mark:ID|effect|hold=seconds}`, `{mark:clear}`: placed **right before** the words about the target; at most 1–2 per step; still say the thing in words. Effects: `underline` (default; a hand-drawn underline from left to right), `circle` (a hand-drawn circle), `box` (a rounded frame), `spot` (dims everything except the area around the target with the background color), `laser` (a dot of light slides to below the target and stays briefly)
+- `{mark:ID}`, `{mark:ID|effect}`, `{mark:ID|effect|hold=seconds}`, `{mark:clear}`: placed **right before** the words about the target; at most 1–2 per step; still say the thing in words. Effects: `underline` (default; a hand-drawn underline from left to right), `circle` (a hand-drawn circle), `box` (a rounded frame), `spot` (dims the body except the area around the target with the background color), `laser` (a dot of light slides to below the target and stays briefly)
 - **R-reading** `{display|reading}` gives the reading of **one symbol or one term**: `{θ|theta}`, `{N₀|N naught}`, `{x̄|x bar}`, `{論語|ろんご}`. One symbol may carry a star, a prime, a subscript or superscript, or a hat/bar/tilde (`{Q*|Q star}`, `{x′|x prime}`, `{θ̂|theta hat}`). Write the display part in plain Unicode, not LaTeX, and never as an expression or several symbols (`{1-η|…}`, `{a*b|…}` and `{θとη|…}` are wrong: give each symbol its own reading and say the relation in words). Give a reading only to a term misread without one, and then everywhere it appears.
 - **R-formula** **Never read an equation aloud**: no LaTeX, no `\`, `^`, `_`, and no strings such as `a + b = c` in the narration. Say what the equation means (“the number left is the starting number times a shrinking exponential”).
 - Japanese script is polite spoken Japanese (です・ます); English script is plain spoken English. About 5 Japanese characters or 2.5 English words per second; 1–3 sentences per turn.
