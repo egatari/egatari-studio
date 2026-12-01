@@ -1,5 +1,5 @@
 // すべてのテストを順に走らせ、一覧で結果を出す（npm test）
-//   node tools/test-all.mjs [--only 名前,名前] [--platform] [--skip-os-independent] [--shard K/N] [--jobs N] [--verbose] [--list] [--help]
+//   node tools/test-all.mjs [--only 名前,名前] [--platform] [--skip-os-independent] [--all-parts] [--full] [--shard K/N] [--jobs N] [--verbose] [--list] [--help]
 //   --help：使い方を出して終わる
 //   --list：走らせる段の名前と引数を出して終わる（一時フォルダは <tmp>）
 // 1. examples/minimal・examples/tmlr2026-calibration・examples/pitch-fictional（部品庫のビジネス向けの部品と business テーマ）を組む（部品の見本は test-components が組む）
@@ -33,7 +33,7 @@ const JOBS_MAX = 6;
 // これより少ないメモリ（GiB）の機械では、メモリを多く使う段どうしを重ねない（下の HEAVY）
 const MEM_HEAVY_GIB = 12;
 if (args.includes('--help') || args.includes('-h')) {
-  console.log(`usage: node tools/test-all.mjs [--only name,name] [--platform] [--skip-os-independent] [--shard K/N] [--jobs N] [--verbose] [--list]
+  console.log(`usage: node tools/test-all.mjs [--only name,name] [--platform] [--skip-os-independent] [--all-parts] [--full] [--shard K/N] [--jobs N] [--verbose] [--list]
   --only name,name  run only these steps (and the builds they need); "test-components" and "test-app" select all their shards
   --platform        run only the platform-sensitive steps: every step that is not a browser test (builds, checks,
                     generated-file checks, unit tests) and the tests marked "// test-all: platform" (paths, fonts, WebKit, npm pack)
@@ -45,6 +45,9 @@ if (args.includes('--help') || args.includes('-h')) {
                     and run group K and the steps it waits for (CI splits the Linux job this way)
   --jobs N          run up to N steps at once, longest first (default: CPUs - 1, at most ${JOBS_MAX}); steps marked
                     "// test-all: serial" run last, one at a time. --jobs 1 runs the steps in table order
+  --full            on macOS in GitHub Actions, run every step on a push too (without it a push that is not a tag runs the --platform set)
+  --all-parts       run every part's demo (test-components in 2 shards, test-step-reset, test-pack-catalogue's demos);
+                    without it only the representative parts run, except on Linux in a tag run (GITHUB_REF_TYPE=tag)
   --verbose         stream every step's output (also when CI is set)
   --list            print every step and its arguments, and exit
   --help            print this and exit
@@ -56,8 +59,31 @@ env: TEST_STEP_TIMEOUT_S (per-step cap, default 600 × TEST_TIMEOUT_SCALE), TEST
 const oi = args.indexOf('--only');
 if (oi >= 0 && !(args[oi + 1] && !args[oi + 1].startsWith('--'))) { console.error('test-all: --only needs step names (name,name); --list prints them'); process.exit(2); }
 const only = oi >= 0 ? new Set(args[oi + 1].split(',')) : null;
-const platformOnly = args.includes('--platform');
+// macOS の CI（handoff #123 P2、作者 2026-11-30）：main への push では OS に左右される組だけ（--platform と同じ）。全部はタグ（rc・リリース）と full=true の手動の実行。
+// 全部の試験は、main に入れる前にこの Mac で回して #123 に書く。--full はこの切り替えを止める（ほかの実行では何もしない）。理由はログの頭と GITHUB_STEP_SUMMARY に
+const autoPlatform = !args.includes('--full') && !args.includes('--platform') && process.env.GITHUB_ACTIONS === 'true' && process.platform === 'darwin'
+  && process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF_TYPE !== 'tag';
+const platformOnly = args.includes('--platform') || autoPlatform;
+const setLine = `test-all: set: ${platformOnly ? 'platform-sensitive steps' : 'every step'} (${autoPlatform ? `macOS on a push to ${process.env.GITHUB_REF_NAME || '?'} that is not a tag; the full macOS run happens locally before the merge and at tags` : args.includes('--platform') ? '--platform' : `${process.platform}${process.env.GITHUB_EVENT_NAME ? ', ' + process.env.GITHUB_EVENT_NAME : ', local'}${process.env.GITHUB_REF_TYPE ? ' ' + process.env.GITHUB_REF_TYPE : ''}`})`;
+console.log(setLine);
 const skipOsIndependent = args.includes('--skip-os-independent');
+// パーツの見本の受け持ち（handoff #123、ci-inventory-2026-11-30 P1）：ふだんは代表のパーツ（REPRESENTATIVE_PARTS）で約束（format spec §6.1・§8.4）を確かめ、
+// 全部のパーツの見本（test-components 2 組・test-step-reset・test-pack-catalogue の見本）は、タグの実行の Linux（GitHub Actions の GITHUB_REF_TYPE=tag）か
+// --all-parts のときだけ。全部のパーツはパーツの CI（固定した Studio、3 OS）が毎回回している。どちらで回したかと理由は、ログの頭と GITHUB_STEP_SUMMARY に出す
+const tagRun = process.env.GITHUB_REF_TYPE === 'tag';
+const allParts = args.includes('--all-parts') || (tagRun && process.platform === 'linux');
+const partsWhy = args.includes('--all-parts') ? '--all-parts' : tagRun ? `tag run on ${process.platform}${allParts ? '' : ' (all parts run on Linux only)'}` : `not a tag run (GITHUB_REF_TYPE=${process.env.GITHUB_REF_TYPE || 'unset'}); --all-parts runs them all`;
+// 代表のパーツ（部品庫 1.x の見本。test-components・test-step-reset）。選び方：
+//   kobun・menu：見ている人が手で変える状態を持つ（段階に入るたびに戻る。§8.4。test-step-reset が押して確かめる 2 つ）
+//   bars：軸と箱のある図（base の上のグラフ。軸を横切る字・箱に近い字の確かめ）
+//   kanbun・gendai：test-components にこのパーツだけの確かめがある（振り仮名・送り仮名の重なり、線が札に入らない）
+//   map-japan：大きな SVG と多い段階（決定性：飛んで戻った描画が画素まで同じ）
+// 2 つのバージョン・再生専用・2.x の受け口は、見本でなく決まったファイルで test-portable・test-parts-host が毎回確かめる
+// TODO（handoff #117・#123）：物の色（§8.4 の分野の決まった色）を使う最初のパーツ m-molecule（extra）を取り込んだら、ここか test-parts-host の決まったファイルに足す
+// 代表でないパーツの「段階に入るたびに戻る」は、パーツの CI が全部のパーツについて持つまで、タグの実行の Linux だけで確かめる（#123 はそれまで開けておく）
+const REPRESENTATIVE_PARTS = ['bars', 'gendai', 'kanbun', 'kobun', 'map-japan', 'menu'];
+const partsLine = allParts ? `test-all: parts: every part's demo (${partsWhy})` : `test-all: parts: representative parts ${REPRESENTATIVE_PARTS.join(' ')} (${partsWhy})`;
+console.log(partsLine);
 const verbose = args.includes('--verbose') || !!process.env.CI;
 const ji = args.indexOf('--jobs');
 const jobs = ji >= 0 ? Number(args[ji + 1]) : Math.max(1, Math.min(JOBS_MAX, (os.availableParallelism ? os.availableParallelism() : os.cpus().length) - 1));
@@ -122,7 +148,10 @@ const steps = [
   ['test-article-steps', ['tools/test-article-steps.mjs', path.join(tmp, 'article-steps')]],
   ['smoke', ['tools/smoke.mjs', MIN, path.join(tmp, 'smoke')]],
   // 部品の見本（部品庫の部品が増えるたびに長くなる。遅い macOS の CI で 1 段の上限 1200 秒に届いた）は、名前の順に 2 組に分けて別々の段にする（--only test-components で両方）
-  ...[1, 2].map((i) => [`test-components ${i}/2`, ['tools/test-components.mjs', '--shard', `${i}/2`, '--shots', path.join(tmp, 'components')]]),
+  // ふだんは代表のパーツだけを 1 段で（上の REPRESENTATIVE_PARTS）
+  ...(allParts
+    ? [1, 2].map((i) => [`test-components ${i}/2`, ['tools/test-components.mjs', '--shard', `${i}/2`, '--shots', path.join(tmp, 'components')]])
+    : [['test-components', ['tools/test-components.mjs', ...REPRESENTATIVE_PARTS, '--shots', path.join(tmp, 'components')]]]),
   ['test-tools', ['tools/test-tools.mjs', MIN, path.join(tmp, 'tools')]],
   ['test-controls', ['tools/test-controls.mjs', MIN, path.join(tmp, 'controls')]],
   ['test-preview', ['tools/test-preview.mjs', path.join(tmp, 'preview')]],
@@ -167,9 +196,10 @@ const steps = [
   ['test-parts-host', ['tools/test-parts-host.mjs', path.join(tmp, 'parts-host')]],
   ['test-particles-zero', ['tools/test-particles-zero.mjs', path.join(tmp, 'particles-zero')]],
   // 指示が出すパーツ（標準とどの束も）が、新しい教材の既定のカタログ（パーツライブラリ 2）で組めて動く（見本ごとに組み立て・品質チェック・最後のステップまで）
-  ['test-pack-catalogue', ['tools/test-pack-catalogue.mjs', path.join(tmp, 'pack-catalogue')]],
+  // ふだんは指示とカタログの中身が合うことだけ（--no-demos）。見本を組んでブラウザで回すのは全部のパーツのとき
+  ['test-pack-catalogue', ['tools/test-pack-catalogue.mjs', path.join(tmp, 'pack-catalogue'), ...(allParts ? [] : ['--no-demos'])]],
   // 見ている人が手で変えた部品の状態（m-kobun の札など）は段階に入るたびに消え、宣言どおりの画面に戻る（format spec §8.4、contract §3）。発表者ビュー・印刷も
-  ['test-step-reset', ['tools/test-step-reset.mjs', path.join(tmp, 'step-reset')]],
+  ['test-step-reset', ['tools/test-step-reset.mjs', path.join(tmp, 'step-reset'), ...(allParts ? [] : ['--only', REPRESENTATIVE_PARTS.join(',')])]],
   // 画面を撮る共通の道具（stableCapture）：talk の操作の帯が写り込まず、読み込みの 0.5 秒後と 3 秒後で同じ絵
   ['test-capture', ['tools/test-capture.mjs', path.join(tmp, 'capture')]],
   // 持ち運べる 1 ファイル（format spec）：Schema・往復・文書の試験用ファイル・file:// での再生
@@ -401,7 +431,7 @@ if (orphans.length) {
 const HINT_DEFAULT_S = 8;
 // test-app は 3 段に分けたとき（v0.6.15、handoff Issue #10）に、2 段の 222 秒ずつを手元で測った割合（1/3：139 秒・2/3：165 秒のうちサンプルを組むのが約 74 秒・3/3：113 秒。サンプルは同じ回のほかの段と分け合うので、組み済みとして）で分けた
 const HINT_S = {
-  'test-app 1/3': 175, 'test-app 2/3': 130, 'test-app 3/3': 140, 'test-pack-catalogue': 300, 'test-components 1/2': 198, 'test-components 2/2': 189, 'test-step-reset': 137, 'test-play': 129, 'test-recording': 113, 'test-theme-switch': 107,
+  'test-app 1/3': 175, 'test-app 2/3': 130, 'test-app 3/3': 140, 'test-pack-catalogue': allParts ? 300 : 5, 'test-components 1/2': 198, 'test-components 2/2': 189, 'test-components': 40, 'test-step-reset': allParts ? 137 : 40, 'test-play': 129, 'test-recording': 113, 'test-theme-switch': 107,
   'test-presenter-exit': 99, 'test-audio': 95, 'test-live': 73, 'test-attachments': 70, 'test-input-focus': 68, 'test-npm-pack': 66, 'test-tier-a': 63,
   'test-theme-metrics': 59, 'test-themes': 58, 'test-portable': 58, 'test-security': 56, 'test-check-svg-overlap': 47, 'test-layout-tate': 45, 'test-edit-modes': 44,
   'test-touch': 42, 'test-colab-app': 41, 'test-app-exported-marker': 39, 'test-app-drafts': 60, 'test-theme-version': 37, 'test-abcjs-browser': 37, 'test-app-save-rebuild': 35, 'test-app-mp4': 30, 'test-app-copyshot': 30, 'test-app-part-request': 25, 'test-render-audio': 35,
@@ -426,7 +456,8 @@ const depsOf = (name, argv) => [...new Set([needs[name], ...(after[name] || []),
 // メモリを多く使う段（ブラウザのページをいくつも開く・子のプロセスで品質チェックを並べる）。macOS の CI（3 vCPU・7 GB）で 2 つが重なると、
 // どちらも 3 倍近く遅くなり（test-app 340 → 1300 s、test-pack-catalogue 200 → 830 s。14 GB の runner では重なっても 390〜450 s）、
 // 段の上限で止められ、runner が応答をなくして job ごと落ちたこともある（run 41795793989 の 2 回目）。少ないメモリの機械ではこれらを重ねない
-const HEAVY = new Set(['test-app 1/3', 'test-app 2/3', 'test-app 3/3', 'test-pack-catalogue', 'test-components 1/2', 'test-components 2/2', 'test-step-reset']);
+// 代表のパーツだけのとき（handoff #123）は、test-pack-catalogue（ブラウザを使わない）・test-step-reset・test-components（1 段）は重くない
+const HEAVY = new Set(['test-app 1/3', 'test-app 2/3', 'test-app 3/3', ...(allParts ? ['test-pack-catalogue', 'test-components 1/2', 'test-components 2/2', 'test-step-reset'] : [])]);
 const heavyAlone = process.env.TEST_HEAVY_ALONE ? process.env.TEST_HEAVY_ALONE === '1' : os.totalmem() < MEM_HEAVY_GIB * 2 ** 30;
 const lockOf = (name) => lock[name] || (heavyAlone && HEAVY.has(name) ? 'memory' : null);
 const isSerial = (name, argv) => argv.some((a) => /^tools\/test-.+\.mjs$/.test(a) && SERIAL.test(head40(a.slice('tools/'.length))));
@@ -649,7 +680,7 @@ console.log('  ' + memLine);
 if (process.env.GITHUB_STEP_SUMMARY) {
   try {
     const md = [`### test-all durations (${process.platform}, node ${process.versions.node})`, '', '| test | result | seconds |', '|---|---|---:|',
-      ...timed.map((r) => `| ${r.name} | ${r.code === 0 ? 'PASS' : 'FAIL'} | ${r.sec.toFixed(1)} |`), `| **total** | | **${total.toFixed(1)}** |`, ...(jobs > 1 ? [`| **wall (--jobs ${jobs})** | | **${wall.toFixed(1)}** |`] : []), '', memLine, ''].join('\n');
+      ...timed.map((r) => `| ${r.name} | ${r.code === 0 ? 'PASS' : 'FAIL'} | ${r.sec.toFixed(1)} |`), `| **total** | | **${total.toFixed(1)}** |`, ...(jobs > 1 ? [`| **wall (--jobs ${jobs})** | | **${wall.toFixed(1)}** |`] : []), '', memLine, '', setLine.replace(/^test-all: /, ''), '', partsLine.replace(/^test-all: /, ''), ''].join('\n');
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n');
   } catch (e) { console.log(`(could not write GITHUB_STEP_SUMMARY: ${e.message})`); }
 }
