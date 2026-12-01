@@ -1,0 +1,24 @@
+{
+  "read": "ok",
+  "conforming": true,
+  "play": true,
+  "miniPlayer": {
+    "registry": {
+      "defined": [
+        "shape@1.0.0",
+        "base@1.3.0",
+        "plot@1.1.3",
+        "balance@2.0.2",
+        "base@1.0.0",
+        "bars@2.0.0"
+      ],
+      "failed": []
+    },
+    "reports": [],
+    "steps": {
+      "s-bars": 2,
+      "s-balance": 3
+    },
+    "deterministic": true
+  }
+}

@@ -4,7 +4,7 @@
 // 1. 仕様の写し（FORMAT.VENDOR_DIR）の Schema（ajv。ネットワークは使わない）と、依存のない検査器（validateIndex）が、仕様の試験用の索引で同じ判定をする。
 //    仕様の文書の試験用ファイル（fixtures/documents/）は読まない：1.0 の形より前のもの（player も決まりもない。Studio v0.3.1 が作った）で、
 //    rc の前に Studio v0.6.0 から作り直すまで、1.0 の形の実装は飛ばす（spec の fixtures/README.md）。文書の試験は 4. の自分で作るもの
-//    1.0 の形の文書の試験用ファイル（fixtures/documents-1.0/。spec main ada436c から）は 4b. で expect.json のとおりに読む
+//    1.0 の形の文書の試験用ファイル（fixtures/documents-1.0/。spec main ada436c から。parts-* は wd-2026-12-01 から）は 4b. で expect.json のとおりに読む
 // 2. パスの規則・重複を断る JSON・上限の順
 // 3. 往復：フォルダ → 1 ファイル → 展開 → フォルダで、原稿のバイト・音声のバイト・docId が同じ。もう一度まとめると同じファイル・同じ sourceSha256。
 //    展開したフォルダを組むと同じ HTML。外すもの（comments.json・.cache・out/・使わない音声）と voice.json の伏せ字
@@ -659,6 +659,12 @@ ok('文書の試験用ファイル：期待どおり読める・断る。取り�
 //   tierA.keeps                段 A の保存（kit/core/tier-a.mjs）で、索引と deck-meta のその項目がバイトのまま
 //   rebuild.warns: "player-change" → exportPortable（buildPortable）の playerChange と「will carry … instead of its player」の warnings
 //   play: true                 ヘッドレス Chrome で file:// から開き、DECK.ready・ページのエラーなし
+//   read: {playOnly: true}     readPortable が「no-source」で断る（再生専用の派生、§3.7。編集する原稿がない）
+//   edit: "none"               同じ（編集アプリは開けない。read.playOnly と組でだけ現れる）
+//   miniPlayer                 仕様の側の小さなプレーヤー（tools/mini-player、npm run test:player）が見るもの。Studio ではそのプレーヤーを写さないので、
+//                              同梱のプレーヤーで開いて、部品の知らせ（DECK.componentErrors）がない（reports: []）・各スライドの最後の段階（steps）が同じ、を確かめる
+//                              （steps は結論の行より前の最後の段階、§8.0。Studio の _max は結論の行を含むので、結論の行があれば 1 を引く）
+//                              （registry と deterministic は仕様の側の試験だけ。wd-2026-12-01 の parts-2x・parts-2x-play-only・parts-two-versions）
 const DOC10 = path.join(SPEC, 'fixtures', 'documents-1.0');
 const REPORT = { 'no-policy': /^not conforming: no Content-Security-Policy <meta>/, 'policy-extra-source': /^not conforming: file policy differs .*: [a-z-]+: extra source \S+/ };
 const doc10 = () => fs.readdirSync(DOC10).filter((f) => f.endsWith('.ega.html')).sort().map((f) => {
@@ -668,11 +674,16 @@ const doc10 = () => fs.readdirSync(DOC10).filter((f) => f.endsWith('.ega.html'))
 const pieceOf = (text, key) => { const i = text.indexOf(`"${key}"`); return i < 0 ? null : text.slice(i, text.indexOf('}', i) + 1); };
 ok('1.0 の形の文書の試験用ファイル（fixtures/documents-1.0）：expect.json のとおり（読む・決まりに合う・知らせ・編集を断る・段 A・作り直し）', async () => {
   const docs = doc10();
-  assert.deepEqual(docs.map((d) => d.name), ['foreign-player', 'minimal', 'missing-player', 'no-policy', 'policy-loosened', 'policy-reordered']);
-  const known = new Set(['read', 'conforming', 'report', 'play', 'edit', 'tierA', 'rebuild']);
+  assert.deepEqual(docs.map((d) => d.name), ['foreign-player', 'minimal', 'missing-player', 'no-policy', 'parts-2x-play-only', 'parts-2x', 'parts-two-versions', 'policy-loosened', 'policy-reordered']);
+  const known = new Set(['read', 'conforming', 'report', 'play', 'edit', 'tierA', 'rebuild', 'miniPlayer']);
   for (const d of docs) {
     for (const k of Object.keys(d.expect)) assert.ok(known.has(k), `${d.name}: expect key "${k}" is mapped in this test`);
     const text = fs.readFileSync(d.file, 'utf8');
+    if (d.expect.read && d.expect.read.playOnly === true) {
+      assert.equal(d.expect.edit, 'none', `${d.name}: a play-only file has nothing to edit`);
+      await assert.rejects(PF.readPortable(text), (e) => e.code === 'no-source', `${d.name}: read refuses a play-only file (no-source)`);
+      continue;
+    }
     const r = await PF.readPortable(text);
     if (d.expect.read === 'ok') assert.equal(r.preDraft, false, `${d.name}: read ok (a 1.0 file)`);
     else assert.deepEqual(d.expect.read, { preDraft: true }, d.name), assert.equal(r.preDraft, true, `${d.name}: preDraft`);
@@ -717,6 +728,15 @@ ok('1.0 の形の文書の試験用ファイル（fixtures/documents-1.0）：ex
       await page.goto(fileUrl(d.file));
       await page.waitForFunction(() => window.DECK && DECK.ready && DECK.slides && DECK.slides.length > 0, null, { timeout: scaled(30000) });
       assert.deepEqual(errs, [], `${d.name}: plays without page errors`);
+      if (d.expect.miniPlayer) {
+        const m = d.expect.miniPlayer;
+        const seen = await page.evaluate((keys) => ({
+          reports: (DECK.componentErrors || []).length,
+          steps: Object.fromEntries(keys.map((k) => { const s = DECK.slides.find((x) => x._key === k); return [k, s ? (s._cstep >= 0 ? s._max - 1 : s._max) : null]; })),
+        }), Object.keys(m.steps));
+        assert.equal(seen.reports, m.reports.length, `${d.name}: part reports (miniPlayer.reports)`);
+        assert.deepEqual(seen.steps, m.steps, `${d.name}: each slide's last step (miniPlayer.steps)`);
+      }
       await page.close();
     }
   } finally { await browser.close(); }
