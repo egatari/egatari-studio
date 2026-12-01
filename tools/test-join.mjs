@@ -116,6 +116,31 @@ try {
   ok(mk, 'the mark {mark:pt} draws on the second file\'s slide (found by data-mark)');
 } finally { await b.close(); }
 
+// ---------------------------------------------------------------- 入れる場所（作者 2026-12-01）：先頭・1 枚目の後ろ
+const X = path.join(work, 'X'); fs.cpSync(A, X, { recursive: true });
+editJson(path.join(X, CFG), (j) => { j.docId = '3a4b5c6d-7e8f-4901-a2b3-c4d5e6f70812'; });
+fs.writeFileSync(path.join(X, 'deck.html'), rd(path.join(X, 'deck.html')).replace('<p class="sub">試験用</p>', '<p class="sub">試験用 <a id="lnk" href="#2">2 枚目へ</a></p>'));
+const fx = await pack(X, 'x'), ix = await ixOf(fx);
+for (const [at, want, xLink, bLink] of [[0, 'b b x x', '#4', '#2'], [1, 'x b b x', '#4', '#3']]) {
+  const o = path.join(work, `at${at}` + FORMAT.FILE_EXT);
+  const rr = await join([fx, fb], { out: o, at });
+  const UU = path.join(work, `at${at}`);
+  await unpack(o, UU);
+  const dk = rd(path.join(UU, 'deck.html')), nr = rd(path.join(UU, 'narration.md'));
+  const sl = [...dk.matchAll(/<section\b[^>]*\bid="([^"]+)"[\s\S]*?<\/section>/g)];
+  const who = sl.map((m) => (/2 枚目へ/.test(m[0]) && /id="lnk"/.test(m[0]) ? 'x' : /はじめへ/.test(m[0]) || (m[1] !== 's-intro1' && m[1] !== 's-step22') ? 'b' : 'x')).join(' ');
+  ok(who === want, `at ${at}: slide order ${who} (want ${want})`);
+  const J2 = await readPortable(new Uint8Array(fs.readFileSync(o)));
+  const order = at === 0 ? [ib.docId, ix.docId] : [ix.docId, ib.docId];
+  ok(J2.index.metadata.derivedFrom.map((x) => x.docId).join() === order.join(), `at ${at}: derivedFrom in the order the material first appears`);
+  ok(J2.index.metadata.title === ix.metadata.title && /data-theme="default"/.test(dk), `at ${at}: title and theme stay the open lesson's`);
+  ok(new RegExp(`id="lnk" href="${xLink}"`).test(dk), `at ${at}: the open lesson's #2 link points to ${xLink}`);
+  ok(dk.includes(`href="${bLink}">2 枚目へ`), `at ${at}: the joined file's #2 link points to ${bLink}`);
+  const hk = [...nr.matchAll(/^## .*\{#([^}]+)\}/gm)].map((m) => m[1]);
+  ok(hk.join() === sl.map((m) => m[1]).join(), `at ${at}: the script sections follow the slide order`);
+  ok(rr.docId === J2.index.docId, `at ${at}: new docId`);
+}
+
 // ---------------------------------------------------------------- 断るもの
 const refuse = async (label, files, code) => {
   try { await join(files, { out: path.join(work, 'refused' + FORMAT.FILE_EXT) }); ok(false, `${label}: refused`); } catch (e) { ok(e instanceof JoinError && e.code === code, `${label}: refused (${e.code}: ${e.message})`); }
@@ -153,7 +178,7 @@ try {
   const errs = [];
   try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, locale: 'ja-JP' });
-    const page = await ctx.newPage();
+    let page = await ctx.newPage();
     page.on('pageerror', (e) => errs.push(e.message));
     await page.goto(`http://127.0.0.1:${srv.address().port}/`);
     await page.waitForSelector('#drop');
@@ -165,6 +190,7 @@ try {
     // 断る：再生専用のファイル
     await pick([po]);
     await clickCommand(page, '#b-join');
+    await clickDlg(page, '#dlg-pick');
     const code = await page.waitForSelector('#join-refuse', { timeout: scaled(60000) }).then((h) => h.getAttribute('data-code'));
     const why = await page.textContent('#join-refuse');
     ok(code === 'no-source' && /再生専用/.test(why), `editor: a play-only file is refused with a reason (${code}: ${why})`);
@@ -173,6 +199,8 @@ try {
     const before = (await page.evaluate(() => window.__APP_TEST.state())).portable.docId;
     await pick([fb, fc]);
     await clickCommand(page, '#b-join');
+    ok(await page.isChecked('#join-at-end') && !!(await page.$('#join-at-start')) && /PDF の結合/.test(await page.textContent('#join-lead')), 'editor: the join board offers where to put the files (end by default, start) and says it joins like merging PDFs');
+    await clickDlg(page, '#dlg-pick');
     await page.waitForSelector('#join-notes', { timeout: scaled(90000) });
     const notes = await page.$$eval('#join-notes li', (li) => li.map((x) => [x.getAttribute('data-code'), x.textContent]));
     ok(notes.some(([c, t]) => c === 'theme' && /sumi/.test(t) && /default/.test(t)), `editor: the theme difference is shown in Japanese (${JSON.stringify(notes)})`);
@@ -184,7 +212,36 @@ try {
     const files = await page.evaluate(() => window.__APP_TEST.files());
     const dk = Buffer.from(files['deck.html'], 'base64').toString('utf8');
     ok((dk.match(/<section\b[^>]*\bclass="[^"]*\bslide\b/g) || []).length === 10, 'editor: 10 slides (2 + 2 + 6)');
+    // つないだ（保存していない）教材から別のファイルを開く：「変更を破棄」で開ける（つなぐ知らせの窓を閉じた close の知らせが遅れて届き、
+    // 次の確かめの窓を「キャンセル」で終わらせて押しても閉じなくなっていた。app/main.js の ask）
+    {
+      await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return !s.building && s.loads > 0 && s.frameLoaded === s.loads; }, null, { timeout: scaled(60000) });
+      const reopened = open(fa);
+      await page.waitForSelector('#dlg-discard', { timeout: scaled(60000) });
+      await page.click('#dlg-discard');
+      const res = await Promise.race([reopened, new Promise((r) => setTimeout(() => r('pending'), scaled(30000)))]);
+      const st3 = await page.evaluate(() => ({ open: !!document.querySelector('dialog[open]'), doc: window.__APP_TEST.state().portable && window.__APP_TEST.state().portable.docId }));
+      ok(res === true && !st3.open && st3.doc === ia.docId, `editor: after joining, Discard opens another file (${res}, ${JSON.stringify(st3)})`);
+    }
+    // 先頭に入れる：b を a の前に（新しいページで a を開き直す）
     await ctx.close();
+    const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 860 }, locale: 'ja-JP' });
+    page = await ctx2.newPage();
+    page.on('pageerror', (e) => errs.push(e.message));
+    await page.goto(`http://127.0.0.1:${srv.address().port}/`);
+    await page.waitForSelector('#drop');
+    ok(await open(fa), 'editor: a.ega.html opens again in a new page');
+    await page.waitForFunction((d) => { const s = window.__APP_TEST.state(); return s.portable && s.portable.docId === d && !s.building; }, ia.docId, { timeout: scaled(60000) });
+    await pick([fb]);
+    await clickCommand(page, '#b-join');
+    await page.check('#join-at-start');
+    await clickDlg(page, '#dlg-pick');
+    await page.waitForFunction((d) => { const s = window.__APP_TEST.state(); return s.portable && s.portable.docId !== d && !s.building; }, (await page.evaluate(() => window.__APP_TEST.state())).portable.docId, { timeout: scaled(90000) });
+    const st2 = (await page.evaluate(() => window.__APP_TEST.state())).portable;
+    const dk2 = Buffer.from((await page.evaluate(() => window.__APP_TEST.files()))['deck.html'], 'base64').toString('utf8');
+    const first = (dk2.match(/<section\b[^>]*\bid="([^"]+)"/) || [])[1];
+    ok(st2.derivedFrom.map((x) => x.docId).join() === [ib.docId, ia.docId].join() && first !== 's-intro1' && /はじめへ/.test(dk2.slice(0, dk2.indexOf('s-intro1'))), `editor: at the start, b's slides come first and derivedFrom starts with b (${first})`);
+    await ctx2.close();
   } finally { await browser.close(); srv.close(); }
   ok(errs.length === 0, `editor: no page errors (${errs.join(' / ')})`);
 }

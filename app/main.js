@@ -1823,7 +1823,9 @@ function ask({ title, body, buttons, confirmText = null, kind = '', validate = n
       row.append(btn);
     }
     d.returnValue = '';
-    d.onclose = () => { if (askPending === resolve) askPending = null; resolve(d.returnValue || 'cancel'); };
+    // 前の窓を閉じたときの close の知らせは、後から（次の showModal の後に）届くことがある。開いている間に届いた close は前の窓のものなので無視する
+    // （無視しないと、この問いが「キャンセル」で終わり、窓は開いたまま押しても閉じない。つないだ直後に別のファイルを開いたときに起きた。handoff #132）
+    d.onclose = () => { if (d.open) return; if (askPending === resolve) askPending = null; resolve(d.returnValue || 'cancel'); };
     d.showModal();
     uiOpened(b, true);
   });
@@ -2226,6 +2228,15 @@ async function pickPortables() {
 }
 async function joinPortables() {
   if (!S.portable || !S.ws) return false;
+  // つなぐ板：入れる場所（最後・今のスライドの後ろ・先頭。作者 2026-12-01）を選んでからファイルを選ぶ
+  const n0 = (S.slides || []).length, cur = S.pos && Number.isInteger(S.pos.i) ? S.pos.i : null;
+  const opt = (value, label, checked) => el('label', { cls: 'confirm' }, [el('input', { type: 'radio', name: 'join-at', value, id: 'join-at-' + value, ...(checked ? { checked: '' } : {}) }), el('span', { text: label })]);
+  const where = el('fieldset', { id: 'join-at' }, [el('legend', { text: T.joinAtLabel }), opt('end', T.joinAtEnd, true),
+    ...(cur !== null && cur < n0 - 1 ? [opt('after', T.joinAtAfter(cur + 1))] : []), opt('start', T.joinAtStart)]);
+  const v = await ask({ title: T.joinBoardTitle, body: [el('p', { id: 'join-lead', text: T.joinBoardLead }), where], buttons: [{ id: 'cancel', label: T.cancel }, { id: 'pick', label: T.joinPick, pri: true }] });
+  if (v !== 'pick') return false;
+  const choice = (where.querySelector('input[name="join-at"]:checked') || {}).value || 'end';
+  const at = choice === 'start' ? 0 : choice === 'after' ? cur + 1 : null;
   const picked = await pickPortables();
   if (!picked.length) return false;
   if (!(await leavePortable())) return false;
@@ -2241,14 +2252,13 @@ async function joinPortables() {
     const parts = [{ name: first.name, files: Object.fromEntries(archiveFiles(S.ws)), index: first.index }];
     for (const x of picked) {
       const file = x.file || await x.handle.getFile();
-      if (file.size > LIMITS.fileBytes) return refuse('too-large', { file: file.name }, `${file.name} is larger than ${LIMITS.fileBytes} bytes`);
       let r;
-      try { r = await readInWorker(new Uint8Array(await file.arrayBuffer()), { timeout: (window.__APP_TEST && window.__APP_TEST.readerTimeout) || undefined }); }
+      try { r = await readInWorker(await readFileBounded(file, { max: LIMITS.fileBytes, what: file.name }), { timeout: (window.__APP_TEST && window.__APP_TEST.readerTimeout) || undefined }); }
       catch (e) { return refuse(e && e.code === 'no-source' ? 'no-source' : (e && e.code) || 'error', { file: file.name }, String((e && e.message) || e)); }
       parts.push({ name: file.name, files: Object.fromEntries(archiveFiles(workspaceFromPortable(file.name, r))), index: r.index });
     }
     let j;
-    try { j = joinFolders(parts); }
+    try { j = joinFolders(parts, { at }); }
     catch (e) { if (e instanceof JoinError) return refuse(e.code, e.details, e.message); throw e; }
     let html;
     try { html = (await builder.exportHtml(memoryWorkspace('deck', j.files), 'deck.html', { identity: j.identity }, { timeout: buildTimeout() })).html; }

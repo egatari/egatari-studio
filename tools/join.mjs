@@ -11,6 +11,8 @@ import { joinFolders, JoinError } from '../kit/core/join.mjs';
 import { buildPortable } from '../kit/build.mjs';
 import { safeWriteFile } from '../kit/safe-fs.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
+import { readRegular } from '../kit/bounded-read.mjs';
+import { LIMITS } from '../kit/core/portable.mjs';
 
 const readDir = (dir) => {
   const out = {};
@@ -18,12 +20,13 @@ const readDir = (dir) => {
     for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) rec(r);
-      else if (e.isFile()) { const b = fs.readFileSync(path.join(dir, r)); out[r] = new Uint8Array(b.buffer, b.byteOffset, b.length); }
+      else if (e.isFile()) { const b = readRegular(path.join(dir, r), { max: LIMITS.fileBytes }); out[r] = new Uint8Array(b.buffer, b.byteOffset, b.length); }   // unpack が書いたばかりのファイル（上限は 1 ファイルの大きさ）
     }
   })('');
   return out;
 };
 
+// o.at：先頭のファイルのスライドのうち、入れる場所より前に残す枚数（編集アプリの「入れる場所」と同じ。CLI は使わず、並べた順に最後へ）
 export async function join(inputs, o = {}) {
   if (inputs.length < 2) throw new JoinError('too-few', 'choose two or more Egatari files to join');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'egatari-join-'));
@@ -38,7 +41,7 @@ export async function join(inputs, o = {}) {
       }
       parts.push({ name: path.basename(f), files: readDir(dir), index: u.index });
     }
-    const r = joinFolders(parts, o.rand ? { rand: o.rand } : {});
+    const r = joinFolders(parts, { ...(o.rand ? { rand: o.rand } : {}), ...(o.at !== undefined ? { at: o.at } : {}) });
     const outDir = path.join(tmp, 'joined');
     fs.mkdirSync(outDir);
     const real = fs.realpathSync(outDir);

@@ -1,9 +1,9 @@
 // Egatari ファイルを順につなぐ（handoff #132、最小の版）。Node にもブラウザにも依存しない（純粋な ESM）。読み書きはしない
-//   joinFolders(parts, {rand}) → {files: {rel: Uint8Array}, identity: {docId, derivedFrom}, warnings: [英語の文], notes: [{code, file, …}]}
+//   joinFolders(parts, {rand, at}) → {files: {rel: Uint8Array}, identity: {docId, derivedFrom}, warnings: [英語の文], notes: [{code, file, …}]}
 //     notes の code：'theme'（from・to）・'mode'（from・to）・'setting'（key：offer・primary・completion）・'voice'・'style'・'part-version'（lib・from・to）
 //     parts：[{name, files: {rel: Uint8Array}, index}]。files は 1 ファイルを展開した作業フォルダ（tools/portable.mjs の unpack と同じ中身。
 //       deck.html・narration.md・egatari.json・audio/manifest.json・timeline.json・図や画像・添付…）、index はその索引（readPortable の index）。
-//     先頭が土台（今の教材）。2 つ目からを、選んだ順に後ろへ足す。返す files を作業フォルダとして exportPortable で組むと、つないだ 1 ファイルになる
+//     先頭が土台（今の教材）。2 つ目からを、選んだ順に、at（土台のスライドのうち前に残す枚数。0 は先頭、既定は最後）の場所へまとめて入れる。返す files を作業フォルダとして exportPortable で組むと、つないだ 1 ファイルになる
 //   断るときは JoinError（code・message・details）を投げる：
 //     'no-source'（原稿がない。呼ぶ側が readPortable の no-source をこれにする）・'article'（本文を持つ）・'lang'（html lang が違う）・
 //     'license'（license が違う。ないものは「なし」として比べる）・'same-doc'（同じ docId が 2 回）・'catalogue'（パーツ集の世代が違う）・
@@ -90,7 +90,7 @@ const relPath = (v) => {
   return p ? { path: p, rest: m[2] } : null;
 };
 
-// スライドの塊を書き換える。ren：{slide: Map, el: Map, path: Map, shift: 数}
+// スライドの塊を書き換える。ren：{slide: Map, el: Map, path: Map, num: (n) → n（href="#N" のスライドの番号）}
 function rewriteSlideHtml(chunk, ren) {
   const doc = parse(chunk, { sourceCodeLocationInfo: true });
   const edits = [];
@@ -98,7 +98,7 @@ function rewriteSlideHtml(chunk, ren) {
   const mapHash = (v) => {
     const m = String(v).match(/^#(.+)$/);
     if (!m) return null;
-    if (/^\d+(:(\d+|concl))?$/.test(m[1]) && ren.shift) { const [n, st] = m[1].split(':'); return '#' + (+n + ren.shift) + (st !== undefined ? ':' + st : ''); }
+    if (/^\d+(:(\d+|concl))?$/.test(m[1])) { if (!ren.num) return null; const [n, st] = m[1].split(':'), to = ren.num(+n); return to === +n ? null : '#' + to + (st !== undefined ? ':' + st : ''); }
     const [k, st] = m[1].includes(':') ? splitKey(m[1]) : [m[1], null];
     const to = ren.slide.get(k) || ren.el.get(k);
     return to ? '#' + to + (st !== null ? ':' + st : '') : null;
@@ -169,7 +169,7 @@ const renameStepKey = (k, slide) => { const [s, st] = splitKey(k); return slide.
 const renameKeys = (o, slide) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k.includes(':') ? renameStepKey(k, slide) : (slide.get(k) || k), v]));
 
 // ---------------------------------------------------------------- 本体
-export function joinFolders(parts, { rand } = {}) {
+export function joinFolders(parts, { rand, at = null } = {}) {
   if (!Array.isArray(parts) || parts.length < 2) throw new JoinError('too-few', 'choose two or more Egatari files to join');
   const warnings = [], notes = [];
   // 知らせ：warnings は英語の文（CLI）、notes は {code, file, ...}（編集アプリが自分の言葉にする）
@@ -223,13 +223,18 @@ export function joinFolders(parts, { rand } = {}) {
     for (const x of Array.isArray(m.creators) ? m.creators : []) if (!rights.creators.some((y) => JSON.stringify(y) === JSON.stringify(x))) rights.creators.push(x);
     for (const x of Array.isArray(m.edits) ? m.edits : []) rights.edits.push(x);
   };
-  addRights(cfgs[0], parts[0]);
   const pins = { ...(cfg.components || {}) };
   // どのファイルがどの版を固定したか（1.x で版をそろえたとき、動かした側を知らせる）
   const pinFrom = {};
   const notePins = (c, name) => { for (const [lib, v] of Object.entries(c.components || {})) for (const x of [].concat(v)) ((pinFrom[lib] = pinFrom[lib] || {})[x] = pinFrom[lib][x] || []).push(name); };
   notePins(cfgs[0], parts[0].name);
-  let slidesBefore = decks[0].slides.length;
+  // 入れる場所（handoff #132、作者 2026-12-01）：at は先頭のファイルのスライドのうち、入れる場所より前にある枚数（0 は先頭、既定は最後）。
+  // どこに入れても、テーマ・設定・title は先頭のファイル（今の教材）のもの。derivedFrom と権利の並びは、中身が最初に現れる順
+  const base = decks[0].slides.length;
+  const pos = at === null || at === undefined ? base : at;
+  if (!Number.isInteger(pos) || pos < 0 || pos > base) throw new JoinError('bad-position', `the position ${at} is outside 0…${base}`);
+  let slidesBefore = pos;
+  const addedHtml = [], addedNarr = [];
   const tail = [];   // <head> の終わりに足すもの
 
   for (let i = 1; i < parts.length; i++) {
@@ -277,12 +282,10 @@ export function joinFolders(parts, { rand } = {}) {
       if (isAsset(rel)) path.set(rel, to);
       else if (rel.startsWith('audio/')) path.set(rel, to);
     }
-    const ren = { slide, el, path, shift: slidesBefore };
-    // スライド：最後のスライドの塊の後ろに足す
-    const added = d.slides.map((s) => rewriteSlideHtml(s.html, ren)).join('');
-    const cur = slideChunks(deck);
-    const at = cur.slides[cur.slides.length - 1].cEnd;
-    deck = deck.slice(0, at) + (/\n$/.test(deck.slice(0, at)) ? '' : '\n') + `\n<!-- ${p.name.replace(/--/g, '- -')} からつないだスライド / slides joined from ${p.name.replace(/--/g, '- -')} -->\n` + added + deck.slice(at);
+    const off = slidesBefore;
+    const ren = { slide, el, path, num: (k) => k + off };
+    // スライド：入れる場所にまとめて入れる（ループの後）
+    addedHtml.push(`<!-- ${p.name.replace(/--/g, '- -')} からつないだスライド / slides joined from ${p.name.replace(/--/g, '- -')} -->\n` + d.slides.map((s) => rewriteSlideHtml(s.html, ren)).join(''));
     // <head> に足すもの
     for (const st of d.styles) {
       if (decks[0].styles.includes(st) || tail.includes(st)) continue;   // 同じ中身の <style> は 1 つに
@@ -296,7 +299,7 @@ export function joinFolders(parts, { rand } = {}) {
     for (const m of d.macros) tail.push(m);
     // 台本
     const ns = narrationSections(text(p.files['narration.md']) || '', ren);
-    if (ns.length) narrOut.push('', ...ns);
+    if (ns.length) addedNarr.push(ns);
     // 音声の記録・timeline・comments
     const mf = parseJsonStrict(text(p.files['audio/manifest.json']) || '{"segments":{}}');
     for (const [k, v] of Object.entries(mf.segments || {})) {
@@ -307,7 +310,6 @@ export function joinFolders(parts, { rand } = {}) {
     Object.assign(timeline, renameKeys(parseJsonStrict(text(p.files['timeline.json']) || '{}'), slide));
     for (const x of parseJsonStrict(text(p.files['comments.json']) || '[]')) comments.push(typeof x.key === 'string' ? { ...x, key: renameStepKey(x.key, slide) } : x);
     // 設定のファイル
-    addRights(c, p);
     const ext = c.extensions && c.extensions.live && c.extensions.live.activities;
     if (ext) {
       cfg.extensions = cfg.extensions || {};
@@ -331,6 +333,33 @@ export function joinFolders(parts, { rand } = {}) {
   if (cat0 !== '2') for (const [lib, v] of Object.entries(pins)) {
     for (const [ver, names] of Object.entries(pinFrom[lib] || {})) if (ver !== v) note('part-version', names.join(', '), { lib, from: ver, to: v }, `part ${lib} ${ver} was moved to ${v} (one version per part in the 1.x catalogue)`);
   }
+  // 入れる場所：先頭のファイルの #N のリンクのうち、入れた場所より後ろを指すものをずらし、足したスライドを入れる
+  const total = slidesBefore - pos;
+  {
+    const cur = slideChunks(deck);
+    if (pos < base && total) {
+      const num = (k) => (k > pos ? k + total : k), none = new Map();
+      for (const c of [...cur.slides].reverse()) deck = deck.slice(0, c.cStart) + rewriteSlideHtml(deck.slice(c.cStart, c.cEnd), { slide: none, el: none, path: none, num }) + deck.slice(c.cEnd);
+    }
+    const again = slideChunks(deck);
+    const at0 = pos === 0 ? again.slides[0].cStart : again.slides[pos - 1].cEnd;
+    const block = addedHtml.join('\n');
+    deck = pos === 0 ? deck.slice(0, at0) + block + '\n' + deck.slice(at0)
+      : deck.slice(0, at0) + (/\n$/.test(deck.slice(0, at0)) ? '' : '\n') + '\n' + block + deck.slice(at0);
+    // 台本：入れた場所の次のスライドの節の前に（なければ最後に）
+    const nextKey = pos < base ? decks[0].slides[pos].key : null;
+    let ins = narrOut.length;
+    if (nextKey !== null) {
+      const i = narrOut.findIndex((l) => { const h = l.match(/^##\s+(.+?)\s*$/); return h && parseHeading(h[1]).key === nextKey; });
+      if (i >= 0) ins = i;
+    }
+    const lines = addedNarr.flatMap((ns) => [...ns, '']);
+    if (ins === narrOut.length) { while (lines.length && !lines[lines.length - 1].trim()) lines.pop(); narrOut.push(...(narrOut.length ? [''] : []), ...lines); }
+    else narrOut.splice(ins, 0, ...lines);
+  }
+  // 中身が最初に現れる順（先頭に入れたなら、足したファイルが先）
+  const order = pos === 0 ? [...parts.keys()].slice(1).concat([0]) : [...parts.keys()];
+  for (const i of order) addRights(cfgs[i], parts[i]);
   // <head> の終わりに足す
   if (tail.length) {
     const m = deck.match(/<\/head\s*>/i);
@@ -343,7 +372,7 @@ export function joinFolders(parts, { rand } = {}) {
   if (Object.keys(timeline).length) files['timeline.json'] = TE.encode(JSON.stringify(timeline, null, 1) + '\n');
   if (comments.length) files['comments.json'] = TE.encode(JSON.stringify(comments, null, 1) + '\n');
   // 識別と権利
-  const identity = { docId: newDocId(rand), derivedFrom: parts.map((p) => ({ docId: p.index.docId, sourceSha256: p.index.sourceSha256 })) };
+  const identity = { docId: newDocId(rand), derivedFrom: order.map((i) => ({ docId: parts[i].index.docId, sourceSha256: parts[i].index.sourceSha256 })) };
   for (const k of ['copyright', 'attribution']) { if (rights[k].length) meta[k] = rights[k].join('; '); else delete meta[k]; }
   if (rights.creators.length) meta.creators = rights.creators; else delete meta.creators;
   if (rights.edits.length) meta.edits = rights.edits; else delete meta.edits;
