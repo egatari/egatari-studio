@@ -347,7 +347,7 @@ try {
         'File System Access (Chromium ' + browser.version() + '): links in a picked folder are not listed, cannot be opened by name and cannot be written ' + JSON.stringify(R));
     }
     ok(rself instanceof Error && /nested too deeply/.test(rself.message), 'build reads: a theme that extends itself stops with an error (no endless recursion)');
-    const sub = (ur.written.find((w) => w.includes('/')) || 'missing/x').split('/')[0];
+    const sub = (ur.written.find((w) => w.includes('/') && !w.startsWith('.cache/')) || 'missing/x').split('/')[0];   // .cache/ は unpack の控え
     ok(sub === 'data', 'portable unpack: the archive has a sub folder to attack (' + ur.written.join(' ') + ')');
     for (const [label, prep] of [
       ['dangling deck.html', (u) => fs.symlinkSync(path.join(outside, 'unpacked.html'), path.join(u, 'deck.html'))],
