@@ -62,6 +62,11 @@ ok(LP.inWindow(W, T0 - 119e3) && !LP.inWindow(W, T0 - 121e3) && LP.inWindow(W, D
 const L0 = { v: 1, endpoint: 'https://live.example.org', room: 'r-7k2q6xw4', key: 'Q2xhc3Nyb29tS2V5MDAwMD', window: W, activities: fixture('teacher/activities.json').activities };
 ok(LP.validate(L0, { key: true }).length === 0, 'validate: the spec example (with the fixture activities) is valid');
 ok(LP.validate(L0, { key: false }).some((e) => /key/.test(e)), 'validate: a lesson must not store the key');
+// 拡張の版 v（handoff #122、egatari-spec 188464c）：v が 1 でなければ接続しない。kit/live.js は validate が誤りを返すと板を作らず、live のないファイルとして再生する
+for (const v of [2, 0, '1', undefined]) {
+  const L = { ...L0, v };
+  ok(LP.validate(L, { key: true }).some((e) => /live\.v/.test(e)) && LP.socketUrl(L) === null && LP.joinMessage(L, 'p7Hk2mQx9LwR4tZa') === null, `live.v ${JSON.stringify(v)}: not 1 → invalid, no socket address and no join message (the file plays without live)`);
+}
 ok(LP.validate({ ...L0, endpoint: 'http://live.example.org' }, { key: true }).length > 0 && LP.validate({ ...L0, endpoint: 'https://live.example.org/x' }, { key: true }).length > 0, 'validate: endpoint must be an https origin (no path)');
 ok(LP.validate({ ...L0, room: 'r-ABCDEFGH' }, { key: true }).length > 0 && LP.validate({ ...L0, key: 'short' }, { key: true }).length > 0, 'validate: room and key formats from the protocol');
 ok(LP.validate({ ...L0, activities: { 'x:1': [{ id: 'p', kind: 'poll', prompt: 'p', choices: ['only one'] }] } }, { key: true }).length > 0, 'validate: a poll needs 2 or more choices');
@@ -257,6 +262,8 @@ put('early.html', (await buildPortable(deck, { playOnly: true, liveDevLoopback: 
 put('late.html', (await buildPortable(deck, { playOnly: true, liveDevLoopback: true, live: room(now - 7200e3, now - 3600e3) })).html);
 // 既定の再生器（配る写しのもの）に、ループバックの http: の部屋を入れた文書：再生器は部屋を読まない（つながない・板も出さない）
 put('default-loopback.html', addLive(plain, mergeLive({ activities: ACTS }, room(now - 60e3, now + 2 * 3600e3)), liveRuntimeText(), DEV));
+// 知らない拡張の版（live.v が 1 でない。handoff #122）：書き出す道具は作らないので、作った文書の版の数だけを書き換える
+{ const v2 = L.replace(/("live"\s*:\s*\{\s*"v"\s*:\s*)1\b/, '$12'); ok(v2 !== L, 'live.v 2: the test document has a version to change'); put('live-v2.html', v2); }
 
 // ---------------------------------------------------------------- 3〜5. ブラウザ
 const browser = await launch();
@@ -347,6 +354,10 @@ console.log('no network');
   await o.p.click('#live-pane .lv-join', { timeout: scaled(500) }).catch(() => {}); await sleep(500);
   ok(!(await o.p.$('#live-pane')), 'shipped player with an http://127.0.0.1 endpoint: the room is ignored (no pane, no Join)');
   quiet(o.net, 'shipped player with an http://127.0.0.1 endpoint'); await o.close(); }
+{ fake.reset(); const o = await open(fileUrl(files['live-v2.html'])); await sleep(1000);
+  await o.p.click('#live-pane .lv-join', { timeout: scaled(500) }).catch(() => {}); await sleep(500);
+  ok(!(await o.p.$('#live-pane')) && (await o.p.evaluate(() => !!(window.DECK && DECK.ready))) && !o.net.errors.length, 'live.v 2 (an unknown version): no pane and no Join; the file plays as one without live');
+  quiet(o.net, 'live.v 2'); await o.close(); }
 console.log('connect from file://');
 const sent = () => fake.messages.slice();
 { fake.reset(); const o = await open(fileUrl(files['live.html']));
