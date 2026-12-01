@@ -231,7 +231,8 @@ await t('egatari build：部品庫 1.x（minimal・pitch）と 2.x（pitch を�
     const r = must(egatari(['build', path.relative(user, path.join(dir, 'deck.html'))], user), `build ${d}`);
     assert.doesNotMatch(r.out, /component not found|no available index\.js|refused/, r.out.slice(-2000));
     const html = fs.readFileSync(path.join(dir, 'out', 'deck.html'), 'utf8');
-    const marks = [...html.matchAll(/\/\/ ---- (\S+) \((vendor\/components\/[^)]*index\.js)\)/g)].map((m) => m[1]);
+    // 1.x の部品は実行系の中の印（// ---- m-名前 (vendor/components/…)）、2.0 のパーツは <script data-egatari-part="name@version">（format spec §6.1 Placement）
+    const marks = [...html.matchAll(/\/\/ ---- (\S+) \((vendor\/components\/[^)]*index\.js)\)/g), ...html.matchAll(/<script data-egatari-part="([^"]+)">/g)].map((m) => m[1]);
     const want = d === 'minimal' ? ['m-sweep'] : cat ? ['bars@2.0.1', 'base@1.0.0'] : ['m-bars', 'm-flow', 'm-kpi'];
     for (const w of want) assert.ok(marks.some((m) => m === w || m.startsWith(w.replace(/@.*/, '@'))), `${d}: no ${w} in ${marks.join(', ')}`);
   }

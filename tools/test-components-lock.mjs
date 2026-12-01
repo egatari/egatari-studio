@@ -131,6 +131,18 @@ await t('update: refuses a tampered tarball, a file not in the manifest, a wrong
   assert.throws(() => applyRelease('v1.1.0', verifyRelease('v1.1.0', moved.manifest, moved.gz), { root: R }), /never replaced/);
   assert.equal(fs.readFileSync(stored(R, 'bars', '1.1.0'), 'utf8'), '// bars 1.1.0\n', 'nothing written');
 });
+await t('update: a part that a file could not carry is refused (format spec §6.1 Placement: <\\/script, <\\!-- or a CR)', () => {
+  for (const code of ['var s = "<\\/script>";\n', 'var c = "<\\!-- x";\n', '// bars\r\n']) {
+    const r = makeRelease('1.2.0', { bars: { 'index.js': code } });
+    // manifest の sha256 は同一性の hash（改行をそろえる）。CR のあるパーツでも hash は合い、置き方の決まりで断られることを確かめる
+    const m = JSON.parse(new TextDecoder().decode(r.manifest)), id = sha(enc(code.replace(/\r\n?/g, '\n')));
+    m.files['bars/index.js'] = id; m.components.bars.sha256 = id; m.components.bars.files['index.js'] = id;
+    assert.throws(() => verifyRelease('v1.2.0', enc(JSON.stringify(m)), r.gz), /§6\.1 Placement/, JSON.stringify(code));
+  }
+  // </script と <!-- はそのままでよい（ファイルに書くときに逃がす）
+  const ok = makeRelease('1.2.0', { bars: { 'index.js': 'var s = "</script>"; // <!--\n' } });
+  verifyRelease('v1.2.0', ok.manifest, ok.gz);
+});
 await t('update: unsafe paths in the tarball are refused', () => {
   assert.throws(() => writeTarGz([['../x', enc('1')]]), /unsafe path/);
 });

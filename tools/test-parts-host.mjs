@@ -44,8 +44,33 @@ const run1 = spawnSync(process.execPath, [path.join(ROOT, 'kit/build.mjs'), path
 const log = run1.stdout + run1.stderr;
 ok(run1.status === 0, `the 2.0 lesson builds (${run1.status})`);
 const html = fs.readFileSync(deck, 'utf8');
-const order = [...html.matchAll(/\/\/ ---- ([a-z][a-z0-9-]*@[0-9][^ ]*) \(/g)].map((m) => m[1]);
-ok(html.indexOf('egatariParts registry') >= 0 && html.indexOf('egatariParts registry') < html.indexOf('// ---- shape@1.0.0'), 'the registry is written before every part');
+const order = [...html.matchAll(/<script data-egatari-part="([a-z][a-z0-9-]*@[0-9][^"]*)">/g)].map((m) => m[1]);
+// §6.1 Placement：登録簿は <script data-egatari-registry>、パーツは 1 つずつ <script data-egatari-part="name@version">、どれも同梱のプレーヤーの script より前
+const regAt = html.indexOf('<script data-egatari-registry>'), playerAt = html.indexOf('window.DECK = window.DECK || {}');
+ok(regAt >= 0 && regAt < html.indexOf('<script data-egatari-part="shape@1.0.0">') && html.lastIndexOf('<script data-egatari-part=') < playerAt, 'the registry is written before every part, and every part before the bundled player (§6.1 Placement)');
+{
+  // 要素の中身は E(code) だけ：逆にすると、記録の sha256（逃がす前のコード）に合う
+  const { placementUnescape } = await import('../kit/core/parts2.mjs');
+  const m = html.match(/<script data-egatari-part="bars@[^"]+">([\s\S]*?)<\/script>/);
+  const lock2 = JSON.parse(fs.readFileSync(path.join(ROOT, 'components2.lock.json'), 'utf8'));
+  const v = m && /data-egatari-part="bars@([^"]+)"/.exec(m[0])[1];
+  const sha = (await import('node:crypto')).createHash('sha256').update(placementUnescape(m[1]).replace(/\r\n?/g, '\n')).digest('hex');
+  ok(m && sha === lock2.parts.bars[v].sha256, `the element holds E(code): undone, it hashes to the recorded sha256 of bars@${v}`);
+}
+{
+  // 信頼する範囲（組み立てが入れた実行系）は、パーツの要素も 1 つずつ数える（前は 1 つに数え、実行系の全体を作成者のコードと読んで、編集アプリがコードの確かめを出したまま止まった）
+  const { build: buildDeck } = await import('../kit/build.mjs');
+  const fx = path.join(out, 'crlf');
+  fs.cpSync(path.join(ROOT, 'tools/fixtures/parts2'), fx, { recursive: true, filter: (s) => !/[\\/](out|\.cache)$/.test(s) });
+  const r0 = buildDeck(path.join(fx, 'deck.html'), { subset: false, noAudio: true });
+  ok(!r0.stats.codeReasons.some((x) => /trusted part/.test(x)), `the runtime range is read as inserted: registry, parts and player (${r0.stats.codeReasons.filter((x) => /trusted/.test(x)).join('; ') || 'ok'})`);
+  // Windows で作った CRLF のパーツ：LF にそろえて書く（断らない。ファイルに CR を書かない）
+  const pf = path.join(fx, 'components/probe/index.js');
+  fs.writeFileSync(pf, fs.readFileSync(pf, 'utf8').replace(/\r?\n/g, '\r\n'));
+  const r1 = buildDeck(path.join(fx, 'deck.html'), { subset: false, noAudio: true });
+  const el = /<script data-egatari-part="probe@[^"]+">([\s\S]*?)<\/script>/.exec(r1.html);
+  ok(el && !el[1].includes('\r') && !r1.stats.warn.some((w) => /refused: part probe/.test(w)), 'an embedded part saved with CRLF is written with LF, not refused');
+}
 const at = (n) => order.findIndex((x) => x.startsWith(n + '@'));
 ok(at('shape') >= 0 && at('shape') < at('base') && at('base') < at('bars') && at('base') < at('markup-reader') && at('markup-reader') < at('flow') && at('boom') < at('orphan') && at('probe') > at('base'),
   `parts in dependency order: ${order.join(' ')}`);
@@ -144,7 +169,7 @@ const catDir = path.join(out, 'catalogue-src'), catSrc = path.join(catDir, 'deck
   // 2.x を選べば組める
   conf({ componentsCatalogue: '2' });
   rc = run('kit/build.mjs', ['-o', catDst]);
-  ok(rc.status === 0 && fs.existsSync(catDst) && /\/\/ ---- score@/.test(fs.readFileSync(catDst, 'utf8')), `the same lesson with "componentsCatalogue": "2" builds with the score part (${rc.status} ${rc.stderr.split('\n')[0]})`);
+  ok(rc.status === 0 && fs.existsSync(catDst) && /<script data-egatari-part="score@/.test(fs.readFileSync(catDst, 'utf8')), `the same lesson with "componentsCatalogue": "2" builds with the score part (${rc.status} ${rc.stderr.split('\n')[0]})`);
   // 2.0.0 を選んだ教材の <m-cards>（2.1.0 から）、ライブラリのパーツの名前、1.x の教材の 2.x の版への固定
   fs.writeFileSync(catSrc, deckOf('<m-cards aria-label="c"></m-cards><m-plot aria-label="p"></m-plot>'));
   conf({ componentsCatalogue: '2.0.0' });
@@ -192,7 +217,7 @@ fs.writeFileSync(path.join(predictDir, 'narration.md'), '## Prediction {#predict
 fs.rmSync(path.join(predictDir, 'timeline.json'), { force: true });
 build(path.join(predictDir, 'deck.html'), predictDeck);
 ok(partFile('predict', '2.0.0') === path.join(ROOT, 'vendor/components/sha256/2ec05263e6fe8c9cfd7919e4e8031202997d40dceaa93b962fb47c29c3aa972d/index.js')
-  && fs.readFileSync(predictDeck, 'utf8').includes('// ---- predict@2.0.1'), 'prediction lesson uses the real vendored predict@2.0.1');
+  && fs.readFileSync(predictDeck, 'utf8').includes('<script data-egatari-part="predict@2.0.1">'), 'prediction lesson uses the real vendored predict@2.0.1');
 
 // Node の部分だけでも、組み立て・索引の受け口を確かめられる。
 if (process.env.EGATARI_TEST_NO_BROWSER === '1') {
@@ -481,7 +506,7 @@ for (const mode of ['talk', 'learn']) {
   const min = path.join(out, 'minimal.html');
   build(path.join(ROOT, 'examples/minimal/deck.html'), min);
   const mh = fs.readFileSync(min, 'utf8');
-  ok(!/egatariParts registry/.test(mh) && !mh.includes('defineProperty(globalThis, "egatariParts"') && /DECK\.define\("m-sweep"/.test(mh), 'a 1.x lesson gets no registry and keeps DECK.define');
+  ok(!/data-egatari-registry/.test(mh) && !mh.includes('defineProperty(globalThis, "egatariParts"') && /DECK\.define\("m-sweep"/.test(mh), 'a 1.x lesson gets no registry and keeps DECK.define');
   const m = await open(fileUrl(min));
   const x = await m.p.evaluate(() => { const c = DECK.slides.flatMap((s) => s._comps)[0]; return { v1: c instanceof DECK.MotionElement, v2: c._v2, reg: window.egatariParts ? (window.egatariParts.playerGuard ? 'guard' : 'registry') : 'none', errors: DECK.componentErrors.length }; });
   ok(x.v1 && x.v2 === false && x.reg === 'guard' && x.errors === 0 && m.errs.length === 0, `1.x parts stay DECK.MotionElement; only the player's guard stands in for the registry (${JSON.stringify(x)})`);
@@ -497,7 +522,7 @@ for (const mode of ['talk', 'learn']) {
   fs.writeFileSync(path.join(catDir, 'egatari.json'), JSON.stringify({ componentsCatalogue: '2' }));
   build(catSrc, inl);
   const ih = fs.readFileSync(inl, 'utf8');
-  ok(/egatariParts registry/.test(ih) && /DECK\.define = function/.test(ih), 'catalogue 2 with the deck\'s own DECK.define: the registry and the 1.x helpers are both written');
+  ok(/<script data-egatari-registry>/.test(ih) && /DECK\.define = function/.test(ih), 'catalogue 2 with the deck\'s own DECK.define: the registry and the 1.x helpers are both written');
   const m = await open(fileUrl(inl));
   const x = await m.p.evaluate(() => ({ mine: !!customElements.get('m-mine') && !!document.querySelector('m-mine svg'), bars: !!document.querySelector('m-bars svg'), reg: window.egatariParts && !window.egatariParts.playerGuard, errors: DECK.componentErrors.length }));
   ok(x.mine && x.bars && x.reg && x.errors === 0 && m.errs.length === 0, `catalogue 2: the deck's inline DECK.define part and the 2.x part both run (${JSON.stringify(x)}${m.errs.length ? ' ' + m.errs.join(' | ') : ''})`);
@@ -526,6 +551,18 @@ for (const mode of ['talk', 'learn']) {
   ok(m.errs.length === 0 && e0 && e0.phase === 'define' && e0.reason === 'registry' && /componentsCatalogue/.test(e0.msg) && !x.score && x.sweep && x.box === 'a scale',
     `hand-made 1.x file with a 2.x part: no ReferenceError, the element is reported in DECK.componentErrors and the parts after it still run (${JSON.stringify(x)}${m.errs.length ? ' ' + m.errs.join(' | ') : ''})`);
   await m.p.close();
+}
+// 作業フォルダのパーツが、逃がしたコードを元に戻せない字（<\/script・<\!--・CR）を持つ：書かずに知らせる（format spec §6.1 Placement）
+{
+  const dir = path.join(out, 'unsafe-src'), src = path.join(dir, 'deck.html'), dst = path.join(out, 'unsafe.html');
+  fs.mkdirSync(path.join(dir, 'components', 'unsafe'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'egatari.json'), JSON.stringify({ componentsCatalogue: '2' }));
+  fs.writeFileSync(path.join(dir, 'components', 'unsafe', 'index.js'), 'egatariParts.define({name: "unsafe", version: "0.1.0", element: "m-unsafe"}, function(){\n  var s = "<\\/script>";\n  return class extends HTMLElement { get steps(){ return 0; } mount(){} render(){} };\n});\n');
+  fs.writeFileSync(src, `<!DOCTYPE html><html lang="en" data-theme="default"><head><meta charset="utf-8"><title>Unsafe</title></head>
+<body><div id="stage"><section class="slide" id="u"><h2>Unsafe</h2><div class="body"><m-unsafe aria-label="u" style="display:block;height:50px"></m-unsafe></div></section></div></body></html>`);
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'kit/build.mjs'), src, '-o', dst], { encoding: 'utf8' });
+  const h = fs.existsSync(dst) ? fs.readFileSync(dst, 'utf8') : '';
+  ok(/refused: part unsafe@0\.1\.0 .*§6\.1 Placement/.test(r.stdout + r.stderr) && !h.includes('data-egatari-part="unsafe@0.1.0"'), `a working folder's part whose code has <\\/script is not written, and the build says why (${(r.stdout + r.stderr).split('\n').find((l) => /unsafe/.test(l)) || ''})`);
 }
 await b.close();
 console.log(fail ? `${fail} failed` : 'all ok');
