@@ -475,6 +475,7 @@ Egatari の品質管理は、**規格**（[書き方の指示](authoring-with-ll
 | `## 見出し {#id}` の見出しの文字列が、そのスライドの見出しと違う（id が勝つ） | 情報 |
 | 旧来の規則でキーが決まるスライド：手で書いた `data-key`、または `s<番号>`（id も見出しもない）—`slide key: legacy` | 警告 |
 | 1.0 の語彙にない書き方（形式の仕様 §8.0）：色のクラス `blue`・`red`・`gray`（`term`・`emph`・`muted` にする）、`data-steps`・`data-anim`（ステップと動きは `data-step`・`data-at`・`draw`・パーツから決まる）、`<html data-mode="lecture">`（参加者が選ぶ「先のステップを薄く見せる」）—`legacyColorClass`・`legacyStepAttr`・`legacyLectureMode` | 警告 |
+| `data-step` の要素に書いた `transform`・`opacity`（`style` 属性、SVG の `opacity` 属性、デッキの `<style>` の規則）：ステップの出し入れでプレーヤーが書き換えるので効かない。外側に `data-step` の箱を置き、その中の要素に付ける—`stepStyleLost` | 警告 |
 | スライドへのリンク（`#<id>`・`#<id>:<ステップ>`・`#N`）で、行き先のスライドがない・ステップが範囲の外・結論のないスライドへの `:concl`。`#N` のリンクと id のないスライドへのリンク。ない相手のファイルへの相対リンク（[contract §9](contract.ja.md#9-スライドへのリンク)） | エラー。警告。警告 |
 | パーツのデータが宣言した形（`static shape`）と合わない、またはパーツが描くときに例外を出した（`compData`：どのパーツの、どこが（場所・期待・実際）違うか、形と例。規格 R-components）。スライドのステップは `data-step` の要素と `.concl` からも数えるので、パーツが描けなくても台本が「スライドにないステップ」にならない | エラー |
 | パーツが描くときに見つけた問題を `ctx.report(code, message)` で知らせた（形式の仕様 §8.4）：`layout` は `compLayout`（R-fit）、ほかのエラーでない code（`range`・`size`・`theme`）は `compReport`（R-components）。スライドとパーツのタグを添える。`range`（パーツが表示する範囲の外の値）では、パーツの範囲の属性（`xr`・`yr` など）を値がすべて入るように書くよう言う | 警告 |

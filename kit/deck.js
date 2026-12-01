@@ -985,12 +985,14 @@ function seek(i, k, t, from, cont){
       var lift = !(e instanceof SVGElement) && e.tagName !== "TR" && !e.closest("svg");
       // 答えの印（data-preview="none"、preview:"none" の部品。e._noPrev）は薄く見せず、発表と同じく先の段階を隠す
       var faint = lecture && !e._noPrev;
+      // 持ち上げない要素（SVG の中・表の行）の transform には触れない：style.transform は SVG の transform 属性に勝つので、
+      // "none" を書くと書き手の <g data-step transform="translate(…)"> が原点に飛ぶ（handoff #128）
       if (faint){
         e.style.opacity = n <= k ? 1 : dim;
-        e.style.transform = "none";
+        if (lift) e.style.transform = "none";
       } else {
         e.style.opacity = p;
-        e.style.transform = lift && p < 1 ? "translateY(" + ((1 - p) * 14).toFixed(2) + "px)" : "none";
+        if (lift) e.style.transform = p < 1 ? "translateY(" + ((1 - p) * 14).toFixed(2) + "px)" : "none";
       }
       e.classList.toggle("on", n <= k);
       // 発表では、まだ出ていない段階を読み上げない（授業モードでは薄く見えているので読む）
@@ -1299,17 +1301,30 @@ function drawMarks(s, i, k, t){
     return o > 0 ? {p: prog(t, m.start, MK.draw), o: o} : null;
   }
   var C = "var(--emph)", layers = {spot: el("g", {}, svg), line: el("g", {}, svg), laser: el("g", {}, svg)};
+  // スポットが沈めるのは本文（.body）だけ。見出しの帯・結論の行・テーマの飾りは覆わない（handoff #128）。.body のないスライドは全体
+  var veilClip = null;
+  function veilArea(){
+    if (veilClip !== null) return veilClip;
+    var b = s.querySelector(":scope > .body");
+    if (!b) return (veilClip = "");
+    var br = b.getBoundingClientRect(), x0 = (br.left - sr.left) / sc - 16, y0 = (br.top - sr.top) / sc - 12;
+    var id = "mk-veil-" + i, cp = el("clipPath", {id: id}, svg);
+    el("rect", {x: f1(x0), y: f1(y0), width: f1(br.width / sc + 32), height: f1(br.height / sc + 24)}, cp);
+    return (veilClip = "url(#" + id + ")");
+  }
   plan.marks.forEach(function(m){
     var st = state(m), r = rect(m.id);
     if (!st || !r) return;
     var R = rng(s._key + ":" + k + ":" + m.n + ":" + m.id);
     if (m.effect === "spot"){
-      // 対象のまわりだけ残して、ほかを白く沈める。前のスポットがあれば穴がそこから動く
+      // 対象のまわりだけ残して、本文のほかを白く沈める。前のスポットがあれば穴がそこから動く
       var f = m.from && rect(m.from.id), e = st.p, px = 6, py = 9;
       var x = r.x - px, y = r.y - py, w = r.w + 2 * px, h = r.h + 2 * py;
       if (f){ x = lerp(f.x - px, x, e); y = lerp(f.y - py, y, e); w = lerp(f.w + 2 * px, w, e); h = lerp(f.h + 2 * py, h, e); }
       var veil = f ? 1 : e;
-      el("path", {d: "M-10,-10H1290V730H-10Z" + rr(x, y, w, h, 12), "fill-rule": "evenodd", fill: "var(--bg)", "fill-opacity": (.78 * veil * st.o).toFixed(3)}, layers.spot);
+      var vp = {d: "M-10,-10H1290V730H-10Z" + rr(x, y, w, h, 12), "fill-rule": "evenodd", fill: "var(--bg)", "fill-opacity": (.78 * veil * st.o).toFixed(3)};
+      if (veilArea()) vp["clip-path"] = veilArea();
+      el("path", vp, layers.spot);
       el("path", {d: rr(x, y, w, h, 12), fill: "none", stroke: C, "stroke-width": 2, "stroke-opacity": (.35 * veil * st.o).toFixed(3)}, layers.spot);
       return;
     }
