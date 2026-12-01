@@ -964,7 +964,9 @@ function seek(i, k, t, from, cont){
   var morph = entering && t < T.morph && morphSrc(i) === from;
   var fading = entering && !morph && t < T.slide;
   // 前の画面のモーフの跡を消す
-  slides.forEach(function(x){ if (x._morphOn) clearMorph(x._morphOn); });
+  // 同じモーフの続きのコマなら覚えた計画を使い回し、書き手の値だけ戻す。ほかへ移るなら包んだ字と地の層も外す
+  var mkey = morph ? from + ">" + i : null;
+  slides.forEach(function(x){ if (x._morphOn) clearMorph(x._morphOn, mkey !== null && morphCache[mkey] === x._morphOn); });
   // 下に残す前のスライドは最終状態で描く（(i, 0, t, from) が呼び出し順によらず決まるように）
   if ((fading || morph) && !(slides[from]._final)){
     asideBegin(); try { seek(from, slides[from]._max, Infinity); } finally { asideEnd(false); }
@@ -1117,8 +1119,31 @@ function morphPlan(from, i){
   var key = from + ">" + i;
   if (morphCache[key]) return morphCache[key];
   var S = slides[from], D = slides[i], m = morphMatch(from, i);
-  var plan = {S: S, D: D, pairs: [], srcFade: fadeList(S, m.pairs.map(function(p){ return p.src; })),
+  var plan = {key: key, S: S, D: D, pairs: [], srcFade: fadeList(S, m.pairs.map(function(p){ return p.src; })),
               dstFade: fadeList(D, m.pairs.map(function(p){ return p.dst; }))};
+  // 先のスライドの地（背景）は、層に写して対応しない要素と同じ時間で重ねる（元の地は下に残す。handoff #127）。
+  // スライドそのものの背景は透明にし、::before・::after は --morph-in で薄める（base.css）
+  // 地が同じ（背景と ::before・::after の見た目が同じ）なら層は作らない：同じ地を半透明で重ねると、元の地の上の帯が透けて明るくなる（#126）
+  var BG = ["backgroundColor", "backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat", "backgroundOrigin", "backgroundClip"];
+  var PS = ["content", "display", "position", "left", "top", "right", "bottom", "width", "height", "backgroundColor", "backgroundImage", "borderTopWidth", "borderLeftWidth", "opacity"];
+  var sig = function(x){
+    var c = getComputedStyle(x), a = BG.map(function(k){ return c[k]; });
+    ["::before", "::after"].forEach(function(ps){ var q = getComputedStyle(x, ps); a.push(PS.map(function(k){ return q[k]; }).join("|")); });
+    return a.join("\n");
+  };
+  plan.ground = null;
+  if (sig(S) !== sig(D)){
+    var cs = getComputedStyle(D), g = document.createElement("div");
+    g.className = "morph-ground"; g.setAttribute("aria-hidden", "true");
+    BG.forEach(function(k){ g.style[k] = cs[k]; });
+    plan.ground = g;
+  }
+  // 書き手が直接付けた値は、モーフの後に戻す（handoff #127）
+  plan.saved = [];
+  var save = function(e){ plan.saved.push([e, e.style.filter, e.style.transform, e.style.transformOrigin, e.style.color]); };
+  plan.srcFade.concat(plan.dstFade).forEach(save);
+  m.pairs.forEach(function(p){ save(p.src); save(p.dst); });
+  plan.bg = D.style.background;
   m.pairs.forEach(function(p){
     var g0 = stageBox(S, p.src, true), g1 = stageBox(D, p.dst, true), b1 = stageBox(D, p.dst, false);
     if (!g0 || !g1 || !g1.w || !g1.h) return;
@@ -1145,14 +1170,28 @@ function applyMorph(plan, t){
   plan.dstFade.forEach(function(x){ x.style.filter = "opacity(" + inn.toFixed(4) + ")"; });
   if (plan.S._mksvg) plan.S._mksvg.style.opacity = out.toFixed(4);
   if (plan.D._mksvg) plan.D._mksvg.style.opacity = inn.toFixed(4);
-  plan.D.style.background = "transparent";   // 背景は下の元のスライドのものを見せる
+  plan.D.style.background = "transparent";   // 背景は層（plan.ground）が受け持ち、下の元のスライドの地に重ねる
+  if (plan.ground){
+    if (plan.ground.parentNode !== plan.D) plan.D.insertBefore(plan.ground, plan.D.firstChild);
+    plan.ground.style.opacity = inn.toFixed(4);
+    plan.D.setAttribute("data-morph-in", ""); plan.D.style.setProperty("--morph-in", inn.toFixed(4));
+  }
   plan.S._morphOn = plan.D._morphOn = plan;
 }
-function clearMorph(plan){
-  plan.pairs.forEach(function(p){ p.src.style.filter = ""; p.dst.style.transform = ""; p.dst.style.transformOrigin = ""; p.dst.style.color = ""; });
-  plan.srcFade.concat(plan.dstFade).forEach(function(x){ x.style.filter = ""; });
+// keep：同じモーフの続きのコマ（計画を使い回すので、包んだ字は残す）。そうでなければ包んだ字をほどき、計画を捨てる
+function clearMorph(plan, keep){
+  plan.saved.forEach(function(v){ var st = v[0].style; st.filter = v[1]; st.transform = v[2]; st.transformOrigin = v[3]; st.color = v[4]; });
   [plan.S, plan.D].forEach(function(s){ if (s._mksvg) s._mksvg.style.opacity = ""; s._morphOn = null; });
-  plan.D.style.background = "";
+  plan.D.style.background = plan.bg;
+  plan.D.removeAttribute("data-morph-in"); plan.D.style.removeProperty("--morph-in");
+  if (plan.ground && plan.ground.parentNode) plan.ground.parentNode.removeChild(plan.ground);
+  if (keep) return;
+  plan.srcFade.concat(plan.dstFade).forEach(function(w){
+    if (!w.classList || !w.classList.contains("morph-txt") || !w.parentNode) return;
+    while (w.firstChild) w.parentNode.insertBefore(w.firstChild, w);
+    w.parentNode.removeChild(w);
+  });
+  if (morphCache[plan.key] === plan) delete morphCache[plan.key];
 }
 // 検査用：スライド i のモーフの対応（data-morph がなければ null）
 DECK.morph = function(i){
