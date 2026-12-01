@@ -24,6 +24,7 @@ const SCRIPTS = {
   'comment-shots': ['tools/comment-shots.mjs', '開発サーバーのコメントの画面を撮る / screenshots of open dev-server comments', '<folder | deck.html> [id …] [--all]'],
   ids: ['tools/ids.mjs', 'スライドに安定した id を付ける / give slides stable ids', '<folder | deck.html> [--dry-run]'],
   'ids-of': ['tools/ids-of.mjs', 'Egatari ファイルの docId・sourceSha256・ファイル全体の SHA-256 を 1 行ずつ出す / print docId, sourceSha256 and the whole-file SHA-256 of Egatari files', '<file.ega.html> [<file> …] [--json]'],
+  join: ['tools/join.mjs', 'Egatari ファイルを順につなぎ、新しい 1 ファイルにする / join Egatari files in order into a new one', '<a.ega.html> <b.ega.html> … [-o out.ega.html]'],
   portable: ['tools/portable.mjs', 'Egatari ファイル（.ega.html）と作業フォルダの行き来 / Egatari file (.ega.html) <-> working folder', 'unpack|pack|attach|compare …'],
   video: ['render/render.mjs', '音声の入った Egatari ファイルを動画に（ffmpeg が要る。音声は作らない）/ export an Egatari file with its audio to video (needs ffmpeg; makes no audio)', '<folder | .ega.html>  または / or  <out/deck.html> --out <dir> [--full] [--only key,…]'],
 };

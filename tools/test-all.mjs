@@ -188,6 +188,8 @@ const steps = [
   ['test-theme-version', ['tools/test-theme-version.mjs', path.join(tmp, 'theme-version')]],
   // テーマを変更…（スライド ▾）：data-theme だけを替え（ほかの属性・スライドは変えない）、egatari.json の themes の固定（ほかの項目はバイトのまま）、プレビューの色、元に戻す、段 B の保存、作業フォルダ、組み直せないファイル
   ['test-theme-switch', ['tools/test-theme-switch.mjs', path.join(tmp, 'theme-switch')]],
+  // Egatari ファイルを順につなぐ（handoff #132）：id・要素の id・パスの付け直し、台本・音声・リンクがついてくる、音声が古くならない、断るもの
+  ['test-join', ['tools/test-join.mjs', path.join(tmp, 'join')]],
   // モーフの切り替え（handoff #126）：対応しない要素の帯・地が途中で白く抜けない（sumi・business・default の 9 コマ）
   ['test-morph-frames', ['tools/test-morph-frames.mjs', path.join(tmp, 'morph-frames')]],
   ['test-a11y', ['tools/test-a11y.mjs', MIN, path.join(tmp, 'a11y')]],

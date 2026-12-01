@@ -1,0 +1,135 @@
+// Egatari ファイルを順につなぐ（handoff #132。tools/join.mjs・kit/core/join.mjs）の試験
+//   node tools/test-join.mjs [作業用のフォルダ]
+// A：試験用の小さな教材（スライドの id s-intro1・s-step22、音声 2 つ（inputHash が今の台本に合う）、印 {mark:pt} と要素の id="pt"、図 img/x.svg）
+// B：A の写し（同じスライドの id・要素の id・図のパス、図の中身だけ違う、別の docId、href="#s-intro1" と href="#2" のリンク）
+// C：examples/minimal（sumi で、sweep を 1.12.0 に固定）、C2：examples/minimal（今の sweep）
+// 確かめること：つないだ 1 ファイルが読め、新しい docId・derivedFrom が 3 件の配列。B のスライドの id は付け直され、台本の見出し・音声の記録が
+//   ついてくる。B の音声は古くならない（品質チェックに audioStale がない）。B の要素の id は付け直され、data-mark="pt" が残る。B の図は joined-2/ に移る。
+//   B のリンクは付け直した id と、ずらした番号を指す。テーマの違いと sweep の版の違いを知らせる。品質チェックの error が 0。Studio のプレーヤーで再生できる。
+//   断るもの：license の違い・再生専用・本文（article）・言語の違い・同じ docId
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { makeDeck } from './portable-fixtures.mjs';
+import { join } from './join.mjs';
+import { unpack } from './portable.mjs';
+import { buildPortable } from '../kit/build.mjs';
+import { readPortable, playOnly, inputHash } from '../kit/core/portable.mjs';
+import { joinFolders, JoinError } from '../kit/core/join.mjs';
+import { parseNarration } from '../kit/narration.mjs';
+import { launch, fileUrl } from '../kit/browser.mjs';
+import { FORMAT } from '../kit/core/format.mjs';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const work = path.resolve(process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'motion-join-')));
+fs.rmSync(work, { recursive: true, force: true });
+fs.mkdirSync(work, { recursive: true });
+let fails = 0;
+const ok = (cond, msg) => { console.log((cond ? '  ok   ' : '  FAIL ') + msg); if (!cond) fails++; };
+const CFG = FORMAT.CONFIG_FILE;
+const rd = (f) => fs.readFileSync(f, 'utf8');
+const editJson = (f, fn) => { const j = JSON.parse(rd(f)); fn(j); fs.writeFileSync(f, JSON.stringify(j, null, 2) + '\n'); };
+const pack = async (dir, name) => { const r = await buildPortable(path.join(dir, 'deck.html'), {}); const f = path.join(work, name + FORMAT.FILE_EXT); fs.writeFileSync(f, r.html); return f; };
+
+// ---------------------------------------------------------------- 材料
+const A = makeDeck(path.join(work, 'A'));
+fs.mkdirSync(path.join(A, 'img'));
+fs.writeFileSync(path.join(A, 'img', 'x.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#36c"/></svg>');
+fs.writeFileSync(path.join(A, 'deck.html'), rd(path.join(A, 'deck.html')).replace('<p data-step="1">次の段階</p>', '<p data-step="1"><span id="pt">次の段階</span> <img alt="図" src="img/x.svg" width="40"></p>'));
+fs.writeFileSync(path.join(A, 'narration.md'), rd(path.join(A, 'narration.md')).replace('[1] 次の段階です。', '[1] {mark:pt}次の段階です。'));
+// 音声の inputHash を今の台本に合わせる（古くない音声）
+const fresh = async (dir) => {
+  const segs = parseNarration(rd(path.join(dir, 'narration.md')));
+  const byKey = new Map(segs.map((s) => [`${s.slideKey}:${s.stepKey}`, s]));
+  const f = path.join(dir, 'audio', 'manifest.json'), m = JSON.parse(rd(f));
+  for (const [k, e] of Object.entries(m.segments)) e.inputHash = await inputHash(byKey.get(k));
+  fs.writeFileSync(f, JSON.stringify(m, null, 1));
+};
+await fresh(A);
+const B = path.join(work, 'B');
+fs.cpSync(A, B, { recursive: true });
+fs.writeFileSync(path.join(B, 'img', 'x.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#c33"/></svg>');
+fs.writeFileSync(path.join(B, 'deck.html'), rd(path.join(B, 'deck.html')).replace('<h2>一歩ずつ</h2>', '<h2>一歩ずつ</h2><p><a href="#s-intro1">はじめへ</a> <a href="#2">2 枚目へ</a></p>'));
+editJson(path.join(B, CFG), (j) => { j.docId = '7d1e2f30-4a5b-4c6d-8e9f-001122334455'; j.metadata.copyright = '© 2026 Second Author'; j.metadata.creators = ['Second Author']; });
+const C = path.join(work, 'C');
+fs.cpSync(path.join(ROOT, 'examples', 'minimal'), C, { recursive: true, filter: (f) => !/[\\/]out$/.test(f) });
+fs.writeFileSync(path.join(C, 'deck.html'), rd(path.join(C, 'deck.html')).replace('data-theme="default"', 'data-theme="sumi"'));
+fs.writeFileSync(path.join(C, CFG), JSON.stringify({ docId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f00112233', metadata: { license: 'CC-BY-4.0', copyright: '© 2026 Test Author' }, components: { sweep: '1.12.0' } }, null, 2) + '\n');
+// C2：examples/minimal（default、sweep は今の版）。C と同じライブラリの違う版
+const C2 = path.join(work, 'C2');
+fs.cpSync(path.join(ROOT, 'examples', 'minimal'), C2, { recursive: true, filter: (f) => !/[\\/]out$/.test(f) });
+fs.writeFileSync(path.join(C2, CFG), JSON.stringify({ docId: '0f1e2d3c-4b5a-4968-8776-655443322110', metadata: { license: 'CC-BY-4.0', copyright: '© 2026 Test Author' } }, null, 2) + '\n');
+const fa = await pack(A, 'a'), fb = await pack(B, 'b'), fc = await pack(C, 'c'), fc2 = await pack(C2, 'c2');
+const ixOf = async (f) => (await readPortable(new Uint8Array(fs.readFileSync(f)))).index;
+const [ia, ib, ic, ic2] = [await ixOf(fa), await ixOf(fb), await ixOf(fc), await ixOf(fc2)];
+ok(ia.docId !== ib.docId && ib.docId !== ic.docId, 'three different documents');
+
+// ---------------------------------------------------------------- つなぐ
+const out = path.join(work, 'abc' + FORMAT.FILE_EXT);
+const r = await join([fa, fb, fc, fc2], { out });
+const J = await readPortable(new Uint8Array(fs.readFileSync(out)));
+ok(J.index.docId !== ia.docId && J.index.docId === r.docId, `a new docId (${J.index.docId})`);
+const df = J.index.metadata.derivedFrom;
+ok(Array.isArray(df) && df.length === 4 && df.map((x) => x.docId).join() === [ia.docId, ib.docId, ic.docId, ic2.docId].join() && df.every((x, i) => x.sourceSha256 === [ia, ib, ic, ic2][i].sourceSha256), 'derivedFrom lists the four sources in order');
+ok(J.index.metadata.license === 'CC-BY-4.0' && J.index.metadata.copyright === '© 2026 Test Author; © 2026 Second Author', `rights: one license, copyrights in order without repeats (${J.index.metadata.copyright})`);
+ok(r.warnings.some((w) => /theme sumi was changed to default/.test(w)), 'the theme difference is reported');
+ok(r.warnings.some((w) => /c\.ega\.html: part sweep 1\.12\.0 was moved to 1\.13\.1/.test(w)), `the parts version difference is reported (${r.warnings.filter((w) => /sweep/.test(w))})`);
+const U = path.join(work, 'joined');
+await unpack(out, U);
+const deck = rd(path.join(U, 'deck.html')), narr = rd(path.join(U, 'narration.md'));
+const ids = [...deck.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
+ok(ids.length === 2 + 2 + 6 + 6 && new Set(ids).size === ids.length, `16 slides with unique ids (${ids.join(' ')})`);
+ok(ids[0] === 's-intro1' && ids[1] === 's-step22' && ids[2] !== 's-intro1' && ids[3] !== 's-step22', 'the first file keeps its ids; the second file\'s colliding ids are reassigned');
+const heads = [...narr.matchAll(/^## .*\{#([^}]+)\}/gm)].map((m) => m[1]);
+ok(ids.slice(0, 4).every((id) => heads.includes(id)), 'the script headings follow the reassigned ids');
+const man = JSON.parse(rd(path.join(U, 'audio', 'manifest.json'))).segments;
+ok(man[`${ids[2]}:0`] && man[`${ids[3]}:0`] && man['s-intro1:0'], 'the audio records follow the reassigned ids');
+ok(/id="pt-2" data-mark="pt"/.test(deck) && (deck.match(/\{mark:pt\}|id="pt"/g) || []).length >= 1, 'the second file\'s element id is reassigned and keeps its mark name (data-mark)');
+ok((narr.match(/\{mark:pt\}/g) || []).length === 2, 'the script keeps {mark:pt} in both files (audio input hash unchanged)');
+ok(/src="joined-2\/img\/x\.svg"/.test(deck) && fs.existsSync(path.join(U, 'joined-2', 'img', 'x.svg')) && /#c33/.test(rd(path.join(U, 'joined-2', 'img', 'x.svg'))) && /#36c/.test(rd(path.join(U, 'img', 'x.svg'))), 'a different file at the same path moves to joined-2/ and the slide points to it');
+ok(deck.includes(`href="#${ids[2]}"`) && deck.includes('href="#4"'), 'links: #s-intro1 → the reassigned id, #2 → #4 (shifted by the first file\'s 2 slides)');
+// 品質チェック：error 0、B の音声は古くない
+const ck = spawnSync(process.execPath, [path.join(ROOT, 'kit', 'check.mjs'), path.join(U, 'deck.html'), '--json'], { encoding: 'utf8', maxBuffer: 64 << 20 });
+const res = JSON.parse(ck.stdout).results;
+ok(!res.some((x) => x.sev === 'error'), `quality check: no errors (${res.filter((x) => x.sev === 'error').map((x) => x.code)})`);
+ok(!res.some((x) => x.code === 'audioStale'), `the joined audio is not stale (${res.filter((x) => x.code === 'audioStale').map((x) => x.data && x.data.k)})`);
+// 再生
+const b = await launch();
+try {
+  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(fileUrl(out));
+  await p.waitForFunction(() => window.DECK && DECK.ready);
+  const n = await p.evaluate(() => DECK.slides.length);
+  const comp = await p.evaluate(() => (DECK.componentErrors || []).length);
+  // 付け直した要素の印：B の段階 1 で {mark:pt} が描ける
+  const mk = await p.evaluate((id) => { const i = DECK.slides.findIndex((s) => s._key === id); DECK.seek(i, 1, Infinity); return !!DECK.slides[i].querySelector('svg.marks path'); }, ids[3]);
+  ok(n === 16 && comp === 0 && errs.length === 0, `plays in Studio's player (${n} slides, ${comp} part reports, errors ${JSON.stringify(errs)})`);
+  ok(mk, 'the mark {mark:pt} draws on the second file\'s slide (found by data-mark)');
+} finally { await b.close(); }
+
+// ---------------------------------------------------------------- 断るもの
+const refuse = async (label, files, code) => {
+  try { await join(files, { out: path.join(work, 'refused' + FORMAT.FILE_EXT) }); ok(false, `${label}: refused`); } catch (e) { ok(e instanceof JoinError && e.code === code, `${label}: refused (${e.code}: ${e.message})`); }
+};
+const D = path.join(work, 'D'); fs.cpSync(A, D, { recursive: true });
+editJson(path.join(D, CFG), (j) => { j.docId = '1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9'; j.metadata.license = 'CC-BY-SA-4.0'; });
+await refuse('a different license', [fa, await pack(D, 'd')], 'license');
+const E = path.join(work, 'E'); fs.cpSync(A, E, { recursive: true });
+editJson(path.join(E, CFG), (j) => { j.docId = '2c3d4e5f-6071-4829-93a4-b5c6d7e8f901'; });
+fs.writeFileSync(path.join(E, 'deck.html'), rd(path.join(E, 'deck.html')).replace('<html lang="ja"', '<html lang="en"'));
+await refuse('a different language', [fa, await pack(E, 'e')], 'lang');
+await refuse('the same document twice', [fa, fa], 'same-doc');
+const po = path.join(work, 'po' + FORMAT.FILE_EXT); fs.writeFileSync(po, playOnly(rd(fa)));
+await refuse('a play-only file', [fa, po], 'no-source');
+// 本文（article）：核に、本文を持つ索引を渡す
+try {
+  joinFolders([{ name: 'a', files: { 'deck.html': fs.readFileSync(path.join(A, 'deck.html')) }, index: ia }, { name: 'book', files: { 'deck.html': fs.readFileSync(path.join(A, 'deck.html')), 'article.md': new Uint8Array([35]) }, index: { ...ib, article: { path: 'article.md' } } }]);
+  ok(false, 'a file with a book: refused');
+} catch (e) { ok(e instanceof JoinError && e.code === 'article', `a file with a book: refused (${e.code})`); }
+
+console.log(fails ? `${fails} FAILED` : 'all passed');
+process.exit(fails ? 1 : 0);
