@@ -1,5 +1,6 @@
 // Egatari ファイルを順につなぐ（handoff #132、最小の版）。Node にもブラウザにも依存しない（純粋な ESM）。読み書きはしない
-//   joinFolders(parts, {rand}) → {files: {rel: Uint8Array}, identity: {docId, derivedFrom}, warnings: [文字列]}
+//   joinFolders(parts, {rand}) → {files: {rel: Uint8Array}, identity: {docId, derivedFrom}, warnings: [英語の文], notes: [{code, file, …}]}
+//     notes の code：'theme'（from・to）・'mode'（from・to）・'setting'（key：offer・primary・completion）・'voice'・'style'・'part-version'（lib・from・to）
 //     parts：[{name, files: {rel: Uint8Array}, index}]。files は 1 ファイルを展開した作業フォルダ（tools/portable.mjs の unpack と同じ中身。
 //       deck.html・narration.md・egatari.json・audio/manifest.json・timeline.json・図や画像・添付…）、index はその索引（readPortable の index）。
 //     先頭が土台（今の教材）。2 つ目からを、選んだ順に後ろへ足す。返す files を作業フォルダとして exportPortable で組むと、つないだ 1 ファイルになる
@@ -170,7 +171,9 @@ const renameKeys = (o, slide) => Object.fromEntries(Object.entries(o || {}).map(
 // ---------------------------------------------------------------- 本体
 export function joinFolders(parts, { rand } = {}) {
   if (!Array.isArray(parts) || parts.length < 2) throw new JoinError('too-few', 'choose two or more Egatari files to join');
-  const warnings = [];
+  const warnings = [], notes = [];
+  // 知らせ：warnings は英語の文（CLI）、notes は {code, file, ...}（編集アプリが自分の言葉にする）
+  const note = (code, file, data, msg) => { notes.push({ code, file, ...data }); warnings.push(`${file}: ${msg}`); };
   const cfgOf = (p) => { const t = text(p.files[CFG]); return t === null ? {} : parseJsonStrict(t); };
   const decks = parts.map((p) => {
     const src = text(p.files['deck.html']);
@@ -232,10 +235,10 @@ export function joinFolders(parts, { rand } = {}) {
   for (let i = 1; i < parts.length; i++) {
     const p = parts[i], d = decks[i], c = cfgs[i], n = i + 1;
     // 表示の設定：先頭に合わせて知らせる
-    if ((d.theme || 'default') !== (decks[0].theme || 'default')) warnings.push(`${p.name}: its theme ${d.theme || 'default'} was changed to ${decks[0].theme || 'default'} (the first file's)`);
-    if ((d.mode || null) !== (decks[0].mode || null)) warnings.push(`${p.name}: its display mode (${d.mode || 'none'}) was changed to the first file's (${decks[0].mode || 'none'})`);
-    for (const k of ['offer', 'primary', 'completion']) if (c.metadata && c.metadata[k] !== undefined && JSON.stringify(c.metadata[k]) !== JSON.stringify(meta[k])) warnings.push(`${p.name}: its ${k} setting was not kept (the first file's is used)`);
-    if (p.files['voice.json'] && files['voice.json'] && !sameBytes(p.files['voice.json'], files['voice.json'])) warnings.push(`${p.name}: its voice settings (voice.json) differ; the first file's are kept (its recorded and synthesized audio is kept)`);
+    if ((d.theme || 'default') !== (decks[0].theme || 'default')) note('theme', p.name, { from: d.theme || 'default', to: decks[0].theme || 'default' }, `its theme ${d.theme || 'default'} was changed to ${decks[0].theme || 'default'} (the first file's)`);
+    if ((d.mode || null) !== (decks[0].mode || null)) note('mode', p.name, { from: d.mode || null, to: decks[0].mode || null }, `its display mode (${d.mode || 'none'}) was changed to the first file's (${decks[0].mode || 'none'})`);
+    for (const k of ['offer', 'primary', 'completion']) if (c.metadata && c.metadata[k] !== undefined && JSON.stringify(c.metadata[k]) !== JSON.stringify(meta[k])) note('setting', p.name, { key: k }, `its ${k} setting was not kept (the first file's is used)`);
+    if (p.files['voice.json'] && files['voice.json'] && !sameBytes(p.files['voice.json'], files['voice.json'])) note('voice', p.name, {}, 'its voice settings (voice.json) differ; the first file\'s are kept (its recorded and synthesized audio is kept)');
     // マクロ
     const mm = readMacros(macroText(p, d));
     for (const [k, v] of Object.entries(mm)) {
@@ -283,9 +286,10 @@ export function joinFolders(parts, { rand } = {}) {
     // <head> に足すもの
     for (const st of d.styles) {
       if (decks[0].styles.includes(st) || tail.includes(st)) continue;   // 同じ中身の <style> は 1 つに
+      if (!st.replace(/^<style[^>]*>|<\/style\s*>$/gi, '').replace(/\/\*[\s\S]*?\*\//g, '').trim()) continue;   // 注釈だけの <style> は足さない
       tail.push(st.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (all, q, u) => { const r = relPath(u); return r && path.has(r.path) ? `url(${q}${path.get(r.path)}${r.rest}${q})` : all; })
         .replace(/#([A-Za-z][\w-]*)/g, (all, id) => (el.has(id) ? '#' + el.get(id) : all)));
-      warnings.push(`${p.name}: its <style> rules were added and also apply to the other slides`);
+      note('style', p.name, {}, 'its <style> rules were added and also apply to the other slides');
     }
     const mtex = text(p.files['macros.tex']);
     if (mtex && mtex.trim()) tail.push(`<script type="text/x-tex-macros">\n${mtex.replace(/<\/script/gi, '<\\/script')}\n</script>`);
@@ -325,7 +329,7 @@ export function joinFolders(parts, { rand } = {}) {
   }
   // 1.x で版をそろえたライブラリ：動かした版とそのファイルを知らせる
   if (cat0 !== '2') for (const [lib, v] of Object.entries(pins)) {
-    for (const [ver, names] of Object.entries(pinFrom[lib] || {})) if (ver !== v) warnings.push(`${names.join(', ')}: part ${lib} ${ver} was moved to ${v} (one version per part in the 1.x catalogue)`);
+    for (const [ver, names] of Object.entries(pinFrom[lib] || {})) if (ver !== v) note('part-version', names.join(', '), { lib, from: ver, to: v }, `part ${lib} ${ver} was moved to ${v} (one version per part in the 1.x catalogue)`);
   }
   // <head> の終わりに足す
   if (tail.length) {
@@ -348,7 +352,7 @@ export function joinFolders(parts, { rand } = {}) {
   cfg.docId = identity.docId;
   if (Object.keys(pins).length) cfg.components = pins;
   files[CFG] = TE.encode(JSON.stringify(cfg, null, 2) + '\n');
-  return { files, identity, warnings };
+  return { files, identity, warnings, notes };
 }
 
 function cmpVer(a, b) {

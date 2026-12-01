@@ -21,6 +21,11 @@ import { joinFolders, JoinError } from '../kit/core/join.mjs';
 import { parseNarration } from '../kit/narration.mjs';
 import { launch, fileUrl } from '../kit/browser.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
+import http from 'node:http';
+import { execFileSync } from 'node:child_process';
+import { answerCreator } from './edit-role-answer.mjs';
+import { clickCommand, clickDlg } from './click-retry.mjs';
+import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const work = path.resolve(process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'motion-join-')));
@@ -130,6 +135,59 @@ try {
   joinFolders([{ name: 'a', files: { 'deck.html': fs.readFileSync(path.join(A, 'deck.html')) }, index: ia }, { name: 'book', files: { 'deck.html': fs.readFileSync(path.join(A, 'deck.html')), 'article.md': new Uint8Array([35]) }, index: { ...ib, article: { path: 'article.md' } } }]);
   ok(false, 'a file with a book: refused');
 } catch (e) { ok(e instanceof JoinError && e.code === 'article', `a file with a book: refused (${e.code})`); }
+
+// ---------------------------------------------------------------- 編集アプリ：ファイル ▸ 別の Egatari ファイルを後ろにつなぐ…
+{
+  const DIST = path.join(work, 'dist');
+  execFileSync(process.execPath, [path.join(ROOT, 'tools/build-app.mjs'), '--out', DIST, '--no-examples'], { stdio: 'ignore' });
+  const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+  const srv = http.createServer((req, res) => {
+    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const file = path.join(DIST, p.endsWith('/') ? p + 'index.html' : p);
+    if (!file.startsWith(DIST + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('not found'); }
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const browser = answerCreator(await launch());
+  const errs = [];
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, locale: 'ja-JP' });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errs.push(e.message));
+    await page.goto(`http://127.0.0.1:${srv.address().port}/`);
+    await page.waitForSelector('#drop');
+    const b64 = (f) => fs.readFileSync(f).toString('base64');
+    const open = (f) => page.evaluate(([b, name]) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return window.__APP_TEST.openFile({ bytes: u, name }); }, [b64(f), path.basename(f)]);
+    const pick = (fs_) => page.evaluate((list) => { window.__APP_TEST.joinPicker = async () => list.map(([b, name]) => new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], name)); }, fs_.map((f) => [b64(f), path.basename(f)]));
+    ok(await open(fa), 'editor: a.ega.html opens');
+    await page.waitForFunction(() => window.__APP_TEST.state().portable && !window.__APP_TEST.state().building, null, { timeout: scaled(60000) });
+    // 断る：再生専用のファイル
+    await pick([po]);
+    await clickCommand(page, '#b-join');
+    const code = await page.waitForSelector('#join-refuse', { timeout: scaled(60000) }).then((h) => h.getAttribute('data-code'));
+    const why = await page.textContent('#join-refuse');
+    ok(code === 'no-source' && /再生専用/.test(why), `editor: a play-only file is refused with a reason (${code}: ${why})`);
+    await clickDlg(page, '#dlg-ok');
+    // つなぐ：b と c
+    const before = (await page.evaluate(() => window.__APP_TEST.state())).portable.docId;
+    await pick([fb, fc]);
+    await clickCommand(page, '#b-join');
+    await page.waitForSelector('#join-notes', { timeout: scaled(90000) });
+    const notes = await page.$$eval('#join-notes li', (li) => li.map((x) => [x.getAttribute('data-code'), x.textContent]));
+    ok(notes.some(([c, t]) => c === 'theme' && /sumi/.test(t) && /default/.test(t)), `editor: the theme difference is shown in Japanese (${JSON.stringify(notes)})`);
+    await clickDlg(page, '#dlg-ok');
+    await page.waitForFunction(() => !window.__APP_TEST.state().building, null, { timeout: scaled(60000) });
+    const st = (await page.evaluate(() => window.__APP_TEST.state())).portable;
+    ok(st.docId !== before && Array.isArray(st.derivedFrom) && st.derivedFrom.length === 3 && st.derivedFrom[0].docId === ia.docId, `editor: the joined lesson has a new docId and derivedFrom of 3 (${st.docId})`);
+    ok(st.dirty === true, 'editor: the joined lesson is not saved yet (unsaved changes)');
+    const files = await page.evaluate(() => window.__APP_TEST.files());
+    const dk = Buffer.from(files['deck.html'], 'base64').toString('utf8');
+    ok((dk.match(/<section\b[^>]*\bclass="[^"]*\bslide\b/g) || []).length === 10, 'editor: 10 slides (2 + 2 + 6)');
+    await ctx.close();
+  } finally { await browser.close(); srv.close(); }
+  ok(errs.length === 0, `editor: no page errors (${errs.join(' / ')})`);
+}
 
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

@@ -28,6 +28,7 @@ import { readAloud } from './read-aloud.js';
 import { loadLame } from './mp3-loader.js';
 import { writeFile, cancelledError, hasPermission, askPermission, recentList, recentAdd, recentRemove } from './fsx.js';
 import { folderWorkspace, memoryWorkspace } from './workspace.js';
+import { joinFolders, JoinError } from '../kit/core/join.mjs';
 import { readInWorker, probeWorker, workspaceFromPortable, archiveFiles, writeToDirectory, registryProblems, staleSteps } from './portable.js';
 import { rightsOf, requiresChangeNote, addEdit } from './rights.js';
 import { LICENSES, FIRST_SAVE_LICENSES, licenseChoice, fileInfoPatch, changedOnly } from './file-info.js';
@@ -2207,6 +2208,66 @@ async function openSource(name, bytes) {
   return true;
 }
 
+// ---------------------------------------------------------------- 別の Egatari ファイルを後ろにつなぐ（handoff #132）
+// 今の 1 ファイル（保存していない変更も含む）を先頭に、選んだファイルを選んだ順に後ろへ足し（kit/core/join.mjs。CLI の egatari join と同じ核）、
+// 新しい docId の教材として開く（どこにも保存していない）。選んだファイルは Worker で読むだけ（このページでは動かさない）。
+// コメント（AI へのメモ）は、この端末に文書ごとに残しているもので、つないだ教材には入らない
+async function pickPortables() {
+  if (window.__APP_TEST && window.__APP_TEST.joinPicker) return (await window.__APP_TEST.joinPicker()).map((f) => ({ file: f }));
+  if (window.showOpenFilePicker) {
+    try { const hs = await window.showOpenFilePicker({ id: 'motion-portable', types: portableTypes(), multiple: true }); return hs.map((h) => ({ handle: h })); }
+    catch (e) { if (e && e.name === 'AbortError') return []; if (!(e instanceof TypeError)) { toast(String(e.message || e), true); return []; } }
+  }
+  return new Promise((res) => {
+    const i = el('input', { type: 'file', accept: `${FORMAT.FILE_EXT},.html,text/html`, multiple: '', hidden: '' });
+    i.addEventListener('change', () => { res([...(i.files || [])].map((f) => ({ file: f }))); i.remove(); });
+    document.body.append(i); i.click();
+  });
+}
+async function joinPortables() {
+  if (!S.portable || !S.ws) return false;
+  const picked = await pickPortables();
+  if (!picked.length) return false;
+  if (!(await leavePortable())) return false;
+  const refuse = async (code, details, msg) => {
+    status('');
+    await ask({ title: T.joinTitle, kind: 'warn', body: [el('p', { id: 'join-refuse', 'data-code': code, text: T.joinRefuse(code, details || {}) }), el('pre', { cls: 'tech', text: `[${code}] ${msg || ''}` })], buttons: [{ id: 'ok', label: T.ok, pri: true }] });
+    return false;
+  };
+  const end = wait.begin();
+  try {
+    status(T.joining);
+    const first = S.portable;
+    const parts = [{ name: first.name, files: Object.fromEntries(archiveFiles(S.ws)), index: first.index }];
+    for (const x of picked) {
+      const file = x.file || await x.handle.getFile();
+      if (file.size > LIMITS.fileBytes) return refuse('too-large', { file: file.name }, `${file.name} is larger than ${LIMITS.fileBytes} bytes`);
+      let r;
+      try { r = await readInWorker(new Uint8Array(await file.arrayBuffer()), { timeout: (window.__APP_TEST && window.__APP_TEST.readerTimeout) || undefined }); }
+      catch (e) { return refuse(e && e.code === 'no-source' ? 'no-source' : (e && e.code) || 'error', { file: file.name }, String((e && e.message) || e)); }
+      parts.push({ name: file.name, files: Object.fromEntries(archiveFiles(workspaceFromPortable(file.name, r))), index: r.index });
+    }
+    let j;
+    try { j = joinFolders(parts); }
+    catch (e) { if (e instanceof JoinError) return refuse(e.code, e.details, e.message); throw e; }
+    let html;
+    try { html = (await builder.exportHtml(memoryWorkspace('deck', j.files), 'deck.html', { identity: j.identity }, { timeout: buildTimeout() })).html; }
+    catch (e) { return refuse(e.code || 'error', { file: first.name }, String((e && e.message) || e)); }
+    status('');
+    const name = first.name.replace(/(\.ega)?\.html?$/i, '') + '-joined' + FORMAT.FILE_EXT;
+    const ok = await openPortable({ bytes: new TextEncoder().encode(html), name, fresh: true, replacing: true, noDraftOffer: true });
+    if (!ok) return false;
+    S.portable.joined = { from: parts.map((p) => p.name) };
+    // 保存するまでどこにも書いていない（「保存していない変更」にする。openSource と同じ）
+    try { await S.ws.writeText('deck.html', (await S.ws.readText('deck.html', { max: READ_LIMITS.source })) || ''); } catch { /* 無視 */ }
+    updateName(); showNotice();
+    const k = (html.match(/<section\b[^>]*\bclass="[^"]*\bslide\b/g) || []).length;
+    toast(T.joinDone(parts.length, k));
+    if (j.notes.length) await ask({ title: T.joinNotesTitle, body: [el('ul', { id: 'join-notes' }, j.notes.map((n) => el('li', { 'data-code': n.code, text: T.joinNote(n) })))], buttons: [{ id: 'ok', label: T.ok, pri: true }] });
+    return true;
+  } finally { status(''); end(); }
+}
+
 // ---------------------------------------------------------------- 持ち運べる 1 ファイルを保存する
 // mode：'save'（同じファイルに。docId を変えず、derivedFrom を付けも変えもしない）・'copy'（別のファイルに。docId は同じ）・
 //       'new'（新しい教材として：新しい docId と derivedFrom。権利の表示と作成者はそのまま。§3.6.1・§7.3）
@@ -3094,6 +3155,7 @@ $('b-edit').onclick = () => ui.toggleEdit();
 $('b-undo').onclick = () => histStep('undo');
 $('b-redo').onclick = () => histStep('redo');
 $('b-find').onclick = () => find.open();
+$('b-join').onclick = () => joinPortables().catch((e) => toast(String(e.message || e), true));
 $('b-revert').onclick = () => revertToSaved().catch((e) => toast(String(e.message || e), true));
 $('b-narr').onclick = () => ui.toggleNarr();
 $('w-openfile').onclick = async () => openPortable(await pickPortable());
@@ -3312,6 +3374,7 @@ window.__APP_TEST = {
   help: () => showHelp(),
   buildWorkerProbe: (name) => builder.probe(name),
   buildTimeout: 0,
+  joinPicker: null,  // 試験：つなぐファイルを選ぶ画面の代わり（() → [File…]。handoff #132）
   themePicker: null,  // 試験：テーマのフォルダを選ぶ画面の代わり（(opts) → ハンドル）
   themeFolder: () => ({ name: TF.handle ? TF.handle.name : null, state: TF.state, inBuild: !!engine.themeWorkspace, mine: [...TZ.themes.keys()].sort() }),
   initThemeFolder: () => initThemeFolder(),
