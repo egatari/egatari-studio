@@ -127,6 +127,9 @@ export const MESSAGES = {
     en: (a) => `the class “${a.what}” names a colour and is not in the 1.0 vocabulary (${a.n} ${plural(a.n, 'place')}, first on line ${a.line}): use the meaning class “${a.to}” (term for terms and questions, emph for conclusions and problems, muted for known results)` },
   legacyStepAttr: { ja: (a) => `${a.what} は 1.0 の語彙にない（${a.n} か所、最初は ${a.line} 行目）：ステップの数と動きは要素の data-step と data-at、線の class="draw"、パーツの steps から決まる（format spec §8.0）。${a.what} を削除する`,
     en: (a) => `${a.what} is not in the 1.0 vocabulary (${a.n} ${plural(a.n, 'place')}, first on line ${a.line}): the number of steps and the motion come from data-step and data-at on elements, class="draw" on strokes and the steps of parts (format spec §8.0); remove ${a.what}` },
+  // data-step の要素の transform・opacity（handoff #128。kit/core/step-style.mjs）
+  stepStyleLost: { ja: (a) => `data-step の要素に書いた ${a.what}（${a.how === 'rule' ? `<style> の規則「${a.sel}」` : a.how === 'attr' ? 'SVG の opacity 属性' : 'style 属性'}）は効かない：ステップの出し入れでプレーヤーが ${a.what} を書き換える（${a.n} か所、最初は ${a.line} 行目）。外側に data-step の箱を置き、${a.what} はその中の要素に付ける`,
+    en: (a) => `the ${a.what} written on a data-step element (${a.how === 'rule' ? `the <style> rule “${a.sel}”` : a.how === 'attr' ? 'the SVG opacity attribute' : 'its style attribute'}) has no effect: the player rewrites ${a.what} as the step appears (${a.n} ${plural(a.n, 'place')}, first on line ${a.line}). Wrap the element in an outer box with the data-step and put the ${a.what} on the element inside` },
   // テーマの色の語彙の外の色（format spec §8.4。kit/core/color-vocab.mjs）：じかに書いた色（literal）と、相対色で色相を変えた色（hue）。情報だけ（教材は組める。修正依頼には入らない）
   colorOutside: { rule: 'R-colors', ja: (a) => (a.kind === 'hue'
     ? `相対色の構文で色相を変えた色は、役割のない新しい色になる（${a.n} か所、最初は ${a.line} 行目：${a.list}）。テーマの色に揃えるなら、役割の色 var(--emph) などをそのまま使う（淡くするなら color-mix() で役割と --bg を混ぜ、明るさ・不透明度だけを変えるなら色相は h のまま）`

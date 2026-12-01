@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # english のパーツ
 
-指示のバージョン：da7ac17a
+指示のバージョン：d3a28b5e
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|
