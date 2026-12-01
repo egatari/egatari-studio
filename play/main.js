@@ -42,8 +42,7 @@ function showMsg(t) { $('msg').textContent = t || ''; }
 // ---------------------------------------------------------------- language
 function setLang(l) {
   lang = l; saveLang(l); apply(l);
-  $('b-lang').textContent = l === 'ja' ? 'English' : '日本語';
-  $('b-lang').lang = l === 'ja' ? 'en' : 'ja';
+  langButton();
   $('player').setAttribute('aria-label', W().lessonFrame);
   if (S.playing) $('lesson-kind').textContent = S.playing.kind === 'editable' ? W().kindEditable : W().kindPlayOnly;
   renderCredit();
@@ -74,24 +73,90 @@ async function openFile(blob, name, opts = {}) {
   S.opening++;
   try { return await openChecked(blob, name, opts); } finally { S.opening--; }
 }
-async function openChecked(blob, name, opts) {
-  showMsg('');
-  if (!blob || typeof blob.size !== 'number') { showMsg(W().errRead); return false; }
-  if (blob.size > MAX_BYTES) { showMsg(W().errTooLarge(MAX_BYTES / 1024 / 1024)); return false; }
-  announce(W().reading);
+// read and check one file: {text, r, info, fileSha}, or {error} (the words to show)
+async function readLesson(blob, name) {
+  if (!blob || typeof blob.size !== 'number') return { error: W().errRead };
+  if (blob.size > MAX_BYTES) return { error: W().errTooLarge(MAX_BYTES / 1024 / 1024) };
   let text;
   // the bytes are read once, through the bounded reader: the text to play, and the file's SHA-256 for the markup record (madeOn)
   let fileSha = Promise.resolve('');
-  try { const bytes = await readFileBounded(blob, { max: MAX_BYTES, what: 'lesson' }); text = new TextDecoder().decode(bytes); fileSha = sha256Hex(bytes); } catch (e) { showMsg(e && e.code === 'read-over' ? W().errTooLarge(MAX_BYTES / 1024 / 1024) : W().errRead); return false; }
+  try { const bytes = await readFileBounded(blob, { max: MAX_BYTES, what: 'lesson' }); text = new TextDecoder().decode(bytes); fileSha = sha256Hex(bytes); } catch (e) { return { error: e && e.code === 'read-over' ? W().errTooLarge(MAX_BYTES / 1024 / 1024) : W().errRead }; }
   const r = await scan(text);
-  if (!r || !r.ok) { showMsg(r && r.error === 'not-egatari' ? W().errNotEgatari : W().errParse); return false; }
-  const info = { name: String(name || 'lesson.ega.html').slice(0, 300), title: r.meta.title, kind: r.kind, docId: r.meta.docId };
+  if (!r || !r.ok) return { error: r && r.error === 'not-egatari' ? W().errNotEgatari : W().errParse };
+  return { text, r, fileSha, info: { name: String(name || 'lesson.ega.html').slice(0, 300), title: r.meta.title, kind: r.kind, docId: r.meta.docId } };
+}
+async function keepRecent(blob, info, opts = {}) {
   if (opts.recentId) { try { await S.recents.touch(opts.recentId); } catch { /* keep playing */ } }
   else if ($('keep').checked && !$('shared').checked && S.recents && S.recents.kind !== 'none') {
     try { await S.recents.add(blob, info); maybeRequestPersist(); } catch { /* storage full or blocked: still play */ }
   }
-  play(text, r, info, fileSha);
+}
+async function openChecked(blob, name, opts) {
+  showMsg('');
+  announce(W().reading);
+  const L = await readLesson(blob, name);
+  if (L.error) { showMsg(L.error); return false; }
+  await keepRecent(blob, L.info, opts);
+  PAIR.list = null;
+  play(L.text, L.r, L.info, L.fileSha);
   return true;
+}
+
+// ---------------------------------------------------------------- a pair of files in two languages (handoff #134)
+// Files chosen (or dropped) together, 2 to MAX_PAIR, each in its own language (deck-meta lang), none with a Live: the language
+// button in the bar then switches the lesson. The other one opens on the head (step 0) of the slide with the same slide id (a working
+// folder copied and translated keeps its slide ids; steps need not match), or on its first slide when it has none. The Viewer's own
+// words follow the lesson when they come in its language. The files stay in this page's memory only while the pair is open.
+const MAX_PAIR = 4;
+const PAIR = { list: null, at: 0, want: null };
+const baseLang = (l) => String(l || '').toLowerCase().split('-')[0];
+function langName(l) { try { return new Intl.DisplayNames([l], { type: 'language' }).of(l) || l; } catch { return l; } }
+async function openFiles(files) {
+  const list = [...files];
+  if (list.length <= 1) { if (list[0]) openFile(list[0], list[0].name); return; }
+  S.opening++;
+  try {
+    showMsg('');
+    if (list.length > MAX_PAIR) { showMsg(W().pairTooMany(MAX_PAIR)); return; }
+    announce(W().reading);
+    const read = [];
+    for (const f of list) { const L = await readLesson(f, f.name); if (L.error) { showMsg(f.name.slice(0, 120) + '：' + L.error); return; } read.push({ ...L, blob: f }); }
+    const langs = read.map((x) => baseLang(x.r.meta.lang));
+    if (langs.some((l) => !l) || new Set(langs).size !== langs.length) { showMsg(W().pairLangs); return; }
+    if (read.some((x) => x.r.live || x.r.liveFrom)) { showMsg(W().pairLive); return; }
+    for (const x of read) await keepRecent(x.blob, x.info);
+    // the one in the Viewer's language first, else the first chosen
+    const first = Math.max(0, langs.indexOf(lang));
+    PAIR.list = read.map((x, i) => ({ text: x.text, r: x.r, info: x.info, fileSha: x.fileSha, lang: langs[i], full: x.r.meta.lang }));
+    PAIR.at = first; PAIR.want = null;
+    playPair();
+  } finally { S.opening--; }
+}
+function playPair() {
+  const x = PAIR.list[PAIR.at];
+  play(x.text, x.r, x.info, x.fileSha);
+  if (WORDS[x.lang] && x.lang !== lang) setLang(x.lang); else langButton();
+}
+function switchPair() {
+  if (!PAIR.list || !S.playing) return;
+  PAIR.want = S.slideKey || null;
+  PAIR.at = (PAIR.at + 1) % PAIR.list.length;
+  playPair();
+  try { $('b-lang').focus(); } catch { /* ignore */ }   // the new frame would take it (startFrame); the viewer pressed this button
+  announce(W().pairNow(langName(PAIR.list[PAIR.at].full)));
+}
+// the language button: the Viewer's words, or (a pair playing) the next lesson of the pair, named in its own language
+function langButton() {
+  const b = $('b-lang');
+  if (PAIR.list && S.playing) {
+    const n = PAIR.list[(PAIR.at + 1) % PAIR.list.length];
+    b.textContent = langName(n.full); b.lang = n.full;
+    b.setAttribute('aria-label', W().pairTo(langName(n.full)));
+    return;
+  }
+  b.textContent = lang === 'ja' ? 'English' : '日本語';
+  b.lang = lang === 'ja' ? 'en' : 'ja';
+  b.removeAttribute('aria-label');
 }
 
 // ---------------------------------------------------------------- playing
@@ -672,6 +737,13 @@ function onReady(timeline, commands) {
     const kept = prefs.get(inkDoc());
     if (Object.keys(kept).length && S.frame && S.frame.contentWindow) S.frame.contentWindow.postMessage({ egatari: 'prefs', prefs: kept }, '*');
   }
+  // switched within a pair: the head of the slide with the same id, else the first slide (where it starts); never the kept position
+  if (PAIR.list && PAIR.want !== null) {
+    const want = PAIR.want, head = P.timeline.find((x) => x.s === want);
+    PAIR.want = null;
+    if (head && head !== P.timeline[0]) seekTo(head.s, head.k);
+    return;
+  }
   if ($('shared').checked || P.live || P.liveFrom || !P.timeline.length) return;
   const r = resume.get(inkDoc());
   if (!r) return;
@@ -712,6 +784,7 @@ function closeLesson(quiet) {
   document.body.classList.remove('headless');
   S.playing = null;
   if (quiet) return;
+  PAIR.list = null; PAIR.want = null; langButton();
   document.body.classList.remove('playing');
   document.documentElement.style.removeProperty('--view-h');
   $('player').hidden = true;
@@ -759,7 +832,7 @@ window.addEventListener('message', (e) => {
   // spec §9.4 openLink: {egatari, href, text, download?}; text at most 200 characters; download only as true.
   // Untrusted: links.request applies §11 and asks for a tap; a download is refused (the frame cannot save files)
   if (m.egatari === 'openLink' && isStr(m.href, 4096) && isStr(m.text, 200) && openLinkShape(m)) links.request({ href: m.href, text: m.text, download: m.download === true });
-  else if (m.egatari === 'position' && isStr(m.slideKey, 200) && isStr(m.stepKey, 16)) { S.posEvents = true; S.slideKey = m.slideKey; inkPage(m.slideKey); if (S.live) S.live.setStep(m.slideKey + ':' + m.stepKey); keepPosition(m.slideKey, m.stepKey); }
+  else if (m.egatari === 'position' && isStr(m.slideKey, 200) && isStr(m.stepKey, 16)) { S.posEvents = true; S.slideKey = m.slideKey; S.stepKey = m.stepKey; inkPage(m.slideKey); if (S.live) S.live.setStep(m.slideKey + ':' + m.stepKey); keepPosition(m.slideKey, m.stepKey); }
   else if (m.egatari === 'ready' && Array.isArray(m.timeline) && m.timeline.length <= 5000) onReady(m.timeline, Array.isArray(m.commands) ? m.commands : []);
   // the viewer changed a preference in the player (spec P5, P8): kept on this page for this lesson and device (play/prefs.mjs)
   else if (m.egatari === 'prefs' && S.playing && S.playing.prefs && !$('shared').checked) prefs.keep(inkDoc(), m.prefs);
@@ -1016,12 +1089,12 @@ async function main() {
   initKeep();
   initInstallHint();
   getReader();   // now, so that opening a lesson later makes no request at all
-  $('b-lang').addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
-  $('file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) openFile(f, f.name); e.target.value = ''; });
+  $('b-lang').addEventListener('click', () => { if (PAIR.list && S.playing) switchPair(); else setLang(lang === 'ja' ? 'en' : 'ja'); });
+  $('file').addEventListener('change', (e) => { const list = e.target.files ? [...e.target.files] : []; e.target.value = ''; openFiles(list); });
   const drop = $('drop');
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) openFile(f, f.name); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); openFiles(e.dataTransfer ? [...e.dataTransfer.files] : []); });
   $('lesson-credit').addEventListener('click', openCredits);
   $('b-cred-close').addEventListener('click', () => $('cred-box').close());
   $('cred-box').addEventListener('close', () => { if (S.playing && !$('lesson-credit').hidden) $('lesson-credit').focus(); });
@@ -1060,7 +1133,7 @@ async function main() {
   initShare();
   let reg = null;
   initSW().then((r) => { reg = r; });
-  window.__play = { version: VERSION, state: () => ({ playing: S.playing, layout: S.layout, live: S.live ? S.live.state() : null, store: S.recents && S.recents.kind, sw: !!reg, markup: M.state() }), openFile, links, markupSaved: () => M.saved() };
+  window.__play = { version: VERSION, state: () => ({ playing: S.playing, layout: S.layout, live: S.live ? S.live.state() : null, store: S.recents && S.recents.kind, sw: !!reg, markup: M.state(), slideKey: S.slideKey, stepKey: S.stepKey, pair: PAIR.list ? { n: PAIR.list.length, at: PAIR.at } : null }), openFile, links, markupSaved: () => M.saved() };
   document.documentElement.setAttribute('data-ready', '');
 }
 main();
