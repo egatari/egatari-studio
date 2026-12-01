@@ -528,7 +528,11 @@ function metadataCheck(m, w, e) {
     const d = m.derivedFrom;
     if (Array.isArray(d)) {
       if (d.length < 2) e.push(`${w}.derivedFrom: an array needs 2 or more sources (one source is an object)`);
-      else d.forEach((x, i) => one(x, `${w}.derivedFrom[${i}]`));
+      else {
+        d.forEach((x, i) => one(x, `${w}.derivedFrom[${i}]`));
+        const ids = d.map((x) => (isObj(x) ? x.docId : undefined)).filter((x) => typeof x === 'string');
+        if (new Set(ids).size !== ids.length) e.push(`${w}.derivedFrom: a docId appears more than once`);
+      }
     } else one(d, `${w}.derivedFrom`);
   }
   if (own(m, 'authorship')) {

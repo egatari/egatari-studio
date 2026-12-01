@@ -1,6 +1,6 @@
 ### Fixed
 
-- A file whose `metadata.derivedFrom` lists two or more sources as an array is now read (format spec §3.6.1: one source is an object, several are an array of two or more). The check used to refuse the array as "not an object". An array with one source, or with an item that is not a source, is still refused.
+- A file whose `metadata.derivedFrom` lists two or more sources as an array is now read (format spec §3.6.1: one source is an object, several are an array of two or more). The check used to refuse the array as "not an object". An array with one source, with the same docId twice, or with an item that is not a source, is still refused.
 
 ### Changed
 

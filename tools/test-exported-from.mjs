@@ -289,6 +289,7 @@ ok('派生元（metadata.derivedFrom、§3.6.1）：1 つならオブジェク�
   assert.ok(v([A, { docId: 'x', sourceSha256: 'a'.repeat(64) }]).some((x) => /derivedFrom\[1\]\.docId/.test(x)), 'bad item');
   assert.ok(v([A, 'x']).some((x) => /derivedFrom\[1\]: not an object/.test(x)), 'non-object item');
   assert.ok(v('x').some((x) => /derivedFrom: not an object/.test(x)), 'string');
+  assert.ok(v([A, B, { ...A, sourceSha256: 'c'.repeat(64) }]).some((x) => /more than once/.test(x)), 'the same docId twice');
 });
 ok('印の形の崩れ（なし・型違い・巨大・入れ子）：exportedState は投げずにすぐ null（印なしとして扱う）。検査器はそのような索引を断る', () => {
   const base = plainJson(xr.index), H = base.sourceSha256;
