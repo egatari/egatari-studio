@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // egatari コマンド（npm の包み egatari の bin。npx egatari …）：各スクリプトに振り分けるだけ
-//   egatari new|ids|ids-of|check|build|dev|sheet|comment-shots|portable|video|tts|doctor|skills update [引数…]、egatari --version、egatari --help
+//   egatari new|ids|ids-of|check|build|dev|sheet|pdf|comment-shots|portable|video|tts|doctor|skills update [引数…]、egatari --version、egatari --help
 // 引数はそのままスクリプトに渡す。相対パスは呼び出した場所（cwd）から解く（INIT_CWD も cwd にそろえる）
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,6 +20,7 @@ const SCRIPTS = {
   check: ['kit/check.mjs', '品質チェック（ブラウザが要る。--no-browser は原稿だけを見る）/ quality check (needs a browser; --no-browser checks the source only)', '<deck.html> [--json] [--no-browser]'],
   dev: ['server/dev.mjs', '開発サーバー（ブラウザで編集）/ dev server (edit in the browser)', '<deck.html> [--port 8730] [--theme name]'],
   sheet: ['tools/sheet.mjs', '全スライドの最後のステップを 1 枚の画像に / contact sheet of every slide\'s last step', '<folder | deck.html | .ega.html> [out.png] [--steps] [--tiles] [--cols 4]'],
+  pdf: ['tools/pdf.mjs', 'PDF にする（各スライドの最終状態を 1 ページずつ。ブラウザが要る）/ save as PDF (each slide in its final state, one page per slide; needs a browser)', '<folder | deck.html | .ega.html> [out.pdf]'],
   'comment-shots': ['tools/comment-shots.mjs', '開発サーバーのコメントの画面を撮る / screenshots of open dev-server comments', '<folder | deck.html> [id …] [--all]'],
   ids: ['tools/ids.mjs', 'スライドに安定した id を付ける / give slides stable ids', '<folder | deck.html> [--dry-run]'],
   'ids-of': ['tools/ids-of.mjs', 'Egatari ファイルの docId・sourceSha256・ファイル全体の SHA-256 を 1 行ずつ出す / print docId, sourceSha256 and the whole-file SHA-256 of Egatari files', '<file.ega.html> [<file> …] [--json]'],
