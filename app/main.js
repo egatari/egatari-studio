@@ -2030,7 +2030,8 @@ async function openPortableNow(input) {
       if (e.code === 'component-requires-missing') {
         P.requiresMissing = e.requiresMissing;
         P.tierAOnly = T.roRequiresMissing(P.requiresMissing);
-      } else if (/^article-/.test(e.code || '')) P.tierAOnly = T.book.tierAOnly(String(e.message || e));   // 本の道具が読み込めない・本文に誤り：組み直さずに直せる所だけ
+      } else if (e.code === 'component-unresolved') { P.tierAOnly = T.roRegistry(String(e.message || e)); P.tierAReg = true; }   // 記録のバージョンが手元にない：別のバージョンで組み直さない（§3.3）
+      else if (/^article-/.test(e.code || '')) P.tierAOnly = T.book.tierAOnly(String(e.message || e));   // 本の道具が読み込めない・本文に誤り：組み直さずに直せる所だけ
       else P.readOnly = T.roBuild(buildErrorText(e) || String(e.message || e));
     }
   }

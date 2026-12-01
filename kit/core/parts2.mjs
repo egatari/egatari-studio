@@ -197,10 +197,15 @@ export function resolveParts(lock2, catalogue, used, { local = {}, pins = {} } =
   const byTag = new Map();
   for (const [n, v] of Object.entries(cat.parts)) { const p = lock2.parts[n][v]; if (p.kind === 'element') byTag.set(p.tag, n); }
   const run = () => {
-    const warn = [], missing = [], requiresMissing = [];
+    const warn = [], missing = [], requiresMissing = [], unresolved = [];
+    // 固定した版（設定のファイルの components・組み直す文書の記録）が手元にない：組み立て（プレビュー）はカタログの版で続けるが、unresolved に残す。
+    // 書き出しは断る（format spec §3.3：黙って別のバージョンに替えない。kit/core/portable.mjs の component-unresolved）
     const versionOf = (n) => {
       if (own(pins, n) && isObj(lock2.parts[n]) && own(lock2.parts[n], pins[n])) return pins[n];
-      if (own(pins, n)) warn.push(`part ${n}: version "${String(pins[n]).slice(0, 40)}" is not in ${LOCK2_FILE}; using ${cat.parts[n] || '(none)'}`);
+      if (own(pins, n)) {
+        warn.push(`part ${n}: version "${String(pins[n]).slice(0, 40)}" is not in ${LOCK2_FILE}; using ${cat.parts[n] || '(none)'}`);
+        unresolved.push({ name: n, version: String(pins[n]).slice(0, 40), used: cat.parts[n] || null });
+      }
       return cat.parts[n];
     };
     const out = [], seen = new Set(), visiting = new Set();
@@ -231,7 +236,7 @@ export function resolveParts(lock2, catalogue, used, { local = {}, pins = {} } =
       if (!n) { missing.push(tag); continue; }
       visit(n, versionOf(n), null);
     }
-    return { parts: out, missing, requiresMissing, warn };
+    return { parts: out, missing, requiresMissing, warn, unresolved };
   };
   const r = run();
   const tags = new Map(), conflicts = [];

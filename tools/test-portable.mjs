@@ -370,6 +370,76 @@ ok('作り直し（carry）：知らない項目はどの深さでも残す（me
   fs.writeFileSync(path.join(MIN, FORMAT.CONFIG_FILE), new TextDecoder().decode(r.files[FORMAT.CONFIG_FILE]));
 });
 
+// 同じライブラリの 2 つのバージョン（format spec §6.1・§3.3、handoff #121 の 4）：bars 2.0.0 は base 1.0.0、balance 2.0.2 は base 1.3.0 を要る。
+// 1 ファイルの設定のファイルの components は、その名前だけ小さい順の配列（ほかは字のまま）。展開して組み直しても 2 つとも残り、同じバイト
+ok('同じライブラリの 2 つのバージョン：設定のファイルに両方を書き、展開→組み直しで同じパーツ・同じバイト', async () => {
+  const D = path.join(work, 'two-lib'), U = path.join(work, 'two-lib-unpacked');
+  fs.mkdirSync(D, { recursive: true });
+  fs.writeFileSync(path.join(D, FORMAT.CONFIG_FILE), JSON.stringify({ componentsCatalogue: '2', components: { bars: '2.0.0', balance: '2.0.2' } }, null, 2) + '\n');
+  fs.writeFileSync(path.join(D, 'deck.html'), `<!DOCTYPE html><html lang="ja" data-theme="default"><head><meta charset="utf-8"><title>2 つのバージョン</title></head><body><div id="stage">
+<section class="slide" id="s-bars"><h2>棒</h2><div class="body"><m-bars aria-label="a" style="height:300px"><script type="application/json">{"series":[{"label":"a"}],"groups":[{"label":"x","value":1}]}</script></m-bars></div></section>
+<section class="slide" id="s-balance"><h2>天秤</h2><div class="body"><m-balance aria-label="b" style="height:300px"></m-balance></div></section>
+</div></body></html>\n`);
+  const ids = (ix) => ix.components.filter((c) => c.source === 'registry').map((c) => `${c.name}@${c.version}:${c.sha256}`).sort();
+  const a = await buildPortable(path.join(D, 'deck.html'), { out: path.join(D, 'out', 'a' + FORMAT.FILE_EXT) });
+  const bases = a.index.components.filter((c) => c.name === 'base').map((c) => c.version).sort();
+  assert.deepEqual(bases, ['1.0.0', '1.3.0'], 'the file carries both versions of base');
+  const cfg = JSON.parse(new TextDecoder().decode(a.files[FORMAT.CONFIG_FILE]));
+  assert.deepEqual(cfg.components.base, ['1.0.0', '1.3.0'], 'two versions → ascending array');
+  assert.equal(cfg.components.bars, '2.0.0', 'one version → string');
+  // §3.3：設定のファイルの components は index.components の registry の項目とちょうど同じ
+  const listed = Object.entries(cfg.components).flatMap(([n, v]) => (Array.isArray(v) ? v : [v]).map((x) => `${n}@${x}`)).sort();
+  assert.deepEqual(listed, a.index.components.filter((c) => c.source === 'registry').map((c) => `${c.name}@${c.version}`).sort(), 'components = index.components');
+  fs.mkdirSync(path.join(D, 'out'), { recursive: true }); fs.writeFileSync(path.join(D, 'out', 'a' + FORMAT.FILE_EXT), a.html);
+  await unpack(path.join(D, 'out', 'a' + FORMAT.FILE_EXT), U);
+  const b = await buildPortable(path.join(U, 'deck.html'), { out: path.join(U, 'out', 'b' + FORMAT.FILE_EXT) });
+  assert.deepEqual(ids(b.index), ids(a.index), 'the rebuild keeps both versions');
+  assert.equal(b.html, a.html, 'pack(unpack(x)) === x');
+  // 展開は記録（名前・バージョン・sha256）を .cache/ に控え、書き出しには入らない（handoff #121）
+  const recPath = path.join(U, ...PF.UNPACKED_RECORD.split('/'));
+  const rec = JSON.parse(fs.readFileSync(recPath, 'utf8'));
+  assert.deepEqual(rec.components.map((c) => `${c.name}@${c.version}:${c.sha256}`).sort(), ids(a.index), 'the record lists the registry parts with their hashes');
+  assert.ok(!Object.keys(b.files).some((f) => f.startsWith('.cache/')), 'the record is not exported');
+  // 手元の同じバージョンの写しの hash が記録と違う（ほかの作り手の写しなど）：書き出しを断る（§3.3）
+  const tampered = { ...rec, components: rec.components.map((c) => (c.name === 'bars' ? { ...c, sha256: 'f'.repeat(64) } : c)) };
+  fs.writeFileSync(recPath, JSON.stringify(tampered));
+  let herr = null;
+  try { await buildPortable(path.join(U, 'deck.html'), { out: path.join(U, 'out', 'c' + FORMAT.FILE_EXT) }); } catch (e) { herr = e; }
+  assert.equal(herr && herr.code, 'component-unresolved', String(herr && herr.message));
+  assert.match(herr.message, /bars 2\.0\.0 \(the copy here has a different hash from the file's record\)/);
+  assert.match(herr.message, /still plays as it is/);
+  fs.writeFileSync(recPath, JSON.stringify(rec));
+  // 作業フォルダの設定のファイルは変えない
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(D, FORMAT.CONFIG_FILE), 'utf8')).components, { bars: '2.0.0', balance: '2.0.2' });
+});
+
+// 組み直しの解決（format spec §3.3、handoff #121 の 3）：固定したバージョンが手元にないとき、別のバージョンで書き出さない（名前とバージョンを出し、
+// このままで再生できると言う）。1 ファイルの中の egatari.json には、作業フォルダの使わないパーツの固定を写さない
+ok('組み直しの解決：手元にないバージョンは書き出しを断る・使わないパーツの固定は 1 ファイルに写さない', async () => {
+  const D = path.join(work, 'two-lib');
+  const cfgPath = path.join(D, FORMAT.CONFIG_FILE), cfg0 = fs.readFileSync(cfgPath, 'utf8');
+  // 使わないパーツ（pie）の固定：作業フォルダには残し、1 ファイルには写さない
+  fs.writeFileSync(cfgPath, JSON.stringify({ componentsCatalogue: '2', components: { bars: '2.0.0', balance: '2.0.2', pie: '2.0.0' } }, null, 2) + '\n');
+  const a = await buildPortable(path.join(D, 'deck.html'), { out: path.join(D, 'out', 'stale' + FORMAT.FILE_EXT) });
+  const comps = JSON.parse(new TextDecoder().decode(a.files[FORMAT.CONFIG_FILE])).components;
+  assert.equal(comps.pie, undefined, 'an unused pin is not copied into the file');
+  assert.equal(JSON.parse(fs.readFileSync(cfgPath, 'utf8')).components.pie, '2.0.0', 'the working folder keeps it');
+  // 手元にないバージョン：書き出しを断る（カタログの版に黙って替えない）
+  fs.writeFileSync(cfgPath, JSON.stringify({ componentsCatalogue: '2', components: { bars: '9.9.9', balance: '2.0.2' } }, null, 2) + '\n');
+  let err = null;
+  try { await buildPortable(path.join(D, 'deck.html'), { out: path.join(D, 'out', 'bad' + FORMAT.FILE_EXT) }); } catch (e) { err = e; }
+  assert.ok(err, 'the export is refused');
+  assert.equal(err.code, 'component-unresolved', String(err && err.message));
+  assert.match(err.message, /bars 9\.9\.9/);
+  assert.match(err.message, /still plays as it is/);
+  assert.deepEqual(err.details.unresolved.map((x) => `${x.name} ${x.version}`), ['bars 9.9.9']);
+  assert.ok(!fs.existsSync(path.join(D, 'out', 'bad' + FORMAT.FILE_EXT)), 'nothing is written');
+  // プレビューの組み立て（build）は続く（知らせは出す）
+  const pv = build(path.join(D, 'deck.html'), { out: path.join(D, 'out', 'preview.html') });
+  assert.ok(pv.stats.warn.some((w) => /part bars: version "9\.9\.9" is not in/.test(w)));
+  fs.writeFileSync(cfgPath, cfg0);
+});
+
 // ---------------------------------------------------------------- 上限の順
 ok('上限は決まった順に効く：ファイル → 索引の大きさ（解析の前）→ 塊の長さ（復号の前）→ 復号の累計', async () => {
   await rejects(PF.readPortable(firstHtml, { limits: { fileBytes: 1000 } }), 'file-too-large');
