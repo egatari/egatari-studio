@@ -104,7 +104,7 @@ const OUT = path.join(work, 'a' + FORMAT.FILE_EXT);
   await unpack(OUT, dir);
   const src = path.dirname(DECK);
   const walk = (d, pre = '') => fs.readdirSync(d).flatMap((n) => { const p = path.join(d, n); return fs.statSync(p).isDirectory() ? walk(p, pre + n + '/') : [pre + n]; });
-  const got = walk(dir).sort();
+  const got = walk(dir).filter((f) => !f.startsWith('.cache/')).sort();   // .cache/unpacked/components.json は unpack の控え（作業フォルダの元にはない）
   const a = await readPortable(fs.readFileSync(OUT, 'utf8'));
   const same = got.filter((f) => f !== CFG).every((f) => fs.readFileSync(path.join(dir, f)).equals(fs.readFileSync(path.join(src, f))));
   const ucfg = JSON.parse(fs.readFileSync(path.join(dir, CFG), 'utf8'));

@@ -896,6 +896,7 @@ try {
       fs.writeFileSync(path.join(PW, 'saved' + FORMAT.FILE_EXT), savedBuf);
       const U = path.join(PW, 'saved-unpacked');
       const u = await unpack(path.join(PW, 'saved' + FORMAT.FILE_EXT), U);
+      u.written = u.written.filter((k) => !/^\.cache\//.test(k));   // .cache/unpacked/components.json は CLI の unpack の控え（UNPACKED_RECORD。編集アプリの書き出しは書かない）
       mem = await wsFiles();
       const memArchive = Object.keys(mem).filter((k) => !/^\.cache\//.test(k) && k !== 'comments.json').sort();
       ok(JSON.stringify(u.written.slice().sort()) === JSON.stringify(memArchive) && u.written.every((k) => fs.readFileSync(path.join(U, k)).equals(mem[k])), `save: unpacked folder matches the in-memory workspace (${u.written.length} files)`);

@@ -205,8 +205,9 @@ for (const name of ['minimal', 'tmlr2026-calibration']) {
     const U = path.join(work, name + '-unpacked');
     const u = await unpack(F, U);
     const want = [...ws.keys()].filter((k) => !k.startsWith('audio/') || k === 'audio/manifest.json' || Object.values(results[name].back.index.audio).some((x) => x.file === k)).sort();
-    assert.deepEqual(u.written.slice().sort(), want);
-    for (const k of u.written) assert.ok(fs.readFileSync(path.join(U, k)).equals(Buffer.from(ws.get(k))), `unpacked ${k} equals the edited workspace`);
+    const written = u.written.filter((k) => !k.startsWith('.cache/'));   // .cache/unpacked/components.json は unpack の控え（UNPACKED_RECORD）
+    assert.deepEqual(written.slice().sort(), want);
+    for (const k of written) assert.ok(fs.readFileSync(path.join(U, k)).equals(Buffer.from(ws.get(k))), `unpacked ${k} equals the edited workspace`);
     // まとめ直す（組み直し）
     const re = await buildPortable(path.join(U, 'deck.html'), { out: path.join(U, 'out', 're' + FORMAT.FILE_EXT) });
     const x = await PF.readPortable(re.html), y = results[name].back;
