@@ -11,6 +11,9 @@ body{font-family:var(--font-sans);font-weight:var(--weight-body,400);color:var(-
 /* スライド：重ねて描く。display を切り替えないので、隠れたスライドでも図の大きさを測れる */
 .slide{position:absolute;inset:0;width:1280px;height:720px;background:var(--bg);overflow:hidden;visibility:hidden;opacity:0}
 .slide.active{visibility:visible;opacity:1}
+/* モーフの間（kit/deck.js applyMorph）：先のスライドの地は .morph-ground の層で重ね、::before・::after も同じ濃さで出す（handoff #127） */
+.slide > .morph-ground{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.slide[data-morph-in]::before,.slide[data-morph-in]::after{filter:opacity(var(--morph-in,1))}
 [data-step]{opacity:0}
 .draw{stroke-dasharray:1;stroke-dashoffset:1}
 .static [data-step],.static .draw{opacity:1;stroke-dashoffset:0}

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>モーフのコマの試験</title>
+<!-- tools/test-morph-frames.mjs の入力（handoff #127）：地の違うスライドの間のモーフ。表紙 → 普通、普通 → 章の扉、章の扉 → 普通 -->
+</head>
+<body>
+<div id="stage">
+
+<section class="slide cover noconcl static" id="m-cover">
+  <h1 data-id="ttl">モーフのコマ</h1>
+  <div class="au">試験</div>
+</section>
+
+<section class="slide noconcl" data-morph id="m-n1">
+  <h2 data-id="ttl">モーフのコマ</h2>
+  <div class="body">
+    <p class="sub" data-id="sub" style="filter:saturate(1.5)">地の違うスライドの間</p>
+    <p>本文の 1 行目</p>
+  </div>
+</section>
+
+<section class="slide sec noconcl static" data-morph id="m-sec">
+  <h1>1　章の扉</h1>
+  <p class="lead" data-id="sub">地の違うスライドの間</p>
+</section>
+
+<section class="slide noconcl" data-morph id="m-n2">
+  <h2>章の中のスライド</h2>
+  <div class="body">
+    <p class="sub" data-id="sub">地の違うスライドの間</p>
+    <p>本文の 2 行目</p>
+  </div>
+</section>
+
+</div>
+</body>
+</html>
