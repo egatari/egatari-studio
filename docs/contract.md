@@ -24,6 +24,7 @@ The one-line list of options, syntax and keys is in [reference.md](reference.md)
 
 - Studio's player draws the screen in one place, `DECK.seek(i, k, t)` (`t = Infinity` is the step's final state). A live talk passes real time; video export passes virtual time. **Parts must not use a wall clock, `setTimeout`, `requestAnimationFrame` or unseeded random numbers**
 - While the slide is changing at step 0 (`seek(i, 0, t, from)`), the previous slide `from` is drawn underneath in its final state; a `data-morph` slide entered from its source morphs instead (§8)
+- As steps appear and disappear, the player rewrites the `transform` and `opacity` in the style of HTML elements, so `transform` or `opacity` put on a `data-step` element has no effect (the quality check C-stepstyle reports it). It does not touch `transform` on elements inside an SVG or on table rows
 - Whatever captures the screen (video export, the quality checker) waits for two `requestAnimationFrame`s after `seek` before capturing
 - Theme colors are written with `oklch()` and `color-mix()`, so `getComputedStyle` may not return rgb. When you need numbers, paint the color on a canvas and read it back
 
@@ -90,7 +91,7 @@ The export for canon (a Marp-style file bundle) was removed in 0.4.2. The number
 
 The syntax, effects, targets and timing are format §8.5. In Studio (the first two items are quoted in the instructions for the AI):
 
-- Effects: `underline` (default; a hand-drawn underline from left to right), `circle` (a hand-drawn circle), `box` (a rounded frame), `spot` (dims everything except the area around the target with the background color), `laser` (a dot of light slides to below the target and stays briefly)
+- Effects: `underline` (default; a hand-drawn underline from left to right), `circle` (a hand-drawn circle), `box` (a rounded frame), `spot` (dims the body (`.body`) except the area around the target with the background color; the heading, the conclusion line and the page number are not dimmed; on a slide without `.body`, the whole slide), `laser` (a dot of light slides to below the target and stays briefly)
 - Targets: an element in the slide with `id="ID"` or `data-mark="ID"`. For part of an equation, KaTeX's `\htmlId{ID}{…}` / `\htmlData{mark=ID}{…}` (the build allows only these two and `\htmlClass`). If the same ID is used on several slides, use `data-mark` (ids must be unique in the document)
 - Drawing: on an SVG overlaid on the slide (`svg.marks`, 1280×720), the shape is built from the outline of the target's text (the union of the glyph boxes); the hand-drawn wobble uses random numbers determined by the ID and the step. When the next `spot` or `laser` appears, it moves from the previous one
 - The build puts `{"slideKey:stepKey": bounds}` (only for steps that contain `{mark}`) into `<script id="deck-marks">`; `DECK.MARKS`, and for the quality checker `DECK.marks(i, k)` (`[{id, effect, start, end, found}]`)
