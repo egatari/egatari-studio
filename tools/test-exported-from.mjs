@@ -278,6 +278,18 @@ ok('手で書き換えた印：3 か所の hash を書き換えると、索引�
   assert.equal((await compare(copy, F)).state, 'both');
 });
 
+ok('派生元（metadata.derivedFrom、§3.6.1）：1 つならオブジェクト、複数なら 2 つ以上の配列を受ける。1 つだけの配列・空の配列・形の崩れた項目は断る（handoff #122）', () => {
+  const base = plainJson(xr.index);
+  const A = { docId: '11111111-1111-4111-8111-111111111111', sourceSha256: 'a'.repeat(64) }, B = { docId: '22222222-2222-4222-8222-222222222222', sourceSha256: 'b'.repeat(64), anchor: 's-abcdef:2' };
+  const v = (d) => PF.validateIndex({ ...base, metadata: { ...(base.metadata || {}), derivedFrom: d } });
+  assert.deepEqual(v(A), []);
+  assert.deepEqual(v([A, B]), []);
+  assert.ok(v([A]).some((x) => /2 or more/.test(x)), 'one source in an array');
+  assert.ok(v([]).length > 0, 'empty array');
+  assert.ok(v([A, { docId: 'x', sourceSha256: 'a'.repeat(64) }]).some((x) => /derivedFrom\[1\]\.docId/.test(x)), 'bad item');
+  assert.ok(v([A, 'x']).some((x) => /derivedFrom\[1\]: not an object/.test(x)), 'non-object item');
+  assert.ok(v('x').some((x) => /derivedFrom: not an object/.test(x)), 'string');
+});
 ok('印の形の崩れ（なし・型違い・巨大・入れ子）：exportedState は投げずにすぐ null（印なしとして扱う）。検査器はそのような索引を断る', () => {
   const base = plainJson(xr.index), H = base.sourceSha256;
   const odd = [undefined, null, 0, 1, true, 'folder', [], [base.exportedFrom], {}, { kind: 'folder' }, { sourceSha256: H }, { kind: 'file', sourceSha256: H },

@@ -517,14 +517,19 @@ function metadataCheck(m, w, e) {
     }
   }
   if (own(m, 'completion')) completionCheck(m.completion, `${w}.completion`, e);
+  // 派生元（§3.6.1）：1 つならオブジェクト、複数なら 2 つ以上の配列（読み手は両方を受ける。handoff #122、egatari-spec 188464c）
   if (own(m, 'derivedFrom')) {
+    const one = (d, dw) => {
+      if (!isObj(d)) { e.push(`${dw}: not an object`); return; }
+      if (!(typeof d.docId === 'string' && RE.docId.test(d.docId))) e.push(`${dw}.docId: not a UUID`);
+      if (!(typeof d.sourceSha256 === 'string' && RE.sha256.test(d.sourceSha256))) e.push(`${dw}.sourceSha256: not a sha256`);
+      if (own(d, 'anchor') && !(typeof d.anchor === 'string' && RE.stepKey.test(d.anchor))) e.push(`${dw}.anchor: not a step key`);
+    };
     const d = m.derivedFrom;
-    if (!isObj(d)) e.push(`${w}.derivedFrom: not an object`);
-    else {
-      if (!(typeof d.docId === 'string' && RE.docId.test(d.docId))) e.push(`${w}.derivedFrom.docId: not a UUID`);
-      if (!(typeof d.sourceSha256 === 'string' && RE.sha256.test(d.sourceSha256))) e.push(`${w}.derivedFrom.sourceSha256: not a sha256`);
-      if (own(d, 'anchor') && !(typeof d.anchor === 'string' && RE.stepKey.test(d.anchor))) e.push(`${w}.derivedFrom.anchor: not a step key`);
-    }
+    if (Array.isArray(d)) {
+      if (d.length < 2) e.push(`${w}.derivedFrom: an array needs 2 or more sources (one source is an object)`);
+      else d.forEach((x, i) => one(x, `${w}.derivedFrom[${i}]`));
+    } else one(d, `${w}.derivedFrom`);
   }
   if (own(m, 'authorship')) {
     if (!isObj(m.authorship)) e.push(`${w}.authorship: not an object`);
