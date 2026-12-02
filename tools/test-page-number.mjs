@@ -136,6 +136,31 @@ const jaLabel = (i, n) => `スライド ${i} / ${n}。押すとスライド一�
 }
 
 ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+// ---- 付録のあるファイル：番号はスライドの隅と同じ決まり（本編の枚数まで数え、付録の章の扉から後は「付録」。deck.js の setupSlide・DECK.mainEnd）
+{
+  let k = 0;
+  const apx = fs.readFileSync(file, 'utf8').replace(/<section\b[^>]*>/g, (tag) => {
+    if (!/\bclass="[^"]*\bslide\b/.test(tag)) return tag;
+    k++;
+    return k === 5 ? tag.replace(/\bclass="([^"]*)"/, 'class="$1 sec appendix"') : tag;
+  });
+  const apxFile = path.join(outdir, 'deck-appendix.html');
+  fs.writeFileSync(apxFile, apx);
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
+  const p = await open(ctx, fileUrl(apxFile));
+  const at = async (i) => { await p.evaluate((i) => DECK.go(i, 0, false), i); await p.waitForTimeout(200); const s = await st(p); s.corner = await p.evaluate((i) => (DECK.slides[i].querySelector(':scope > .pn') || {}).textContent || null, i); return s; };
+  const m = await p.evaluate(() => DECK.mainEnd);
+  ok(k >= 6 && m === 4, `the copy has an appendix from slide 5 (mainEnd ${m}, ${k} slides)`);
+  let s = await at(3);
+  ok(s.text === '4 / 4' && s.label === jaLabel(4, 4) && s.corner === '4/4', `the last main slide: the bar "4 / 4" like the corner "4/4" (${s.text} | ${s.corner})`);
+  s = await at(4);
+  ok(s.text === '付録' && s.label === '付録のスライド。押すとスライド一覧' && s.corner === '付録', `an appendix slide: the bar says 付録 like the corner (${s.text} | ${s.label} | ${s.corner})`);
+  s = await at(5);
+  ok(s.text === '付録' && s.corner === '付録', `the next appendix slide too (${s.text} | ${s.corner})`);
+  await p.click(PG); await p.waitForTimeout(400);
+  ok((await st(p)).ov, 'on an appendix slide the button still opens the overview');
+  await ctx.close();
+}
 await b.close();
 console.log(fails ? `${fails} failed` : 'all passed', '→', outdir);
 process.exit(fails ? 1 : 0);

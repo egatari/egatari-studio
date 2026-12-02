@@ -814,7 +814,10 @@ var BTNS = [["prev", "←", function(){ playStep(-1); }], ["page", "o", "o"], ["
   ["over", "o", "o"], ["view", "r", function(b){ DECK.panes.menu(b); }], ["lect", "l", "l"], ["cap", "s", "s"], ["read", "", function(){ raStart(); }], ["mute", "", function(){ DECK.muteSounds(!DECK.muteSounds()); }], ["pres", "p", "p"], ["full", "f", "f"], null, ["bm"], null, ["help", "?", "?"]];
 TIP.auto = PLAY.play; TIP.rate = PLAY.rate; TIP.page = TIP.over;
 // スライドの番号のボタンの名前（見える字は「3 / 12」だけ。読み上げソフトには、押すと何が起きるかも）
-function pageLabel(n, t){ return JA ? "スライド " + n + " / " + t + "。押すとスライド一覧" : "Slide " + n + " of " + t + ". Opens the slide overview"; }
+// 数え方はスライドの隅の番号と同じ（deck.js の setupSlide）：本編（DECK.mainEnd 枚）は「3 / 9」、付録のスライドは「付録」
+function pageMain(){ var a = (DECK.slides || []).length, m = DECK.mainEnd; return typeof m === "number" && m > 0 && m <= a ? m : a; }
+function pageText(n){ var m = pageMain(); return n <= m ? n + " / " + m : (JA ? "付録" : "Appendix"); }
+function pageLabel(n){ var m = pageMain(); return n <= m ? (JA ? "スライド " + n + " / " + m + "。押すとスライド一覧" : "Slide " + n + " of " + m + ". Opens the slide overview") : (JA ? "付録のスライド。押すとスライド一覧" : "Appendix slide. Opens the slide overview"); }
 // 押すと入／切が変わるボタン（aria-pressed を付ける）
 var TOGGLES = ["auto", "laser", "pen", "vpen", "lect", "cap", "read", "mute", "full", "help"];
 function canFull(){ return DECK.canFullscreen ? DECK.canFullscreen() : true; }
@@ -891,7 +894,7 @@ function buildBar(){
     if (TOGGLES.indexOf(b[0]) >= 0) e.setAttribute("aria-pressed", "false");
     e.innerHTML = (ICON[b[0]] || ICON.play) + (b[1] ? "<kbd>" + b[1] + "</kbd>" : "") + (b[0] === "pen" || b[0] === "vpen" ? '<i class="dt-dot" aria-hidden="true"></i>' : "");
     // スライドの番号：字だけ（キーは title に）。幅は枚数の桁で決め、「9 / 12」と「10 / 12」で変わらないようにする（数字は等幅）
-    if (b[0] === "page"){ var dg = String((DECK.slides || []).length || 1).length; e.textContent = ""; e.style.minWidth = "calc(" + (2 * dg + 3) + "ch + 12px)"; }
+    if (b[0] === "page"){ var dg = String(pageMain() || 1).length; e.textContent = ""; e.style.minWidth = "calc(" + (2 * dg + 3) + "ch + 12px)"; }
     e._act = b[2];
     cb.appendChild(e);
     // 消えるペンの後ろに、ペンの間だけ出る色のボタン
@@ -1198,8 +1201,8 @@ function syncBar(){
   // スライドの番号（handoff #135）：動くたびに（deck:pos）
   var pg = cb.querySelector('[data-b="page"]');
   if (pg){
-    var pn = DECK.state().slide, pa = (DECK.slides || []).length, ps = pn + " / " + pa;
-    if (pg.textContent !== ps){ pg.textContent = ps; pg.setAttribute("aria-label", pageLabel(pn, pa)); }
+    var pn = DECK.state().slide, ps = pageText(pn);
+    if (pg.textContent !== ps){ pg.textContent = ps; pg.setAttribute("aria-label", pageLabel(pn)); }
   }
   var rb = cb.querySelector('[data-b="rate"]'), rv = DECK.rate ? DECK.rate() : 1;
   if (rb && rb._r !== rv){
