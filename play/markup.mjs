@@ -9,7 +9,7 @@
 // On a shared device nothing is saved: the highlights live in memory until the lesson closes.
 //
 //   const M = markup({els, words, onPersist})
-//   M.open({frame, docId, key?, sourceSha256, fileSha, shared})   key: where the record is kept (docId and language); fileSha: a promise of the file's SHA-256 (hex), from the bytes play/main.js read   M.close()   M.message(m) → true when it was a markup message
+//   M.open({frame, docId, key?, lang?, sourceSha256, fileSha, shared})   key: where the record is kept (docId and language); fileSha: a promise of the file's SHA-256 (hex), from the bytes play/main.js read   M.close()   M.message(m) → true when it was a markup message
 //   M.setWords(words)   M.toggle(on?)   M.state()
 import { mergeById, mergeNotes } from './notes-export.mjs';
 const COLORS = ['y', 'p', 'b'];
@@ -270,7 +270,7 @@ export function markup({ els, words, onPersist = () => {}, onToggle = () => {}, 
   }
 
   // ---------------------------------------------------------------- opening and closing a lesson
-  async function open({ frame, docId, key = '', sourceSha256 = '', fileSha = Promise.resolve(''), shared = false }) {
+  async function open({ frame, docId, key = '', lang = '', sourceSha256 = '', fileSha = Promise.resolve(''), shared = false }) {
     close();
     Object.assign(L, { frame, docId: String(docId || ''), sourceSha256: String(sourceSha256 || ''), fileSha: Promise.resolve(fileSha).catch(() => ''), shared, loaded: false, missing: [], sections: {}, slides: [] });
     // the record's key: the lesson's docId, or for a file with none the SHA-256 of its bytes ("file:…", as for handwriting)
@@ -280,6 +280,7 @@ export function markup({ els, words, onPersist = () => {}, onToggle = () => {}, 
     let rec = shared || !L.key ? null : await loadRecord(L.key);
     if (L.frame !== frame) return;
     if (!rec || !Array.isArray(rec.highlights)) rec = { docId: L.key, madeOn: {}, highlights: [], notes: [] };
+    if (lang) rec.lang = String(lang).slice(0, 35); else delete rec.lang;   // deck-meta.lang of this file (annotations.md, handoff #134)
     rec.madeOn = { ...(L.sourceSha256 ? { sourceSha256: L.sourceSha256 } : {}), fileSha256: '' };   // the version now open; computed on the next save
     rec.highlights = rec.highlights.filter((h) => h && isStr(h.id, 40) && COLORS.includes(h.color) && cleanTarget(h.target)).slice(0, MAX);
     rec.notes = (Array.isArray(rec.notes) ? rec.notes : []).map(cleanNote).filter(Boolean).slice(0, MAXN);

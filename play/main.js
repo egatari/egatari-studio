@@ -109,7 +109,9 @@ async function openChecked(blob, name, opts) {
 const TRANS = { list: [], want: null, back: '' };
 const baseLang = (l) => String(l || '').toLowerCase().split('-')[0];
 const docKeyOf = (docId, l) => (docId && baseLang(l) ? docId + '~' + baseLang(l) : docId || '');
-function langName(l) { try { return new Intl.DisplayNames([l], { type: 'language' }).of(l) || l; } catch { return l; } }
+function langName(l) { return langIn(l, l); }
+// the name of language l in language ui (「英語」, 「English」)
+function langIn(l, ui) { try { return new Intl.DisplayNames([ui], { type: 'language' }).of(l) || l; } catch { return l; } }
 const viewIn = (l) => VIEW_IN[baseLang(l)] || langName(l);
 async function moveKept(docId, key) {
   resume.move('doc:' + docId, 'doc:' + key);
@@ -232,7 +234,7 @@ function startFrame() {
   $('stage-wrap').appendChild(S.frame);
   const f = S.frame;
   // markup (play/markup.mjs): the docId is the one read from this file, never one from the frame
-  M.open({ frame: f, docId: S.playing.docId, key: S.playing.key, sourceSha256: S.playing.sourceSha256, fileSha: S.playing.fileSha, shared: $('shared').checked });
+  M.open({ frame: f, docId: S.playing.docId, key: S.playing.key, lang: S.playing.lang, sourceSha256: S.playing.sourceSha256, fileSha: S.playing.fileSha, shared: $('shared').checked });
   try { f.focus(); } catch { /* not focusable yet */ }
   // Chrome gives the focus to the frame's first, empty document and keeps the keys in this page once the lesson replaces it;
   // so focus it again when the lesson has loaded, unless the viewer has meanwhile moved the focus elsewhere in this page.
@@ -570,7 +572,7 @@ async function exportAs(kind) {
   if (kind === 'md') saveFile(fileName(P.title, 'md', new Date(), W()), 'text/markdown;charset=utf-8',
     markdownOf({ title: P.title, record: M.state().record, slides: slideList(), sections: M.sections(), words: W(), inkSlides: ink.map((x) => x.slide) }));
   else if (kind === 'json') saveFile(fileName(P.title, 'exchange', new Date(), W()), 'application/json',
-    JSON.stringify(exchangeOf({ record: M.state().record, docId: P.docId || '', fileSha256: await P.fileSha, ink }), null, 1));
+    JSON.stringify(exchangeOf({ record: M.state().record, docId: P.docId || '', lang: P.lang || '', fileSha256: await P.fileSha, ink }), null, 1));
 }
 async function importFile(file) {
   const P = S.playing, st = $('x-status');
@@ -579,8 +581,8 @@ async function importFile(file) {
   // 控えは上限つきの読み取りの口で読む（20 MB まで。test-raw-reads）
   try { j = JSON.parse((await readFileBoundedText(file, { max: 20 * 1024 * 1024, what: 'notes' })).text); }
   catch (e) { if (e && e.code === 'read-over') { st.textContent = W().xTooBig; return; } j = null; }
-  const r = readExchange(j, { docId: P.docId || '', fileSha256: await P.fileSha });
-  if (!r.ok) { st.textContent = r.why === 'other' ? W().xOtherFile : W().xBadFile; return; }
+  const r = readExchange(j, { docId: P.docId || '', lang: P.lang || '', fileSha256: await P.fileSha });
+  if (!r.ok) { st.textContent = r.why === 'lang' ? W().xOtherLang(langIn(r.lang, lang)) : r.why === 'other' ? W().xOtherFile : W().xBadFile; return; }
   if (NOTE.ed) NOTE.ed.flush(); if (PANEL.ed) PANEL.ed.flush();
   const n = M.importRecord(r) || { highlights: 0, notes: 0 };
   const k = $('shared').checked ? 0 : await addInk(inkDoc(), r.ink);

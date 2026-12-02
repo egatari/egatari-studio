@@ -158,6 +158,18 @@ const keys = await resumeKeys();
 ok(keys.includes('doc:' + docId + '~en') && !keys.includes('doc:' + docId), 'positions are kept per language ' + JSON.stringify(keys));
 ok(await until(async () => (await p.evaluate(() => window.__play.state().markup.record && window.__play.state().markup.record.docId)) === docId + '~ja'), 'notes per language');
 
+// a notes backup records its language; one made on the English file is not read into the Japanese one (annotations.md, handoff #134)
+const backup = (extra) => ({ name: 'b.ega-notes.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'egatari-notes', version: 1, docId, ...extra, madeOn: {}, highlights: [], notes: [], ink: [] })) });
+const xStatus = () => p.evaluate(() => document.getElementById('x-status').textContent);
+await p.setInputFiles('#x-file', backup({ lang: 'en' }));
+ok(await until(async () => /英語のファイルのもの/.test(await xStatus())), 'a backup made on the English file: told so, not read in ' + JSON.stringify(await xStatus()));
+await p.setInputFiles('#x-file', backup({ lang: 'ja' }));
+ok(await until(async () => !/のファイルのもの|別のファイル/.test(await xStatus()) && (await xStatus()) !== ''), 'one made on the Japanese file is read in ' + JSON.stringify(await xStatus()));
+await p.evaluate(() => { document.getElementById('x-status').textContent = ''; });
+await p.setInputFiles('#x-file', backup({}));
+ok(await until(async () => !/のファイルのもの|別のファイル/.test(await xStatus()) && (await xStatus()) !== ''), 'one without a language (made before) is read in ' + JSON.stringify(await xStatus()));
+ok(await until(async () => (await p.evaluate(() => window.__play.state().markup.record && window.__play.state().markup.record.lang)) === 'ja'), 'the record kept on this device has the file\'s language');
+
 // closing: nothing left; the Viewer's language button switches the Viewer's words as before
 ok(await closeIt(), 'closed');
 t = await trans();
