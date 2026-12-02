@@ -255,7 +255,14 @@ export const MESSAGES = {
   svgTextOut: { rule: 'R-fit',
     ja: (a) => (a.edge === 'viewBox' ? `図の字が SVG の枠（viewBox）で切れている（「${a.t}」${moreJa(a)}、${a.px}px）：viewBox を広げるか、字を枠の内に置く` : `図の字がスライドの外に出る（「${a.t}」${moreJa(a)}、${a.px}px）：パーツや図を小さくするか位置を修正するか、ラベルを短くする`),
     en: (a) => (a.edge === 'viewBox' ? `text in a figure is cut off by its SVG viewport (viewBox) (“${a.t}”${moreEn(a)}, ${a.px}px): widen the viewBox or move the text inside it` : `text in a figure goes off the slide (“${a.t}”${moreEn(a)}, ${a.px}px): make the part or figure smaller, move it, or shorten the label`) },
-  svgTextBox: { rule: 'R-fit', ja: (a) => `図の字がラベルの枠からはみ出す（「${a.t}」${moreJa(a)}、${a.px}px）：ラベルを短くするか改行するか、枠を広げる（m-flow なら w を大きくする）`, en: (a) => `text in a figure overflows its label frame (“${a.t}”${moreEn(a)}, ${a.px}px): shorten the label, break it into lines, or widen the frame (in m-flow, a larger w)` },
+  // part：字を描いたパーツの名前（分かるとき）。m-flow は箱の幅 w、ほかのパーツは字を短くするかパーツを広く置く（handoff #137）
+  svgTextBox: { rule: 'R-fit',
+    ja: (a) => a.part && a.part !== 'm-flow'
+      ? `図の字が箱からはみ出す（${a.part}、「${a.t}」${moreJa(a)}、${a.px}px）：字（ラベル・単位など）を短くするか、${a.part} を広く置く（幅・高さ、並べる数を減らす）`
+      : `図の字がラベルの枠からはみ出す（「${a.t}」${moreJa(a)}、${a.px}px）：ラベルを短くするか改行するか、枠を広げる（m-flow なら w を大きくする）`,
+    en: (a) => a.part && a.part !== 'm-flow'
+      ? `text in a figure overflows its box (${a.part}, “${a.t}”${moreEn(a)}, ${a.px}px): shorten the text (label, unit…) or make ${a.part} larger (width, height, or fewer items in a row)`
+      : `text in a figure overflows its label frame (“${a.t}”${moreEn(a)}, ${a.px}px): shorten the label, break it into lines, or widen the frame (in m-flow, a larger w)` },
   outsideBody: { rule: 'R-fit',
     ja: (a) => `本文（.body）の外に置いた字が${{ slide: `スライドの外に出る（${a.px}px）`, title: '見出しに重なる', concl: '結論の行に重なる', pn: 'ページ番号に重なる' }[a.why] || 'はみ出す'}（「${a.t}」${moreJa(a)}）：本文の中に置くか、位置を修正する`,
     en: (a) => `text placed outside the body (.body) ${{ slide: `goes off the slide (${a.px}px)`, title: 'overlaps the heading', concl: 'overlaps the conclusion line', pn: 'overlaps the page number' }[a.why] || 'overflows'} (“${a.t}”${moreEn(a)}): put it inside the body or fix its position` },

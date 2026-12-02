@@ -313,7 +313,15 @@ export function layoutScan(s, o) {
         }
         if (g.tagName.toLowerCase() === 'svg') break;   // その svg の外（スライドの HTML）の箱は見ない
       }
-      if (best) { const e = over(p.b, best, true, true); if (e > TOL) { done.add(p); note('svgTextBox', { t: p.t, px: Math.round(e) }); } }
+      if (best) {
+        const e = over(p.b, best, true, true);
+        if (e > TOL) {
+          // 字を描いたパーツ（名前に - のある一番近い要素。影の木の中ならその持ち主）：知らせの直し方をパーツに合わせる
+          let part = null;
+          for (let n = p.el; n && !part; n = n.parentElement || (n.getRootNode && n.getRootNode().host) || null) if (n.localName && n.localName.indexOf('-') > 0) part = n.localName;
+          done.add(p); note('svgTextBox', { t: p.t, px: Math.round(e), ...(part ? { part } : {}) });
+        }
+      }
     }
   }
 
