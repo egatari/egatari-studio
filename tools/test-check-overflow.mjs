@@ -48,6 +48,7 @@ const EXPECT = {
   's-clipnomark': ['textClipped'],
   's-flowclip': [],
   's-kpi': ['svgTextBox', 'svgTextOut'],
+  's-kpinum': ['svgTextBox'],   // 入れ子の <g> の字でもカードの箱を見つける（handoff #137）
   's-viewbox': ['svgTextOut'],
   's-outside': ['outsideBody'],
   's-smallsvg': ['smallSvgText'],

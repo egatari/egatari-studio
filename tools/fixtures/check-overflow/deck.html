@@ -145,6 +145,20 @@
   <div class="concl"><span>⇒ 札の名前は短くする</span></div>
 </section>
 
+<!-- m-kpi の数字と単位がカードからはみ出す（handoff #137。間のカードなのでスライドの外には出ない）：数字と単位は拡大のための入れ子の <g> にあり、カードの <rect> は 1 つ上の <g> にある -->
+<section class="slide" id="s-kpinum">
+  <h2>数字と単位が長い</h2>
+  <div class="body">
+    <m-kpi aria-label="学習データの量など 3 枚" style="height:300px">
+      <script type="application/json">{"cards":[
+        {"label":"モデル","value":7,"unit":"B"},
+        {"label":"学習データ","value":852.1,"digits":1,"unit":"M トークン"},
+        {"label":"評価","value":7.5,"digits":1,"note":"前より上"}]}</script>
+    </m-kpi>
+  </div>
+  <div class="concl"><span>⇒ 単位を短くするか、カードを広げる</span></div>
+</section>
+
 <!-- その場の SVG の viewBox の外に字がある（SVG は既定で枠で切る） -->
 <section class="slide" id="s-viewbox">
   <h2>枠で切れる図の字</h2>
