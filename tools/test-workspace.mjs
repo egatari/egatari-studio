@@ -17,8 +17,8 @@ import * as SAFE from '../kit/safe-fs.mjs';
 import { createDevApi } from '../app/devapi.js';
 import { short } from '../kit/core/sha1.mjs';
 import { rightsOf, isNoDerivatives } from '../app/rights.js';
-import { workspaceFromPortable, archiveFiles, writeToDirectory, registryProblems, staleSteps, packFiles, unpackFiles } from '../app/portable-ws.js';
-import { readPortable, parseJsonStrict, inputHash } from '../kit/core/portable.mjs';
+import { workspaceFromPortable, archiveFiles, folderFiles, writeToDirectory, registryProblems, staleSteps, packFiles, unpackFiles } from '../app/portable-ws.js';
+import { readPortable, parseJsonStrict, inputHash, UNPACKED_RECORD, unpackedRecordText } from '../kit/core/portable.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { buildPortable } from '../kit/build.mjs';
@@ -524,6 +524,24 @@ ok('持ち運べる 1 ファイルから：egatari.json がなければ索引の
   f2.set(FORMAT.CONFIG_FILE, new TextEncoder().encode(JSON.stringify({ docId: read.index.docId, metadata: { description: 'd' } })));
   const c2 = JSON.parse(await workspaceFromPortable('b', { ...read, files: f2 }).readText(FORMAT.CONFIG_FILE));
   assert.deepEqual(c2.metadata, { description: 'd', license: 'CC-BY-4.0', copyright: '© 2026 Test Author', attribution: 'Test Author, Test lesson' });
+});
+ok('持ち運べる 1 ファイルから：部品庫のパーツの控え（.cache/unpacked/components.json）を CLI の unpack と同じ中身で持ち、「フォルダに書き出す」だけが書く（handoff #121）', async () => {
+  const { read } = await portable('rec');
+  const comps = [{ tag: 'm-a', name: 'a', version: '1.0.0', sha256: 'a'.repeat(64), source: 'registry' }, { tag: 'm-c', name: 'c', version: 'local', sha256: 'c'.repeat(64), source: 'embedded', path: 'components/c/index.js' }];
+  const index = { ...read.index, components: comps };
+  const want = unpackedRecordText(index);
+  assert.deepEqual(JSON.parse(want), { docId: read.index.docId, components: [{ name: 'a', version: '1.0.0', sha256: 'a'.repeat(64) }] });
+  const ws = workspaceFromPortable('rec', { ...read, index });
+  assert.equal(ws.dirty, false, 'the record is not an unsaved change');
+  assert.equal(dec.decode(ws.snapshot().get(UNPACKED_RECORD)), want);
+  assert.ok(!archiveFiles(ws).has(UNPACKED_RECORD), 'not in the saved file');
+  assert.equal(dec.decode(folderFiles(ws).get(UNPACKED_RECORD)), want, 'written by the folder export');
+  assert.deepEqual([...folderFiles(ws).keys()].filter((k) => k !== UNPACKED_RECORD).sort(), [...archiveFiles(ws).keys()].sort());
+  // 部品庫のパーツがなければ控えはない。作業場所にもう控えがあれば替えない
+  assert.equal(unpackedRecordText({ ...read.index, components: [comps[1]] }), null);
+  assert.ok(!folderFiles(workspaceFromPortable('rec', { ...read, index: { ...read.index, components: [] } })).has(UNPACKED_RECORD));
+  const f2 = new Map(Object.entries(read.files)); f2.set(UNPACKED_RECORD, new TextEncoder().encode('{"docId":"x","components":[]}\n'));
+  assert.equal(dec.decode(workspaceFromPortable('rec', { ...read, index, files: f2 }).snapshot().get(UNPACKED_RECORD)), '{"docId":"x","components":[]}\n');
 });
 ok('部品庫・テーマ庫の hash：同じなら問題なし、違う・ない部品は知らせる（原稿のフォルダの部品は比べない）', () => {
   const orig = parseJsonStrict(JSON.stringify({ components: [{ tag: 'm-a', name: 'a', version: '1', sha256: 'a'.repeat(64), source: 'registry' }, { tag: 'm-b', name: 'b', version: '1', sha256: 'b'.repeat(64), source: 'registry' }, { tag: 'm-c', name: 'c', version: 'local', sha256: 'c'.repeat(64), source: 'embedded', path: 'components/c/index.js' }],

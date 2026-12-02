@@ -21,7 +21,7 @@ import { answerCreator } from './edit-role-answer.mjs';
 import { build, buildPortable } from '../kit/build.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { exportName, titleOf } from '../kit/core/export-name.mjs';
-import { readPortable, isStale, scanDocument, replaceIndexText } from '../kit/core/portable.mjs';
+import { readPortable, isStale, scanDocument, replaceIndexText, UNPACKED_RECORD } from '../kit/core/portable.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { unpack } from './portable.mjs';
 import { makeFixtures, silentWav } from './portable-fixtures.mjs';
@@ -896,7 +896,9 @@ try {
       fs.writeFileSync(path.join(PW, 'saved' + FORMAT.FILE_EXT), savedBuf);
       const U = path.join(PW, 'saved-unpacked');
       const u = await unpack(path.join(PW, 'saved' + FORMAT.FILE_EXT), U);
-      u.written = u.written.filter((k) => !/^\.cache\//.test(k));   // .cache/unpacked/components.json は CLI の unpack の控え（UNPACKED_RECORD。編集アプリの書き出しは書かない）
+      const uAll = u.written.slice();   // .cache/unpacked/components.json（UNPACKED_RECORD）も含む。「フォルダに書き出す」と比べる（handoff #121）
+      ok(uAll.includes(UNPACKED_RECORD), 'save: npm run portable -- unpack keeps the record of the library parts');
+      u.written = u.written.filter((k) => !/^\.cache\//.test(k));   // 作業場所の .cache/ は控え（保存するファイルに入らない）
       mem = await wsFiles();
       const memArchive = Object.keys(mem).filter((k) => !/^\.cache\//.test(k) && k !== 'comments.json').sort();
       ok(JSON.stringify(u.written.slice().sort()) === JSON.stringify(memArchive) && u.written.every((k) => fs.readFileSync(path.join(U, k)).equals(mem[k])), `save: unpacked folder matches the in-memory workspace (${u.written.length} files)`);
@@ -933,7 +935,7 @@ try {
       await menuClick('#b-unpack');
       await page.waitForFunction(() => document.getElementById('st-msg').textContent.includes('unpacked'), null, { timeout: scaled(15000) });
       const out1 = await dirFiles('unpacked');
-      ok(JSON.stringify(Object.keys(out1).sort()) === JSON.stringify(u.written.slice().sort()) && u.written.every((k) => Buffer.from(out1[k], 'base64').equals(fs.readFileSync(path.join(U, k)))), `export folder: same files and bytes as npm run portable -- unpack (${Object.keys(out1).length})`);
+      ok(JSON.stringify(Object.keys(out1).sort()) === JSON.stringify(uAll.slice().sort()) && uAll.every((k) => Buffer.from(out1[k], 'base64').equals(fs.readFileSync(path.join(U, k)))), `export folder: same files and bytes as npm run portable -- unpack, with the record of the library parts (${Object.keys(out1).length})`);
       await menuClick('#b-unpack');
       await page.waitForSelector('#toast.show.bad');
       ok((await page.textContent('#toast')).includes('空ではありません') && Object.keys(await dirFiles('unpacked')).length === Object.keys(out1).length, 'export folder: a non-empty folder is refused');
@@ -949,7 +951,7 @@ try {
       await page.evaluate(async () => { window.__APP_TEST.saveHandle = await window.__dirs.unpacked.getFileHandle('re-exported.html', { create: true }); });
       await menuClick('#b-export-portable');
       let rx = '';
-      for (let i = 0; i < 300 && rx.length < 1000; i++) { await page.waitForTimeout(100); rx = Buffer.from((await dirFiles('unpacked'))['re-exported.html'] || '', 'base64').toString(); }
+      for (let i = 0; i < 300 && rx.length < 1000; i++) { await page.waitForTimeout(100); rx = Buffer.from((await dirFiles('unpacked').catch(() => ({})))['re-exported.html'] || '', 'base64').toString(); }   // 書き込みの途中のファイルは読めないことがある（Windows で NotFoundError）：次の回で読む
       const rxr = await readPortable(rx);
       const rxName = await page.evaluate(() => window.__APP_TEST.lastSaveName);
       ok(rxName === exportName(rxr.index.metadata.title, 'deck', FORMAT.FILE_EXT) && rxName !== 'deck' + FORMAT.FILE_EXT, `export portable (folder): the default file name is the deck title (${rxName})`);

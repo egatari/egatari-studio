@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { readPortable, manifestFromAudio, FormatError, RE, LIMITS, folderConfig, parseJsonStrict, exportPortable, exportedState, UNPACKED_RECORD } from '../kit/core/portable.mjs';
+import { readPortable, manifestFromAudio, FormatError, RE, LIMITS, folderConfig, parseJsonStrict, exportPortable, exportedState, UNPACKED_RECORD, unpackedRecordText } from '../kit/core/portable.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { updateConfig } from '../kit/core/config-file.mjs';
 import { LOCK_FILE, VENDOR_COMPONENTS, VERSION_RE, resolveComponent, parseLock, versionForSha } from '../kit/core/components-lock.mjs';
@@ -74,9 +74,8 @@ export async function unpack(file, dir, { force = false } = {}) {
   // ファイルが記録した部品庫のパーツ（名前・バージョン・sha256）を控える（format spec §3.3、handoff #121）。設定のファイルの components はバージョンだけなので、
   // 組み直すときに、手元の同じバージョンの写しの hash が記録と違うことに気づけない。書き出し（kit/core/portable.mjs）がこれと照らし、違えば断る。
   // .cache/ は書き出しに入らない（作業フォルダの控え）
-  const recorded = (Array.isArray(r.index.components) ? r.index.components : []).filter((c) => c && c.source === 'registry' && typeof c.name === 'string' && typeof c.version === 'string' && typeof c.sha256 === 'string')
-    .map((c) => ({ name: c.name, version: c.version, sha256: c.sha256 }));
-  if (recorded.length) files[UNPACKED_RECORD] = new TextEncoder().encode(JSON.stringify({ docId: r.index.docId, components: recorded }, null, 1) + '\n');
+  const recText = unpackedRecordText(r.index);
+  if (recText !== null) files[UNPACKED_RECORD] = new TextEncoder().encode(recText);
   // 同梱のテーマの版も、設定のファイルの themes に固定する（themes.lock.json。記録の sha256 が合う版。kit/core/themes-lock.mjs）。
   // 書き出した 1 ファイルはもう themes を持つ（そのまま）。持たない前の 1 ファイルだけここで足す。前の版なら知らせる
   const tPinned = unpackThemePins(r.index);

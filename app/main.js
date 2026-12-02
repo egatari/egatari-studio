@@ -29,7 +29,7 @@ import { loadLame } from './mp3-loader.js';
 import { writeFile, cancelledError, hasPermission, askPermission, recentList, recentAdd, recentRemove } from './fsx.js';
 import { folderWorkspace, memoryWorkspace } from './workspace.js';
 import { joinFolders, JoinError } from '../kit/core/join.mjs';
-import { readInWorker, probeWorker, workspaceFromPortable, archiveFiles, writeToDirectory, registryProblems, staleSteps } from './portable.js';
+import { readInWorker, probeWorker, workspaceFromPortable, archiveFiles, folderFiles, writeToDirectory, registryProblems, staleSteps } from './portable.js';
 import { rightsOf, requiresChangeNote, addEdit } from './rights.js';
 import { LICENSES, FIRST_SAVE_LICENSES, licenseChoice, fileInfoPatch, changedOnly } from './file-info.js';
 import { LIMITS, newDocId, playOnly, exportedState, FORMAT_VERSION, readPortable, excludedReason, sha256Hex, sameJson } from '../kit/core/portable.mjs';
@@ -2673,7 +2673,7 @@ async function exportFolder(ws = S.ws) {
   catch (e) { if (e && e.name !== 'AbortError') toast(String(e.message || e), true); return; }
   if (!(await hasPermission(dir)) && !(await askPermission(dir))) { toast(T.noPermission, true); return; }
   try {
-    const n = await writeToDirectory(dir, archiveFiles(ws));
+    const n = await writeToDirectory(dir, folderFiles(ws));
     status(T.unpackedAt(time(), n, dir.name));
     toast(T.unpackedToast(n, dir.name));
   } catch (e) { toast(e.code === 'not-empty' ? T.notEmpty(dir.name) : String(e.message || e), true); }
