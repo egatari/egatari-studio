@@ -1,12 +1,14 @@
 <!-- generated; do not edit by hand -->
 # tools のパーツ
 
-指示のバージョン：d3a28b5e
+指示のバージョン：93f1db84
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|
 | `<m-callout>` | 画面の画像に番号の丸を置き、引き出し線で横の説明につなぐ。ステップごとに 1 つずつ（研修・手引き・操作の説明） | 説明の step の最大（既定は説明 1 つ = 1 ステップ。per-step で n 個ずつ） | `{callouts:{x:num,y:num,text:str,box?:[num,num,num,num],step?,at?}[]}` |
 | `<m-checklist>` | 確かめる項目を並べ、ステップごとに 1 つずつ印（✓・×）を描く。印はスライドの中身で、見ている人の操作を保存しない | 項目の step の最大（既定は項目 1 つ = 1 ステップ。per-step で n 個ずつ） | `{items:{label,note?,mark?:"check"\|"cross"\|"none",step?,at?}[]}` |
+| `<m-numeric>` | 問いに数で答える。学習者が数を打ち込み、答えのステップで正しい答え・正誤の印・注を出す | 0 問いと答えの欄、1 答え | `{question:str,answer:num,tolerance?:num,unit?:str,note?,labels?:{correct?:str}}` — answer は数（字の並びではない）。tolerance（省略可、既定 0）は ± その幅までを正解にする。unit は欄の横に出し、打ち込んでもよい |
+| `<m-order>` | 札を正しい順に並べる問い。学習者が札を動かし、答えのステップで札が正しい順に動き、合っていた札に ✓ | 0 問いと札、1 答え | `{question?:str,items:(str\|{label,tone?})[],start?:int[],note?,labels?:{correct?:str}}` — items は正しい順に書く（2〜8 個。字か {"label", "tone"}）。start（省略可）は始めの並びを items の番号で書く（正しい順はだめ） |
 | `<m-scroll>` | 縦に長い図（インライン SVG・HTML）を高さの決まった枠に入れ、ステップごとに決めた所まで送る。参加者は枠の中を手でスクロールできる | 子の data-scroll-step の最大（k 番目のステップでその要素の所まで送る） | 属性だけ（JSON の子なし） |
 | `<m-timer>` | グループワークの進行タイマー。区切りごとに残り時間を大きく数え、区切りの一覧で今の区切りを示す | 0 準備の画面、区切り 1 つが 1 ステップ（その長さ = sec 秒） | `{ready?:{title?:str,text?:str},phases:{title:str,short?:str,text?:str,sec:int,bells?:{left:int,count?:int}[]}[],bells?:{left:int,count?:int}[],done?:str,labels?:{ready?:str,total?:str,remaining?:str,done?:str,start?:str,next?:str,end?:str,min?:str,sec?:str,plus?:str,minus?:str}}` — phases は {"title", "sec"} の並び（sec は秒の整数。"3分" のような字ではない）。区切り 1 つが 1 ステップ |
 
@@ -56,6 +58,30 @@
 
 - 1 枚に 8 項目くらいまで。それより多ければスライドを分ける
 - 押して印を付ける「できたかな」の一覧ではない（学習者の操作を残すと個人のデータになる）
+
+### `<m-numeric>`
+
+データ（子の `<script type="application/json">`）の例: `{"question":"1 辺 3 cm の立方体の体積は？","answer":27,"unit":"cm³","note":"3 × 3 × 3 = 27"}`
+
+| 値 | 型 | 既定 | 意味 |
+|---|---|---|---|
+| `size` | number | `34` | 字の大きさ（px、24 以上） |
+
+- `answer` は数で書く（`"27"` のような字ではない）。`tolerance` までずれた答えも正解にする（`9.8` と `0.1` なら 9.7〜9.9）
+- 全角の数字、`−` の負の数、`+` の付いた数、小数、`1,000` の区切り、単位を付けた答えも読む。数でない答えは答えなし
+- 答えはファイルに入っていて、正誤は学習者の端末で決まる。理解を確かめる問いに使い、試験には使わない
+
+### `<m-order>`
+
+データ（子の `<script type="application/json">`）の例: `{"question":"古い順に並べよう","items":["縄文時代","弥生時代","古墳時代","飛鳥時代"],"note":"稲作が広まって弥生時代になる"}`
+
+| 値 | 型 | 既定 | 意味 |
+|---|---|---|---|
+| `size` | number | `30` | 字の大きさ（px、24 以上） |
+
+- `items` は正しい順に書く。始めの並びは `start`（`items` の番号、0 から）か、書かなければ 1 つずつずらした並び（どの札も正しい位置にない）
+- 学習者は札をドラッグするか、Tab で札を選び Space で持ち上げ、↑ ↓ で動かし、Space で置く
+- 答えはファイルに入っていて、正誤は学習者の端末で決まる。理解を確かめる問いに使い、試験には使わない
 
 ### `<m-scroll>`
 
