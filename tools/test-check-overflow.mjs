@@ -48,6 +48,7 @@ const EXPECT = {
   's-clipnomark': ['textClipped'],
   's-flowclip': [],
   's-kpi': ['svgTextBox', 'svgTextOut'],
+  's-kpinum': ['svgTextBox'],   // 入れ子の <g> の字でもカードの箱を見つける（handoff #137）
   's-viewbox': ['svgTextOut'],
   's-outside': ['outsideBody'],
   's-smallsvg': ['smallSvgText'],
@@ -83,6 +84,13 @@ await t('check: the new findings are warnings with rule R-fit', () => {
   const xs = J.results.filter((r) => NEW.includes(r.code));
   assert.ok(xs.length >= 5);
   for (const r of xs) { assert.equal(r.sev, 'warn', r.msg); assert.equal(r.rule, 'R-fit', r.msg); }
+});
+await t('check: s-kpinum finds the m-kpi number and unit past their card, and the message fits m-kpi (handoff #137)', () => {
+  const r = J.results.find((x) => x.id === 's-kpinum' && x.code === 'svgTextBox');
+  assert.ok(r && r.data.part === 'm-kpi' && r.data.n === 2 && r.data.px > 2, JSON.stringify(r && r.data));
+  assert.ok(r.msg.includes('m-kpi を広く置く') && !r.msg.includes('w を大きく'), r.msg);
+  const f = J.results.find((x) => x.id === 's-fix52a' && x.code === 'svgTextBox');
+  assert.ok(f.data.part === 'm-flow' && f.msg.includes('w を大きくする'), f.msg);
 });
 await t('check: s-fix52a names the label that overflows its m-flow box', () => {
   const r = J.results.find((x) => x.id === 's-fix52a' && x.code === 'svgTextBox');

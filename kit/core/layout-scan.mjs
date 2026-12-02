@@ -296,20 +296,32 @@ export function layoutScan(s, o) {
       const hit = frame.find((f) => { const q = box(f.getBoundingClientRect()); return Math.min(p.b.r, q.r) - Math.max(p.b.l, q.l) > TOL && Math.min(p.b.b, q.b) - Math.max(p.b.t, q.t) > TOL; });
       if (hit) { done.add(p); note('outsideBody', { t: p.t, why: hit === c ? 'concl' : hit.classList.contains('pn') ? 'pn' : 'title' }); continue; }
     }
-    // 4. SVG の字が、それを囲む箱（同じ親の <rect> で、字の中心を含むもののうち一番小さいもの）からはみ出す
+    // 4. SVG の字が、それを囲む箱（同じ親か、svg までの祖先の <g> の子の <rect> で、字の中心を含むもののうち一番小さいもの）からはみ出す。
+    //    祖先まで探すのは、字を拡大などのために入れ子の <g> に入れるパーツ（m-kpi の数字と単位）でも、カードの箱を見つけるため（handoff #137）
     //    パーツが箱の字の印（data-part="label" data-part-of="box"）を付けた字は、描いた図の形の点検（kit/core/geometry-check.mjs の geoLabelOutsideBox）が見る。
     //    ただし図の形の点検が測らない縦書きのスライドでは、ここで見る（d5 11/12：形の点検が見ない所で欠陥を消さない）
     if (p.svg && (tate || !p.el.closest('[data-part="label"][data-part-of="box"]'))) {
       const cx = (p.b.l + p.b.r) / 2, cy = (p.b.t + p.b.b) / 2;
       let best = null, area = Infinity;
-      for (const r of p.el.parentElement.children) {
-        if (r.tagName.toLowerCase() !== 'rect' || !shown(r)) continue;
-        const st = getComputedStyle(r);
-        if (st.fill === 'none' && st.stroke === 'none') continue;
-        const q = box(r.getBoundingClientRect()), ar = (q.r - q.l) * (q.b - q.t);
-        if (cx >= q.l && cx <= q.r && cy >= q.t && cy <= q.b && ar > 0 && ar < area) { best = q; area = ar; }
+      for (let g = p.el.parentElement; g; g = g.parentElement) {
+        for (const r of g.children) {
+          if (r.tagName.toLowerCase() !== 'rect' || !shown(r)) continue;
+          const st = getComputedStyle(r);
+          if (st.fill === 'none' && st.stroke === 'none') continue;
+          const q = box(r.getBoundingClientRect()), ar = (q.r - q.l) * (q.b - q.t);
+          if (cx >= q.l && cx <= q.r && cy >= q.t && cy <= q.b && ar > 0 && ar < area) { best = q; area = ar; }
+        }
+        if (g.tagName.toLowerCase() === 'svg') break;   // その svg の外（スライドの HTML）の箱は見ない
       }
-      if (best) { const e = over(p.b, best, true, true); if (e > TOL) { done.add(p); note('svgTextBox', { t: p.t, px: Math.round(e) }); } }
+      if (best) {
+        const e = over(p.b, best, true, true);
+        if (e > TOL) {
+          // 字を描いたパーツ（名前に - のある一番近い要素。影の木の中ならその持ち主）：知らせの直し方をパーツに合わせる
+          let part = null;
+          for (let n = p.el; n && !part; n = n.parentElement || (n.getRootNode && n.getRootNode().host) || null) if (n.localName && n.localName.indexOf('-') > 0) part = n.localName;
+          done.add(p); note('svgTextBox', { t: p.t, px: Math.round(e), ...(part ? { part } : {}) });
+        }
+      }
     }
   }
 
