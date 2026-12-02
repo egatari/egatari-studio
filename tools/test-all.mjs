@@ -238,7 +238,7 @@ const steps = [
   ['test-viewer-notes', ['tools/test-viewer-notes.mjs', path.join(tmp, 'viewer-notes')]],
   // 同じ確かめを WebKit で（WebKit が入っていなければ skip で通る）
   ['test-viewer-notes-webkit', ['tools/test-viewer-notes.mjs', path.join(tmp, 'viewer-notes-webkit'), '--webkit']],
-  // Viewer の言語ごとのファイルの組（handoff #134）：まとめて選ぶと組、言語のボタンで同じ id のスライドの頭へ、なければ先頭、同じ言語は断る、閉じると元のボタン
+  // Viewer のほかの言語の版（handoff #134）：最近のファイルに同じ docId・別の言語があればボタン、同じ id のスライドの頭へ、なければ先頭、メモと位置は言語ごと、狭いと「ほかの言語」の一覧
   ['test-viewer-pair', ['tools/test-viewer-pair.mjs', path.join(tmp, 'viewer-pair')]],
   // 同じ確かめを WebKit で（WebKit が入っていなければ skip で通る）
   ['test-viewer-pair-webkit', ['tools/test-viewer-pair.mjs', path.join(tmp, 'viewer-pair-webkit'), '--webkit']],

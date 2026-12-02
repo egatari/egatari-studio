@@ -215,7 +215,10 @@ body.headless #bar { display: none; }
 #b-close .c-short { display: none; }
 @media (max-width: 599px) { #b-close .c-long { display: none; } #b-close .c-short { display: inline; } }
 #markup-bar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
-#bar.markup #lesson-info, #bar.markup #b-close, #bar.markup #b-lang, #bar.markup #b-live { display: none !important; }
+#bar.markup #lesson-info, #bar.markup #b-close, #bar.markup #b-lang, #bar.markup #b-live, #bar.markup #trans { display: none !important; }
+#trans { display: flex; gap: 6px; align-items: center; }
+#trans[hidden] { display: none; }
+#trans select { font: inherit; max-width: 12em; }
 #b-recall { display: inline-flex; align-items: center; gap: 6px; }
 #b-recall .sw-on { width: 28px; height: 16px; border-radius: 8px; background: var(--line); position: relative; flex: none; }
 #b-recall .sw-on::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); transition: left .15s; }

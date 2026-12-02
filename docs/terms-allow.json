@@ -370,10 +370,46 @@
       "reason": "English as a language name (the lesson's language, a voice's language, the language switch), not the subject tile (subject-english)."
     },
     {
-      "file": "play/i18n.mjs",
-      "pattern": "Japanese and English",
+      "file": "docs/viewer.ja.md",
+      "pattern": "「View in English」「日本語で見る」",
       "term": "subject-english",
-      "reason": "English as a language name (a set of files in two languages, handoff #134), not the subject tile (subject-english)."
+      "reason": "English as a language name, quoting the button to the English version (handoff #134)."
+    },
+    {
+      "file": "docs/viewer.ja.md",
+      "pattern": "「View in English」「日本語で見る」",
+      "term": "play-sample",
+      "reason": "Quoting the button 「日本語で見る」, the wording decided in handoff #134."
+    },
+    {
+      "file": "docs/viewer.md",
+      "pattern": "「View in English」, 「日本語で見る」",
+      "term": "subject-english",
+      "reason": "English as a language name, quoting the button to the English version (handoff #134)."
+    },
+    {
+      "file": "docs/viewer.md",
+      "pattern": "「View in English」, 「日本語で見る」",
+      "term": "play-sample",
+      "reason": "Quoting the button 「日本語で見る」, the wording decided in handoff #134."
+    },
+    {
+      "file": "play/i18n.mjs",
+      "pattern": "transGroup: 'ほかの言語で見る'",
+      "term": "play-sample",
+      "reason": "「〜で見る」 is the wording decided for the button to the same lesson in another language (handoff #134, standards and owner 12/3); 再生 would read as starting the lesson over."
+    },
+    {
+      "file": "play/i18n.mjs",
+      "pattern": "ja: '日本語で見る'",
+      "term": "play-sample",
+      "reason": "The button to the Japanese version, written in Japanese: 「〜で見る」 as decided (handoff #134)."
+    },
+    {
+      "file": "play/i18n.mjs",
+      "pattern": "en: 'View in English'",
+      "term": "subject-english",
+      "reason": "English as a language name (the button to the same lesson in English, written in English, handoff #134), not the subject tile (subject-english)."
     },
     {
       "file": "app/llm.js",

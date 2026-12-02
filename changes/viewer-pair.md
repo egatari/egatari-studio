@@ -1,3 +1,3 @@
 ### Added
 
-- Viewer: files in different languages chosen or dropped together (2 to 4, such as a Japanese file and its English translation) open as a set. The language button in the bar then switches to the next file, at the head of the slide with the same slide id (or its first slide when it has none); the Viewer's words follow. The file format is unchanged (handoff #134).
+- Viewer: when recent files hold the open lesson in another language (the same docId, another deck-meta `lang`, as a working folder copied and translated has), the bar shows a button to it, written in that language (「View in English」, 「日本語で見る」). It opens on the head of the slide with the same slide id (or its first slide when it has none); the Viewer's words follow. Nothing shows when there is no such file. Notes, handwriting and the kept position are now kept per docId and language; what was kept before moves to the language opened next. The file format is unchanged (handoff #134).

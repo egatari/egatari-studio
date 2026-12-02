@@ -4,7 +4,7 @@
 // - Live is held by this page, not by the lesson (play/live-host.mjs). Links the lesson asks to open go through the
 //   link rule in this page's chrome (play/links.mjs).
 // - The page refuses to run inside a frame (play/guard.js, and the server's frame-ancestors 'none').
-import { WORDS, initialLang, saveLang, apply } from './i18n.mjs';
+import { WORDS, VIEW_IN, initialLang, saveLang, apply } from './i18n.mjs';
 import { lessonDocument, makeFrame } from './frame.mjs';
 import { openRecents } from './recents.mjs';
 import * as resume from './resume.mjs';
@@ -12,11 +12,11 @@ import * as prefs from './prefs.mjs';
 import { startLive } from './live-host.mjs';
 import { computeLayout, isPhoneLandscape } from './layout.mjs';
 import { linkBox } from './links.mjs';
-import { markup, clearAllRecords, countRecords } from './markup.mjs';
+import { markup, clearAllRecords, countRecords, moveRecord } from './markup.mjs';
 import { LivePolicy } from '../kit/core/live-policy.mjs';
 import { readFileBounded, readFileBoundedText } from '../app/bounded-read.js';
 import { sha256Hex } from './markup.mjs';
-import { ink, countInk, clearInk, inkOf, addInk, W as INK_W, H as INK_H, MEMO_H as INK_MEMO, GAP as INK_GAP } from './ink.mjs';
+import { ink, countInk, clearInk, inkOf, addInk, moveInk, W as INK_W, H as INK_H, MEMO_H as INK_MEMO, GAP as INK_GAP } from './ink.mjs';
 import { noteEditor } from './notes.mjs';
 import { exchangeOf, readExchange, markdownOf, fileName } from './notes-export.mjs';
 
@@ -42,11 +42,13 @@ function showMsg(t) { $('msg').textContent = t || ''; }
 // ---------------------------------------------------------------- language
 function setLang(l) {
   lang = l; saveLang(l); apply(l);
-  langButton();
+  $('b-lang').textContent = l === 'ja' ? 'English' : '日本語';
+  $('b-lang').lang = l === 'ja' ? 'en' : 'ja';
   $('player').setAttribute('aria-label', W().lessonFrame);
   if (S.playing) $('lesson-kind').textContent = S.playing.kind === 'editable' ? W().kindEditable : W().kindPlayOnly;
   renderCredit();
   renderRecents();
+  renderTrans();
   renderInstallHint();
   if (M) M.setWords(W);
   if (INK.ui) INK.ui.relabel();
@@ -73,90 +75,106 @@ async function openFile(blob, name, opts = {}) {
   S.opening++;
   try { return await openChecked(blob, name, opts); } finally { S.opening--; }
 }
-// read and check one file: {text, r, info, fileSha}, or {error} (the words to show)
-async function readLesson(blob, name) {
-  if (!blob || typeof blob.size !== 'number') return { error: W().errRead };
-  if (blob.size > MAX_BYTES) return { error: W().errTooLarge(MAX_BYTES / 1024 / 1024) };
+async function openChecked(blob, name, opts) {
+  showMsg('');
+  if (!blob || typeof blob.size !== 'number') { showMsg(W().errRead); return false; }
+  if (blob.size > MAX_BYTES) { showMsg(W().errTooLarge(MAX_BYTES / 1024 / 1024)); return false; }
+  announce(W().reading);
   let text;
   // the bytes are read once, through the bounded reader: the text to play, and the file's SHA-256 for the markup record (madeOn)
   let fileSha = Promise.resolve('');
-  try { const bytes = await readFileBounded(blob, { max: MAX_BYTES, what: 'lesson' }); text = new TextDecoder().decode(bytes); fileSha = sha256Hex(bytes); } catch (e) { return { error: e && e.code === 'read-over' ? W().errTooLarge(MAX_BYTES / 1024 / 1024) : W().errRead }; }
+  try { const bytes = await readFileBounded(blob, { max: MAX_BYTES, what: 'lesson' }); text = new TextDecoder().decode(bytes); fileSha = sha256Hex(bytes); } catch (e) { showMsg(e && e.code === 'read-over' ? W().errTooLarge(MAX_BYTES / 1024 / 1024) : W().errRead); return false; }
   const r = await scan(text);
-  if (!r || !r.ok) return { error: r && r.error === 'not-egatari' ? W().errNotEgatari : W().errParse };
-  return { text, r, fileSha, info: { name: String(name || 'lesson.ega.html').slice(0, 300), title: r.meta.title, kind: r.kind, docId: r.meta.docId } };
-}
-async function keepRecent(blob, info, opts = {}) {
-  if (opts.recentId) { try { await S.recents.touch(opts.recentId); } catch { /* keep playing */ } }
+  if (!r || !r.ok) { showMsg(r && r.error === 'not-egatari' ? W().errNotEgatari : W().errParse); return false; }
+  const info = { name: String(name || 'lesson.ega.html').slice(0, 300), title: r.meta.title, kind: r.kind, docId: r.meta.docId, lang: r.meta.lang || '' };
+  if (opts.recentId) { try { await S.recents.touch(opts.recentId, { lang: info.lang }); } catch { /* keep playing */ } }
   else if ($('keep').checked && !$('shared').checked && S.recents && S.recents.kind !== 'none') {
     try { await S.recents.add(blob, info); maybeRequestPersist(); } catch { /* storage full or blocked: still play */ }
   }
-}
-async function openChecked(blob, name, opts) {
-  showMsg('');
-  announce(W().reading);
-  const L = await readLesson(blob, name);
-  if (L.error) { showMsg(L.error); return false; }
-  await keepRecent(blob, L.info, opts);
-  PAIR.list = null;
-  play(L.text, L.r, L.info, L.fileSha);
+  // what was kept for this lesson before it was kept per language (its docId alone) becomes this language's (handoff #134)
+  if (!opts.trans) TRANS.want = null;
+  const key = docKeyOf(r.meta.docId, r.meta.lang);
+  if (key !== r.meta.docId && !$('shared').checked) await moveKept(r.meta.docId, key);
+  play(text, r, info, fileSha);
   return true;
 }
 
-// ---------------------------------------------------------------- a pair of files in two languages (handoff #134)
-// Files chosen (or dropped) together, 2 to MAX_PAIR, each in its own language (deck-meta lang), none with a Live: the language
-// button in the bar then switches the lesson. The other one opens on the head (step 0) of the slide with the same slide id (a working
-// folder copied and translated keeps its slide ids; steps need not match), or on its first slide when it has none. The Viewer's own
-// words follow the lesson when they come in its language. The files stay in this page's memory only while the pair is open.
-const MAX_PAIR = 4;
-const PAIR = { list: null, at: 0, want: null };
+// ---------------------------------------------------------------- the same lesson in another language (handoff #134)
+// A translation is a working folder copied and translated: it keeps the docId (and the slide ids) and has another deck-meta lang.
+// When recent files hold the open lesson's docId in another language, a button per language, written in that language
+// (「View in English」), opens it on the head (step 0) of the slide with the same slide id, or on its first slide when it has none;
+// steps are not matched. The Viewer's own words follow when they come in that language. Nothing shows for a lesson with no
+// translation in recent files, with a Live, or when files are not kept (共有の端末, or 「この端末に残す」 off). Notes, handwriting and the
+// kept position are kept per docId and language (docKeyOf); the language's button of the Viewer (English／日本語) is unchanged.
+const TRANS = { list: [], want: null, back: '' };
 const baseLang = (l) => String(l || '').toLowerCase().split('-')[0];
+const docKeyOf = (docId, l) => (docId && baseLang(l) ? docId + '~' + baseLang(l) : docId || '');
 function langName(l) { try { return new Intl.DisplayNames([l], { type: 'language' }).of(l) || l; } catch { return l; } }
-async function openFiles(files) {
-  const list = [...files];
-  if (list.length <= 1) { if (list[0]) openFile(list[0], list[0].name); return; }
-  S.opening++;
+const viewIn = (l) => VIEW_IN[baseLang(l)] || langName(l);
+async function moveKept(docId, key) {
+  resume.move('doc:' + docId, 'doc:' + key);
+  await moveInk('doc:' + docId, 'doc:' + key);
+  await moveRecord(docId, key);
+}
+async function langOfRecent(e) {
   try {
-    showMsg('');
-    if (list.length > MAX_PAIR) { showMsg(W().pairTooMany(MAX_PAIR)); return; }
-    announce(W().reading);
-    const read = [];
-    for (const f of list) { const L = await readLesson(f, f.name); if (L.error) { showMsg(f.name.slice(0, 120) + '：' + L.error); return; } read.push({ ...L, blob: f }); }
-    const langs = read.map((x) => baseLang(x.r.meta.lang));
-    if (langs.some((l) => !l) || new Set(langs).size !== langs.length) { showMsg(W().pairLangs); return; }
-    if (read.some((x) => x.r.live || x.r.liveFrom)) { showMsg(W().pairLive); return; }
-    for (const x of read) await keepRecent(x.blob, x.info);
-    // the one in the Viewer's language first, else the first chosen
-    const first = Math.max(0, langs.indexOf(lang));
-    PAIR.list = read.map((x, i) => ({ text: x.text, r: x.r, info: x.info, fileSha: x.fileSha, lang: langs[i], full: x.r.meta.lang }));
-    PAIR.at = first; PAIR.want = null;
-    playPair();
-  } finally { S.opening--; }
+    const blob = await S.recents.get(e.id); if (!blob || blob.size > MAX_BYTES) return '';
+    const r = await scan(new TextDecoder().decode(await readFileBounded(blob, { max: MAX_BYTES, what: 'lesson' })));
+    return r && r.ok ? r.meta.lang || '' : '';
+  } catch { return ''; }
 }
-function playPair() {
-  const x = PAIR.list[PAIR.at];
-  play(x.text, x.r, x.info, x.fileSha);
-  if (WORDS[x.lang] && x.lang !== lang) setLang(x.lang); else langButton();
-}
-function switchPair() {
-  if (!PAIR.list || !S.playing) return;
-  PAIR.want = S.slideKey || null;
-  PAIR.at = (PAIR.at + 1) % PAIR.list.length;
-  playPair();
-  try { $('b-lang').focus(); } catch { /* ignore */ }   // the new frame would take it (startFrame); the viewer pressed this button
-  announce(W().pairNow(langName(PAIR.list[PAIR.at].full)));
-}
-// the language button: the Viewer's words, or (a pair playing) the next lesson of the pair, named in its own language
-function langButton() {
-  const b = $('b-lang');
-  if (PAIR.list && S.playing) {
-    const n = PAIR.list[(PAIR.at + 1) % PAIR.list.length];
-    b.textContent = langName(n.full); b.lang = n.full;
-    b.setAttribute('aria-label', W().pairTo(langName(n.full)));
-    return;
+async function findTrans() {
+  const P = S.playing;
+  TRANS.list = []; renderTrans();
+  const me = baseLang(P && P.lang);
+  if (!P || !P.docId || !me || P.live || P.liveFrom || P.keyless || !$('keep').checked || $('shared').checked || !S.recents || S.recents.kind === 'none') { TRANS.back = ''; return; }
+  let list = [];
+  try { list = await S.recents.list(); } catch { /* none */ }
+  const found = new Map();
+  for (const e of list) {   // newest first: the newest file of each language
+    if (e.docId !== P.docId) continue;
+    const full = e.lang || await langOfRecent(e);   // an entry kept before languages were (its lang is filled in when it is opened)
+    if (S.playing !== P) return;
+    const l = baseLang(full);
+    if (l && l !== me && !found.has(l)) found.set(l, { lang: l, full, id: e.id, name: e.name });
   }
-  b.textContent = lang === 'ja' ? 'English' : '日本語';
-  b.lang = lang === 'ja' ? 'en' : 'ja';
-  b.removeAttribute('aria-label');
+  TRANS.list = [...found.values()];
+  renderTrans();
+  // after a switch the focus goes to the button back to the language left (the pressed one is gone with the lesson it opened)
+  if (TRANS.back) { const back = TRANS.back; TRANS.back = ''; const b = $('trans').querySelector(`[data-lang="${back}"]`) || $('trans').querySelector('select'); if (b) try { b.focus(); } catch { /* ignore */ } }
+}
+// the buttons; when they take too much of the bar (three languages or more on a narrow screen), one list 「ほかの言語」
+function renderTrans() {
+  const box = $('trans');
+  box.replaceChildren();
+  if (!TRANS.list.length || !S.playing) { box.hidden = true; return; }
+  box.hidden = false;
+  for (const t of TRANS.list) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = viewIn(t.full); b.lang = t.full; b.dataset.lang = t.lang;
+    b.addEventListener('click', () => switchTo(t));
+    box.append(b);
+  }
+  if (TRANS.list.length > 1 && box.getBoundingClientRect().width > $('bar').clientWidth * 0.3) {
+    box.replaceChildren();
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', W().transGroup);
+    const o0 = new Option(W().transOther, ''); o0.disabled = true; o0.selected = true; sel.append(o0);
+    for (const t of TRANS.list) { const o = new Option(viewIn(t.full), t.lang); o.lang = t.full; sel.append(o); }
+    sel.addEventListener('change', () => { const t = TRANS.list.find((x) => x.lang === sel.value); if (t) switchTo(t); });
+    box.append(sel);
+  }
+}
+async function switchTo(t) {
+  const P = S.playing;
+  if (!P || !S.recents || S.opening) return;
+  TRANS.want = S.slideKey || '';
+  TRANS.back = baseLang(P.lang);
+  const blob = await S.recents.get(t.id).catch(() => null);
+  const ok = blob ? await openFile(blob, t.name, { recentId: t.id, trans: true }) : false;
+  if (!ok) { TRANS.want = null; TRANS.back = ''; if (!blob) findTrans(); return; }
+  if (WORDS[t.lang] && t.lang !== lang) setLang(t.lang);
+  announce(W().transNow(langName(t.full)));
 }
 
 // ---------------------------------------------------------------- playing
@@ -167,7 +185,7 @@ function play(text, r, info, fileSha = Promise.resolve('')) {
   closeLesson(true);
   const live = r.live && LP.validate(r.live, { key: true }).length === 0 ? r.live : null;
   const title = r.meta.title || info.name;
-  S.playing = { kind: r.kind, title, live: !!live, liveFrom: r.liveFrom, keyless: !!r.live && !live, docId: r.meta.docId, sourceSha256: r.meta.sourceSha256 || '', fileSha, started: false, credits: r.meta.credits || null, lang: r.meta.lang || '' };
+  S.playing = { kind: r.kind, title, live: !!live, liveFrom: r.liveFrom, keyless: !!r.live && !live, docId: r.meta.docId, sourceSha256: r.meta.sourceSha256 || '', fileSha, started: false, credits: r.meta.credits || null, lang: r.meta.lang || '', key: docKeyOf(r.meta.docId, r.meta.lang) };
   S.doc = lessonDocument(text, { shim: __LESSON_SHIM__, hideLive: !!r.live });
   S.playing.text = text;   // for the frame that prints the notes (printNotes)
   S.title = title;
@@ -180,6 +198,7 @@ function play(text, r, info, fileSha = Promise.resolve('')) {
   $('lesson-kind').textContent = r.kind === 'editable' ? W().kindEditable : W().kindPlayOnly;
   renderCredit();
   $('b-close').hidden = false;
+  findTrans();
   if (!(history.state && history.state.egaViewer)) history.pushState({ egaViewer: 1 }, '');
   if (!live) { startFrame(); return; }
   S.live = startLive({ live, words: W(), lang, allowed: LIVE_ALLOWED, policy: LP, announce, onOpen: onLive, el: liveEls() });
@@ -213,7 +232,7 @@ function startFrame() {
   $('stage-wrap').appendChild(S.frame);
   const f = S.frame;
   // markup (play/markup.mjs): the docId is the one read from this file, never one from the frame
-  M.open({ frame: f, docId: S.playing.docId, sourceSha256: S.playing.sourceSha256, fileSha: S.playing.fileSha, shared: $('shared').checked });
+  M.open({ frame: f, docId: S.playing.docId, key: S.playing.key, sourceSha256: S.playing.sourceSha256, fileSha: S.playing.fileSha, shared: $('shared').checked });
   try { f.focus(); } catch { /* not focusable yet */ }
   // Chrome gives the focus to the frame's first, empty document and keeps the keys in this page once the lesson replaces it;
   // so focus it again when the lesson has loaded, unless the viewer has meanwhile moved the focus elsewhere in this page.
@@ -338,6 +357,7 @@ const layoutKey = () => { const { vw, vh } = viewSize(); return `${vw > vh ? 'l'
 let resizeTimer = null, settleTimer = null;
 function onResize() {
   if (!S.frame) return;
+  if (TRANS.list.length > 1) renderTrans();
   clearTimeout(resizeTimer);
   if (layoutKey() !== S.layoutKey) {
     applyLayout();
@@ -397,7 +417,9 @@ function openCredits() { fillCredits(); $('cred-box').showModal(); $('b-cred-clo
 const INK = { on: false, ui: null };
 const NOTE = { view: false, byInk: false, ed: null, bg: [255, 255, 255], narrow: false };
 const NARROW = 600, NOTE_FONT = 26;
-const inkDoc = () => (S.playing.docId ? 'doc:' + S.playing.docId : 'file:' + S.playing.fileSha);
+const inkDoc = () => (S.playing.docId ? 'doc:' + S.playing.key : 'file:' + S.playing.fileSha);
+// the layout chosen for a lesson is kept per docId (the same in each language)
+const layoutDoc = () => (S.playing.docId ? 'doc:' + S.playing.docId : 'file:' + S.playing.fileSha);
 // the slides: the player's timeline (ready), or, when the player gave none, the list the markup script finds in the frame
 const slideKeys = () => { const P = S.playing; if (P && P.timeline && P.timeline.length) return [...new Set(P.timeline.map((x) => x.s))]; return M ? M.frameSlides().map((x) => x.key) : []; };
 function slideTitle(key) { const P = S.playing, t = P && P.timeline ? P.timeline.find((x) => x.s === key) : null; if (t) return t.title; const f = M ? M.frameSlides().find((x) => x.key === key) : null; return f ? f.title : ''; }
@@ -734,13 +756,13 @@ function onReady(timeline, commands) {
   // preferences first (spec P5: sent before the first step), only to a player that lists the prefs command (an older one would answer unsupported)
   P.prefs = commands.includes('prefs');
   if (P.prefs && !$('shared').checked) {
-    const kept = prefs.get(inkDoc());
+    const kept = prefs.get(layoutDoc());
     if (Object.keys(kept).length && S.frame && S.frame.contentWindow) S.frame.contentWindow.postMessage({ egatari: 'prefs', prefs: kept }, '*');
   }
-  // switched within a pair: the head of the slide with the same id, else the first slide (where it starts); never the kept position
-  if (PAIR.list && PAIR.want !== null) {
-    const want = PAIR.want, head = P.timeline.find((x) => x.s === want);
-    PAIR.want = null;
+  // switched from the same lesson in another language: the head of the slide with the same id, else the first slide; never the kept position
+  if (TRANS.want !== null) {
+    const want = TRANS.want, head = P.timeline.find((x) => x.s === want);
+    TRANS.want = null;
     if (head && head !== P.timeline[0]) seekTo(head.s, head.k);
     return;
   }
@@ -783,8 +805,8 @@ function closeLesson(quiet) {
   $('b-live').hidden = true;
   document.body.classList.remove('headless');
   S.playing = null;
+  TRANS.list = []; renderTrans();
   if (quiet) return;
-  PAIR.list = null; PAIR.want = null; langButton();
   document.body.classList.remove('playing');
   document.documentElement.style.removeProperty('--view-h');
   $('player').hidden = true;
@@ -835,7 +857,7 @@ window.addEventListener('message', (e) => {
   else if (m.egatari === 'position' && isStr(m.slideKey, 200) && isStr(m.stepKey, 16)) { S.posEvents = true; S.slideKey = m.slideKey; S.stepKey = m.stepKey; inkPage(m.slideKey); if (S.live) S.live.setStep(m.slideKey + ':' + m.stepKey); keepPosition(m.slideKey, m.stepKey); }
   else if (m.egatari === 'ready' && Array.isArray(m.timeline) && m.timeline.length <= 5000) onReady(m.timeline, Array.isArray(m.commands) ? m.commands : []);
   // the viewer changed a preference in the player (spec P5, P8): kept on this page for this lesson and device (play/prefs.mjs)
-  else if (m.egatari === 'prefs' && S.playing && S.playing.prefs && !$('shared').checked) prefs.keep(inkDoc(), m.prefs);
+  else if (m.egatari === 'prefs' && S.playing && S.playing.prefs && !$('shared').checked) prefs.keep(layoutDoc(), m.prefs);
   else if (m.type === 'deck-pos' && isStr(m.key, 220)) {
     // an older player inside the file sends only these: the slide key is the part before ':'
     if (!S.posEvents) { S.slideKey = m.key.split(':')[0]; inkPage(S.slideKey); }
@@ -1089,12 +1111,12 @@ async function main() {
   initKeep();
   initInstallHint();
   getReader();   // now, so that opening a lesson later makes no request at all
-  $('b-lang').addEventListener('click', () => { if (PAIR.list && S.playing) switchPair(); else setLang(lang === 'ja' ? 'en' : 'ja'); });
-  $('file').addEventListener('change', (e) => { const list = e.target.files ? [...e.target.files] : []; e.target.value = ''; openFiles(list); });
+  $('b-lang').addEventListener('click', () => setLang(lang === 'ja' ? 'en' : 'ja'));
+  $('file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) openFile(f, f.name); e.target.value = ''; });
   const drop = $('drop');
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); openFiles(e.dataTransfer ? [...e.dataTransfer.files] : []); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) openFile(f, f.name); });
   $('lesson-credit').addEventListener('click', openCredits);
   $('b-cred-close').addEventListener('click', () => $('cred-box').close());
   $('cred-box').addEventListener('close', () => { if (S.playing && !$('lesson-credit').hidden) $('lesson-credit').focus(); });
@@ -1133,7 +1155,7 @@ async function main() {
   initShare();
   let reg = null;
   initSW().then((r) => { reg = r; });
-  window.__play = { version: VERSION, state: () => ({ playing: S.playing, layout: S.layout, live: S.live ? S.live.state() : null, store: S.recents && S.recents.kind, sw: !!reg, markup: M.state(), slideKey: S.slideKey, stepKey: S.stepKey, pair: PAIR.list ? { n: PAIR.list.length, at: PAIR.at } : null }), openFile, links, markupSaved: () => M.saved() };
+  window.__play = { version: VERSION, state: () => ({ playing: S.playing, layout: S.layout, live: S.live ? S.live.state() : null, store: S.recents && S.recents.kind, sw: !!reg, markup: M.state(), slideKey: S.slideKey, stepKey: S.stepKey, trans: TRANS.list.map((t) => t.lang) }), openFile, links, markupSaved: () => M.saved() };
   document.documentElement.setAttribute('data-ready', '');
 }
 main();

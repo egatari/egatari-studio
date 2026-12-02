@@ -9,7 +9,7 @@
 // On a shared device nothing is saved: the highlights live in memory until the lesson closes.
 //
 //   const M = markup({els, words, onPersist})
-//   M.open({frame, docId, sourceSha256, fileSha, shared})   fileSha: a promise of the file's SHA-256 (hex), from the bytes play/main.js read   M.close()   M.message(m) → true when it was a markup message
+//   M.open({frame, docId, key?, sourceSha256, fileSha, shared})   key: where the record is kept (docId and language); fileSha: a promise of the file's SHA-256 (hex), from the bytes play/main.js read   M.close()   M.message(m) → true when it was a markup message
 //   M.setWords(words)   M.toggle(on?)   M.state()
 import { mergeById, mergeNotes } from './notes-export.mjs';
 const COLORS = ['y', 'p', 'b'];
@@ -36,6 +36,18 @@ export async function loadRecord(docId) {
 export async function saveRecord(rec) {
   const d = await db(); if (!d || !rec.docId) return false;
   try { await req(d.transaction(STORE, 'readwrite').objectStore(STORE).put(rec)); return true; } catch { return false; }
+}
+// an older record moves to a new key (docId → docId and language, handoff #134), unless the new key has its own
+export async function moveRecord(from, to) {
+  const d = await db(); if (!d || !from || !to || from === to) return;
+  try {
+    const old = await req(d.transaction(STORE, 'readonly').objectStore(STORE).get(from));
+    if (!old) return;
+    const have = await req(d.transaction(STORE, 'readonly').objectStore(STORE).get(to));
+    const t = d.transaction(STORE, 'readwrite').objectStore(STORE);
+    if (!have) await req(t.put({ ...old, docId: to }));
+    await req(d.transaction(STORE, 'readwrite').objectStore(STORE).delete(from));
+  } catch { /* blocked: stays where it was */ }
 }
 // what is saved on this device: {lessons, highlights} (asked before 「共有の端末」 deletes it)
 export async function countRecords() {
@@ -258,11 +270,12 @@ export function markup({ els, words, onPersist = () => {}, onToggle = () => {}, 
   }
 
   // ---------------------------------------------------------------- opening and closing a lesson
-  async function open({ frame, docId, sourceSha256 = '', fileSha = Promise.resolve(''), shared = false }) {
+  async function open({ frame, docId, key = '', sourceSha256 = '', fileSha = Promise.resolve(''), shared = false }) {
     close();
     Object.assign(L, { frame, docId: String(docId || ''), sourceSha256: String(sourceSha256 || ''), fileSha: Promise.resolve(fileSha).catch(() => ''), shared, loaded: false, missing: [], sections: {}, slides: [] });
     // the record's key: the lesson's docId, or for a file with none the SHA-256 of its bytes ("file:…", as for handwriting)
-    L.key = L.docId || '';
+    // (key: the docId and the lesson's language, when it has one: a translation keeps its own notes, handoff #134)
+    L.key = L.docId ? String(key || L.docId) : '';
     if (!L.key) { const h = await L.fileSha; if (L.frame !== frame) return; L.key = h ? 'file:' + h : ''; }
     let rec = shared || !L.key ? null : await loadRecord(L.key);
     if (L.frame !== frame) return;

@@ -77,6 +77,20 @@ export async function addInk(doc, list) {
   }
   return n;
 }
+// older handwriting moves to a new key (docId → docId and language, handoff #134); a slide that already has its own keeps it
+export async function moveInk(from, to) {
+  if (!from || !to || from === to) return;
+  try {
+    const st = await store('readonly'); if (!st) return;
+    const keys = (await req(st.getAllKeys())).filter((k) => typeof k === 'string' && k.startsWith(from + '|'));
+    for (const k of keys) {
+      const nk = to + k.slice(from.length);
+      const v = await getPage(k);
+      if (v && !(await getPage(nk))) await putPage(nk, v);
+      await putPage(k, null);
+    }
+  } catch { /* blocked: stays where it was */ }
+}
 export async function clearInk() { try { const s = await store('readwrite'); if (s) await req(s.clear()); } catch { /* nothing kept */ } }
 
 const strokeOk = (s) => s && typeof s === 'object' && Array.isArray(s.p) && s.p.length >= 3 && s.p.length % 3 === 0 && s.p.length <= MAX_PTS * 3

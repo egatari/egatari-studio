@@ -3,9 +3,11 @@
 // Nothing is ever sent anywhere. The viewer can delete one file or all of them.
 //
 //   const R = await openRecents()          → {kind: 'opfs' | 'idb' | 'none', list(), add(file, info), get(id), remove(id), clear()}
-//     list()        → [{id, name, size, title, kind, openedAt}] newest first
-//     add(blob, info) info = {name, title, kind, docId}; the same name, size and docId replaces the older entry. Keeps MAX entries
+//     list()        → [{id, name, size, title, kind, docId, lang, openedAt}] newest first
+//     add(blob, info) info = {name, title, kind, docId, lang}; the same name, size and docId replaces the older entry. Keeps MAX entries
 //     get(id)       → Blob | null
+//     touch(id, {lang}?) the entry was opened again (its lang filled in when an older entry has none)
+// lang (deck-meta lang) finds the same lesson in another language: the same docId, another lang (handoff #134)
 import { readFileBoundedText } from '../app/bounded-read.js';
 
 const MAX = 10;
@@ -16,7 +18,7 @@ const STORE = 'recent';
 const newId = () => { const b = crypto.getRandomValues(new Uint8Array(12)); return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); };
 const ID_RE = /^[0-9a-f]{24}$/;
 const sameFile = (a, b) => a.name === b.name && a.size === b.size && (a.docId || '') === (b.docId || '');
-const clean = (e) => ({ id: e.id, name: String(e.name || '').slice(0, 300), size: e.size | 0, title: String(e.title || '').slice(0, 300), kind: e.kind === 'editable' ? 'editable' : 'play-only', docId: String(e.docId || '').slice(0, 100), openedAt: +e.openedAt || 0 });
+const clean = (e) => ({ id: e.id, name: String(e.name || '').slice(0, 300), size: e.size | 0, title: String(e.title || '').slice(0, 300), kind: e.kind === 'editable' ? 'editable' : 'play-only', docId: String(e.docId || '').slice(0, 100), lang: String(e.lang || '').slice(0, 35), openedAt: +e.openedAt || 0 });
 
 // ---------------------------------------------------------------- OPFS
 async function opfs() {
@@ -36,7 +38,7 @@ async function opfs() {
     async list() { return (await readIndex()).sort((a, b) => b.openedAt - a.openedAt); },
     async add(blob, info) {
       let ix = await readIndex();
-      const entry = clean({ id: newId(), name: info.name, size: blob.size, title: info.title, kind: info.kind, docId: info.docId, openedAt: Date.now() });
+      const entry = clean({ id: newId(), name: info.name, size: blob.size, title: info.title, kind: info.kind, docId: info.docId, lang: info.lang, openedAt: Date.now() });
       await write(entry.id + '.html', blob);
       for (const e of ix.filter((e) => sameFile(e, entry))) await drop(e.id);
       ix = [entry, ...ix.filter((e) => !sameFile(e, entry))].sort((a, b) => b.openedAt - a.openedAt);
@@ -45,7 +47,7 @@ async function opfs() {
       return entry;
     },
     async get(id) { if (!ID_RE.test(id)) return null; try { return await (await dir.getFileHandle(id + '.html')).getFile(); } catch { return null; } },
-    async touch(id) { const ix = await readIndex(); const e = ix.find((x) => x.id === id); if (!e) return; e.openedAt = Date.now(); await write(INDEX, new Blob([JSON.stringify(ix)], { type: 'application/json' })); },
+    async touch(id, patch = {}) { const ix = await readIndex(); const e = ix.find((x) => x.id === id); if (!e) return; e.openedAt = Date.now(); if (patch.lang) e.lang = String(patch.lang).slice(0, 35); await write(INDEX, new Blob([JSON.stringify(ix)], { type: 'application/json' })); },
     async remove(id) { const ix = await readIndex(); await drop(id); await write(INDEX, new Blob([JSON.stringify(ix.filter((e) => e.id !== id))], { type: 'application/json' })); },
     async clear() { await root.removeEntry(DIR, { recursive: true }); dir = await root.getDirectoryHandle(DIR, { create: true }); },
   };
@@ -64,7 +66,7 @@ async function idb() {
     kind: 'idb',
     async list() { return (await all()).map(clean).sort((a, b) => b.openedAt - a.openedAt); },
     async add(blob, info) {
-      const entry = clean({ id: newId(), name: info.name, size: blob.size, title: info.title, kind: info.kind, docId: info.docId, openedAt: Date.now() });
+      const entry = clean({ id: newId(), name: info.name, size: blob.size, title: info.title, kind: info.kind, docId: info.docId, lang: info.lang, openedAt: Date.now() });
       const ix = await all();
       const st = tx('readwrite');
       for (const e of ix.filter((e) => sameFile(e, entry))) st.delete(e.id);
@@ -74,7 +76,7 @@ async function idb() {
       return entry;
     },
     async get(id) { if (!ID_RE.test(id)) return null; const e = await req(tx('readonly').get(id)); return e && e.blob instanceof Blob ? e.blob : null; },
-    async touch(id) { const e = await req(tx('readonly').get(id)); if (e) await req(tx('readwrite').put({ ...e, openedAt: Date.now() })); },
+    async touch(id, patch = {}) { const e = await req(tx('readonly').get(id)); if (e) await req(tx('readwrite').put({ ...e, openedAt: Date.now(), ...(patch.lang ? { lang: String(patch.lang).slice(0, 35) } : {}) })); },
     async remove(id) { await req(tx('readwrite').delete(id)); },
     async clear() { await req(tx('readwrite').clear()); },
   };

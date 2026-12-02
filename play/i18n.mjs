@@ -59,13 +59,10 @@ const JA = {
   about4: 'Egatari ファイルの作成・編集は Egatari Studio で行います。', specLink: 'Egatari の仕様', version: 'バージョン',
   kindEditable: 'Egatari ファイル（編集可）', kindPlayOnly: 'Egatari ファイル（再生専用）',
   lessonFrame: 'Egatari ファイル', reading: '読み込んでいます…',
+  transGroup: 'ほかの言語で見る', transOther: 'ほかの言語', transNow: (l) => `${l} に切り替えました`,
   errNotEgatari: 'Egatari ファイルではありません。Egatari Studio からエクスポートした .ega.html のファイルを選んでください。',
   errTooLarge: (mb) => `ファイルが大きすぎます（${mb} MB まで）。ファイルの作成者に、${mb} MB までのファイルを依頼してください。`,
   errRead: 'ファイルを読めませんでした。もう一度「ファイルを開く」から選んでください。続くときは、ファイルを保存し直してから開いてください。',
-  pairTooMany: (n) => `組にして開けるのは ${n} 個までです。`,
-  pairLangs: 'まとめて選んだファイルは、言語の組として開きます。それぞれ別の言語（日本語と英語など）のファイルを選んでください。',
-  pairLive: 'ライブのある Egatari ファイルは、言語の組にして開けません。1 つずつ開いてください。',
-  pairNow: (l) => `${l} に切り替えました`, pairTo: (l) => `${l} に切り替える`,
   errParse: 'ファイルの中身が正しくありません（途中までしか保存されていないのかもしれません）。もう一度ダウンロードしてから開いてください。',
   errShare: '共有されたファイルを受け取れませんでした。このアプリを一度開いてから、もう一度共有してください。',
   errShareNone: '共有されたものの中に Egatari ファイルがありませんでした。Egatari ファイル（.ega.html）を共有してください。',
@@ -181,13 +178,10 @@ const EN = {
   about4: 'Egatari files are made and edited in Egatari Studio.', specLink: 'Egatari specification', version: 'Version',
   kindEditable: 'Egatari file (editable)', kindPlayOnly: 'Egatari file (play-only)',
   lessonFrame: 'Egatari file', reading: 'Reading…',
+  transGroup: 'View in another language', transOther: 'Other languages', transNow: (l) => `Switched to ${l}`,
   errNotEgatari: 'This is not an Egatari file. Choose a .ega.html file exported from Egatari Studio.',
   errTooLarge: (mb) => `The file is too large (up to ${mb} MB). Ask the person who made it for a file of ${mb} MB or less.`,
   errRead: 'The file could not be read. Choose it again with Open a file. If it keeps happening, save the file again and then open it.',
-  pairTooMany: (n) => `Up to ${n} files can be opened as a set.`,
-  pairLangs: 'Files chosen together open as a set of languages. Choose files in different languages (such as Japanese and English).',
-  pairLive: 'An Egatari file with Live cannot be opened in a set of languages. Open the files one at a time.',
-  pairNow: (l) => `Switched to ${l}`, pairTo: (l) => `Switch to ${l}`,
   errParse: 'The file\'s content is not valid (it may have been saved only in part). Download it again, then open it.',
   errShare: 'The shared file could not be received. Open this app once, then share again.',
   errShareNone: 'The shared items contained no Egatari file. Share an Egatari file (.ega.html).',
@@ -219,6 +213,11 @@ const EN = {
     download: 'It downloads a file', userinfo: 'The address contains a user name or password part', punycode: 'The site name may use look-alike characters' },
 };
 export const WORDS = { ja: JA, en: EN };
+// the button to the same lesson in another language (handoff #134), written in that language; one not here shows the language's name
+export const VIEW_IN = {
+  ja: '日本語で見る', en: 'View in English', zh: '用中文查看', ko: '한국어로 보기', fr: 'Voir en français', de: 'Auf Deutsch ansehen',
+  es: 'Ver en español', pt: 'Ver em português', it: 'Vedi in italiano', vi: 'Xem bằng tiếng Việt', id: 'Lihat dalam bahasa Indonesia', th: 'ดูเป็นภาษาไทย',
+};
 const LANG_KEY = 'egatari-viewer-lang';
 export function initialLang() {
   try { const s = localStorage.getItem(LANG_KEY); if (s === 'ja' || s === 'en') return s; } catch { /* storage blocked */ }
