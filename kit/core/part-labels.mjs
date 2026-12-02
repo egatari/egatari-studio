@@ -76,6 +76,10 @@ const LOCAL = {
   'm-contrast': { icon: 'compare', desc: { ja: '問いごとに従来の答えと本研究の答えを並べて、研究の位置づけを示す', en: 'Positions the work by setting earlier answers and this work side by side, question by question' } },
   'm-matrix': { icon: 'compare', desc: { ja: '研究の位置づけを、2 本の軸の表か研究 × 要素の表でステップごとに埋める', en: 'Positions studies in a two-axis table or a studies × elements table, filled step by step' } },
   'm-scroll': { icon: 'timeline', desc: { ja: '縦に長い図を枠に入れ、ステップごとに決めた所までスクロールする', en: 'A tall figure in a fixed frame, scrolled to set places step by step' } },
+  // パーツ集 2.24.0
+  'm-construct': { icon: 'other', desc: { ja: 'コンパスと定規の作図を 1 手ずつ。点を動かしても変わらない量も', en: 'Compass-and-straightedge constructions, one move at a time, and what stays the same as a point moves' } },
+  'm-numeric': { icon: 'predict', desc: { ja: '数を打って答える問い。答えのステップで正解と比べる', en: 'A question answered by typing a number, checked at the answer step' } },
+  'm-order': { icon: 'checklist', desc: { ja: 'カードを正しい順に並べ替える問い', en: 'A question answered by putting cards in the right order' } },
 };
 // 名前は manifest の display を先に。display だけあって表にない部品も名前を出す（絵は汎用）
 export const PART_LABELS = Object.freeze(Object.fromEntries([...Object.keys(LOCAL), ...Object.keys(MANIFEST_NAMES).filter((t) => !LOCAL[t])]

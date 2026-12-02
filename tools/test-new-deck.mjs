@@ -56,10 +56,13 @@ const SINGLE_SET_EXPECTED = {
   // v0.6.20：無料のプランを短くした（handoff #95：束の見本は有料のプランだけ、step・at・tone を 3 つとも受け付ける項目は欄から外して印 †、§2 の一部を有料のプランだけ）。
   // stats は m-timeline、math は m-tree・m-timeline・m-kpi・m-compare・m-cards、kokugo は m-quad・m-cycle・m-venn・m-tree、science は m-venn・m-tree、
   // data・maps・business・tools は外さずに収まる
+  // v0.6.25（パーツ集 2.24.0）：m-construct が束 math に入り、m-flow の説明が長くなった。math は m-timeline・m-kpi・m-tree・m-cards・m-pie を 1 つ多く外す。
+  // m-numeric・m-order が束 tools に入り、tools は m-fishbone・m-quad を外す。science は m-cycle を外さずに収まる（パーツ集 2.24.0 のリリースノートどおり。規格化が数学の束について受け入れた）
   en: { stats: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree'],
-    math: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn'],
+    math: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-timeline', 'm-kpi', 'm-tree', 'm-cards', 'm-pie'],
     kokugo: ['m-fishbone'],
-    science: ['m-fishbone', 'm-quad', 'm-cycle'],
+    tools: ['m-fishbone', 'm-quad'],
+    science: ['m-fishbone', 'm-quad'],
     algo: [], ml: [] },
   ja: { algo: [], ml: [] },
 };
@@ -452,9 +455,9 @@ ok('request section: kind, structure and presentation of the subcategory, and th
   // 小分類の「この中にない」（null）：場面の行だけで、構成の型・見せ方は書かない
   assert.match(e, /^- Kind: Guides\n- Purposes turned off/);
   assert.equal(choiceRequest({ category: 'teaching', subcategory: null, purposesOff: [] }, PURPOSES, 'ja'), '- 場面：授業・研修');
-  // 名前を出すのは組み立てに入る部品だけ（m-hissan・m-kakijun は束 math・kokugo を選んだときだけ）
+  // 名前を出すのは組み立てに入る部品だけ（m-hissan・m-construct・m-kakijun は束 math・kokugo を選んだときだけ）
   assert.match(e, /- Purposes turned off by the author: one key number, steps of a process\. Do not use their representations \(`m-cards`, `m-flow`, `m-kpi`\)\./i);
-  assert.match(choiceRequest({ category: 'guides', sets: ['math'], purposesOff: ['key-number', 'process'] }, PURPOSES, 'en'), /their representations \(`m-cards`, `m-flow`, `m-hissan`, `m-kpi`\)\./);
+  assert.match(choiceRequest({ category: 'guides', sets: ['math'], purposesOff: ['key-number', 'process'] }, PURPOSES, 'en'), /their representations \(`m-cards`, `m-construct`, `m-flow`, `m-hissan`, `m-kpi`\)\./);   // m-construct（math、process）：パーツ集 2.24.0
   assert.match(choiceRequest({ purposesOff: ['timeline'] }, PURPOSES, 'en'), /\(`m-timeline`\)/);
   assert.equal(choiceRequest({ category: null, purposesOff: [] }, PURPOSES, 'en'), '');
   assert.equal(choiceRequest({ category: 'other', purposesOff: [] }, PURPOSES, 'ja'), '');
@@ -498,7 +501,8 @@ ok('purposes: the tiles are the default catalogue manifest\'s own purposes (17),
   // m-kakijun は 2.2.0 候補で extra に移り（backlog #170）、process の部品からは外れる（extra は purposes の計算に入らない）
   // m-callout・m-checklist（部品庫 2.9.0、束 tools）の札も process だけ
   // m-network（束 algo）・m-nnet（束 ml）の札も process だけ（model は札なし）
-  assert.deepEqual(componentsOff(['process'], PURPOSES), ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-flow', 'm-hissan', 'm-network', 'm-nnet']);   // m-code（束 data）の札は process だけ
+  // m-construct（パーツ集 2.24.0、束 math）の札も process だけ（model は札なし）。m-order は predict の札でも残る
+  assert.deepEqual(componentsOff(['process'], PURPOSES), ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-construct', 'm-flow', 'm-hissan', 'm-network', 'm-nnet']);   // m-code（束 data）の札は process だけ
   assert.deepEqual(componentsOff(['deviation'], PURPOSES), [], 'm-diverge also serves compare');
   assert.deepEqual(componentsOff(['compare', 'deviation'], PURPOSES).filter((t) => t === 'm-diverge'), ['m-diverge'], 'm-diverge goes when both its tiles are off');
   assert.deepEqual(componentsOff([], PURPOSES), []);
@@ -810,7 +814,7 @@ ok('purpose table (d5 2026-11-15): in every pack (each language, plan, no set, e
 });
 ok('pack: turning purposes off removes the parts used only for them from the catalog (standard and sets) and tells the AI', () => {
   const off = componentsOff(['key-number', 'process', 'contents'], PURPOSES);
-  assert.deepEqual(off, ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-flow', 'm-hissan', 'm-kpi', 'm-menu', 'm-network', 'm-nnet']);
+  assert.deepEqual(off, ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-construct', 'm-flow', 'm-hissan', 'm-kpi', 'm-menu', 'm-network', 'm-nnet']);   // m-construct：パーツ集 2.24.0
   const full = packWithRequest({ sets: ['business'], lang: 'en', request: 'R', plan: 'paid' });
   const cut = packWithRequest({ sets: ['business'], lang: 'en', request: 'R', exclude: off, off: ['key-number', 'process', 'contents'], plan: 'paid' });
   assert.ok(full.includes('### `<m-flow>`') && full.includes('### `<m-kpi>`') && full.includes('| `<m-menu>` |'));
