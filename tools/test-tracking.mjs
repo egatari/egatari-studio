@@ -1,6 +1,6 @@
 // talk の再生（自習。learn はなくなった）と進み具合の記録（kit/track.js。Player P1・P6、format spec §9.2、spec bindings/scorm12.md）の確認：Chromium で
 //   node tools/test-tracking.mjs [作業フォルダ] [--shots]
-// 再生：?mode=learn は talk・帯（前へ・再生 / 一時停止・次へ・再生速度と、発表者の道具）・再生速度（0.75〜2 倍）でタイムラインも声も速くなり声の高さを保つ・
+// 再生：?mode=learn は talk・帯（前へ・スライドの番号・次へ・再生 / 一時停止・再生速度と、発表者の道具）・再生速度（0.75〜2 倍）でタイムラインも声も速くなり声の高さを保つ・
 //   一時停止はその所から続く・帯の前へ・次へと跳ぶは再生を続け、発表者の送りのキーは止める・文書が隠れたら止まる
 // 記録：舞台で再生したステップ（via stage）と本で読んだステップ（via text：節が 3 秒見えていた。読み飛ばしは数えない。縦書きも。台本で読むも）を別々に持つ・
 //   終えた判定（既定・visitedFraction・reachedEnd・played: true）・postMessage の出来事・SCORM 1.2 の模型が受ける呼び出し（初め・位置・再開データ・
@@ -137,7 +137,7 @@ async function scrollToSec(p, sel) {
   await lp.context().close();
   const p = await open(S);
   const btns = await p.evaluate(() => [...document.querySelectorAll('#dt-cb [data-b]')].map((b) => b.getAttribute('data-b')));
-  ok(btns.slice(0, 4).join() === 'prev,auto,next,rate', `the talk toolbar starts with previous, play, next and playback speed (${btns.join(',')})`);
+  ok(btns.slice(0, 5).join() === 'prev,page,next,auto,rate', `the talk toolbar starts with previous, slide number, next, play and playback speed (${btns.join(',')})`);
   ok(['laser', 'pen', 'vpen', 'clear', 'pres'].every((b) => btns.includes(b)), 'the presenter tools stay in talk (laser, pen, fading pen, clear, presenter view)');
   const lab = await p.evaluate(() => [document.querySelector('#dt-cb [data-b="auto"]').getAttribute('aria-label'), document.querySelector('#dt-cb [data-b="rate"]').getAttribute('aria-label'), document.querySelector('#dt-cb [data-b="rate"]').textContent]);
   ok(lab[0] === '再生' && lab[1] === '再生速度：1×' && lab[2] === '1×', `play and playback speed labels (${lab.join(' | ')})`);

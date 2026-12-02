@@ -185,9 +185,11 @@ css(
   "#dt-cb #dt-bml button{width:100%;max-width:none;text-align:left;border-radius:6px}" +
   // 再生速度：字で今の速さを見せる
   "#dt-cb button[data-b=rate]{width:auto;min-width:40px;padding:0 4px;font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}" +
-  // 編集モードの間は、発表の道具（再生・再生速度・レーザー・ペン・消えるペン・色・消す・一覧・全画面）のボタンを隠す
+  // スライドの番号（handoff #135）：「3 / 12」。数字は等幅（min-width は桁から buildBar で）
+  "#dt-cb button[data-b=page]{width:auto;padding:0 6px;white-space:nowrap;font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}" +
+  // 編集モードの間は、発表の道具（再生・再生速度・レーザー・ペン・消えるペン・色・消す・一覧・スライドの番号・全画面）のボタンを隠す
   "#dt-cb.dt-edit [data-b=auto],#dt-cb.dt-edit [data-b=rate],#dt-cb.dt-edit [data-b=laser],#dt-cb.dt-edit [data-b=vpen],#dt-cb.dt-edit [data-b=pen] .dt-dot,#dt-cb.dt-edit .dt-sw," +
-  "#dt-cb.dt-edit [data-b=clear],#dt-cb.dt-edit [data-b=over],#dt-cb.dt-edit [data-b=full],#dt-cb.dt-edit .dt-tsep{display:none!important}" +
+  "#dt-cb.dt-edit [data-b=clear],#dt-cb.dt-edit [data-b=over],#dt-cb.dt-edit [data-b=page],#dt-cb.dt-edit [data-b=full],#dt-cb.dt-edit .dt-tsep{display:none!important}" +
   // 合成した声の札（format spec §7.3）：帯と一緒に出て、一緒に隠れる
   // 読み上げ中の札（format spec §5.6：端末の声で読んでいることを示す）。読んでいる間だけ出る。印刷には出さない
   "#dt-ra{position:fixed;left:12px;top:12px;z-index:36;display:none;align-items:center;gap:7px;padding:4px 12px 4px 9px;border-radius:999px;" +
@@ -800,16 +802,19 @@ var TIP = JA
      lect: "先のステップを薄く見せる", cap: "字幕", mute: "効果音をミュート", read: "読み上げで聞く（音声ファイルにはなりません）", pres: "発表者ビュー", full: "全画面", help: "キーの一覧", ink: "マーカー"}
   : {prev: "Previous", next: "Next", auto: "Play", laser: "Laser pointer", pen: "Pen", vpen: "Fading pen", clear: "Clear ink", over: "Slide overview", view: "View",
      lect: "Show later steps faintly", cap: "Captions", mute: "Mute sound effects", read: "Listen with read-aloud (not saved as audio)", pres: "Presenter view", full: "Fullscreen", help: "Keyboard shortcuts", ink: "Marker"};
-// 再生（Player P1）：前へ・再生 / 一時停止・次へ・再生速度。帯の前へ・次へは再生の状態を保つ（DECK.playStep。キーの ← → は発表者の送りで、再生を止める）。
+// 再生（Player P1）：前へ・スライドの番号・次へ・再生 / 一時停止・再生速度。帯の前へ・次へは再生の状態を保つ（DECK.playStep。キーの ← → は発表者の送りで、再生を止める）。
 // 発表者の道具（レーザー・ペン・消えるペン・発表者ビュー）も同じ帯に並べる
 var PLAY = JA ? {play: "再生", pause: "一時停止", rate: "再生速度"} : {play: "Play", pause: "Pause", rate: "Playback speed"};
 function rateNext(){ var R = DECK.RATES || [1], j = R.indexOf(DECK.rate()); DECK.rate(R[(j + 1) % R.length]); }
 // [名前, 表示するキー, 押すキー（関数なら直接呼ぶ）]。null は区切り
 function playStep(d){ if (DECK.playStep) DECK.playStep(d); else press(d < 0 ? "ArrowLeft" : "ArrowRight"); }
-var BTNS = [["prev", "←", function(){ playStep(-1); }], ["auto", "a", "a"], ["next", "→", function(){ playStep(1); }], ["rate", "", rateNext], null,
+// page：今のスライドの番号と枚数（「3 / 12」。handoff #135）。押すと o と同じにスライド一覧を開く（数字＋Enter を知らなくても、キーボードのない iPad でも遠くへ跳べる）
+var BTNS = [["prev", "←", function(){ playStep(-1); }], ["page", "o", "o"], ["next", "→", function(){ playStep(1); }], ["auto", "a", "a"], ["rate", "", rateNext], null,
   ["laser", "x", "x"], ["pen", "d", "d"], ["vpen", "v", "v"], ["clear", "⌫", function(){ clear(false); }], null,
   ["over", "o", "o"], ["view", "r", function(b){ DECK.panes.menu(b); }], ["lect", "l", "l"], ["cap", "s", "s"], ["read", "", function(){ raStart(); }], ["mute", "", function(){ DECK.muteSounds(!DECK.muteSounds()); }], ["pres", "p", "p"], ["full", "f", "f"], null, ["bm"], null, ["help", "?", "?"]];
-TIP.auto = PLAY.play; TIP.rate = PLAY.rate;
+TIP.auto = PLAY.play; TIP.rate = PLAY.rate; TIP.page = TIP.over;
+// スライドの番号のボタンの名前（見える字は「3 / 12」だけ。読み上げソフトには、押すと何が起きるかも）
+function pageLabel(n, t){ return JA ? "スライド " + n + " / " + t + "。押すとスライド一覧" : "Slide " + n + " of " + t + ". Opens the slide overview"; }
 // 押すと入／切が変わるボタン（aria-pressed を付ける）
 var TOGGLES = ["auto", "laser", "pen", "vpen", "lect", "cap", "read", "mute", "full", "help"];
 function canFull(){ return DECK.canFullscreen ? DECK.canFullscreen() : true; }
@@ -885,6 +890,8 @@ function buildBar(){
     if (b[1]) e.setAttribute("aria-keyshortcuts", {"←": "ArrowLeft", "→": "ArrowRight", "⌫": "Backspace", "?": "Shift+?"}[b[1]] || b[1]);
     if (TOGGLES.indexOf(b[0]) >= 0) e.setAttribute("aria-pressed", "false");
     e.innerHTML = (ICON[b[0]] || ICON.play) + (b[1] ? "<kbd>" + b[1] + "</kbd>" : "") + (b[0] === "pen" || b[0] === "vpen" ? '<i class="dt-dot" aria-hidden="true"></i>' : "");
+    // スライドの番号：字だけ（キーは title に）。幅は枚数の桁で決め、「9 / 12」と「10 / 12」で変わらないようにする（数字は等幅）
+    if (b[0] === "page"){ var dg = String((DECK.slides || []).length || 1).length; e.textContent = ""; e.style.minWidth = "calc(" + (2 * dg + 3) + "ch + 12px)"; }
     e._act = b[2];
     cb.appendChild(e);
     // 消えるペンの後ろに、ペンの間だけ出る色のボタン
@@ -1187,6 +1194,12 @@ function syncBar(){
     a.innerHTML = (playing ? ICON.pause : ICON.play) + "<kbd>a</kbd>";
     a.title = (playing ? stopName : TIP.auto) + kk("a");
     a.setAttribute("aria-label", playing ? stopName : TIP.auto);
+  }
+  // スライドの番号（handoff #135）：動くたびに（deck:pos）
+  var pg = cb.querySelector('[data-b="page"]');
+  if (pg){
+    var pn = DECK.state().slide, pa = (DECK.slides || []).length, ps = pn + " / " + pa;
+    if (pg.textContent !== ps){ pg.textContent = ps; pg.setAttribute("aria-label", pageLabel(pn, pa)); }
   }
   var rb = cb.querySelector('[data-b="rate"]'), rv = DECK.rate ? DECK.rate() : 1;
   if (rb && rb._r !== rv){
