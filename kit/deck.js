@@ -2580,6 +2580,7 @@ function init(){
   var mainEnd = slides.findIndex(function(s){ return s.classList.contains("sec") && s.classList.contains("appendix"); });
   if (mainEnd < 0) mainEnd = slides.findIndex(function(s){ return s.classList.contains("sec") && /付録|Appendix/i.test(s.textContent); });
   if (mainEnd < 0) mainEnd = slides.length;
+  DECK.mainEnd = mainEnd;   // 本編の枚数（付録の章の扉より前）。隅の番号と操作の帯の番号が同じ決まりで数える（handoff #135）
   slides.forEach(function(s, i){ setupSlide(s, i, mainEnd); });
   // モーフで動く要素は transform が効くように inline-block にしておく（測る前から同じ配置にするため、初めに）
   slides.forEach(function(s){
