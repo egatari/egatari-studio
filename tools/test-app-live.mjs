@@ -97,6 +97,8 @@ export async function testAppLive({ page, ctx, BASE, ok, opfs, menuClick, frame,
       await setWindow(f1, new Date(t1.getTime() + 30 * 60e3));
       const str2 = await page.inputValue('#live-setup');
       ok(str2 !== str && parseLiveSetupString(str2).key === key, 'one-way: the string follows the live time (same ids)');
+      // ボタンの幅は、字の分の字体を読んでから測って止める（app/copy-button.js）。測り終えてから元の幅を取る
+      await page.waitForFunction(() => document.getElementById('live-setup-copy').dataset.copyWidth === '1', null, { timeout: scaled(10000) });
       const w0 = await page.$eval('#live-setup-copy', (b) => b.getBoundingClientRect().width);
       await page.click('#live-setup-copy');
       await page.waitForFunction(() => window.__copied !== null, null, { timeout: scaled(3000) }).catch(() => {});

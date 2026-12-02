@@ -45,8 +45,19 @@ export function copyButton(btn) {
   if (typeof ResizeObserver !== 'function') return btn;
   // 字体を読み込んでいる間に測ったら、読み終えてから測り直す（代わりの字体で測ると、後で字が広くなり幅が替わる。macOS の CI 45899862481）。
   // 和文の字体は字の範囲ごとに読むので、「✓ コピーしました」に替えて測ったときに初めて読み始めることもある
+  // 測る前に、元の字と「✓ コピーしました」の字の分の字体を読ませる（和文の字体は字の範囲ごとに読み、まだ描いていない字の分は読んでいない。
+  // 読む前に測ると代わりの字体の幅を覚え、後で本物の字体が届くと字が広がって幅が 1 度替わる。macOS の CI で 120.75 → 137 が繰り返した）
+  let fontsAsked = false;
   const measure = () => {
     if (btn.dataset.copyWidth || btn.dataset.copyLabel != null) return;   // 測った後・「✓ コピーしました」を出している間は測らない
+    if (!fontsAsked && document.fonts && typeof document.fonts.load === 'function') {
+      const font = getComputedStyle(btn).font;
+      if (font) {
+        fontsAsked = true;
+        document.fonts.load(font, btn.textContent + DONE).catch(() => {}).then(measure);
+        return;
+      }
+    }
     holdWidth(btn, btn.textContent, DONE);
     if (!btn.dataset.copyWidth) return;
     if (document.fonts && document.fonts.status === 'loading') {

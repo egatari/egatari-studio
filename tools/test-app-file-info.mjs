@@ -360,7 +360,7 @@ try {
     await page.fill('#info-creators', '鈴木 太郎');
     await page.selectOption('#info-license', 'CC0-1.0');
     await page.click('#info-save');
-    ok(await toastIs(page, 'ファイルの情報を保存しました'), 'folder: saved');
+    { const saved = await toastIs(page, 'ファイルの情報を保存しました'); ok(saved, 'folder: saved' + (saved ? '' : ` (the toast says: ${JSON.stringify(await page.textContent('#toast'))}; dialog open: ${await page.isVisible('#info-form')})`)); }   // 落ちたとき（Windows の CI で 2 回）に何が出たかを残す
     const conf = JSON.parse(await page.evaluate(async (n) => (await (await window.__fd.getFileHandle(n)).getFile()).text(), CFG));
     ok(same(conf.metadata, { title: 'Folder title', lang: 'ja', license: 'CC0-1.0', creators: ['鈴木 太郎'] }) && conf.docId === FOLDER_CONF.docId && same(conf.producerX, FOLDER_CONF.producerX), 'folder: egatari.json metadata is written, other members kept ' + JSON.stringify(conf));
     await ctx.close();
