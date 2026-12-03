@@ -8,6 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- Unreleased changes are fragments in changes/*.md (see CONTRIBUTING.md "Changelog"); node tools/changelog.mjs --release X.Y.Z moves them here. -->
 
+## [0.6.25] - 2026-12-03
+
+### Added
+
+- Player: the control bar shows the current slide number and the total (“3 / 12”, counted like the number in the slide's corner: up to the last main slide, and “Appendix” on appendix slides) between previous and next, so the order is now previous, slide number, next, play, playback speed. Pressing it opens the slide overview, like `o` and the overview button, so people on an iPad or in Egatari Viewer, with no keyboard for number + Enter, can jump far in one go. It updates on every move, its digits are tabular so the width stays the same, its accessible name is “Slide 3 of 12. Opens the slide overview” (Japanese “スライド 3 / 12。押すとスライド一覧”), and it is hidden wherever the overview button is (editing, video, the presenter view's inner page, `controls=0`) (handoff #135).
+
+### Changed
+
+- Parts library 2.24.0 is the default catalogue: new parts `m-construct` (constructions in school mathematics, mathematics set), `m-numeric` (a question answered with a number) and `m-order` (an ordering question; both in the tools set); `m-flow` 2.2.0 lays a flow chart out itself when no node has coordinates; `m-kpi` 2.0.7 keeps the number and unit inside the card (handoff #137). English light instructions stay within 31,000 paste units (+math 30,994, +science 30,974, +tools 30,946; +math leaves out the guides of 9 standard parts)
+- Egatari Player 1.14.0 (the bundled player that files carry, `player` in the index and `deck-meta`): minor release. The control bar shows the slide number and the total between previous and next, and pressing it opens the slide overview (handoff #135)
+
+### Fixed
+
+- Editor: a Copy button no longer widens once the first time it shows “✓ Copied” (for example Copy in the Live panel, 121 → 137 px on macOS). It measured its width before the font for the “✓ Copied” characters had loaded; it now asks for that font first and measures after it arrives (handoff #110).
+- Editor: **Export working folder…** now also writes the file's record of its library parts (`.cache/unpacked/components.json`), as `npm run portable -- unpack` does, so the folder is the same as the command line's. Exporting that folder again (in the editor or with `--portable`) now stops when this Studio's copy of a recorded part version has a different hash, instead of writing different code under that version (format spec §3.3, handoff #121).
+- The quality check now finds text in a part's figure that overflows its box when the text sits in a nested group, as the number and unit of `m-kpi` do (for its rise). It looked only for a box among the text's siblings, so “852.1 M トークン” could run past its card with no warning; it now also looks in the enclosing groups up to the part's `svg` (the smallest box containing the text's centre, as before). The message now names the part and, outside `m-flow`, says to shorten the text or make the part larger instead of “a larger w”. The examples get no new warnings (handoff #137).
+
 ## [0.6.24] - 2026-12-02
 
 ### Added
@@ -1832,7 +1849,8 @@ First public release.
 - Docs: README (English and Japanese), the contract (`docs/contract.md`), a reference of every option, syntax and key (`docs/reference.md`, `docs/reference.ja.md`), guides for the dev server and video, CONTRIBUTING, SECURITY, issue forms
 - Tests (`npm test`) and GitHub Actions running them on Node 22 and 24, plus a TTS dry-run through video export
 
-[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.6.24...HEAD
+[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.6.25...HEAD
+[0.6.25]: https://github.com/egatari/egatari-studio/compare/v0.6.24...v0.6.25
 [0.6.24]: https://github.com/egatari/egatari-studio/compare/v0.6.23...v0.6.24
 [0.6.23]: https://github.com/egatari/egatari-studio/compare/v0.6.22...v0.6.23
 [0.6.22]: https://github.com/egatari/egatari-studio/compare/v0.6.21...v0.6.22
