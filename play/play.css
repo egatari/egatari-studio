@@ -217,6 +217,9 @@ body.headless #bar { display: none; }
 #markup-bar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 #bar.markup #lesson-info, #bar.markup #b-close, #bar.markup #b-lang, #bar.markup #b-live, #bar.markup #trans { display: none !important; }
 #trans { display: flex; gap: 6px; align-items: center; }
+/* a narrow bar keeps room for the title (fitBar in main.js): the badge goes first, then 「閉じる」 */
+#bar.fit-kind #lesson-kind { display: none; }
+#bar.fit-close #b-close .c-long { display: none; } #bar.fit-close #b-close .c-short { display: inline; }
 #trans[hidden] { display: none; }
 #trans select { font: inherit; max-width: 12em; }
 #b-recall { display: inline-flex; align-items: center; gap: 6px; }

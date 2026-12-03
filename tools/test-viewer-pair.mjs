@@ -128,6 +128,18 @@ ok(await until(async () => (await st()).lang === 'en') && await ready(), 'the En
 ok(await until(async () => (await trans()).buttons.length === 1), 'a button shows');
 t = await trans();
 ok(t.buttons[0].text === '日本語で見る' && t.buttons[0].lang === 'ja', 'written in Japanese: 日本語で見る ' + JSON.stringify(t));
+// an iPad mini held upright (744 px): the title keeps room, the badge goes first (then 「閉じる」); held sideways (1133 px) all stay
+const fit = () => p.evaluate(() => { const bar = document.getElementById('bar'); const k = document.getElementById('lesson-kind'); return { cls: ['fit-kind', 'fit-close'].filter((c) => bar.classList.contains(c)), kind: !!k.offsetParent, info: Math.round(document.getElementById('lesson-info').getBoundingClientRect().width), over: [...document.querySelectorAll('#bar .bar-buttons > :not([hidden])')].some((b) => b.getBoundingClientRect().left < document.getElementById('lesson-info').getBoundingClientRect().right - 1) }; });
+const vp0 = p.viewportSize();
+await p.setViewportSize({ width: 744, height: 1133 });
+let f = null;
+ok(await until(async () => { f = await fit(); return f.cls.includes('fit-kind'); }), '744 px upright: the badge goes ' + JSON.stringify(f));
+await p.screenshot({ path: path.join(work, 'bar-744.png'), clip: { x: 0, y: 0, width: 744, height: 72 } });   // to look at
+ok(f.info >= 120 && !f.over, 'and the title has room, nothing over it ' + JSON.stringify(f));
+await p.setViewportSize({ width: 1133, height: 744 });
+ok(await until(async () => { f = await fit(); return !f.cls.length && f.kind; }), '1133 px sideways: the badge and 「ファイルを閉じる」 stay ' + JSON.stringify(f));
+await p.screenshot({ path: path.join(work, 'bar-1133.png'), clip: { x: 0, y: 0, width: 1133, height: 72 } });
+await p.setViewportSize(vp0);
 b = await button();
 ok(b.text === 'English' || b.text === '日本語', 'the Viewer\'s language button is still there ' + JSON.stringify(b));
 await seekLast(slide2);

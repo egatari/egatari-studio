@@ -149,7 +149,7 @@ async function findTrans() {
 function renderTrans() {
   const box = $('trans');
   box.replaceChildren();
-  if (!TRANS.list.length || !S.playing) { box.hidden = true; return; }
+  if (!TRANS.list.length || !S.playing) { box.hidden = true; fitBar(); return; }
   box.hidden = false;
   for (const t of TRANS.list) {
     const b = document.createElement('button');
@@ -166,6 +166,20 @@ function renderTrans() {
     sel.addEventListener('change', () => { const t = TRANS.list.find((x) => x.lang === sel.value); if (t) switchTo(t); });
     box.append(sel);
   }
+  fitBar();
+}
+// a narrow bar (an iPad held upright with 「View in English」): the title keeps room. First the badge (「Egatari ファイル（編集可）」) goes,
+// then 「ファイルを閉じる」 becomes 「閉じる」. Below 600 px the title has a row of its own (play.css), so nothing is needed there
+const TITLE_MIN = 120;
+function fitBar() {
+  const bar = $('bar');
+  bar.classList.remove('fit-kind', 'fit-close');
+  if (!S.playing || $('lesson-info').hidden || bar.clientWidth < 600) return;
+  // the room the title could take: #lesson-info is the bar's stretching part; the badge takes its width and the gap
+  const room = () => { const k = $('lesson-kind'); const kw = k.offsetParent ? k.getBoundingClientRect().width + 8 : 0; return $('lesson-info').getBoundingClientRect().width - kw; };
+  if (room() >= TITLE_MIN) return;
+  bar.classList.add('fit-kind');
+  if (room() < TITLE_MIN) bar.classList.add('fit-close');
 }
 async function switchTo(t) {
   const P = S.playing;
@@ -359,7 +373,7 @@ const layoutKey = () => { const { vw, vh } = viewSize(); return `${vw > vh ? 'l'
 let resizeTimer = null, settleTimer = null;
 function onResize() {
   if (!S.frame) return;
-  if (TRANS.list.length > 1) renderTrans();
+  if (TRANS.list.length > 1) renderTrans(); else fitBar();
   clearTimeout(resizeTimer);
   if (layoutKey() !== S.layoutKey) {
     applyLayout();
