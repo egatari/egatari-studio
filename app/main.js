@@ -163,9 +163,18 @@ const draftSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math
 
 // ---------------------------------------------------------------- 画面の部品
 let toastTimer = 0;
+// 知らせ（toast）：マウスが乗っている間は消さない（長いエラーの理由を読み切れるように。handoff #140）。離れたら数え直す
+let toastMs = 0;
 function toast(msg, bad) {
   const t = $('toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, bad ? 6000 : 2800);
+  toastMs = bad ? 6000 : 2800;
+  if (!t.dataset.wired) {
+    t.dataset.wired = '1';
+    t.addEventListener('pointerenter', () => clearTimeout(toastTimer));
+    t.addEventListener('pointerleave', () => { if (t.className) { clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, toastMs); } });
+  }
+  clearTimeout(toastTimer);
+  if (!t.matches(':hover')) toastTimer = setTimeout(() => { t.className = ''; }, toastMs);
 }
 function status(msg) { $('st-msg').textContent = msg; }
 function el(tag, props = {}, kids = []) {

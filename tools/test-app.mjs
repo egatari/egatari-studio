@@ -791,6 +791,16 @@ try {
         const it = await page.locator('#b-exportmenu').boundingBox();
         await page.mouse.move(it.x + it.width / 2, it.y + it.height / 2);
         await page.waitForSelector('#m-export:not([hidden])');
+        // 水平に：Export の項目から入れ子の一覧まで、1 px ごとにマウスの下が .sub の中（項目・橋・一覧）であること（録画の所見：.sub の右端〜一覧の左端で閉じた）
+        {
+          const gap = await page.evaluate(() => {
+            const sub = document.querySelector('#b-exportmenu').parentElement, L = document.querySelector('#m-export').getBoundingClientRect(), B = document.querySelector('#b-exportmenu').getBoundingClientRect();
+            const y = B.top + B.height / 2, out = [];
+            for (let x = Math.floor(B.left + B.width / 2); x <= Math.ceil(L.left) + 3; x++) { const e = document.elementFromPoint(x, y); if (!e || !sub.contains(e)) out.push(x - Math.round(B.right)); }
+            return { out, item: Math.round(B.right), list: Math.round(L.left) };
+          });
+          ok(gap.out.length === 0, `menu (mouse): moving straight across from Export to its submenu never leaves the item, the bridge or the submenu (item right ${gap.item}, submenu left ${gap.list}, outside at ${JSON.stringify(gap.out)})`);
+        }
         const subItems = page.locator('#m-export [role^=menuitem]:visible');
         const t = await subItems.last().boundingBox();
         const x0 = it.x + 12, y0 = it.y + it.height / 2, x1 = t.x + t.width / 2, y1 = t.y + t.height / 2;

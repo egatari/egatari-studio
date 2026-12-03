@@ -662,6 +662,7 @@ function goQuote(q) {
 // sends no ready. Untrusted: only slide keys and step keys that are strings are read from the timeline, and a kept position is used
 // only when the timeline has it.
 const RESUME = { timer: 0 };
+const RESUME_MS = 12000;   // 「続きから再生しています」を出しておく時間（乗せている間・フォーカスの間は止める）
 function onReady(timeline, commands) {
   const P = S.playing;
   if (!P || P.timeline) return;
@@ -693,7 +694,16 @@ function showResume(title) {
   $('resume-text').textContent = title ? W().resumedAt(title.slice(0, 80)) : W().resumed;
   el.hidden = false;
   clearTimeout(RESUME.timer);
-  RESUME.timer = setTimeout(hideResume, 12000);
+  if (!RESUME.wired) {
+    // マウスが乗っている間とフォーカスがある間は消さない（「最初から再生」を押そうとした瞬間に消えないように。handoff #140）。離れたら数え直す
+    RESUME.wired = true;
+    const held = () => el.matches(':hover') || el.contains(document.activeElement);
+    const pause = () => clearTimeout(RESUME.timer);
+    const again = () => { if (!el.hidden && !held()) { clearTimeout(RESUME.timer); RESUME.timer = setTimeout(hideResume, RESUME_MS); } };
+    el.addEventListener('pointerenter', pause); el.addEventListener('focusin', pause);
+    el.addEventListener('pointerleave', () => setTimeout(again)); el.addEventListener('focusout', () => setTimeout(again));
+  }
+  if (!(el.matches(':hover') || el.contains(document.activeElement))) RESUME.timer = setTimeout(hideResume, RESUME_MS);
 }
 function hideResume() { clearTimeout(RESUME.timer); $('resume').hidden = true; }
 
