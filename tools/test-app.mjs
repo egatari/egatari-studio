@@ -784,6 +784,38 @@ try {
       ok(await page.isHidden('#m-export') && await page.isVisible('#m-file') && await page.evaluate(() => document.activeElement.id === 'b-exportmenu'), 'menu: Esc closes the Export submenu and returns to its item');
       await page.keyboard.press('Escape');
       ok(await page.isHidden('#m-file') && await page.evaluate(() => document.activeElement.id === 'b-filemenu'), 'menu: Esc again closes the File menu and returns focus to its button');
+      // マウスで入れ子の一覧へ（handoff #140）：項目から一覧の 2 つ目の項目へ斜めに動かし、途中で下の項目の上とすき間を通っても閉じない。
+      // 出てすぐ戻れば閉じない。離れたままなら少し待って閉じる。キーボードの操作（上の → ← Esc）は変えない
+      {
+        await clickMenuOpen(page, '#b-filemenu');
+        const it = await page.locator('#b-exportmenu').boundingBox();
+        await page.mouse.move(it.x + it.width / 2, it.y + it.height / 2);
+        await page.waitForSelector('#m-export:not([hidden])');
+        const subItems = page.locator('#m-export [role^=menuitem]:visible');
+        const t = await subItems.last().boundingBox();
+        const x0 = it.x + 12, y0 = it.y + it.height / 2, x1 = t.x + t.width / 2, y1 = t.y + t.height / 2;
+        let left = false;
+        for (let k = 1; k <= 12; k++) {
+          await page.mouse.move(x0 + (x1 - x0) * k / 12, y0 + (y1 - y0) * k / 12);
+          const over = await page.evaluate(([x, y]) => !document.elementFromPoint(x, y)?.closest('#tools .menu-list .sub'), [x0 + (x1 - x0) * k / 12, y0 + (y1 - y0) * k / 12]);
+          if (over) left = true;
+          await page.waitForTimeout(20);
+        }
+        await page.waitForTimeout(450);
+        ok(await page.isVisible('#m-export') && await page.isVisible('#m-file'), `menu (mouse): moving diagonally from Export to the last item of its submenu keeps the submenu open, though the way passes over the items below Export`);
+        ok(left, 'menu (mouse): the diagonal way above does leave the Export item (so the test covers the delay)');
+        const ff = await page.locator('#b-filemenu').boundingBox();
+        await page.mouse.move(ff.x + ff.width / 2, ff.y + ff.height / 2);
+        await page.waitForTimeout(100);
+        await page.mouse.move(x1, y1);
+        await page.waitForTimeout(450);
+        ok(await page.isVisible('#m-export'), 'menu (mouse): leaving the submenu and coming back within a moment keeps it open');
+        await page.mouse.move(ff.x + ff.width / 2, ff.y + ff.height / 2);
+        await page.waitForTimeout(450);
+        ok(await page.isHidden('#m-export') && await page.isVisible('#m-file'), 'menu (mouse): staying away closes the submenu after a moment, and the File menu stays open');
+        await page.keyboard.press('Escape');
+        if (await page.isVisible('#m-file')) await page.click('#b-filemenu');
+      }
       ok(ps.portable.stale.length === 0 && ps.portable.readOnly === null, 'portable: no stale audio, editable');
 
       // 最初の編集の前に権利を見せる

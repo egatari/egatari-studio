@@ -3245,7 +3245,9 @@ const MENUS = [...document.querySelectorAll('#tools .menu > button[aria-haspopup
 const SUBS = [...document.querySelectorAll('#tools .menu-list .sub > button[aria-haspopup=menu]')].map((btn) => ({ btn, list: $(btn.getAttribute('aria-controls')), sub: true }));
 const menuItems = (M) => [...M.list.querySelectorAll(':scope > [role^=menuitem], :scope > .sub > [role^=menuitem], :scope > [role=group] > [role^=menuitem]')].filter((b) => !b.hidden);
 for (const M of [...MENUS, ...SUBS]) for (const b of menuItems(M)) b.tabIndex = -1;
+const SUB_CLOSE_MS = 300;   // 入れ子の一覧：マウスが出てから閉じるまで（handoff #140）
 function closeMenu(M, focusBtn) {
+  clearTimeout(M.leaveTimer);
   for (const X of SUBS) if (X !== M && M.list.contains(X.list)) closeMenu(X);
   if (M.list.hidden) return;
   M.list.hidden = true; M.btn.setAttribute('aria-expanded', 'false');
@@ -3269,8 +3271,18 @@ for (const M of [...MENUS, ...SUBS]) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openMenu(M, e.key === 'ArrowUp' ? 'last' : 'first'); }
     else if (e.key === 'Escape' && !M.list.hidden) { e.preventDefault(); closeMenu(M, true); }
   });
-  else M.btn.parentElement.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && M.list.hidden) { M.list.hidden = false; M.btn.setAttribute('aria-expanded', 'true'); } });
-  if (M.sub) M.btn.parentElement.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !M.list.contains(document.activeElement)) closeMenu(M); });
+  else M.btn.parentElement.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(M.leaveTimer);   // 出てすぐ戻った：閉じない
+    if (M.list.hidden) { M.list.hidden = false; M.btn.setAttribute('aria-expanded', 'true'); }
+  });
+  // マウスが出たら少し待って閉じる（handoff #140）：入れ子の一覧へ斜めに動くと、途中で下の項目の上を通る。待つ間に戻るか一覧に入れば閉じない
+  // （王道の 300 ms 前後）。キーボードで一覧の中にいるときは閉じない
+  if (M.sub) M.btn.parentElement.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(M.leaveTimer);
+    M.leaveTimer = setTimeout(() => { if (!M.list.contains(document.activeElement)) closeMenu(M); }, SUB_CLOSE_MS);
+  });
   M.list.addEventListener('keydown', (e) => {
     const items = menuItems(M), i = items.indexOf(e.target);
     if (i < 0) return;                                   // 入れ子の一覧の中のキー（その一覧が受ける）
