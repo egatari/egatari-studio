@@ -72,6 +72,7 @@ import { imageSizeFindings } from './core/image-size.mjs';
 import { predictStepProblems } from './core/predict-steps.mjs';
 import { FONTS_EXTRA_WARN, FONTS_EXTRA_PKG, FONTS_EXTRA_INSTALL } from './core/build-core.mjs';
 import { uncoveredGlyphs } from './core/font-coverage.mjs';
+import { legacyPartsFindings } from './core/legacy-parts.mjs';
 
 // ---------------------------------------------------------------- 引数
 const args = process.argv.slice(2);
@@ -170,6 +171,8 @@ for (const w of withoutSwallowed(built.stats.warn, unclosed)) {
   // narration.md の見出しがどのスライドにも対応しない → 原稿と見出しがずれている重大な不整合
   report(null, /^narration:/.test(w) ? 'error' : 'warn', 'build', { w });
 }
+// 1.x の形のパーツ（handoff #121 の 2。kit/core/legacy-parts.mjs、編集アプリと同じ）
+for (const f of legacyPartsFindings(built.stats.legacyParts)) report(null, f.sev, f.code, f.a);
 if (metricsWarn.length) report(null, 'warn', 'themeMetricsInvalid', { theme: themeInfo.name, list: metricsWarn });
 // 黙って端末の字体にしない：入れ方を言うエラー（同じ字体は fontNotEmbedded に重ねて出さない）
 if (extraMissing.length) report(null, 'error', 'fontsExtraMissing', { fonts: extraMissing, pkg: FONTS_EXTRA_PKG, install: FONTS_EXTRA_INSTALL });

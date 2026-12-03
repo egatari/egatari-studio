@@ -35,6 +35,8 @@ export const IN_EDITOR = Object.freeze([
   'linkEmpty', 'linkUnknown', 'linkNumberRange', 'linkNoConcl', 'linkStepRange', 'linkBadStep', 'linkNumber', 'linkNoId', 'linkCount',
   'markMissing', 'morphNoSrc', 'morphNoIds', 'morphPairs', 'morphLater', 'morphDupSrc', 'morphDupDst', 'imgAlt', 'svgName', 'compName',
   'compLayout', 'compReport', 'compData', 'consoleError',
+  // 1.x の形のパーツ（kit/core/legacy-parts.mjs。組み立ての stats.legacyParts から。handoff #121 の 2）
+  'partsLibrary1', 'legacyLocalPart', 'legacyPartApi',
 ]);
 export const CLI_ONLY = Object.freeze({
   balance: 'needs screenshots: it rasterizes the slide body to find the centre of mass (kit/fill-scan.mjs)',

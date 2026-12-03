@@ -49,6 +49,12 @@ import { userThemeDirs } from './theme-dirs.mjs';
 import { draftLeftovers, leftoverLines } from './core/template-text.mjs';
 import { CITEPROC_CREDIT } from './core/citeproc-credit.mjs';
 import { THEMES_LOCK_FILE, parseThemesLock, configThemePins, themeUpdate } from './core/themes-lock.mjs';
+import { legacyPartsFindings, LEGACY_PARTS_MESSAGES } from './core/legacy-parts.mjs';
+// 1.x の形のパーツ（handoff #121 の 2）：品質チェックと同じ言葉（kit/core/legacy-parts.mjs）を、ファイルの言語で 1 行ずつ
+function legacyPartsLines(stats, html) {
+  const ja = /^ja\b/i.test(String(html).match(/<html[^>]*\slang="([^"]*)"/)?.[1] || 'ja');
+  for (const f of legacyPartsFindings(stats && stats.legacyParts)) console.warn(`  ${f.sev === 'warn' ? '⚠' : 'ℹ'} ${LEGACY_PARTS_MESSAGES[f.code][ja ? 'ja' : 'en'](f.a)}`);
+}
 
 export { annotate, analyzeSlideIds, readMacros, isJapanese, decodeEntities, glyphText } from './core/build-core.mjs';
 
@@ -397,6 +403,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.log(`scorm: SCORM 1.2 package (imsmanifest.xml + index.html), ${pkg.steps} ${plural(pkg.steps, 'step')}, ${(pkg.zip.length / 1024).toFixed(0)} KB; completed when ${rule}${c.played ? ' (played on the slides; reading in the book does not count)' : ''}${c.checks === 'answered' ? ' and every question is answered' : c.checks === 'correct' ? ' and every question is answered correctly' : ''}; when parts ask questions, the player also sends a score (the share answered correctly; no passed or failed)`);
     }
     for (const w of r.warnings) console.warn('  ⚠ ' + w);
+    legacyPartsLines(r.stats, r.html);
     if (r.stats.citeproc) console.log(CITEPROC_CREDIT);   // citeproc-js の帰属の表示（CPAL-1.0 の Exhibit B。NOTICE）
     const lw = opts.playOnly ? null : liveResultsWarning(r.stats.liveResults);
     if (lw) console.warn('  ⚠ portable: ' + lw);
@@ -421,6 +428,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const s = r.stats;
     console.log(`slides: ${s.slides}, math: ${s.math}, components: ${s.components.join(' ') || '-'}, font files: ${s.fontFiles}, narration: ${s.narration}, audio: ${s.audio}, theme: ${s.theme}, size: ${(r.html.length / 1024).toFixed(0)} KB -> ${out}`);
     for (const w of s.warn) console.warn('  ⚠ ' + w);
+    legacyPartsLines(s, r.html);
     const lang = r.html.match(/<html[^>]*\slang="([^"]*)"/)?.[1] || '';
     if (ap) {
       const ao = articlePageOut(path, path.resolve(out));
