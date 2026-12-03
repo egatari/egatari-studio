@@ -508,6 +508,13 @@ window.__reopen = () => new Promise((r) => { const f = document.getElementById('
     ok((await buttons()).join() === '日本語,English', `languages: the launcher shows one button per language, in its own language (${await buttons()})`);
     await launcher().click('#choose button[lang="ja"]');
     let fj = await inner('ja');
+    // 入り口が自分で答えた呼び出しの後のエラーの問い合わせ（§5.2）：LMS に古いエラー（201）が残っていても "0" とその文を返す
+    {
+      await p.evaluate(() => { window.API.LMSGetValue('cmi.not.a.field'); window.__bad.pop(); });
+      const e = await fj.evaluate(() => { const A = window.parent.API; A.LMSGetValue('cmi.suspend_data'); return [A.LMSGetLastError(), A.LMSGetErrorString('0'), A.LMSGetDiagnostic('')]; });
+      const lmsErr = await p.evaluate(() => window.API.LMSGetLastError());
+      ok(lmsErr === '201' && e.join('|') === '0|No error|No error', `languages: after a call the launcher answers itself, LMSGetLastError is "0" and the strings say no error, though the LMS still holds 201 (${e.join('|')}; LMS ${lmsErr})`);
+    }
     ok((await buttons()).join() === 'View in English', `languages: with Japanese open, the bar offers “View in English” (${await buttons()})`);
     await p.mouse.click(300, 400);
     await forward(p, 3);   // #0 → #3（2 枚目に入った）

@@ -268,15 +268,17 @@ function write(){
 function commit(){ if (!on || finished) return "false"; if (!review) call("LMSSetValue", "cmi.core.session_time", time()); return call("LMSCommit", ""); }
 // 再生器に見せる API（§5.2 の表）。言語ごとに作る：前の言語の再生器が閉じる間に送るものは、その言語のものとして持つ
 function apiFor(tag){
-  var fwd = function(fn, a, b){ if (!on || finished) return fn === "LMSGetValue" ? "" : "false"; try { return String(fn === "LMSSetValue" ? lms[fn](a, b) : lms[fn](a === undefined ? "" : a)); } catch (e) { return "false"; } };
+  // own：最後の呼び出しに入り口が自分で答えたか（§5.2：その後のエラーの問い合わせは "0" とその文。LMS の古いエラーを拾わせない）
+  var own = false, mine = function(r){ own = true; return r; };
+  var fwd = function(fn, a, b){ own = false; if (!on || finished) return fn === "LMSGetValue" ? "" : "false"; try { return String(fn === "LMSSetValue" ? lms[fn](a, b) : lms[fn](a === undefined ? "" : a)); } catch (e) { return "false"; } };
   return {
-    LMSInitialize: function(){ return "true"; },
-    LMSFinish: function(){ return "true"; },
+    LMSInitialize: function(){ return mine("true"); },
+    LMSFinish: function(){ return mine("true"); },
     LMSGetValue: function(k){
       k = String(k); var m = st[tag];
-      if (k === "cmi.core.lesson_location") return m ? m.loc : "";
-      if (k === "cmi.suspend_data") return m && m.s ? m.s : "";
-      if (k === "cmi.core.entry") return m && m.s ? "resume" : "ab-initio";
+      if (k === "cmi.core.lesson_location") return mine(m ? m.loc : "");
+      if (k === "cmi.suspend_data") return mine(m && m.s ? m.s : "");
+      if (k === "cmi.core.entry") return mine(m && m.s ? "resume" : "ab-initio");
       return fwd("LMSGetValue", k);
     },
     LMSSetValue: function(k, v){
@@ -284,11 +286,11 @@ function apiFor(tag){
       if (k === "cmi.core.lesson_location" || k === "cmi.suspend_data"){
         var m = st[tag] || (st[tag] = {loc: "", s: ""});
         if (k === "cmi.core.lesson_location") m.loc = v; else m.s = asJson(v);
-        return tag === cur ? write() : (write(), "true");
+        return mine(tag === cur ? write() : (write(), "true"));
       }
-      if (k === "cmi.core.session_time") return "true";
+      if (k === "cmi.core.session_time") return mine("true");
       if (k === "cmi.core.lesson_status"){
-        if (done && v === "incomplete") return "true";
+        if (done && v === "incomplete") return mine("true");
         var r = fwd("LMSSetValue", k, v);
         if (r === "true" && (v === "completed" || v === "passed")) done = true;
         return r;
@@ -296,10 +298,10 @@ function apiFor(tag){
       if (k === "cmi.core.exit") return fwd("LMSSetValue", k, done ? "" : v);
       return fwd("LMSSetValue", k, v);
     },
-    LMSCommit: function(){ return commit(); },
-    LMSGetLastError: function(){ return fwd("LMSGetLastError"); },
-    LMSGetErrorString: function(c){ return fwd("LMSGetErrorString", c); },
-    LMSGetDiagnostic: function(c){ return fwd("LMSGetDiagnostic", c); }
+    LMSCommit: function(){ own = false; return commit(); },
+    LMSGetLastError: function(){ if (own) return "0"; return fwd("LMSGetLastError"); },
+    LMSGetErrorString: function(c){ return own && (c === undefined || String(c) === "" || String(c) === "0") ? "No error" : fwd("LMSGetErrorString", c); },
+    LMSGetDiagnostic: function(c){ return own && (c === undefined || String(c) === "" || String(c) === "0") ? "No error" : fwd("LMSGetDiagnostic", c); }
   };
 }
 if (lms && call("LMSInitialize", "") === "true"){
