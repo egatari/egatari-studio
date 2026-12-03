@@ -34,7 +34,7 @@ import { testAppLive } from './test-app-live.mjs';
 import { testAppSlides } from './test-app-slides.mjs';
 import { testAppOutline } from './test-app-outline.mjs';
 import { testNewDeckFlow, checkSkillDownload } from './test-app-newdeck.mjs';
-import { clickUntil, clickDlg, clickMenuOpen, clickMenuItem, clickCommand } from './click-retry.mjs';
+import { clickUntil, clickDlg, clickMenuOpen, clickMenuItem, clickCommand, hoverShows } from './click-retry.mjs';
 import { EXAMPLES, exampleRand, SECTIONS, sectionOf, INDEX } from './examples-portable.mjs';
 import { sectionLayout } from './examples-sync.mjs';
 import { assignIds } from '../kit/core/slide-ids.mjs';
@@ -789,8 +789,7 @@ try {
       {
         await clickMenuOpen(page, '#b-filemenu');
         const it = await page.locator('#b-exportmenu').boundingBox();
-        await page.mouse.move(it.x + it.width / 2, it.y + it.height / 2);
-        await page.waitForSelector('#m-export:not([hidden])');
+        await hoverShows(page, '#b-exportmenu', '#m-export');
         // 水平に：Export の項目から入れ子の一覧まで、1 px ごとにマウスの下が .sub の中（項目・橋・一覧）であること（録画の所見：.sub の右端〜一覧の左端で閉じた）
         {
           const gap = await page.evaluate(() => {
