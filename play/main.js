@@ -346,6 +346,7 @@ function applyLayout() {
   const live = !!(S.playing && S.playing.live);
   const { vw, vh } = viewSize();
   document.documentElement.style.setProperty('--view-h', vh + 'px');
+  document.documentElement.style.setProperty('--view-w', vw + 'px');
   if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
   const headless = live && isPhoneLandscape(vw, vh);
   document.body.classList.toggle('headless', headless);
@@ -825,6 +826,7 @@ function closeLesson(quiet) {
   if (quiet) return;
   document.body.classList.remove('playing');
   document.documentElement.style.removeProperty('--view-h');
+  document.documentElement.style.removeProperty('--view-w');
   $('player').hidden = true;
   $('lesson-info').hidden = true;
   $('b-close').hidden = true;

@@ -94,8 +94,10 @@ button.linklike { background: none; border: 0; padding: 0; min-height: 0; line-h
 /* player: the frame and the Live controls are placed by play/layout.mjs (absolute boxes, set once when the lesson starts and
    again only on rotation). The controls never lie over the frame except in the measured 'overlay' variant */
 /* playing: the page is exactly the screen and never scrolls (a scrolled page hid the bar and moved the slide after a rotation in the Home Screen app) */
-/* the visible height that main.js applyLayout measured (visualViewport), not 100dvh: Chrome on iPad keeps 100dvh at the portrait height after a rotation */
-body.playing { height: var(--view-h, 100dvh); min-height: 0; overflow: hidden; }
+/* the visible height that main.js applyLayout measured (visualViewport), not 100dvh: Chrome on iPad keeps 100dvh at the portrait height after a rotation.
+   The width likewise (--view-w): Chrome on iPad can keep the page's width at the portrait one after turning to landscape, and the bar
+   then ended two thirds of the way across, its buttons in the middle of the screen (the owner's recording 12/4; Safari is fine) */
+body.playing { height: var(--view-h, 100dvh); width: var(--view-w, auto); min-height: 0; overflow: hidden; }
 #player { flex: 1; min-height: 0; position: relative; }
 /* reopened where the viewer left off (handoff #94): over the top edge of the frame, gone after 12 s; 最初から再生 goes to the first step */
 #resume { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); box-shadow: 0 2px 10px rgba(0,0,0,.25); }

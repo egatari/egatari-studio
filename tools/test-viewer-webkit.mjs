@@ -159,6 +159,31 @@ console.log('Chrome on iPad, landscape (100dvh taller than what is visible)');
   ok(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   await ctx.close(); }
 
+// Chrome on iPad turned to landscape can keep the page's width at the portrait one while visualViewport has the landscape width (the
+// owner's recording 12/4): the bar ended two thirds across, its buttons in the middle. Here the layout is 744 wide and visualViewport
+// says 1133: the page and the bar must take the visible width
+console.log('Chrome on iPad, landscape (the page keeps the portrait width)');
+{ const visW = 1133, visH = 700;
+  const ctx = await browser.newContext({ viewport: { width: 744, height: visH }, hasTouch: true, isMobile: true, locale: 'ja-JP', serviceWorkers: 'block' });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (r) => r.fulfill({ status: 200, contentType: 'text/plain', body: 'outside' }));
+  await ctx.addInitScript((w) => { if (window.visualViewport) Object.defineProperty(VisualViewport.prototype, 'width', { get: () => w, configurable: true }); }, visW);
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(site); await p.waitForSelector('html[data-ready]', { timeout: scaled(20000) });
+  await p.setInputFiles('#file', FIX['lesson.play.ega.html']);
+  await lessonFrame(p);
+  await p.evaluate(() => window.dispatchEvent(new Event('resize')));
+  await sleep(400);
+  const g = await p.evaluate(() => ({ body: Math.round(document.body.getBoundingClientRect().width), bar: Math.round(document.getElementById('bar').getBoundingClientRect().width), last: Math.round(document.getElementById('b-lang').getBoundingClientRect().right) }));
+  ok(g.body === visW && g.bar === visW && g.last > visW - 40, 'the page and the bar take the visible width, the last button at the right edge ' + JSON.stringify(g));
+  await p.tap('#b-close');
+  await until(() => p.evaluate(() => !document.getElementById('lesson')));
+  ok(await p.evaluate(() => !document.documentElement.style.getPropertyValue('--view-w')), 'closing the lesson drops the measured width');
+  ok(errors.length === 0, `no page errors (${errors.join(' | ')})`);
+  await ctx.close();
+}
+
 // a Mac with Safari (keyboard): the navigation keys move the lesson wherever the focus is (tools/viewer-keys-check.mjs).
 // WebKit does not focus a button on a click, and may refuse the page's iframe.focus(): the page hands the keys over
 console.log('keys (Desktop Safari)');
