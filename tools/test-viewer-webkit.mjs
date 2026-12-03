@@ -177,6 +177,9 @@ console.log('Chrome on iPad, landscape (the page keeps the portrait width)');
   await sleep(400);
   const g = await p.evaluate(() => ({ body: Math.round(document.body.getBoundingClientRect().width), bar: Math.round(document.getElementById('bar').getBoundingClientRect().width), last: Math.round(document.getElementById('b-lang').getBoundingClientRect().right) }));
   ok(g.body === visW && g.bar === visW && g.last > visW - 40, 'the page and the bar take the visible width, the last button at the right edge ' + JSON.stringify(g));
+  // the small windows over the lesson (marks list, export, confirm, creators, links) are centred on what is visible
+  const dl = await p.evaluate(() => ['m-list', 'm-export', 'm-confirm', 'cred-box', 'link-box'].map((id) => { const d = document.getElementById(id); d.showModal(); const r = d.getBoundingClientRect(); d.close(); return { id, mid: Math.round((r.left + r.right) / 2), w: Math.round(r.width) }; }));
+  ok(dl.every((d) => Math.abs(d.mid - visW / 2) <= 2), 'the small windows are centred on the visible width ' + JSON.stringify(dl));
   await p.tap('#b-close');
   await until(() => p.evaluate(() => !document.getElementById('lesson')));
   ok(await p.evaluate(() => !document.documentElement.style.getPropertyValue('--view-w')), 'closing the lesson drops the measured width');

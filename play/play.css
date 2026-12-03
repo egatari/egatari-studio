@@ -41,7 +41,7 @@ html[data-framed] #framed { display: block !important; padding: 16px; }
 /* a phone: up to two lines, so that 編集：… is not cut away behind the creators */
 @media (max-width: 599px) { #lesson-credit { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 2; }
   #lesson-credit .cred-part { display: inline-block; max-width: 100%; text-decoration: underline; } }
-#cred-box { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); padding: 16px 20px; }
+#cred-box { width: min(560px, calc(var(--view-w, 100vw) - 32px)); max-height: calc(var(--view-h, 100dvh) - 32px); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); padding: 16px 20px; }
 #cred-box::backdrop { background: rgba(0, 0, 0, 0.5); }
 #cred-lesson { margin: 8px 0; font-weight: 600; }
 #cred-list { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
@@ -98,6 +98,9 @@ button.linklike { background: none; border: 0; padding: 0; min-height: 0; line-h
    The width likewise (--view-w): Chrome on iPad can keep the page's width at the portrait one after turning to landscape, and the bar
    then ended two thirds of the way across, its buttons in the middle of the screen (the owner's recording 12/4; Safari is fine) */
 body.playing { height: var(--view-h, 100dvh); width: var(--view-w, auto); min-height: 0; overflow: hidden; }
+/* a modal window is centred in the layout viewport, which keeps the portrait size in that case: the box it is centred in is stretched
+   to the visible size (right and bottom count from the layout viewport's edges). 100vw and 100dvh below read the same measured size */
+body.playing dialog:modal { right: calc(100% - var(--view-w, 100%)); bottom: calc(100% - var(--view-h, 100%)); }
 #player { flex: 1; min-height: 0; position: relative; }
 /* reopened where the viewer left off (handoff #94): over the top edge of the frame, gone after 12 s; 最初から再生 goes to the first step */
 #resume { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
@@ -148,7 +151,7 @@ body.headless #bar { display: none; }
 /* the poll in the strip: one row of choices (the strip keeps its height) */
 #live[data-mode=strip].poll-open #live-poll-view { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 6px; overflow-x: auto; white-space: nowrap; }
 #live[data-mode=strip] #live-polls, #live[data-mode=strip] fieldset { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; }
-#live[data-mode=strip] legend { float: left; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; padding: 0; font-weight: 600; }
+#live[data-mode=strip] legend { float: left; max-width: calc(var(--view-w, 100vw) * 0.4); overflow: hidden; text-overflow: ellipsis; padding: 0; font-weight: 600; }
 #live[data-mode=strip] fieldset label { margin: 0; font-size: 0.8125rem; gap: 4px; align-items: center; }
 #live[data-mode=strip] fieldset input { width: 16px; height: 16px; margin: 0; }
 #live[data-mode=strip] fieldset .row { margin: 0; flex-wrap: nowrap; }
@@ -174,7 +177,7 @@ body.headless #bar { display: none; }
 .dest { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
 
 /* the link box: the destination, shown in the page's own chrome (spec §11) */
-#link-box { max-width: min(560px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); padding: 16px 20px; }
+#link-box { max-width: min(560px, calc(var(--view-w, 100vw) - 32px)); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); padding: 16px 20px; }
 #link-box::backdrop { background: rgba(0, 0, 0, 0.5); }
 #link-box h2 { font-size: 1.125rem; margin: 0 0 8px; }
 #link-box .host { font-size: 1.25rem; font-weight: 700; margin: 0 0 4px; word-break: break-all; }
@@ -248,8 +251,8 @@ body.headless #bar { display: none; }
    「ファイルを閉じる」 (handoff #78) would otherwise leave the lesson's title no room on an iPad mini or a narrow window */
 @media (max-width: 759px) { #b-markup span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 
-#m-list, #m-confirm { max-width: min(560px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); padding: 16px 20px; }
-#m-list { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+#m-list, #m-confirm { max-width: min(560px, calc(var(--view-w, 100vw) - 32px)); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); padding: 16px 20px; }
+#m-list { width: min(560px, calc(var(--view-w, 100vw) - 32px)); max-height: calc(var(--view-h, 100dvh) - 32px); }
 #m-list::backdrop, #m-confirm::backdrop { background: rgba(0, 0, 0, 0.5); }
 .m-top { display: flex; align-items: center; gap: 8px; }
 .m-top h2 { font-size: 1.125rem; margin: 0; flex: 1; }
@@ -277,7 +280,7 @@ button.pri.danger { background: var(--err); border-color: var(--err); color: #ff
 .ink-surf, .ink-live { position: absolute; z-index: 5; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .ink-live { pointer-events: none; z-index: 6; }
 .ink-bar { position: absolute; z-index: 7; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; max-width: calc(100vw - 16px); overflow-x: auto; }
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; max-width: calc(var(--view-w, 100vw) - 16px); overflow-x: auto; }
 .ink-bar button { min-width: 40px; min-height: 40px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; }
 .ink-bar button[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .ink-bar button:disabled { opacity: .45; }
@@ -315,7 +318,7 @@ body.note-narrow .ink-surf, body.note-narrow .ink-live { display: none; }
 #note-panel-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 2px; font-size: 16px; line-height: 1.6; }
 #note-panel-body .n-quote { background: var(--bg); }
 /* the export dialog (handoff #107) */
-#m-export { max-width: min(560px, calc(100vw - 32px)); width: min(560px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); padding: 16px 20px; }
+#m-export { max-width: min(560px, calc(var(--view-w, 100vw) - 32px)); width: min(560px, calc(var(--view-w, 100vw) - 32px)); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); padding: 16px 20px; }
 #m-export::backdrop { background: rgba(0, 0, 0, 0.5); }
 #m-export .x-list { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 14px; }
 #m-export .x-list li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
