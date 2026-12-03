@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # standard のパーツ
 
-指示のバージョン：da7ac17a
+指示のバージョン：93f1db84
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|
@@ -13,7 +13,7 @@
 | `<m-curves>` | 同じ座標軸に線を 1 本ずつ引く（線の名前は凡例でなく線の端に直接書く） | step の最大（既定は系列の数） | `[{label?,f?:str,pts?:[num,num][],tone?,step?,labelAt?:num,color?:str,dash?:bool,xr?:[num,num],area?:any[],areaLabel?:str\|any[],at?,anchor?:"right"\|"left"\|"above"\|"below"\|"top"\|"bottom"\|"start"\|"middle"\|"end",dx?:num,dy?:num,ly?:num} (f or pts),…]` — データは配列そのもの（{"series": […]} ではない）。軸は属性に書く（xr="[0,10]" xl="…"）。式の欄は f で、変数は x（fn・u ではない） |
 | `<m-cycle>` | 循環の図。項目の箱を円の上に 12 時から時計回りに並べ、円に沿った矢印でつなぐ（最後から最初へ戻る矢印も） | ステップの数（既定は 1 つ = 1 ステップ。per-step で n 個ずつ、`node` の step が優先） | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,step?,at?}[],center?:{label?,tex?,note?,tone?,step?,at?},edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` |
 | `<m-fishbone>` | 原因と結果の図（特性要因図・フィッシュボーン図）を、大骨 1 本ずつ組み立て、最後に結果（頭）を出す。座標は書かず、配置はパーツが決める | 大骨の数 + 1（頭）。節と edges の step があればその最大 | `{effect:{label?,tex?,note?,tone?,step?,at?},nodes:{id:str\|int,label?,tex?,note?,tone?,parent?:str\|int,step?,at?}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — parent のない節が大骨（分類）、その子が原因、孫が細かい原因（3 段まで） |
-| `<m-flow>` | 流れ図の箱と矢印をステップごとに出して、図を組み立てる | nodes と edges の step の最大 | `{nodes:{id:str\|int,label?,tex?,x:num,y:num,w:num,h:num,step?,tone?,at?,shape?:str}[],edges?:{from:str\|int,to:str\|int,step?,label?,tone?,dash?:bool,kind?:"money"\|"service"\|"data",amount?:str\|num,shift?:num,pulse?:bool\|any[],pulseAt?:num,offset?:num,at?,loop?:bool\|str}[]}` |
+| `<m-flow>` | 流れ図の箱と矢印をステップごとに出して、図を組み立てる | nodes と edges の step の最大 | `{nodes:{id:str\|int,label?,tex?,x?:num,y?:num,w?:num,h?:num,step?,tone?,at?,shape?:str}[],edges?:{from:str\|int,to:str\|int,step?,label?,tone?,dash?:bool,kind?:"money"\|"service"\|"data",amount?:str\|num,shift?:num,pulse?:bool\|any[],pulseAt?:num,offset?:num,at?,loop?:bool\|str}[]}` |
 | `<m-kpi>` | 大きな数字のカード（KPI）をステップごとに出す。数字は数え上げ、下に増減の矢印と一言 | カードの step の最大（既定はカード 1 枚 = 1 ステップ。per-step で n 枚ずつ） | `{cards:{label?,value:num,digits?:int,unit?:str,prefix?:str,from?:num,tone?,delta?:{dir?:"up"\|"down",text?:str,good?:bool},note?,step?,at?}[]}` |
 | `<m-matrix>` | 研究の位置づけの表。2 本の軸の交差の表（マスに研究の名前、本研究のマスを枠で結論の 1 文と、空きマスは — と注、下に設計の行）か、研究 × 要素の表（✓ △ × や短い字、列の上に要件の出どころ）を、ステップで埋める | cross は 軸と空の表（0）→ 従来（1）→ 本研究（2）→ 注（3、none のマスがあるときだけ）、order="whole" で 1。attributes は whole で 1、col・row で 列・行の数 + 1（枠） | `{kind?:"cross"\|"attributes",rows?:object\|any[],cols?:object\|any[],cells?:(any[]\|object)[][],marks?:{mark:str,text:str}[],design?:{cols:str[],rows:{label?,self?:bool,cells:str[]}[]},self?:str}` — cross：rows・cols は {"axis", "values"}、cells[r][c] は研究の名前の並び・{"self": true か "結論"}・{"none": "理由"}、design は {"cols", "rows"}。attributes：cols は名前か {"name", "source"}、rows は {"label", "cells", "self"?} |
 | `<m-menu>` | スライドへのリンクのカードを格子に並べる（目次・単元の選び方）。カードは <a href="#<スライドの id>">、行ったスライドに「見た」の印 | ceil(カードの数 / per-step)（既定の per-step="0" なら 0：初めから全部） | 子の `<a href>`（JSON ではない） |
@@ -244,17 +244,20 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
 
 ### `<m-flow>`
 
-データ（子の `<script type="application/json">`）の例: `{"nodes":[{"id":"a","label":"観測","x":20,"y":40,"w":200,"h":70,"step":1},{"id":"b","label":"更新","x":320,"y":40,"w":200,"h":70,"step":2}],"edges":[{"from":"a","to":"b","step":2}]}`
+データ（子の `<script type="application/json">`）の例: `{"nodes":[{"id":"a","label":"観測","step":1},{"id":"b","label":"更新","step":2}],"edges":[{"from":"a","to":"b","step":2}]}`
 
 | 値 | 型 | 既定 | 意味 |
 |---|---|---|---|
 | `size` | number | `26` | 箱の字の大きさ（px） |
 | `pulse-n` | number | `3` | pulse で流れる点の数 |
 | `label-gap` | number | `12` | 辺の名前・金額と箱との最小の間（px）。近ければ線から離す |
+| `orient` | string | `"right"` | 座標がないときの向き：right か down |
 
 証明や手法の各ステップに合わせて箱と矢印を出し、文と図の対応を見せるときに使う。
 
-座標は要素の箱の px（`x`, `y` は箱の左上、`w`, `h` は大きさ）。箱どうしは 40 px 以上空ける（重なれば layout を知らせる）。
+座標を書かなければ、パーツが箱を置く（向きは `orient`）。前の箱へ戻る辺と、箱にかかる辺は外側を回る。
+
+細かく置くときは、すべての箱に `x` `y` `w` `h`（要素の箱の px。`x`, `y` は左上）を書く。箱どうしは 40 px 以上空ける（重なれば layout を知らせる）。
 
 - node：`id` `label`（`\n` で改行）または `tex`（KaTeX）、`step`、`tone`（`term` / `emph` / `muted`）、`at`（ステップの中の開始秒）、`shape:"diamond"`（判断）
 - edge：`from` `to` `step`（既定は両端の箱の遅いほう）、`label`、`tone`、`dash`、`offset`（名前と線の距離）、`at`、`loop`（前の箱へ外側を回って戻る辺。回る側は `"left"` `"right"` `"top"` `"bottom"`、`true` なら両端が縦に並ぶとき右・横に並ぶとき下）

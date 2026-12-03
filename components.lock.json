@@ -1036,7 +1036,8 @@
         "2.0.5",
         "2.1.0",
         "2.1.1",
-        "2.1.2"
+        "2.1.2",
+        "2.2.0"
       ],
       "sha256": {
         "1.0.0": "20be414e2dc3b813150887bb93041140b99b2b61352165bb50b74e9b664982a1",
@@ -1069,7 +1070,8 @@
         "2.0.5": "79bdf9fcf92579e664d5a2a94d802a5f3537ba5d61fb04fc94bc0f5ee8ade68e",
         "2.1.0": "4100140fb1239cbd2924267f245fad5a08da18bb719c7face730aebacf3eae8e",
         "2.1.1": "44a290445e562b6742cf28db9ad3ec9d9c7cbd9ccbc02a2fd6795180e3086eb8",
-        "2.1.2": "1558ae5843cdc0e717751059f2d0692405517fee094ee9bc76a032b33e220e53"
+        "2.1.2": "1558ae5843cdc0e717751059f2d0692405517fee094ee9bc76a032b33e220e53",
+        "2.2.0": "f2c6e0f991366727a0d30baab470a32771eb452510a6278ddbbaf09bd950322a"
       },
       "crlfSha256": {
         "1.0.0": "b7329ff977d28502ea6bf6d478383f422fd138d956b3910a6edf4129f69e1642",
@@ -1126,7 +1128,8 @@
         "2.0.5": "0e5458deb63e32aefdbf8722fa156fd44cd90d5d8f9d6a25a636007b4b599450",
         "2.1.0": "a426e6a3f8f4593403ba63ecc4a3f1f41064f4016fd9fb8d51e7876bf8c6f573",
         "2.1.1": "95583538da2982ec5f508217a8f2821796e6a34cf755baa66f2aaeb1c6dae814",
-        "2.1.2": "91be5c714c046244436569ecac24d9d1eb84504b3e28d8899fc89a5865e8d955"
+        "2.1.2": "91be5c714c046244436569ecac24d9d1eb84504b3e28d8899fc89a5865e8d955",
+        "2.2.0": "b9567bf259510e5a06e5ceaa0c07cb97c7a97fbc4eff312b7cdfe93fda6f7b36"
       }
     },
     "gendai": {
@@ -1780,7 +1783,8 @@
         "2.0.3",
         "2.0.4",
         "2.0.5",
-        "2.0.6"
+        "2.0.6",
+        "2.0.7"
       ],
       "sha256": {
         "1.0.0": "92fdf38c290c4efd5cf3c202b75ed7035da148434475d0cc8f32d078bab8335e",
@@ -1811,7 +1815,8 @@
         "2.0.3": "b467fe9d7ec0b832011b160688dd45881aa5094fab4399448fa456a2648d694e",
         "2.0.4": "ea3e6a231e725365e008ce33d9ef48e625fc489884d9ebd394bdf29d82ed5e57",
         "2.0.5": "d05d1c316ca066623d0a81ebd84e808d53844a776c17229fb19afa4b811265b0",
-        "2.0.6": "2bb8e861126fa6f68c2ec02138735a4ec906c0c7105a8c65f1d70257461cdf20"
+        "2.0.6": "2bb8e861126fa6f68c2ec02138735a4ec906c0c7105a8c65f1d70257461cdf20",
+        "2.0.7": "3db5b8b383099b8407ae47f1ef47041c922ae49822ef30fab8a3642cec6b5cdf"
       },
       "crlfSha256": {
         "1.0.0": "f1b86f6a27a663f4e114394b5926f69a5e708e2dbf09a9cffd59f5def90e6b2c",
@@ -1866,7 +1871,8 @@
         "2.0.3": "d386f2b94cd9fbed765ad301aa7009228599edb2859efe7f37a98d7aaa44b9bb",
         "2.0.4": "19803bbabc26cab7937b17c101f0529239ad505e2ef72a5b21c5d0b9afb063b5",
         "2.0.5": "38f6385118112c679b520909d677935176e0c7aa2183a877324eeb5108606eae",
-        "2.0.6": "ce0a52fa13ae579020d1172845647daee9ba78e070736e47740f2d2feabffe7e"
+        "2.0.6": "ce0a52fa13ae579020d1172845647daee9ba78e070736e47740f2d2feabffe7e",
+        "2.0.7": "066ee8438d26e5f62b5a44fa21fd8ffeebb33563907dd584e968e5538d037abc"
       }
     },
     "map-japan": {
@@ -3962,6 +3968,45 @@
       },
       "content": {
         "2.0.0": "277ac772315f93737a094cd0f0842726f2435d352d9a90822aebfe0d5d7e79a1"
+      },
+      "catalogue": "2"
+    },
+    "construct": {
+      "default": "2.0.0",
+      "versions": [
+        "2.0.0"
+      ],
+      "sha256": {
+        "2.0.0": "193fb3172260b346bbdb0953c4e1275a4e63a5330ce659244275eb75b6291568"
+      },
+      "content": {
+        "2.0.0": "ce72e7c172c63d42e8617ab16ddac6671cde311f2a1b23cdcbaf32054b498c7e"
+      },
+      "catalogue": "2"
+    },
+    "numeric": {
+      "default": "2.0.0",
+      "versions": [
+        "2.0.0"
+      ],
+      "sha256": {
+        "2.0.0": "17c1fcbcbcbc62d28a68b8fea5fd1d6ab68ae5c9e27d8de991a567788b073d2c"
+      },
+      "content": {
+        "2.0.0": "8a8f7ac7d8a3286f1a0962c1540a0c5dcf7b259d1fdd27295f12d2b4657e0553"
+      },
+      "catalogue": "2"
+    },
+    "order": {
+      "default": "2.0.0",
+      "versions": [
+        "2.0.0"
+      ],
+      "sha256": {
+        "2.0.0": "60ae30fcbdd0e3361bd5c6523ef85c5f9a5209c972c4592e541d310c8e2b648a"
+      },
+      "content": {
+        "2.0.0": "25e82657b746d2d31ff034e43bb8f2bdb184c4c16a666485f8107a805dc21501"
       },
       "catalogue": "2"
     }

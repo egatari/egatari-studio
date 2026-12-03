@@ -41,7 +41,7 @@ ok('frontmatterEn: top-level keys, the indented props map, CRLF; no frontmatter 
 });
 
 // 部品庫 2.12.0・2.13.0 の新しい 6 つ（algo の m-network、ml の 3 つ、受け皿のない univ の 2 つ）も README.en.md を持つ
-const NEW6 = { 'm-network': 'algo', 'm-nnet': 'ml', 'm-classify2d': 'ml', 'm-contour': 'ml', 'm-ctable': 'standard', 'm-vector': 'standard', 'm-matrix': 'standard', 'm-scroll': 'tools', 'm-contrast': 'standard' };   // m-matrix：パーツ集 2.17.0（univ、受け皿なし）
+const NEW6 = { 'm-network': 'algo', 'm-nnet': 'ml', 'm-classify2d': 'ml', 'm-contour': 'ml', 'm-ctable': 'standard', 'm-vector': 'standard', 'm-matrix': 'standard', 'm-scroll': 'tools', 'm-contrast': 'standard', 'm-construct': 'math', 'm-numeric': 'tools', 'm-order': 'tools' };   // m-matrix：パーツ集 2.17.0（univ、受け皿なし）。m-construct・m-numeric・m-order：パーツ集 2.24.0
 ok('the 16 standard parts, the 6 data parts, the 3 parts of 2.9.0 and the 6 of 2.12.0–2.13.0 with README.en.md are the ones read for the en pack, and each has summary and steps', () => {
   assert.deepEqual([...base.enParts].sort(), [...EN16, ...DATA6, ...SPEC3, ...Object.keys(NEW6)].sort());
   for (const [t, set] of Object.entries(NEW6)) { const fm = frontmatterEn(readmeEn(t)); assert.ok(fm && fm.summary && fm.steps, `${t}: summary and steps`); assert.equal(PACK.en.components[t].set, set, `${t} is in ${set}`); }
@@ -137,7 +137,7 @@ ok(`ja packs byte-identical to v0.6.6 (${V066.slice(0, 8)}) apart from the versi
     // 部品庫 2.7.0 から部品の説明の言葉が用語集にそろった（45 の部品）。この比べは指示を組む側の変化を見るので、部品庫は 2.6.2 のまま組んで比べる
     const P262 = generate({ catalogue: '2.6.2' }).data;
     assert.match(P262.partsSrc, /\/v2\.6\.2\//);
-    assert.match(PACK.partsSrc, /\/v2\.23\.0\//);
+    assert.match(PACK.partsSrc, /\/v2\.24\.0\//);
     // 部品庫 2.5.0（候補）で m-cards の README（日本語）が変わった（箇条書きの代わりにカードを使う手引き）。その部品の日本語の指示だけは v0.6.6 のものに揃えて比べる
     const cur = structuredClone(P262);
     // v0.6.20：無料のプランを短くした（handoff #95。束の見本・§2 の一部を <!--paid--> に、一覧の欄の共通の項目を 1 行に）。この比べはそれより前の変化を見るので、
@@ -227,6 +227,8 @@ ok(`ja packs byte-identical to v0.6.6 (${V066.slice(0, 8)}) apart from the versi
       // v0.6.19：出典の行（handoff #86）の 1 行。普通のスライドの行のすぐ後
       ['（結論の行。短い 1 文）\n- 肩見出し', '（結論の行。短い 1 文）\n- 数字・図・引用を使ったスライドには、結論の行の上に出典の行（`<p class="source">出典：…</p>`）を書く\n- 肩見出し'],
       ["授業・研修を進めるためのツール（演習やグループワークのタイマーなど）。頼みに演習の時間やワークショップがあるときだけ、その活動をするスライドに使う。", "授業・研修を進めるためのツール（演習やグループワークのタイマーなど）。依頼に演習の時間やワークショップがあるときだけ、その活動をするスライドに使う。"],
+      // v0.6.24：spot が薄くするのは本文だけ（handoff #128。contract §7 の効果の行）
+      ['`spot`（対象のまわり以外を背景色で薄くする）', '`spot`（本文のうち対象のまわり以外を背景色で薄くする）'],
     ];
     const follow = (x) => FOLLOW.reduce((t, [from, to]) => t.replaceAll(from, to), x);
     // 部品庫から来る字の言い換え（make-llm-guide の JA_WORDS。#223）は、古い側にも掛けて比べる（新しい側に掛け直しても変わらない）

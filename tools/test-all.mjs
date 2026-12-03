@@ -3,7 +3,7 @@
 //   --help：使い方を出して終わる
 //   --list：走らせる段の名前と引数を出して終わる（一時フォルダは <tmp>）
 // 1. examples/minimal・examples/tmlr2026-calibration・examples/pitch-fictional（部品庫のビジネス向けの部品と business テーマ）を組む（部品の見本は test-components が組む）
-// 2. 単体の検査：tools/test-*.mjs のうち、先頭の 40 行に「// test-all: unit」の行があるもの（名前の順。引数なし。ブラウザのいらないもの）・i18n pairs（組が古くなっていないかの知らせ。知らせだけで失敗にしない）・components（部品庫の写しと固定）・themes-lock（同梱のテーマの版の固定）・catalog・katex ranges・part thumbs（作ったファイルの --check）・theme thumbs（新規作成 ③ のテーマの見本の絵。テーマが変わったら知らせるだけ）・changelog（断片の書き方）・check（3 つとも、エラー 0）・smoke・test-components・test-tools・test-controls・test-preview（先のステップを薄く見せる・部品の ctx・? のファイルの版）・test-message-sources（postMessage の送り手）・test-touch（タッチ画面の操作の帯。WebKit があれば WebKit でも）・test-bar-hint（開いたときの帯・出し方の 1 行・取っ手）・test-line-break（日本語の行頭禁則）・test-autoplay・test-blackout（暗転）・test-links（スライドへのリンク）・test-dev-server・test-edit-modes（発表の道具と編集モード）・test-comment-shots（コメントの画像）・test-ink-comments（マーカー）・test-sheet（コンタクトシート）・test-security（守り）・test-a11y・test-mount-hidden（隠れた iframe で起動して後で出す）・test-parts-host（部品庫 2.0 の受け口）・test-particles-zero（m-particles を 0 × 0・幅 0・30 px にしても固まらない）・test-pack-catalogue（指示が出すパーツが新しい教材のカタログ 2 で組めて動く）・test-step-reset（手で変えた部品の状態を段階に入るたびに戻す）・test-capture（画面を撮る道具）・test-portable（持ち運べる 1 ファイル）・test-tier-a（段 A の編集）・test-attachments（添付）・test-ref-voice（参照音声を教材に入れない）・test-app（編集アプリ）・test-app-audio（編集アプリのプレビューの音声）・test-app-theme-thumbs（新規作成 ③ のテーマの見本の絵）・test-pronounce（台本の欄の読み方のボタン）・test-app-theme-workshop（新規作成 ③ のテーマを作る画面）・test-app-earlier（旧形式のファイル）・test-app-player-change（保存でプレーヤーが変わる知らせ）・test-app-exported-marker（手で書き換えた書き出しの印）・test-app-save-rebuild（組み直す保存の確かめとわけ）・test-app-mp4（動画（MP4）にする…の窓）・test-app-part-request（こんなパーツが欲しい…の窓と中継）・test-app-copyshot（品質チェックのスライドの画像と確認の依頼のコピー）・test-app-drafts（保存していない変更をブラウザに残して復元する）・test-app-notes-kept（コメントをブラウザに残して戻す）・test-app-shortcut-save（⌘S で保存）・test-app-look-change（保存で見え方が変わるスライド）・test-input-focus（キーがスライドに届くこと）・test-presenter-exit（発表者ビューから抜けること）・test-embed（埋め込みの命令と知らせ。Player P8）・test-presenter-next（発表者ビューの「次のスライド」と、先のステップを薄く見せる「今の画面」）
+// 2. 単体の検査：tools/test-*.mjs のうち、先頭の 40 行に「// test-all: unit」の行があるもの（名前の順。引数なし。ブラウザのいらないもの）・i18n pairs（組が古くなっていないかの知らせ。知らせだけで失敗にしない）・components（部品庫の写しと固定）・themes-lock（同梱のテーマの版の固定）・catalog・katex ranges・part thumbs（作ったファイルの --check）・theme thumbs（新規作成 ③ のテーマの見本の絵。テーマが変わったら知らせるだけ）・changelog（断片の書き方）・check（3 つとも、エラー 0）・smoke・test-components・test-tools・test-controls・test-preview（先のステップを薄く見せる・部品の ctx・? のファイルの版）・test-message-sources（postMessage の送り手）・test-touch（タッチ画面の操作の帯。WebKit があれば WebKit でも）・test-bar-hint（開いたときの帯・出し方の 1 行・取っ手）・test-page-number（帯のスライドの番号。押すとスライド一覧）・test-line-break（日本語の行頭禁則）・test-autoplay・test-blackout（暗転）・test-links（スライドへのリンク）・test-dev-server・test-edit-modes（発表の道具と編集モード）・test-comment-shots（コメントの画像）・test-ink-comments（マーカー）・test-sheet（コンタクトシート）・test-security（守り）・test-a11y・test-mount-hidden（隠れた iframe で起動して後で出す）・test-parts-host（部品庫 2.0 の受け口）・test-particles-zero（m-particles を 0 × 0・幅 0・30 px にしても固まらない）・test-pack-catalogue（指示が出すパーツが新しい教材のカタログ 2 で組めて動く）・test-step-reset（手で変えた部品の状態を段階に入るたびに戻す）・test-capture（画面を撮る道具）・test-portable（持ち運べる 1 ファイル）・test-tier-a（段 A の編集）・test-attachments（添付）・test-ref-voice（参照音声を教材に入れない）・test-app（編集アプリ）・test-app-audio（編集アプリのプレビューの音声）・test-app-theme-thumbs（新規作成 ③ のテーマの見本の絵）・test-pronounce（台本の欄の読み方のボタン）・test-app-theme-workshop（新規作成 ③ のテーマを作る画面）・test-app-earlier（旧形式のファイル）・test-app-player-change（保存でプレーヤーが変わる知らせ）・test-app-exported-marker（手で書き換えた書き出しの印）・test-app-save-rebuild（組み直す保存の確かめとわけ）・test-app-mp4（動画（MP4）にする…の窓）・test-app-part-request（こんなパーツが欲しい…の窓と中継）・test-app-copyshot（品質チェックのスライドの画像と確認の依頼のコピー）・test-app-drafts（保存していない変更をブラウザに残して復元する）・test-app-notes-kept（コメントをブラウザに残して戻す）・test-app-shortcut-save（⌘S で保存）・test-app-look-change（保存で見え方が変わるスライド）・test-input-focus（キーがスライドに届くこと）・test-presenter-exit（発表者ビューから抜けること）・test-embed（埋め込みの命令と知らせ。Player P8）・test-presenter-next（発表者ビューの「次のスライド」と、先のステップを薄く見せる「今の画面」）
 // 3. npm run new の雛形（ja・en）を作って組み、check でエラー 0。npm の包み（test-npm-pack）
 // どれか 1 つでも失敗すれば終了コード 1。各テストの出力は失敗したものだけ全部見せる
 // tools/test-*.mjs はどれも、単体の印（test-all: unit）があるか、下の段の引数に出てくるか、「// test-all: part of <段>」（ほかの試験が読み込む）の
@@ -158,6 +158,7 @@ const steps = [
   ['test-message-sources', ['tools/test-message-sources.mjs', MIN, path.join(tmp, 'message-sources')]],
   ['test-touch', ['tools/test-touch.mjs', MIN, path.join(tmp, 'touch')]],
   ['test-bar-hint', ['tools/test-bar-hint.mjs', MIN, path.join(tmp, 'bar-hint')]],
+  ['test-page-number', ['tools/test-page-number.mjs', MIN, path.join(tmp, 'page-number')]],
   ['test-line-break', ['tools/test-line-break.mjs', MIN]],
   ['test-autoplay', ['tools/test-autoplay.mjs', MIN]],
   // 暗転（b）：窓全体が #000・戻すと同じ画面・クリックと Esc・キーの一覧より上・発表者ビューの札・印刷と動画は変わらない
@@ -188,6 +189,10 @@ const steps = [
   ['test-theme-version', ['tools/test-theme-version.mjs', path.join(tmp, 'theme-version')]],
   // テーマを変更…（スライド ▾）：data-theme だけを替え（ほかの属性・スライドは変えない）、egatari.json の themes の固定（ほかの項目はバイトのまま）、プレビューの色、元に戻す、段 B の保存、作業フォルダ、組み直せないファイル
   ['test-theme-switch', ['tools/test-theme-switch.mjs', path.join(tmp, 'theme-switch')]],
+  // Egatari ファイルを順につなぐ（handoff #132）：id・要素の id・パスの付け直し、台本・音声・リンクがついてくる、音声が古くならない、断るもの
+  ['test-join', ['tools/test-join.mjs', path.join(tmp, 'join')]],
+  // スポットが沈めるのは本文だけ・SVG の中の data-step の transform 属性を消さない（handoff #128）
+  ['test-spot-body', ['tools/test-spot-body.mjs', path.join(tmp, 'spot-body')]],
   // モーフの切り替え（handoff #126）：対応しない要素の帯・地が途中で白く抜けない（sumi・business・default の 9 コマ）
   ['test-morph-frames', ['tools/test-morph-frames.mjs', path.join(tmp, 'morph-frames')]],
   ['test-a11y', ['tools/test-a11y.mjs', MIN, path.join(tmp, 'a11y')]],
@@ -442,7 +447,7 @@ const HINT_S = {
   'test-theme-metrics': 59, 'test-themes': 58, 'test-portable': 58, 'test-security': 56, 'test-check-svg-overlap': 47, 'test-layout-tate': 45, 'test-edit-modes': 44,
   'test-touch': 42, 'test-colab-app': 41, 'test-app-exported-marker': 39, 'test-app-drafts': 60, 'test-theme-version': 37, 'test-abcjs-browser': 37, 'test-app-save-rebuild': 35, 'test-app-mp4': 30, 'test-app-copyshot': 30, 'test-app-part-request': 25, 'test-render-audio': 35,
   'test-check-overflow': 33, 'test-check-parity': 30, 'test-dev-server': 33, 'test-a11y': 30, 'check kokugo': 30, 'test-parts-host': 30, 'test-links': 29, 'test-config-preserve': 28,
-  'test-app-player-change': 27, 'test-app-file-info': 60, 'test-app-double-open': 45, 'test-app-focus': 60, 'test-bar-hint': 26, 'test-yanked': 26, 'test-llm': 26, 'test-live-results': 25, 'test-app-earlier': 24, 'test-exported-from': 24,
+  'test-app-player-change': 27, 'test-app-file-info': 60, 'test-app-double-open': 45, 'test-app-focus': 60, 'test-bar-hint': 26, 'test-page-number': 23, 'test-yanked': 26, 'test-llm': 26, 'test-live-results': 25, 'test-app-earlier': 24, 'test-exported-from': 24,
   'test-controls': 24, 'test-read-aloud': 24, 'test-file-shape': 23, 'test-viewer-input-browser': 21, 'test-extlinks': 21, 'test-shape': 20, 'test-ref-voice': 20,
   'test-colab': 17, 'test-blackout': 17, 'test-ink-comments': 16, 'check tmlr2026': 16, 'test-tools': 16, 'test-preview': 15, 'test-embed': 15, 'check pitch': 15, 'test-favicon': 12,
   'test-sheet': 12, 'test-extension-versions': 10, 'test-mount-hidden': 10,

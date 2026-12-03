@@ -1,5 +1,5 @@
 // 持ち運べる 1 ファイルから取り出した原稿の作業場所と、その確かめ（Worker もブラウザの API も使わない。Node の単体の試験でも動く）。説明は portable.js
-import { manifestFromAudio, excludedReason, folderConfig } from '../kit/core/portable.mjs';
+import { manifestFromAudio, excludedReason, folderConfig, UNPACKED_RECORD, unpackedRecordText } from '../kit/core/portable.mjs';
 import { audioState } from '../kit/core/audio-core.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
@@ -40,12 +40,22 @@ export function workspaceFromPortable(name, r) {
   const CFG = FORMAT.CONFIG_FILE;
   const text = folderConfig(r.index, files.has(CFG) ? dec.decode(files.get(CFG)) : null);
   if (text !== null) files.set(CFG, enc.encode(text));
+  // ファイルが記録した部品庫のパーツの控え（CLI の unpack と同じ。.cache/ なので保存するファイルには入らない。handoff #121）：
+  // 書き出し（kit/core/portable.mjs）が手元の写しの hash と照らし、「フォルダに書き出す」もこれを書く
+  const rec = unpackedRecordText(r.index);
+  if (rec !== null && !files.has(UNPACKED_RECORD)) files.set(UNPACKED_RECORD, enc.encode(rec));
   // コメント（AI へのメモ）・控えなど、保存するファイルに入らないものは「保存していない変更」にしない
   return memoryWorkspace(name, files, { content: (rel) => rel === 'audio/manifest.json' || !excludedReason(rel) });
 }
 export function archiveFiles(ws) {
   const out = new Map();
   for (const [rel, bytes] of ws.snapshot()) if (rel === 'audio/manifest.json' || !excludedReason(rel)) out.set(rel, bytes);
+  return out;
+}
+// 「フォルダに書き出す」の中身：archiveFiles と、部品の控え（UNPACKED_RECORD）。そのフォルダを CLI や編集アプリで書き出すときも、展開したフォルダと同じく hash を照らせる
+export function folderFiles(ws) {
+  const out = archiveFiles(ws), rec = ws.snapshot().get(UNPACKED_RECORD);
+  if (rec) out.set(UNPACKED_RECORD, rec);
   return out;
 }
 export async function writeToDirectory(dir, files) {

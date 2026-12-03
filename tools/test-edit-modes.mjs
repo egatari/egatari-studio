@@ -92,7 +92,7 @@ const S = () => dk().evaluate(() => {
     auto: de.classList.contains('autoplay'), audio: (window.__media || []).some((m) => !m.paused), lecture: DECK.mode === 'lecture',
     cap: !!DECK.captions(), fs: !!document.fullscreenElement, jump: (document.getElementById('jump') || {}).textContent || '',
     layerOn: !!document.querySelector('#dt-layer.on'), layerPE: (() => { const l = document.getElementById('dt-layer'); return l ? getComputedStyle(l).pointerEvents : null; })(),
-    toolBtnsHidden: ['laser', 'vpen', 'clear', 'auto', 'over', 'full'].every(hidden), toolBtnsShown: !['laser', 'pen', 'vpen', 'clear'].some(hidden), ink,
+    toolBtnsHidden: ['laser', 'vpen', 'clear', 'auto', 'over', 'page', 'full'].every(hidden), toolBtnsShown: !['laser', 'pen', 'vpen', 'clear'].some(hidden), ink,
     penBtn: (() => { const b = cb && cb.querySelector('[data-b="pen"]'); return b ? { shown: !hidden('pen'), label: b.getAttribute('aria-label'), title: b.title, kbd: (b.querySelector('kbd') || {}).textContent, ks: b.getAttribute('aria-keyshortcuts'), pressed: b.getAttribute('aria-pressed') } : null; })(),
   };
 });

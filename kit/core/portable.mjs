@@ -63,6 +63,13 @@ export const WARN_BYTES = 30 * MiB;
 
 // 展開したフォルダに unpack が控える、ファイルが記録した部品庫のパーツ（{docId, components: [{name, version, sha256}]}。.cache/ は書き出しに入らない）
 export const UNPACKED_RECORD = '.cache/unpacked/components.json';
+// その中身（JSON の文字列）。ファイルが部品庫のパーツを記録していなければ null。CLI の unpack と編集アプリの「フォルダに書き出す」が同じものを書く
+export function unpackedRecordText(index) {
+  const list = index && Array.isArray(index.components) ? index.components : [];
+  const recorded = list.filter((c) => c && c.source === 'registry' && typeof c.name === 'string' && typeof c.version === 'string' && typeof c.sha256 === 'string')
+    .map((c) => ({ name: c.name, version: c.version, sha256: c.sha256 }));
+  return recorded.length ? JSON.stringify({ docId: index.docId, components: recorded }, null, 1) + '\n' : null;
+}
 
 export class FormatError extends Error {
   constructor(code, message, details) { super(message); this.name = 'FormatError'; this.code = code; if (details) this.details = details; }

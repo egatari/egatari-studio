@@ -5,6 +5,7 @@
 import { CLIP_ATTR } from './core/layout-scan.mjs';
 import { plural } from './core/plural.mjs';
 import { catalogueMessage } from './core/parts2.mjs';
+import { LEGACY_PARTS_MESSAGES } from './core/legacy-parts.mjs';
 import { DEFAULT_METRICS, limitsOf } from './core/theme-metrics.mjs';
 import { quoteJa } from './core/quote-ja.mjs';
 import { PREDICT_COUNT_STEP } from './core/predict-steps.mjs';
@@ -115,6 +116,8 @@ export const MESSAGES = {
     ja: (a) => catalogueMessage('ja', a),
     en: (a) => catalogueMessage('en', a),
   },
+  // 1.x の形のパーツ（handoff #121 の 2。言葉は kit/core/legacy-parts.mjs と共有）
+  ...LEGACY_PARTS_MESSAGES,
   // ---------------------------------------------------------------- 組み立て・id・鍵
   build: { rule: (a) => (/^narration: スライドが見つからない/.test(a.w) ? 'R-headings' : null), ja: (a) => a.w + (/^narration: スライドが見つからない/.test(a.w) ? '：narration.md の「## 見出し」をスライドの見出しと同じ文字にするか、見出しの後ろに {#スライドの id} を書く（R-headings）' : ''),
     en: (a) => a.w + (/^narration: スライドが見つからない/.test(a.w) ? ': make the “## heading” in narration.md the same text as the slide heading, or end it with {#slide id} (R-headings)' : '') },
@@ -127,6 +130,9 @@ export const MESSAGES = {
     en: (a) => `the class “${a.what}” names a colour and is not in the 1.0 vocabulary (${a.n} ${plural(a.n, 'place')}, first on line ${a.line}): use the meaning class “${a.to}” (term for terms and questions, emph for conclusions and problems, muted for known results)` },
   legacyStepAttr: { ja: (a) => `${a.what} は 1.0 の語彙にない（${a.n} か所、最初は ${a.line} 行目）：ステップの数と動きは要素の data-step と data-at、線の class="draw"、パーツの steps から決まる（format spec §8.0）。${a.what} を削除する`,
     en: (a) => `${a.what} is not in the 1.0 vocabulary (${a.n} ${plural(a.n, 'place')}, first on line ${a.line}): the number of steps and the motion come from data-step and data-at on elements, class="draw" on strokes and the steps of parts (format spec §8.0); remove ${a.what}` },
+  // data-step の要素の transform・opacity（handoff #128。kit/core/step-style.mjs）
+  stepStyleLost: { ja: (a) => `data-step の要素に書いた ${a.what}（${a.how === 'rule' ? `<style> の規則「${a.sel}」` : a.how === 'attr' ? 'SVG の opacity 属性' : 'style 属性'}）は効かない：ステップの出し入れでプレーヤーが ${a.what} を書き換える（${a.n} か所、最初は ${a.line} 行目）。外側に data-step の箱を置き、${a.what} はその中の要素に付ける`,
+    en: (a) => `the ${a.what} written on a data-step element (${a.how === 'rule' ? `the <style> rule “${a.sel}”` : a.how === 'attr' ? 'the SVG opacity attribute' : 'its style attribute'}) has no effect: the player rewrites ${a.what} as the step appears (${a.n} ${plural(a.n, 'place')}, first on line ${a.line}). Wrap the element in an outer box with the data-step and put the ${a.what} on the element inside` },
   // テーマの色の語彙の外の色（format spec §8.4。kit/core/color-vocab.mjs）：じかに書いた色（literal）と、相対色で色相を変えた色（hue）。情報だけ（教材は組める。修正依頼には入らない）
   colorOutside: { rule: 'R-colors', ja: (a) => (a.kind === 'hue'
     ? `相対色の構文で色相を変えた色は、役割のない新しい色になる（${a.n} か所、最初は ${a.line} 行目：${a.list}）。テーマの色に揃えるなら、役割の色 var(--emph) などをそのまま使う（淡くするなら color-mix() で役割と --bg を混ぜ、明るさ・不透明度だけを変えるなら色相は h のまま）`
@@ -252,7 +258,14 @@ export const MESSAGES = {
   svgTextOut: { rule: 'R-fit',
     ja: (a) => (a.edge === 'viewBox' ? `図の字が SVG の枠（viewBox）で切れている（「${a.t}」${moreJa(a)}、${a.px}px）：viewBox を広げるか、字を枠の内に置く` : `図の字がスライドの外に出る（「${a.t}」${moreJa(a)}、${a.px}px）：パーツや図を小さくするか位置を修正するか、ラベルを短くする`),
     en: (a) => (a.edge === 'viewBox' ? `text in a figure is cut off by its SVG viewport (viewBox) (“${a.t}”${moreEn(a)}, ${a.px}px): widen the viewBox or move the text inside it` : `text in a figure goes off the slide (“${a.t}”${moreEn(a)}, ${a.px}px): make the part or figure smaller, move it, or shorten the label`) },
-  svgTextBox: { rule: 'R-fit', ja: (a) => `図の字がラベルの枠からはみ出す（「${a.t}」${moreJa(a)}、${a.px}px）：ラベルを短くするか改行するか、枠を広げる（m-flow なら w を大きくする）`, en: (a) => `text in a figure overflows its label frame (“${a.t}”${moreEn(a)}, ${a.px}px): shorten the label, break it into lines, or widen the frame (in m-flow, a larger w)` },
+  // part：字を描いたパーツの名前（分かるとき）。m-flow は箱の幅 w、ほかのパーツは字を短くするかパーツを広く置く（handoff #137）
+  svgTextBox: { rule: 'R-fit',
+    ja: (a) => a.part && a.part !== 'm-flow'
+      ? `図の字が箱からはみ出す（${a.part}、「${a.t}」${moreJa(a)}、${a.px}px）：字（ラベル・単位など）を短くするか、${a.part} を広く置く（幅・高さ、並べる数を減らす）`
+      : `図の字がラベルの枠からはみ出す（「${a.t}」${moreJa(a)}、${a.px}px）：ラベルを短くするか改行するか、枠を広げる（m-flow なら w を大きくする）`,
+    en: (a) => a.part && a.part !== 'm-flow'
+      ? `text in a figure overflows its box (${a.part}, “${a.t}”${moreEn(a)}, ${a.px}px): shorten the text (label, unit…) or make ${a.part} larger (width, height, or fewer items in a row)`
+      : `text in a figure overflows its label frame (“${a.t}”${moreEn(a)}, ${a.px}px): shorten the label, break it into lines, or widen the frame (in m-flow, a larger w)` },
   outsideBody: { rule: 'R-fit',
     ja: (a) => `本文（.body）の外に置いた字が${{ slide: `スライドの外に出る（${a.px}px）`, title: '見出しに重なる', concl: '結論の行に重なる', pn: 'ページ番号に重なる' }[a.why] || 'はみ出す'}（「${a.t}」${moreJa(a)}）：本文の中に置くか、位置を修正する`,
     en: (a) => `text placed outside the body (.body) ${{ slide: `goes off the slide (${a.px}px)`, title: 'overlaps the heading', concl: 'overlaps the conclusion line', pn: 'overlaps the page number' }[a.why] || 'overflows'} (“${a.t}”${moreEn(a)}): put it inside the body or fix its position` },

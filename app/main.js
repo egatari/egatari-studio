@@ -28,7 +28,8 @@ import { readAloud } from './read-aloud.js';
 import { loadLame } from './mp3-loader.js';
 import { writeFile, cancelledError, hasPermission, askPermission, recentList, recentAdd, recentRemove } from './fsx.js';
 import { folderWorkspace, memoryWorkspace } from './workspace.js';
-import { readInWorker, probeWorker, workspaceFromPortable, archiveFiles, writeToDirectory, registryProblems, staleSteps } from './portable.js';
+import { joinFolders, JoinError } from '../kit/core/join.mjs';
+import { readInWorker, probeWorker, workspaceFromPortable, archiveFiles, folderFiles, writeToDirectory, registryProblems, staleSteps } from './portable.js';
 import { rightsOf, requiresChangeNote, addEdit } from './rights.js';
 import { LICENSES, FIRST_SAVE_LICENSES, licenseChoice, fileInfoPatch, changedOnly } from './file-info.js';
 import { LIMITS, newDocId, playOnly, exportedState, FORMAT_VERSION, readPortable, excludedReason, sha256Hex, sameJson } from '../kit/core/portable.mjs';
@@ -44,6 +45,7 @@ import { sourceChanges, pngDiff, oldShooter, LOOK_MAX } from './look-change.js';
 import { createFontSubsetLoader } from './font-subset-loader.js';
 import { draftLeftovers } from '../kit/core/template-text.mjs';
 import { sourceFindings } from '../kit/core/check-source.mjs';
+import { legacyPartsFindings } from '../kit/core/legacy-parts.mjs';
 import { scriptUnclosedFindings, withoutSwallowed } from '../kit/core/script-unclosed.mjs';
 import { imageSizeFindings } from '../kit/core/image-size.mjs';
 import { createBuildClient, BUILD_TIMEOUT_MS } from './build-client.js';
@@ -354,7 +356,7 @@ function resetDeck(ws, portable) {
   autoSeq++; clearTimeout(autoTimer); showBadge(0, 0, 0);
   if (keeper) stopKeeper(false);
   stopNoteKeeper();
-  S.ws = ws; S.portable = portable; S.base = null; S.preview = null; S.error = null; S.sig = ''; S.pos = null; S.fresh = true; S.ranges = new Set(); S.yanked = []; S.yankedDone = null; S.themePinned = []; S.themeDone = null; S.codeOk = null; S.allowed = false; S.codeAsking = null; S.earlier = null; S.gen = (S.gen || 0) + 1;
+  S.ws = ws; S.portable = portable; S.base = null; S.preview = null; S.error = null; S.sig = ''; S.pos = null; S.fresh = true; S.ranges = new Set(); S.yanked = []; S.yankedDone = null; S.legacyParts = null; S.themePinned = []; S.themeDone = null; S.codeOk = null; S.allowed = false; S.codeAsking = null; S.earlier = null; S.gen = (S.gen || 0) + 1;
   closePresenter();
   slidesPanel.reset();
   // 元に戻す・やり直し（handoff #86）：開いている間の履歴は、別の文書・フォルダを開いたら消す。1 ファイルは開いたときの中身を「最後に保存した状態」にする
@@ -645,7 +647,7 @@ async function rebuild(reason) {
         S.builds++;
         const wasError = !!S.error;
         S.error = null; failed = false;
-        S.slides = r.slides; S.warn = warn0; S.yanked = r.stats.yanked || []; S.themePinned = r.stats.themePinned || []; S.theme = r.theme || null;
+        S.slides = r.slides; S.warn = warn0; S.yanked = r.stats.yanked || []; S.legacyParts = r.stats.legacyParts || null; S.themePinned = r.stats.themePinned || []; S.theme = r.theme || null;
         if (S.portable) {
           // 読み取りの知らせと、音声が古い段階（§5.4。作り直さず、消さず、知らせるだけ）
           S.warn.push(...S.portable.warnings);
@@ -1448,7 +1450,8 @@ async function checkResults(rec) {
   {
     const title = (i) => (i === null || !S.slides[i] ? '' : S.slides[i].heading || '');
     // ローカルの画像も埋め込まれた後の文書で数える。パーツ自身の画像は外す
-    for (const f of [...await sourceChecks(), ...imageSizeFindings(S.base)]) results.push({ sev: f.sev, code: f.code, arg: f.a, step: f.step, i: f.i, title: title(f.i) });
+    // 1.x の形のパーツ（handoff #121 の 2）：組み立ての stats.legacyParts から。コマンド版と同じ（kit/core/legacy-parts.mjs）
+    for (const f of [...await sourceChecks(), ...imageSizeFindings(S.base), ...legacyPartsFindings(S.legacyParts).map((f) => ({ ...f, i: null, step: null }))]) results.push({ sev: f.sev, code: f.code, arg: f.a, step: f.step, i: f.i, title: title(f.i) });
   }
   // 音声が古い段階（§5.4）：この画面が作業場所から決めたもの（プレビューの答えではない）
   for (const k of S.stale || []) { const sk = k.slice(0, k.lastIndexOf(':')), i = (S.slides || []).findIndex((x) => x.key === sk); results.push({ sev: 'warn', code: 'audioStale', arg: k.slice(k.lastIndexOf(':') + 1), i: i < 0 ? null : i, title: i < 0 ? '' : S.slides[i].heading || '' }); }
@@ -1501,6 +1504,8 @@ async function quickCheck() {
   const items = results.map((r) => el('div', { cls: 'res ' + r.sev, onclick: () => { if (r.i !== null) f.postMessage({ type: 'app-go', i: r.i, k: 0 }, '*'); } }, [
     el('span', { cls: 'sev', text: r.sev === 'error' ? T.sevError : r.sev === 'info' ? T.sevInfo : T.sevWarn }),
     el('span', { text: T.checkMsg(r.code, r.arg) }),
+    // パーツライブラリ 1.x（handoff #121 の 2）：作業フォルダなら egatari.json を書き換えて組み直す（Egatari ファイルを開いているときは文だけ）
+    ...(r.code === 'partsLibrary1' && S.ws && !S.portable ? [el('button', { type: 'button', id: 'b-parts2', cls: 'pri', text: T.useCatalogue2, onclick: (e) => { e.stopPropagation(); e.currentTarget.disabled = true; useCatalogue2(); } })] : []),
     el('div', { cls: 'where', text: r.i === null ? T.wholeDeck : T.slideN(r.i + 1, r.title) }),
   ]));
   const rules = S.lastRules = await checkRules(results);
@@ -1822,7 +1827,9 @@ function ask({ title, body, buttons, confirmText = null, kind = '', validate = n
       row.append(btn);
     }
     d.returnValue = '';
-    d.onclose = () => { if (askPending === resolve) askPending = null; resolve(d.returnValue || 'cancel'); };
+    // 前の窓を閉じたときの close の知らせは、後から（次の showModal の後に）届くことがある。開いている間に届いた close は前の窓のものなので無視する
+    // （無視しないと、この問いが「キャンセル」で終わり、窓は開いたまま押しても閉じない。つないだ直後に別のファイルを開いたときに起きた。handoff #132）
+    d.onclose = () => { if (d.open) return; if (askPending === resolve) askPending = null; resolve(d.returnValue || 'cancel'); };
     d.showModal();
     uiOpened(b, true);
   });
@@ -2205,6 +2212,74 @@ async function openSource(name, bytes) {
   try { await S.ws.writeText('deck.html', (await S.ws.readText('deck.html', { max: READ_LIMITS.source })) || ''); } catch { /* 無視 */ }
   updateName(); showNotice();
   return true;
+}
+
+// ---------------------------------------------------------------- 別の Egatari ファイルを後ろにつなぐ（handoff #132）
+// 今の 1 ファイル（保存していない変更も含む）を先頭に、選んだファイルを選んだ順に後ろへ足し（kit/core/join.mjs。CLI の egatari join と同じ核）、
+// 新しい docId の教材として開く（どこにも保存していない）。選んだファイルは Worker で読むだけ（このページでは動かさない）。
+// コメント（AI へのメモ）は、この端末に文書ごとに残しているもので、つないだ教材には入らない
+async function pickPortables() {
+  if (window.__APP_TEST && window.__APP_TEST.joinPicker) return (await window.__APP_TEST.joinPicker()).map((f) => ({ file: f }));
+  if (window.showOpenFilePicker) {
+    try { const hs = await window.showOpenFilePicker({ id: 'motion-portable', types: portableTypes(), multiple: true }); return hs.map((h) => ({ handle: h })); }
+    catch (e) { if (e && e.name === 'AbortError') return []; if (!(e instanceof TypeError)) { toast(String(e.message || e), true); return []; } }
+  }
+  return new Promise((res) => {
+    const i = el('input', { type: 'file', accept: `${FORMAT.FILE_EXT},.html,text/html`, multiple: '', hidden: '' });
+    i.addEventListener('change', () => { res([...(i.files || [])].map((f) => ({ file: f }))); i.remove(); });
+    document.body.append(i); i.click();
+  });
+}
+async function joinPortables() {
+  if (!S.portable || !S.ws) return false;
+  // つなぐ板：入れる場所（最後・今のスライドの後ろ・先頭。作者 2026-12-01）を選んでからファイルを選ぶ
+  const n0 = (S.slides || []).length, cur = S.pos && Number.isInteger(S.pos.i) ? S.pos.i : null;
+  const opt = (value, label, checked) => el('label', { cls: 'confirm' }, [el('input', { type: 'radio', name: 'join-at', value, id: 'join-at-' + value, ...(checked ? { checked: '' } : {}) }), el('span', { text: label })]);
+  const where = el('fieldset', { id: 'join-at' }, [el('legend', { text: T.joinAtLabel }), opt('end', T.joinAtEnd, true),
+    ...(cur !== null && cur < n0 - 1 ? [opt('after', T.joinAtAfter(cur + 1))] : []), opt('start', T.joinAtStart)]);
+  const v = await ask({ title: T.joinBoardTitle, body: [el('p', { id: 'join-lead', text: T.joinBoardLead }), where], buttons: [{ id: 'cancel', label: T.cancel }, { id: 'pick', label: T.joinPick, pri: true }] });
+  if (v !== 'pick') return false;
+  const choice = (where.querySelector('input[name="join-at"]:checked') || {}).value || 'end';
+  const at = choice === 'start' ? 0 : choice === 'after' ? cur + 1 : null;
+  const picked = await pickPortables();
+  if (!picked.length) return false;
+  if (!(await leavePortable())) return false;
+  const refuse = async (code, details, msg) => {
+    status('');
+    await ask({ title: T.joinTitle, kind: 'warn', body: [el('p', { id: 'join-refuse', 'data-code': code, text: T.joinRefuse(code, details || {}) }), el('pre', { cls: 'tech', text: `[${code}] ${msg || ''}` })], buttons: [{ id: 'ok', label: T.ok, pri: true }] });
+    return false;
+  };
+  const end = wait.begin();
+  try {
+    status(T.joining);
+    const first = S.portable;
+    const parts = [{ name: first.name, files: Object.fromEntries(archiveFiles(S.ws)), index: first.index }];
+    for (const x of picked) {
+      const file = x.file || await x.handle.getFile();
+      let r;
+      try { r = await readInWorker(await readFileBounded(file, { max: LIMITS.fileBytes, what: file.name }), { timeout: (window.__APP_TEST && window.__APP_TEST.readerTimeout) || undefined }); }
+      catch (e) { return refuse(e && e.code === 'no-source' ? 'no-source' : (e && e.code) || 'error', { file: file.name }, String((e && e.message) || e)); }
+      parts.push({ name: file.name, files: Object.fromEntries(archiveFiles(workspaceFromPortable(file.name, r))), index: r.index });
+    }
+    let j;
+    try { j = joinFolders(parts, { at }); }
+    catch (e) { if (e instanceof JoinError) return refuse(e.code, e.details, e.message); throw e; }
+    let html;
+    try { html = (await builder.exportHtml(memoryWorkspace('deck', j.files), 'deck.html', { identity: j.identity }, { timeout: buildTimeout() })).html; }
+    catch (e) { return refuse(e.code || 'error', { file: first.name }, String((e && e.message) || e)); }
+    status('');
+    const name = first.name.replace(/(\.ega)?\.html?$/i, '') + '-joined' + FORMAT.FILE_EXT;
+    const ok = await openPortable({ bytes: new TextEncoder().encode(html), name, fresh: true, replacing: true, noDraftOffer: true });
+    if (!ok) return false;
+    S.portable.joined = { from: parts.map((p) => p.name) };
+    // 保存するまでどこにも書いていない（「保存していない変更」にする。openSource と同じ）
+    try { await S.ws.writeText('deck.html', (await S.ws.readText('deck.html', { max: READ_LIMITS.source })) || ''); } catch { /* 無視 */ }
+    updateName(); showNotice();
+    const k = (html.match(/<section\b[^>]*\bclass="[^"]*\bslide\b/g) || []).length;
+    toast(T.joinDone(parts.length, k));
+    if (j.notes.length) await ask({ title: T.joinNotesTitle, body: [el('ul', { id: 'join-notes' }, j.notes.map((n) => el('li', { 'data-code': n.code, text: T.joinNote(n) })))], buttons: [{ id: 'ok', label: T.ok, pri: true }] });
+    return true;
+  } finally { status(''); end(); }
 }
 
 // ---------------------------------------------------------------- 持ち運べる 1 ファイルを保存する
@@ -2602,7 +2677,7 @@ async function exportFolder(ws = S.ws) {
   catch (e) { if (e && e.name !== 'AbortError') toast(String(e.message || e), true); return; }
   if (!(await hasPermission(dir)) && !(await askPermission(dir))) { toast(T.noPermission, true); return; }
   try {
-    const n = await writeToDirectory(dir, archiveFiles(ws));
+    const n = await writeToDirectory(dir, folderFiles(ws));
     status(T.unpackedAt(time(), n, dir.name));
     toast(T.unpackedToast(n, dir.name));
   } catch (e) { toast(e.code === 'not-empty' ? T.notEmpty(dir.name) : String(e.message || e), true); }
@@ -3094,6 +3169,7 @@ $('b-edit').onclick = () => ui.toggleEdit();
 $('b-undo').onclick = () => histStep('undo');
 $('b-redo').onclick = () => histStep('redo');
 $('b-find').onclick = () => find.open();
+$('b-join').onclick = () => joinPortables().catch((e) => toast(String(e.message || e), true));
 $('b-revert').onclick = () => revertToSaved().catch((e) => toast(String(e.message || e), true));
 $('b-narr').onclick = () => ui.toggleNarr();
 $('w-openfile').onclick = async () => openPortable(await pickPortable());
@@ -3312,6 +3388,7 @@ window.__APP_TEST = {
   help: () => showHelp(),
   buildWorkerProbe: (name) => builder.probe(name),
   buildTimeout: 0,
+  joinPicker: null,  // 試験：つなぐファイルを選ぶ画面の代わり（() → [File…]。handoff #132）
   themePicker: null,  // 試験：テーマのフォルダを選ぶ画面の代わり（(opts) → ハンドル）
   themeFolder: () => ({ name: TF.handle ? TF.handle.name : null, state: TF.state, inBuild: !!engine.themeWorkspace, mine: [...TZ.themes.keys()].sort() }),
   initThemeFolder: () => initThemeFolder(),

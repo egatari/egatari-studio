@@ -1031,6 +1031,7 @@ export function build(env0, srcPath, opts = {}) {
     if (env.exists(cfg) && inDeck(cfg)) { try { pins = configPins(JSON.parse(env.readText(cfg))); } catch { pins = {}; } }
     if (opts.componentVersions && typeof opts.componentVersions === 'object') pins = { ...pins, ...opts.componentVersions };
   }
+  const legacyParts = { library: [], local: [], scriptApi: !!deckUse.legacyApi };
   for (const tag of parts2 ? parts2.legacy : used) {
     const name = tag.slice(2);
     // 読む前に、原稿のフォルダの部品は原稿のフォルダの中に、部品庫の部品は vendor/components/ の中にあること（実体のパスで。外を指すリンクは読まない。
@@ -1073,6 +1074,9 @@ export function build(env0, srcPath, opts = {}) {
     const where = env.within(file, deckDir) ? P.relative(deckDir, file)
       : componentVersions[name] ? `vendor/components/${name}/${componentVersions[name]}/index.js` : P.relative(ROOT, file);
     if (env.within(file, deckDir)) localComps.push(where.split(P.sep).join('/'));
+    // 1.x の形のパーツ（handoff #121 の 2。kit/core/legacy-parts.mjs が知らせにする）：パーツライブラリ 1.x のものと、作業フォルダの DECK.define のもの
+    if (file === lib) legacyParts.library.push(tag);
+    else if (readDefineMeta(env.readText(file)) === null) legacyParts.local.push({ tag, where: where.split(P.sep).join('/') });
     if (componentVersions[name] && manifestInput(P.join(ROOT, 'vendor', 'components', 'manifest.json'), name)) viewerInputs[tag] = true;
     const legacyCode = `\n// ---- ${tag} (${where.split(P.sep).join('/')})\n` + (file === lib && libText !== null ? libText : env.readText(file)).replace(/<\/script/gi, '<\\/script');
     compJs += legacyCode; legacyJs += legacyCode;
@@ -1260,7 +1264,7 @@ export function build(env0, srcPath, opts = {}) {
   for (const f of localComps) codeReasons.push(`script file ${f}`);
 
   // theme：選んだテーマの名前と寸法の宣言（metrics。品質チェックが限りに使う。描くのには使わない）
-  return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
+  return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, ...(legacyParts.library.length || legacyParts.local.length || legacyParts.scriptApi ? { legacyParts } : {}), themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
     theme: { name: themeName, metrics: theme.metrics, declared: theme.declared } };
 }
 // 実行系の JSON のブロック。format spec §2：JSON の中の < はすべて \u003c と書く（</script や <!-- で抜けられないように）

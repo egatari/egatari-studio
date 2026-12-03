@@ -59,10 +59,10 @@ await t('npm pack：bin・kit・字の写し（OFL つき）は入り、試験�
   tgz = path.join(work, packed.filename);
   assert.ok(fs.existsSync(tgz), tgz);
   const files = new Set(packed.files.map((f) => f.path));
-  for (const f of ['bin/egatari.mjs', 'kit/build.mjs', 'kit/vendor/book-tools.mjs', 'kit/check.mjs', 'server/dev.mjs', 'render/render.mjs', 'tts/synth.py', 'tools/new.mjs', 'tools/ids.mjs', 'tools/ids-of.mjs', 'tools/portable.mjs', 'tools/sheet.mjs', 'tools/pdf.mjs', 'tools/comment-shots.mjs', 'tools/video.mjs',
+  for (const f of ['bin/egatari.mjs', 'kit/build.mjs', 'kit/vendor/book-tools.mjs', 'kit/check.mjs', 'server/dev.mjs', 'render/render.mjs', 'tts/synth.py', 'tools/new.mjs', 'tools/ids.mjs', 'tools/ids-of.mjs', 'tools/portable.mjs', 'tools/sheet.mjs', 'tools/pdf.mjs', 'tools/join.mjs', 'tools/comment-shots.mjs', 'tools/video.mjs',
     'components.lock.json', 'themes.lock.json', 'kit/player.lock.json', 'LICENSE', 'NOTICE', 'fonts/OFL.txt',
     'fonts/@fontsource/biz-udpgothic/400.css', 'fonts/@fontsource/biz-udpgothic/LICENSE', 'vendor/csl/styles/apa.csl', 'vendor/csl/locales/locales-ja-JP.xml', 'vendor/csl/SOURCE.json', 'fonts/@fontsource/source-sans-3/700-italic.css']) assert.ok(files.has(f), 'missing ' + f);
-  const bad = [...files].filter((f) => /^(tools\/(?!(new|ids|ids-of|portable|sheet|pdf|comment-shots|video|narration-json)\.mjs$)|examples\/|dist\/|app\/|colab\/|docs\/|node_modules\/|vendor\/egatari-spec\/fixtures\/|\.github\/)|__pycache__|\.ttf$|\.woff$|(^|\/)out\//.test(f));
+  const bad = [...files].filter((f) => /^(tools\/(?!(new|ids|ids-of|portable|sheet|pdf|join|comment-shots|video|narration-json)\.mjs$)|examples\/|dist\/|app\/|colab\/|docs\/|node_modules\/|vendor\/egatari-spec\/fixtures\/|\.github\/)|__pycache__|\.ttf$|\.woff$|(^|\/)out\//.test(f));
   assert.deepEqual(bad, []);
 });
 
@@ -165,7 +165,7 @@ await t('npx egatari --version・--help・知らないコマンド', () => {
   assert.equal(must(egatari(['--version']), '--version').stdout.trim(), PKG.version);
   const help = must(egatari(['--help']), '--help').stdout;
   assert.match(help, /usage: egatari <command>/);
-  for (const sub of ['sheet', 'pdf', 'comment-shots', 'video']) assert.match(help, new RegExp(`egatari ${sub} `), sub);   // egatari-studio のスキルが呼ぶもの
+  for (const sub of ['sheet', 'pdf', 'join', 'comment-shots', 'video']) assert.match(help, new RegExp(`egatari ${sub} `), sub);   // egatari-studio のスキルが呼ぶもの
   assert.notEqual(egatari(['nope']).code, 0);
 });
 
@@ -288,6 +288,19 @@ await t('egatari pdf deck：スライドの数と同じページの PDF（自前
   const slides = (fs.readFileSync(path.join(user, 'deck', 'deck.html'), 'utf8').match(/<section\b[^>]*\bclass="[^"]*\bslide\b/g) || []).length;
   assert.ok(slides > 0, 'no slides in deck.html');
   assert.equal(pages, slides, `${pages} pages for ${slides} slides`);
+});
+
+await t('egatari join：同じ教材の 2 つの写しをつなぐと、スライドが 2 倍の新しい文書（handoff #132）', () => {
+  must(egatari(['build', 'deck/deck.html', '--portable', '-o', 'j1.ega.html'], user), 'build --portable j1');
+  const cfg = path.join(user, 'deck', 'egatari.json');
+  const c = JSON.parse(fs.readFileSync(cfg, 'utf8'));
+  fs.writeFileSync(cfg, JSON.stringify({ ...c, docId: '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b' }, null, 2) + '\n');
+  must(egatari(['build', 'deck/deck.html', '--portable', '-o', 'j2.ega.html'], user), 'build --portable j2');
+  fs.writeFileSync(cfg, JSON.stringify(c, null, 2) + '\n');
+  must(egatari(['join', 'j1.ega.html', 'j2.ega.html', '-o', 'j12.ega.html'], user), 'join');
+  const count = (f) => (fs.readFileSync(path.join(user, f), 'utf8').match(/<section\b[^>]*\bclass="[^"]*\bslide\b/g) || []).length;
+  assert.ok(count('j1.ega.html') > 0 && count('j12.ega.html') === 2 * count('j1.ega.html'), `${count('j12.ega.html')} slides`);
+  for (const f of ['j1.ega.html', 'j2.ega.html', 'j12.ega.html']) fs.rmSync(path.join(user, f));
 });
 
 const playerOf = (dir) => {

@@ -61,6 +61,7 @@ import { layoutScan, metricsProbe, metricsFonts, CLIP_ATTR, ANNOT_ATTR, OVERLAP_
 import { geometryScan, geometrySteps, geometryTate } from './core/geometry-check.mjs';
 import { placeholderSteps, templateTextIn } from './core/template-text.mjs';
 import { legacyVocabulary } from './core/legacy-vocab.mjs';
+import { stepStyles } from './core/step-style.mjs';
 import { colorsOutsideVocabulary } from './core/color-vocab.mjs';
 import { kickerFindings } from './core/kicker.mjs';
 import { cautionFindings } from './core/caution.mjs';
@@ -71,6 +72,7 @@ import { imageSizeFindings } from './core/image-size.mjs';
 import { predictStepProblems } from './core/predict-steps.mjs';
 import { FONTS_EXTRA_WARN, FONTS_EXTRA_PKG, FONTS_EXTRA_INSTALL } from './core/build-core.mjs';
 import { uncoveredGlyphs } from './core/font-coverage.mjs';
+import { legacyPartsFindings } from './core/legacy-parts.mjs';
 
 // ---------------------------------------------------------------- 引数
 const args = process.argv.slice(2);
@@ -169,6 +171,8 @@ for (const w of withoutSwallowed(built.stats.warn, unclosed)) {
   // narration.md の見出しがどのスライドにも対応しない → 原稿と見出しがずれている重大な不整合
   report(null, /^narration:/.test(w) ? 'error' : 'warn', 'build', { w });
 }
+// 1.x の形のパーツ（handoff #121 の 2。kit/core/legacy-parts.mjs、編集アプリと同じ）
+for (const f of legacyPartsFindings(built.stats.legacyParts)) report(null, f.sev, f.code, f.a);
 if (metricsWarn.length) report(null, 'warn', 'themeMetricsInvalid', { theme: themeInfo.name, list: metricsWarn });
 // 黙って端末の字体にしない：入れ方を言うエラー（同じ字体は fontNotEmbedded に重ねて出さない）
 if (extraMissing.length) report(null, 'error', 'fontsExtraMissing', { fonts: extraMissing, pkg: FONTS_EXTRA_PKG, install: FONTS_EXTRA_INSTALL });
@@ -190,6 +194,8 @@ if (extraMissing.length) report(null, 'error', 'fontsExtraMissing', { fonts: ext
   }
   // 1.0 の語彙にない書き方（format spec §8.0）：色のクラス blue・red・gray、data-steps・data-anim、<html data-mode="lecture">。警告だけ（教材は組める）
   for (const x of legacyVocabulary(readRegular(src, { max: READ_LIMITS.source }).toString('utf8'))) report(null, 'warn', x.code, x);
+  // data-step の要素に書いた transform・opacity（handoff #128）：プレーヤーが書き換えるので効かない。警告だけ（動きは変えない）
+  for (const x of stepStyles(readRegular(src, { max: READ_LIMITS.source }).toString('utf8'))) report(null, 'warn', x.code, x);
   // テーマの色の語彙の外の色（format spec §8.4、R-colors）：じかに書いた色と、相対色の構文で色相を変えた色。種類ごとに 1 つの情報（値は 6 つまで並べる）。
   // 情報なので修正依頼（kit/core/llm-fix.mjs）には入らない（規格の担当の判断、2026-11-09）。
   // var(--役割)・color-mix() で役割どうし・役割と --bg を混ぜた色・色相を保って明るさや不透明度だけを変えた相対色は知らせない（kit/core/color-vocab.mjs）

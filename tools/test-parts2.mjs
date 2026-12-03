@@ -743,9 +743,15 @@ for (const [code, what] of [
   ok(Object.keys(v2210.parts).every((n) => n in v2220.parts), '2.22.0: nothing removed since 2.21.0');
   // 2.23.0：README の直し（m-predict の使う場面の 1 行。handoff #108・#109）。パーツの版は変わらない。既定（v0.6.21 から）
   const v2230 = lock2.catalogues['2.23.0'];
-  ok(lock2.default === '2.23.0' && v2230 && v2230.tag === 'v2.23.0' && v2230.tarballSha256 === '5d442c2d77edb2ebe2444b75443467af935e32182178cbad6e6fa1f3c7600199' && v2230.manifestSha256 === '02a06cf22a1cf853de409720f4d4b30eec5c5151c9a830ba34bdcc74d4e2f5bd',
-    '2.23.0: the default; pinned to the released tarball and manifest (v2.23.0)');
+  ok(v2230 && v2230.tag === 'v2.23.0' && v2230.tarballSha256 === '5d442c2d77edb2ebe2444b75443467af935e32182178cbad6e6fa1f3c7600199' && v2230.manifestSha256 === '02a06cf22a1cf853de409720f4d4b30eec5c5151c9a830ba34bdcc74d4e2f5bd',
+    '2.23.0: pinned to the released tarball and manifest (v2.23.0)');
   ok(JSON.stringify(v2230.parts) === JSON.stringify(v2220.parts), '2.23.0: the same part versions as 2.22.0 (README only)');
+  // 2.24.0：m-construct・m-numeric・m-order 2.0.0 を足す。m-flow 2.2.0（自動の配置）、m-kpi 2.0.7（数をカードに収める。handoff #137）。既定（v0.6.25 から）
+  const v2240 = lock2.catalogues['2.24.0'];
+  ok(lock2.default === '2.24.0' && v2240 && v2240.tag === 'v2.24.0' && v2240.tarballSha256 === '8179227072bad5c9bb530e8f7b006c6cceed690f6f9042bf3ff3c825880c51f3' && v2240.manifestSha256 === 'f127f276d642eb412ef2fa14bc066e87df993e5d63ef5fb85ccda041cc7c2818',
+    '2.24.0: the default; pinned to the released tarball and manifest (v2.24.0)');
+  const ch2240 = Object.keys(v2240.parts).filter((n) => v2230.parts[n] !== v2240.parts[n]).map((n) => `${n}@${v2240.parts[n]}`).sort().join(' ');
+  ok(Object.keys(v2230.parts).every((n) => n in v2240.parts) && ch2240 === 'construct@2.0.0 flow@2.2.0 kpi@2.0.7 numeric@2.0.0 order@2.0.0', `2.24.0: nothing removed since 2.23.0; new or changed: ${ch2240}`);
   // 2.0 のパーツは再生器のグローバル（DECK）を使わない（注釈の外）
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'\\])\/\/.*$/gm, '$1');
   const uses = Object.entries(rc.parts).filter(([n, v]) => /\bDECK\s*\./.test(strip(fs.readFileSync(partFile(n, v), 'utf8')))).map(([n]) => n);

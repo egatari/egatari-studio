@@ -20,25 +20,25 @@
 
 登録した指示は自動では更新されません。指示のはじめに **指示のバージョン：…** の行があるので、編集アプリが更新されたらコピーし直した指示のバージョンと比べ、違えば登録したものを差し替えます。make スキル（`plugins/egatari/skills/make/`）も同じ正本から作ります。2 つのファイルを書き、ローカルの品質チェック・ビルド・音声を付ける手順は別の studio スキル（`skills/studio/`）が案内します。
 
-このファイルとセットの指示を合わせたものが**指示の全体**です：規格・出力の形と、標準と専門のすべてのパーツ（用途のとても限られる特殊のパーツは指示に含めない）。このファイルはいつも標準のパーツを説明します。**セットの指示**はそれぞれ、ある種類の材料の専門のパーツを追加する：[stats](llm-parts/stats.ja.md)（`m-boxplot`・`m-heatmap`・`m-hist`・`m-seq`）、[data](llm-parts/data.ja.md)（`m-balance`・`m-ci`・`m-code`・`m-folds`・`m-mapping`・`m-sampling`）、[algo](llm-parts/algo.ja.md)（`m-network`）、[ml](llm-parts/ml.ja.md)（`m-classify2d`・`m-contour`・`m-nnet`）、[math](llm-parts/math.ja.md)（`m-hissan`・`m-numberline`・`m-sweep`・`m-tape`）、[maps](llm-parts/maps.ja.md)（`m-map-japan`・`m-map-world`）、[kokugo](llm-parts/kokugo.ja.md)（`m-gendai`・`m-kanbun`・`m-kobun`）、[english](llm-parts/english.ja.md)（`m-syntax`）、[music](llm-parts/music.ja.md)（`m-keyboard`・`m-score`）、[business](llm-parts/business.ja.md)（`m-diverge`・`m-market`）、[tools](llm-parts/tools.ja.md)（`m-callout`・`m-checklist`・`m-scroll`・`m-timer`）、[science](llm-parts/science.ja.md)（`m-orbit`・`m-particles`）。編集アプリの新規作成は、標準のパーツと、パーツの一覧で印の付いたパーツのセットをコピーします。軽量の指示では、中核の 4 つのほかの標準のパーツは一覧の 1 行だけにして（`m-predict` は、新規作成の ① が「授業・研修」か、④ で「予想してから確かめる」に印があるときは詳しく書く）、標準すべてが軽量の指示の上限に収まるようにします。軽量の指示の上限は 45 KB と、貼り付けの長さ（UTF-16 の単位の数＋改行の数。Gemini が貼り付けを切るあたり）の 31,000 の、先に届くほうです。`node kit/llm-pack.mjs --sets stats,math --lang ja` は、そのセットを入れた軽量の指示を出す。`--plan paid` を付けるとどのパーツも詳しく、`--sets all --plan paid` で指示の全体。大きさ（KB は UTF-8 のバイト数 / 1024。貼り付けの長さは UTF-16 の単位の数＋改行の数で、CRLF で貼られることがあるため改行を 2 つに数える）：
+このファイルとセットの指示を合わせたものが**指示の全体**です：規格・出力の形と、標準と専門のすべてのパーツ（用途のとても限られる特殊のパーツは指示に含めない）。このファイルはいつも標準のパーツを説明します。**セットの指示**はそれぞれ、ある種類の材料の専門のパーツを追加する：[stats](llm-parts/stats.ja.md)（`m-boxplot`・`m-heatmap`・`m-hist`・`m-seq`）、[data](llm-parts/data.ja.md)（`m-balance`・`m-ci`・`m-code`・`m-folds`・`m-mapping`・`m-sampling`）、[algo](llm-parts/algo.ja.md)（`m-network`）、[ml](llm-parts/ml.ja.md)（`m-classify2d`・`m-contour`・`m-nnet`）、[math](llm-parts/math.ja.md)（`m-construct`・`m-hissan`・`m-numberline`・`m-sweep`・`m-tape`）、[maps](llm-parts/maps.ja.md)（`m-map-japan`・`m-map-world`）、[kokugo](llm-parts/kokugo.ja.md)（`m-gendai`・`m-kanbun`・`m-kobun`）、[english](llm-parts/english.ja.md)（`m-syntax`）、[music](llm-parts/music.ja.md)（`m-keyboard`・`m-score`）、[business](llm-parts/business.ja.md)（`m-diverge`・`m-market`）、[tools](llm-parts/tools.ja.md)（`m-callout`・`m-checklist`・`m-numeric`・`m-order`・`m-scroll`・`m-timer`）、[science](llm-parts/science.ja.md)（`m-orbit`・`m-particles`）。編集アプリの新規作成は、標準のパーツと、パーツの一覧で印の付いたパーツのセットをコピーします。軽量の指示では、中核の 4 つのほかの標準のパーツは一覧の 1 行だけにして（`m-predict` は、新規作成の ① が「授業・研修」か、④ で「予想してから確かめる」に印があるときは詳しく書く）、標準すべてが軽量の指示の上限に収まるようにします。軽量の指示の上限は 45 KB と、貼り付けの長さ（UTF-16 の単位の数＋改行の数。Gemini が貼り付けを切るあたり）の 31,000 の、先に届くほうです。`node kit/llm-pack.mjs --sets stats,math --lang ja` は、そのセットを入れた軽量の指示を出す。`--plan paid` を付けるとどのパーツも詳しく、`--sets all --plan paid` で指示の全体。大きさ（KB は UTF-8 のバイト数 / 1024。貼り付けの長さは UTF-16 の単位の数＋改行の数で、CRLF で貼られることがあるため改行を 2 つに数える）：
 
 | 指示 | 大きさ | 上限 | 貼り付けの長さ | 上限 |
 |---|---:|---:|---:|---:|
-| 軽量の指示：標準のパーツすべて（`m-bars`・`m-compare`・`m-flow`・`m-menu` のほかは一覧の 1 行だけ） | 38.1 KB | 45 KB | 22,725 | 31,000 |
-| 軽量の指示：標準＋stats（中核の 4 つも一覧の 1 行だけ） | 38.7 KB | 45 KB | 24,160 | 31,000 |
-| 軽量の指示：標準＋data（中核の 4 つも一覧の 1 行だけ） | 35.9 KB | 45 KB | 22,346 | 31,000 |
-| 軽量の指示：標準＋algo | 40.4 KB | 45 KB | 24,339 | 31,000 |
-| 軽量の指示：標準＋ml | 42.8 KB | 45 KB | 26,038 | 31,000 |
-| 軽量の指示：標準＋math（中核の 4 つも一覧の 1 行だけ） | 38.3 KB | 45 KB | 23,844 | 31,000 |
-| 軽量の指示：標準＋maps（中核の 4 つも一覧の 1 行だけ） | 35.8 KB | 45 KB | 22,285 | 31,000 |
-| 軽量の指示：標準＋kokugo（中核の 4 つも一覧の 1 行だけ） | 38.2 KB | 45 KB | 22,264 | 31,000 |
-| 軽量の指示：標準＋english | 39.8 KB | 45 KB | 23,725 | 31,000 |
-| 軽量の指示：標準＋music | 41.4 KB | 45 KB | 24,761 | 31,000 |
-| 軽量の指示：標準＋business | 44.7 KB | 45 KB | 26,375 | 31,000 |
-| 軽量の指示：標準＋tools（中核の 4 つも一覧の 1 行だけ） | 37.5 KB | 45 KB | 22,432 | 31,000 |
-| 軽量の指示：標準＋science（中核の 4 つも一覧の 1 行だけ） | 40.9 KB | 45 KB | 23,714 | 31,000 |
-| 詳細の指示：標準のパーツすべて | 84.9 KB | 150 KB | — | — |
-| 詳細の指示：すべてのセット（このファイルとすべてのセットの指示）。上限を越えても知らせるだけ | 170.7 KB | 150 KB | — | — |
+| 軽量の指示：標準のパーツすべて（`m-bars`・`m-compare`・`m-flow`・`m-menu` のほかは一覧の 1 行だけ） | 38.3 KB | 45 KB | 22,811 | 31,000 |
+| 軽量の指示：標準＋stats（中核の 4 つも一覧の 1 行だけ） | 38.7 KB | 45 KB | 24,169 | 31,000 |
+| 軽量の指示：標準＋data（中核の 4 つも一覧の 1 行だけ） | 36.0 KB | 45 KB | 22,355 | 31,000 |
+| 軽量の指示：標準＋algo | 40.6 KB | 45 KB | 24,425 | 31,000 |
+| 軽量の指示：標準＋ml | 43.0 KB | 45 KB | 26,124 | 31,000 |
+| 軽量の指示：標準＋math（中核の 4 つも一覧の 1 行だけ） | 44.0 KB | 45 KB | 27,528 | 31,000 |
+| 軽量の指示：標準＋maps（中核の 4 つも一覧の 1 行だけ） | 35.8 KB | 45 KB | 22,294 | 31,000 |
+| 軽量の指示：標準＋kokugo（中核の 4 つも一覧の 1 行だけ） | 38.2 KB | 45 KB | 22,273 | 31,000 |
+| 軽量の指示：標準＋english | 40.0 KB | 45 KB | 23,811 | 31,000 |
+| 軽量の指示：標準＋music | 41.7 KB | 45 KB | 24,847 | 31,000 |
+| 軽量の指示：標準＋business | 45.0 KB | 45 KB | 26,461 | 31,000 |
+| 軽量の指示：標準＋tools（中核の 4 つも一覧の 1 行だけ） | 40.1 KB | 45 KB | 23,876 | 31,000 |
+| 軽量の指示：標準＋science（中核の 4 つも一覧の 1 行だけ） | 40.9 KB | 45 KB | 23,723 | 31,000 |
+| 詳細の指示：標準のパーツすべて | 85.1 KB | 150 KB | — | — |
+| 詳細の指示：すべてのセット（このファイルとすべてのセットの指示）。上限を越えても知らせるだけ | 179.1 KB | 150 KB | — | — |
 
 どれも `node tools/make-llm-guide.mjs` が [contract.ja.md](contract.ja.md)・パーツの README・`tools/llm-guide/` から作るので、手で編集しない。
 
@@ -48,7 +48,7 @@ R-dialogue の Expert と Novice の掛け合い（依頼されたときだけ�
 
 # AI への指示
 
-指示のバージョン：`da7ac17a`
+指示のバージョン：`93f1db84`
 
 短い **Egatari のスライドと台本**を 1 つ書いてください。ステップごとに出る HTML のスライド（`deck.html`）と台本（`narration.md`）で、どちらも自動で組まれ、品質チェックを受けます。ここにないものは使えません。スライドと台本は依頼された言語で書きます（どちらも同じ言語）。規格には **R-fit** のような名前があり、修正依頼は破った規格を名前で示します。依頼は最後の **頼みたいこと**（かその前の会話）にあります。空の項目やない項目はほどよく決め、A と B が両方残っていれば書き込みのある方に従います。
 
@@ -149,7 +149,7 @@ R-dialogue の Expert と Novice の掛け合い（依頼されたときだけ�
 
 この指示に入っていないパーツもある。使わない。合いそうなら、何を見せたいかを 1 行のメモで伝える（作成者が新規作成でパーツを追加できる）
 
-各パーツの説明（バージョンを固定）：https://github.com/egatari/components/blob/v2.23.0/components/<名前>/README.md（名前は `m-` を除いたもの）
+各パーツの説明（バージョンを固定）：https://github.com/egatari/components/blob/v2.24.0/components/<名前>/README.md（名前は `m-` を除いたもの）
 
 - **R-whole** 箇条書き・数字のカード・円グラフは全体を一度に見せる。台本が 1 つずつ取り上げるときだけ 1 行ずつ出す（箇条書きなら全体に 1 つの `data-step` を付けるか、スライドに `nostep`）
 
@@ -174,7 +174,7 @@ R-dialogue の Expert と Novice の掛け合い（依頼されたときだけ�
 | `<m-curves>` | 同じ座標軸に線を 1 本ずつ引く（線の名前は凡例でなく線の端に直接書く） | step の最大（既定は系列の数） | `[{label?,f?:str,pts?:[num,num][],tone?,step?,labelAt?:num,color?:str,dash?:bool,xr?:[num,num],area?:any[],areaLabel?:str\|any[],at?,anchor?:"right"\|"left"\|"above"\|"below"\|"top"\|"bottom"\|"start"\|"middle"\|"end",dx?:num,dy?:num,ly?:num} (f or pts),…]` — データは配列そのもの（{"series": […]} ではない）。軸は属性に書く（xr="[0,10]" xl="…"）。式の欄は f で、変数は x（fn・u ではない） |
 | `<m-cycle>` | 循環の図。項目の箱を円の上に 12 時から時計回りに並べ、円に沿った矢印でつなぐ（最後から最初へ戻る矢印も） | ステップの数（既定は 1 つ = 1 ステップ。per-step で n 個ずつ、node の step が優先） | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,step?,at?}[],center?:{label?,tex?,note?,tone?,step?,at?},edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` |
 | `<m-fishbone>` | 原因と結果の図（特性要因図・フィッシュボーン図）を、大骨 1 本ずつ組み立て、最後に結果（頭）を出す。座標は書かず、配置はパーツが決める | 大骨の数 + 1（頭）。節と edges の step があればその最大 | `{effect:{label?,tex?,note?,tone?,step?,at?},nodes:{id:str\|int,label?,tex?,note?,tone?,parent?:str\|int,step?,at?}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — parent のない節が大骨（分類）、その子が原因、孫が細かい原因（3 段まで） |
-| `<m-flow>` | 流れ図の箱と矢印をステップごとに出して、図を組み立てる | nodes と edges の step の最大 | `{nodes:{id:str\|int,label?,tex?,x:num,y:num,w:num,h:num,step?,tone?,at?,shape?:str}[],edges?:{from:str\|int,to:str\|int,step?,label?,tone?,dash?:bool,kind?:"money"\|"service"\|"data",amount?:str\|num,shift?:num,pulse?:bool\|any[],pulseAt?:num,offset?:num,at?,loop?:bool\|str}[]}` |
+| `<m-flow>` | 流れ図の箱と矢印をステップごとに出して、図を組み立てる | nodes と edges の step の最大 | `{nodes:{id:str\|int,label?,tex?,x?:num,y?:num,w?:num,h?:num,step?,tone?,at?,shape?:str}[],edges?:{from:str\|int,to:str\|int,step?,label?,tone?,dash?:bool,kind?:"money"\|"service"\|"data",amount?:str\|num,shift?:num,pulse?:bool\|any[],pulseAt?:num,offset?:num,at?,loop?:bool\|str}[]}` |
 | `<m-kpi>` | 大きな数字のカード（KPI）をステップごとに出す。数字は数え上げ、下に増減の矢印と一言 | カードの step の最大（既定はカード 1 枚 = 1 ステップ。per-step で n 枚ずつ） | `{cards:{label?,value:num,digits?:int,unit?:str,prefix?:str,from?:num,tone?,delta?:{dir?:"up"\|"down",text?:str,good?:bool},note?,step?,at?}[]}` |
 | `<m-matrix>` | 研究の位置づけの表。2 本の軸の交差の表（マスに研究の名前、本研究のマスを枠で結論の 1 文と、空きマスは — と注、下に設計の行）か、研究 × 要素の表（✓ △ × や短い字、列の上に要件の出どころ）を、ステップで埋める | cross は 軸と空の表（0）→ 従来（1）→ 本研究（2）→ 注（3、none のマスがあるときだけ）、order="whole" で 1。attributes は whole で 1、col・row で 列・行の数 + 1（枠） | `{kind?:"cross"\|"attributes",rows?:object\|any[],cols?:object\|any[],cells?:(any[]\|object)[][],marks?:{mark:str,text:str}[],design?:{cols:str[],rows:{label?,self?:bool,cells:str[]}[]},self?:str}` — cross：rows・cols は {"axis", "values"}、cells[r][c] は研究の名前の並び・{"self": true か "結論"}・{"none": "理由"}、design は {"cols", "rows"}。attributes：cols は名前か {"name", "source"}、rows は {"label", "cells", "self"?} |
 | `<m-menu>` | スライドへのリンクのカードを格子に並べる（目次・単元の選び方）。カードは <a href="#<スライドの id>">、行ったスライドに「見た」の印 | ceil(カードの数 / per-step)（既定の per-step="0" なら 0：初めから全部） | 子の `<a href>`（JSON ではない） |
@@ -407,17 +407,20 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
 
 ### `<m-flow>`
 
-データ（子の `<script type="application/json">`）の例: `{"nodes":[{"id":"a","label":"観測","x":20,"y":40,"w":200,"h":70,"step":1},{"id":"b","label":"更新","x":320,"y":40,"w":200,"h":70,"step":2}],"edges":[{"from":"a","to":"b","step":2}]}`
+データ（子の `<script type="application/json">`）の例: `{"nodes":[{"id":"a","label":"観測","step":1},{"id":"b","label":"更新","step":2}],"edges":[{"from":"a","to":"b","step":2}]}`
 
 | 値 | 型 | 既定 | 意味 |
 |---|---|---|---|
 | `size` | number | `26` | 箱の字の大きさ（px） |
 | `pulse-n` | number | `3` | pulse で流れる点の数 |
 | `label-gap` | number | `12` | 辺の名前・金額と箱との最小の間（px）。近ければ線から離す |
+| `orient` | string | `"right"` | 座標がないときの向き：right か down |
 
 証明や手法の各ステップに合わせて箱と矢印を出し、文と図の対応を見せるときに使う。
 
-座標は要素の箱の px（`x`, `y` は箱の左上、`w`, `h` は大きさ）。箱どうしは 40 px 以上空ける（重なれば layout を知らせる）。
+座標を書かなければ、パーツが箱を置く（向きは `orient`）。前の箱へ戻る辺と、箱にかかる辺は外側を回る。
+
+細かく置くときは、すべての箱に `x` `y` `w` `h`（要素の箱の px。`x`, `y` は左上）を書く。箱どうしは 40 px 以上空ける（重なれば layout を知らせる）。
 
 - node：`id` `label`（`\n` で改行）または `tex`（KaTeX）、`step`、`tone`（`term` / `emph` / `muted`）、`at`（ステップの中の開始秒）、`shape:"diamond"`（判断）
 - edge：`from` `to` `step`（既定は両端の箱の遅いほう）、`label`、`tone`、`dash`、`offset`（名前と線の距離）、`at`、`loop`（前の箱へ外側を回って戻る辺。回る側は `"left"` `"right"` `"top"` `"bottom"`、`true` なら両端が縦に並ぶとき右・横に並ぶとき下）
@@ -731,7 +734,7 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
   - 「なるほど」だけの発言、前の発言のくり返しは書かない。例：`Novice: つまり、大きいほど早く着くのですか。` `Expert: いつもではありません。大きすぎると谷を飛び越えます。大股で坂を下りすぎて、向こうの斜面に足が着くように。`
 - `{note:…}` 発表者用
 - `{cue}`：ステップの中の同期点。パーツの `cues(k)` の 1 つに 1 つ（パーツの説明が求めるときだけ）
-- `{mark:ID}`・`{mark:ID|効果}`・`{mark:ID|効果|hold=秒}`・`{mark:clear}`：目印のことを言う言葉の**すぐ前**に置く。1 ステップに 1〜2 個まで。言葉でも言う。効果：`underline`（既定。手描きの下線を左から右へ）、`circle`（手描きの囲み）、`box`（角丸の枠）、`spot`（対象のまわり以外を背景色で薄くする）、`laser`（光の点が対象の下へ滑ってきて少し留まる）
+- `{mark:ID}`・`{mark:ID|効果}`・`{mark:ID|効果|hold=秒}`・`{mark:clear}`：目印のことを言う言葉の**すぐ前**に置く。1 ステップに 1〜2 個まで。言葉でも言う。効果：`underline`（既定。手描きの下線を左から右へ）、`circle`（手描きの囲み）、`box`（角丸の枠）、`spot`（本文のうち対象のまわり以外を背景色で薄くする）、`laser`（光の点が対象の下へ滑ってきて少し留まる）
 - **R-reading** `{表示|読み}` は **1 つの記号か 1 つの用語**の読み：`{θ|シータ}`、`{N₀|エヌゼロ}`、`{論語|ろんご}`。1 つの記号に星・プライム・添え字・ハットやバーが付いていてもよい（`{Q*|キュースター}`、`{θ̂|シータハット}`）。表示は普通の文字で書き、LaTeX にせず、式やいくつもの記号にしない（`{1-η|…}`・`{θとη|…}` は誤り：記号ごとに読みを付け、関係は言葉で言う）。読みは読みなしで読み違える語にだけ付ける（かなの読みは抑揚を崩しやすい）。読みは書いた所にだけ当たるので、付けた語がまた出てくるなら、出てくる所ごとに付ける
 - **R-formula** **式を読み上げない**：台本に LaTeX・`\`・`^`・`_`・`a + b = c` のような文字列を書かない。式の意味を言葉で言う（§4 の例の [1]）
 - 日本語の台本は話し言葉の です・ます。英語は話し言葉の英語。目安は 1 秒に日本語 5 字・英語 2.5 語。1 回の発言は 1〜3 文

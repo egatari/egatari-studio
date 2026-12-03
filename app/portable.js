@@ -11,7 +11,7 @@
 import WORKER_SRC from 'virtual:portable-worker';
 import { parseJsonStrict } from '../kit/core/portable.mjs';
 import { unpackFiles } from './portable-ws.js';
-export { workspaceFromPortable, archiveFiles, writeToDirectory, registryProblems, staleSteps } from './portable-ws.js';
+export { workspaceFromPortable, archiveFiles, folderFiles, writeToDirectory, registryProblems, staleSteps } from './portable-ws.js';
 
 // ---------------------------------------------------------------- Worker
 // 要求は、それを出した Worker と代（generation）に結び付ける：止めた（terminate）・古い Worker からの答えは捨て、期限で止めるのはその要求を
