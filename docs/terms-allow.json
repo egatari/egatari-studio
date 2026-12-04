@@ -388,6 +388,18 @@
       "reason": "English as a language name (the lesson's language, a voice's language, the language switch), not the subject tile (subject-english)."
     },
     {
+      "file": "docs/distributing*.md",
+      "pattern": "日本語, English|日本語、English|View in English",
+      "term": "subject-english",
+      "reason": "English as a language name: the language buttons and the switch bar of a SCORM package with several languages (SCORM 1.2 binding §5), not the subject tile (subject-english)."
+    },
+    {
+      "file": "docs/distributing*.md",
+      "pattern": "「日本語で見る」",
+      "term": "play-sample",
+      "reason": "The Japanese label of the language switch in a SCORM package with several languages, quoted as the learner sees it (SCORM 1.2 binding §5.2)."
+    },
+    {
       "file": "docs/editor.md",
       "pattern": "More: English, one speaker|日本語 / English / Other",
       "term": "subject-english",

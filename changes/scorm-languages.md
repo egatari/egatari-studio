@@ -1,0 +1,3 @@
+### Added
+
+- `--scorm` with several working folders (`egatari build ja/ en/ --scorm`) puts the translations of one file into one SCORM 1.2 package (SCORM 1.2 binding §5): each language is the play-only file unchanged in `lang/<language>.html`, and `index.html` is a small launcher that lets the learner choose a language (buttons named in each language), switch at any time from a narrow bar, and resume each language where they left it; the activity is completed when the file is completed in any one language. Files in the same language, a single file, and files whose combined resume data could exceed 4096 characters are refused, and files with different `docId`s get a new package identifier and a notice (handoff #133).
