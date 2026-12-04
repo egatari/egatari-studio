@@ -12,7 +12,7 @@
 | 位置 *(i, k, t)*・ステップ・スライドの種類・時間の定数・数式・原稿の中の参照 | 形式 §8.0 |
 | タイムライン（`dur`・`lead`・`pad_after`・`hold`・上書き） | 形式 §5.5 |
 | スライドの識別子とキー・ステップの印 | 形式 §8.1 |
-| 台本（ブロック・発言・`{cue}`・`{note:…}`・拡張の行）・読み | 形式 §8.2・§8.3 |
+| 台本（ブロック・発言・`{cue}`・`{note:…}`・`{face:…}`・拡張の行）・読み | 形式 §8.2・§8.3 |
 | パーツ（`ctx`・ステップ・先を薄く見せる・見せ方・参加者の入力・音・テーマの色） | 形式 §8.4 |
 | 強調（`{mark}`） | 形式 §8.5 |
 | モーフ（`data-morph`） | 形式 §8.6 |
@@ -70,6 +70,7 @@ DECK.define("m-sweep", class extends DECK.MotionElement {
 - `npm run new` はどのスライドにも id を付ける。`npm run ids -- <deck>` は id のない作業フォルダのスライドに id を付ける（台本の見出しの `{#id}` も付け、`audio/manifest.json`・`timeline.json`・`comments.json` のキーも付け替える）。そのようなファイルを開いて編集できるように、Studio のビルドは id のないスライドをまだ見出しをキーにし、品質チェックが知らせる（`legacyIndex`・`linkNoId`）。キーの重なりはエラーで、ビルドできるようにビルドは後のスライドに `#2`・`#3`… を付ける
 - Egatari ファイルには見出しによるキーを書かない：エクスポートが先に id のないスライドと台本の見出しに id を付け、作業フォルダにも書き戻す（`audio/manifest.json`・`timeline.json`・`comments.json`・`egatari.json` のキーも。バックアップは `.cache/edits/`）
 - 発表者への指示 `{note:…}` は共通の解析で表示・TTS・音声の hash から除く。発表者ビューはバックアップの台本から元の位置に表示する。字幕・動画・印刷には出さない。書式の誤りは品質チェックの `narrNote` エラーにする。
+- 表情 `{face:<表情>}`（`neutral`・`happy`・`sad`・`angry`・`surprised`・`fear`・`relaxed`。形式 §8.2）は指示と同じく除く：表示・読み上げ・hash に入らないので、足しても音声は古くならない。区切りでもない。書式の誤りは品質チェックの `narrFace`（エラー）、知らない表情は `narrFaceUnknown`（警告。外す）にする。`egatari.json` に `extensions.cast`（拡張 [`cast`](https://github.com/egatari/egatari-spec/blob/main/extensions/cast.md) のキャラクター。画像は `"cast/bob/eyes-open.png"` のような作業フォルダの中のパス）があれば、ビルドがそれを確かめ（`castInvalid`・`castImage*`・`castTotal`・`castLarge`・`castNoCredit`）、画像をメタデータを外した data URI にし、`{face}` の位置（`faces`）を書いて `deck-extensions`（Egatari ファイルでは索引の `extensions.cast` にも）に入れる。`egatari.json` の `extensions` はそのまま残す。
 - ビルドは発言ごとに `{role, text, ttsParts}` を `deck-narration`（`DECK.NARRATION`）に書く：`ttsParts`（`kit/core/narration-core.mjs` の `renderText`。`inputHash` に入るのと同じ値）は表示せず、字の絞り込みにも入れない。読み上げで聞く（§5）がこれを読む
 - `✎ ` で始まる行は、編集アプリが新しいスライドに置いた仮の行（Studio の決まりで、形式の一部ではない）。ふつうの台本の文なので、残せば読み上げられる。品質チェックが警告し（`narrPlaceholder`。スライドに残ったテンプレートの字は `templateText`）、編集アプリは TTS とエクスポートの前にその警告を出す
 - 式をそのまま読まない（品質チェックが警告する）。拡張の行は、開発サーバー・編集アプリ・`npm run ids` がそのまま残す

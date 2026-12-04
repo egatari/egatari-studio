@@ -53,10 +53,13 @@ import { draftLeftovers, leftoverLines } from './core/template-text.mjs';
 import { CITEPROC_CREDIT } from './core/citeproc-credit.mjs';
 import { THEMES_LOCK_FILE, parseThemesLock, configThemePins, themeUpdate } from './core/themes-lock.mjs';
 import { legacyPartsFindings, LEGACY_PARTS_MESSAGES } from './core/legacy-parts.mjs';
+import { CAST_MESSAGES } from './core/cast.mjs';
 // 1.x の形のパーツ（handoff #121 の 2）：品質チェックと同じ言葉（kit/core/legacy-parts.mjs）を、ファイルの言語で 1 行ずつ
+// 拡張 cast のキャラクターの知らせ（kit/core/cast.mjs、handoff #142 の 1）も同じように
 function legacyPartsLines(stats, html) {
   const ja = /^ja\b/i.test(String(html).match(/<html[^>]*\slang="([^"]*)"/)?.[1] || 'ja');
   for (const f of legacyPartsFindings(stats && stats.legacyParts)) console.warn(`  ${f.sev === 'warn' ? '⚠' : 'ℹ'} ${LEGACY_PARTS_MESSAGES[f.code][ja ? 'ja' : 'en'](f.a)}`);
+  for (const f of (stats && stats.castFindings) || []) console.warn(`  ${f.sev === 'error' ? '✖' : f.sev === 'warn' ? '⚠' : 'ℹ'} ${CAST_MESSAGES[f.code][ja ? 'ja' : 'en'](f.a)}`);
 }
 
 export { annotate, analyzeSlideIds, readMacros, isJapanese, decodeEntities, glyphText } from './core/build-core.mjs';

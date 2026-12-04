@@ -80,7 +80,22 @@ export function parseBound(tok) {
 
 // 発表者への指示。最初の } までで、入れ子は不可。読み・区切りより先に除く。
 export const NOTE = /\{note:([^{}]*)\}/g;
-export function stripNotes(raw) { return String(raw).replace(NOTE, ''); }
+// 表情（format spec §8.2、拡張 cast §2.5）：{face:<表情>}。{note} と同じく表示・字幕・ttsParts・inputHash に入らず、区切りでもない。
+// 知らない表情も外す（品質チェックが faceProblems で知らせる）。意味（いつ表情が変わるか）は拡張 cast（kit/core/cast.mjs の stepFaces）
+export const FACE = /\{face:([^{}]*)\}/g;
+export const FACE_EXPRESSIONS = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'fear', 'relaxed'];
+// 指示（{note:…}）と表情（{face:…}）を外す。読み・区切りより先に
+export function stripNotes(raw) { return String(raw).replace(NOTE, '').replace(FACE, ''); }
+// {face:…} の書き損じ（閉じ忘れ・中の { や }：kind 'form'）と、知らない表情（kind 'unknown'。expr はその名前）
+export function faceProblems(raw) {
+  const out = [];
+  const s = String(raw);
+  for (const m of s.matchAll(/\{face:([^}]*)(\}|$)/g)) {
+    if (!m[2] || m[1].includes('{') || s[m.index + m[0].length] === '}') out.push({ text: m[0], offset: m.index, kind: 'form' });
+    else if (!FACE_EXPRESSIONS.includes(m[1].trim())) out.push({ text: m[0], offset: m.index, kind: 'unknown', expr: m[1].trim() });
+  }
+  return out;
+}
 // 本文に紛れた { と、閉じ忘れを検査。最初の } は終端なので、その直後の余分な } も知らせる。
 export function noteProblems(raw) {
   const out = [];
@@ -90,7 +105,7 @@ export function noteProblems(raw) {
   return out;
 }
 // 発表者専用：指示の位置を保った表示の部品（HTML にせず、表示時にエスケープする）。
-function presenterText(raw) { return raw.replace(BOUND, '').replace(READING, '$1').replace(/\s{2,}/g, ' '); }
+function presenterText(raw) { return raw.replace(FACE, '').replace(BOUND, '').replace(READING, '$1').replace(/\s{2,}/g, ' '); }
 export function presenterParts(raw) {
   const out = [];
   let at = 0;

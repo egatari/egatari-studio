@@ -1000,7 +1000,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
       if (rp.startsWith('audio/')) continue;               // 音声は下で（manifest と控えの JSON は入れない）
       const why = excludedReason(rp);
       if (why) { warnings.push(`${LOG}: "${rp}" was read by the build but is excluded (${why}); the archive cannot rebuild it`); continue; }
-      files[rp] = readBytesVia(env, p);
+      // キャラクターの画像（拡張 cast §3）：メタデータを外したもの（組み立てが入れた data URI と同じバイト。展開して組み直しても同じ）
+      files[rp] = r.castStripped && own(r.castStripped, rp) ? r.castStripped[rp] : readBytesVia(env, p);
     } else if (env.within(p, compDir)) {
       // 場所から版を推測しない。同じ写しを指す版でも、組み立てが選んだ版を記録する。
       for (const { name, version, dir } of componentDirs) {
@@ -1372,6 +1373,9 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   // 設定の live と embed は未知の版・任意の追加項目もそのまま索引へ写す（§9A）
   const confLive = isObj(econf.extensions) && isObj(econf.extensions.live) ? econf.extensions.live : null;
   if (isObj(econf.extensions)) for (const name of ['live', 'embed']) if (own(econf.extensions, name)) extensions[name] = econf.extensions[name];
+  // 拡張 cast（extensions/cast.md §2・§3）：組み立てが作ったデータ（画像は data URI、faces は台本から）。誤りがあれば入れず知らせる（品質チェックが同じ code で言う）
+  if (r.cast) extensions.cast = r.cast;
+  else if (isObj(econf.extensions) && own(econf.extensions, 'cast')) warnings.push(`${LOG}: ${CFG}: extensions.cast has errors; the characters are left out of the file (run the quality check)`);
 
   // metadata と deck-meta
   const lang = (deckSrc.match(/<html[^>]*\slang\s*=\s*["']([^"']*)["']/i)?.[1] || 'ja').trim() || 'ja';
@@ -1424,6 +1428,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   // 設定のファイルが extensions を持てば、live はそれが決める（編集アプリで部屋を外したら、読み取った文書の索引から戻さない）
   if (isObj(econf.extensions) && isObj(index.extensions)) {
     if (confLive) index.extensions.live = extensions.live; else delete index.extensions.live;
+    // cast も設定のファイルが決める（読み取った文書の索引の古いキャラクターを戻さない）
+    if (extensions.cast) index.extensions.cast = extensions.cast; else delete index.extensions.cast;
     if (!Object.keys(index.extensions).length) delete index.extensions;
   }
   const ie = validateIndex(index);
@@ -1450,6 +1456,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   const runtimeExt = {};
   if (isObj(index.extensions)) {
     if (isObj(index.extensions.embed)) runtimeExt.embed = index.extensions.embed;
+    // 拡張 cast（extensions/cast.md §4）：プレーヤーが読むので実行系にも写す（再生専用の派生にも残る）
+    if (isObj(index.extensions.cast)) runtimeExt.cast = index.extensions.cast;
     const live = index.extensions.live;
     if (isObj(live) && Number.isInteger(live.v) && live.v > 1) runtimeExt.live = live;
   }
@@ -1928,7 +1936,7 @@ export function playOnly(text) {
   const extensions = ixEl ? parseJsonStrict(ixEl.text).extensions : null;
   const runtime = extEl ? parseJsonStrict(extEl.text) : {};
   let added = false;
-  if (isObj(extensions) && isObj(runtime)) for (const name of ['live', 'embed']) {
+  if (isObj(extensions) && isObj(runtime)) for (const name of ['live', 'embed', 'cast']) {
     const x = extensions[name];
     if (isObj(x) && Number.isInteger(x.v) && x.v > 1 && !own(runtime, name)) { runtime[name] = x; added = true; }
   }

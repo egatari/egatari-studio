@@ -1,0 +1,4 @@
+### Added
+
+- Characters (format extension `cast`, draft v1; handoff #142, first step): when `egatari.json` has `extensions.cast`, the build checks it (characters, roles, looks, image states and sizes: `castInvalid`, `castImageMissing`, `castImageType`, `castImageTooLarge`, `castImageSize`, `castTotal`, `castLarge` above 2 MB, `castNoCredit`), embeds the images as data URIs with their metadata stripped, and writes the characters into the file (`deck-extensions`, and the index of an Egatari file). The quality check, the editor and `npm run build` show the same findings. Nothing is drawn yet.
+- Narration: `{face:<expression>}` (format §8.2) is removed from display text, captions, speech and `inputHash` like `{note:…}`, so adding one never makes audio stale; with `cast`, the build records where each expression stands (`faces`). A malformed one is `narrFace` (error), an unknown expression `narrFaceUnknown` (warning; dropped).

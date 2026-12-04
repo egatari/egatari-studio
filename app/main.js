@@ -356,7 +356,7 @@ function resetDeck(ws, portable) {
   autoSeq++; clearTimeout(autoTimer); showBadge(0, 0, 0);
   if (keeper) stopKeeper(false);
   stopNoteKeeper();
-  S.ws = ws; S.portable = portable; S.base = null; S.preview = null; S.error = null; S.sig = ''; S.pos = null; S.fresh = true; S.ranges = new Set(); S.yanked = []; S.yankedDone = null; S.legacyParts = null; S.themePinned = []; S.themeDone = null; S.codeOk = null; S.allowed = false; S.codeAsking = null; S.earlier = null; S.gen = (S.gen || 0) + 1;
+  S.ws = ws; S.portable = portable; S.base = null; S.preview = null; S.error = null; S.sig = ''; S.pos = null; S.fresh = true; S.ranges = new Set(); S.yanked = []; S.yankedDone = null; S.legacyParts = null; S.castFindings = []; S.themePinned = []; S.themeDone = null; S.codeOk = null; S.allowed = false; S.codeAsking = null; S.earlier = null; S.gen = (S.gen || 0) + 1;
   closePresenter();
   slidesPanel.reset();
   // 元に戻す・やり直し（handoff #86）：開いている間の履歴は、別の文書・フォルダを開いたら消す。1 ファイルは開いたときの中身を「最後に保存した状態」にする
@@ -647,7 +647,7 @@ async function rebuild(reason) {
         S.builds++;
         const wasError = !!S.error;
         S.error = null; failed = false;
-        S.slides = r.slides; S.warn = warn0; S.yanked = r.stats.yanked || []; S.legacyParts = r.stats.legacyParts || null; S.themePinned = r.stats.themePinned || []; S.theme = r.theme || null;
+        S.slides = r.slides; S.warn = warn0; S.yanked = r.stats.yanked || []; S.legacyParts = r.stats.legacyParts || null; S.castFindings = r.stats.castFindings || []; S.themePinned = r.stats.themePinned || []; S.theme = r.theme || null;
         if (S.portable) {
           // 読み取りの知らせと、音声が古い段階（§5.4。作り直さず、消さず、知らせるだけ）
           S.warn.push(...S.portable.warnings);
@@ -1451,7 +1451,8 @@ async function checkResults(rec) {
     const title = (i) => (i === null || !S.slides[i] ? '' : S.slides[i].heading || '');
     // ローカルの画像も埋め込まれた後の文書で数える。パーツ自身の画像は外す
     // 1.x の形のパーツ（handoff #121 の 2）：組み立ての stats.legacyParts から。コマンド版と同じ（kit/core/legacy-parts.mjs）
-    for (const f of [...await sourceChecks(), ...imageSizeFindings(S.base), ...legacyPartsFindings(S.legacyParts).map((f) => ({ ...f, i: null, step: null }))]) results.push({ sev: f.sev, code: f.code, arg: f.a, step: f.step, i: f.i, title: title(f.i) });
+    // 拡張 cast のキャラクター（handoff #142 の 1）：組み立ての stats.castFindings から。コマンド版と同じ（kit/core/cast.mjs）
+    for (const f of [...await sourceChecks(), ...imageSizeFindings(S.base), ...legacyPartsFindings(S.legacyParts).map((f) => ({ ...f, i: null, step: null })), ...(S.castFindings || []).map((f) => ({ ...f, i: null, step: null }))]) results.push({ sev: f.sev, code: f.code, arg: f.a, step: f.step, i: f.i, title: title(f.i) });
   }
   // 音声が古い段階（§5.4）：この画面が作業場所から決めたもの（プレビューの答えではない）
   for (const k of S.stale || []) { const sk = k.slice(0, k.lastIndexOf(':')), i = (S.slides || []).findIndex((x) => x.key === sk); results.push({ sev: 'warn', code: 'audioStale', arg: k.slice(k.lastIndexOf(':') + 1), i: i < 0 ? null : i, title: i < 0 ? '' : S.slides[i].heading || '' }); }

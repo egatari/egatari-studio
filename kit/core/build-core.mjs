@@ -36,6 +36,7 @@ import { readThemesLock, themesVendorDir, pickThemeVersion, configThemePins, the
 import { documentReasons, SCRIPTING } from './code-scan.mjs';
 import { NotRegularFileError, ReadOverError, utf8Length } from './bounded-read-core.mjs';
 import { normalizeKey, parseNarration, narrationMap, marksMap, MARK_EFFECTS, isSlideId, headingText } from './narration-core.mjs';
+import { buildCast } from './cast.mjs';
 
 // 設定のファイルの metadata から deck-meta に写す権利の項目（format spec §4 の deck-meta の表。schema/deck-meta.schema.json）。1 ファイル（portable.mjs）も作業フォルダの組み立ても同じものを写す
 
@@ -1097,6 +1098,24 @@ export function build(env0, srcPath, opts = {}) {
   const narration = narrationMap(segs, !!opts.dev);
   const marks = marksMap(segs);
   checkMarks(html, segs, warn);
+  // 拡張 cast（format spec の extensions/cast.md §2・§3、kit/core/cast.mjs）：egatari.json の extensions.cast があるときだけ。画像は作業フォルダから
+  // （この env で読むので、1 ファイルの依存の閉包に入る）。知らせは stats.castFindings（品質チェックと編集アプリ）、データは cast（実行系の deck-extensions と索引）
+  let cast = null, castFindings = [], castStripped = null;
+  {
+    const cfg = P.join(deckDir, FORMAT.CONFIG_FILE);
+    let conf = null;
+    if (env.exists(cfg) && inDeck(cfg)) { try { conf = JSON.parse(env.readText(cfg)); } catch { conf = null; } }
+    const ext = conf && typeof conf === 'object' && conf.extensions && typeof conf.extensions === 'object' ? conf.extensions : null;
+    if (ext && Object.prototype.hasOwnProperty.call(ext, 'cast')) {
+      const readImage = (rel) => {
+        const f = P.join(deckDir, ...rel.split('/'));
+        if (!env.exists(f) || !inDeck(f)) return null;
+        try { return fromB64(env.readBase64(f)); } catch (e) { if (e instanceof BuildLimitError) throw e; return null; }
+      };
+      const r = buildCast(ext.cast, { read: readImage, segs });
+      cast = r.data; castFindings = r.findings; castStripped = r.stripped;
+    }
+  }
   const timingPath = P.join(deckDir, 'timeline.json');
   const timing = env.exists(timingPath) && inDeck(timingPath) ? JSON.parse(env.readText(timingPath)) : {};
   const manPath = P.join(deckDir, 'audio', 'manifest.json');
@@ -1192,6 +1211,8 @@ export function build(env0, srcPath, opts = {}) {
   const scriptList = [
     // 通常の build の原稿の控え。持ち運べる形式は索引の archive にだけ原稿を持つ。
     !opts.runtimePrefix && narrSource.includes('{note:') ? j('studio-script-source', narrSource) : '',
+    // 拡張 cast の実行系のデータ（extensions/cast.md §4）。1 ファイル（runtimePrefix）は書き出しが索引と一緒に入れる（kit/core/portable.mjs）
+    !opts.runtimePrefix && cast ? j('deck-extensions', { cast }) : '',
     j('deck-narration', narration), j('deck-marks', marks), j('deck-audio', audio), j('deck-timing', timing),
     j('deck-meta', opts.deckMeta || { version: env.version, ...folderCompletion() }),
     // マクロは原稿（macros.tex・<script type="text/x-tex-macros">）から来る。< を \u003c にして </script で抜けられないように
@@ -1264,7 +1285,8 @@ export function build(env0, srcPath, opts = {}) {
   for (const f of localComps) codeReasons.push(`script file ${f}`);
 
   // theme：選んだテーマの名前と寸法の宣言（metrics。品質チェックが限りに使う。描くのには使わない）
-  return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, ...(legacyParts.library.length || legacyParts.local.length || legacyParts.scriptApi ? { legacyParts } : {}), themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
+  return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, ...(legacyParts.library.length || legacyParts.local.length || legacyParts.scriptApi ? { legacyParts } : {}), ...(castFindings.length ? { castFindings } : {}), themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
+    ...(cast ? { cast, castStripped } : {}),
     theme: { name: themeName, metrics: theme.metrics, declared: theme.declared } };
 }
 // 実行系の JSON のブロック。format spec §2：JSON の中の < はすべて \u003c と書く（</script や <!-- で抜けられないように）

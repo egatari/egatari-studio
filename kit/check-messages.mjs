@@ -6,6 +6,7 @@ import { CLIP_ATTR } from './core/layout-scan.mjs';
 import { plural } from './core/plural.mjs';
 import { catalogueMessage } from './core/parts2.mjs';
 import { LEGACY_PARTS_MESSAGES } from './core/legacy-parts.mjs';
+import { CAST_MESSAGES } from './core/cast.mjs';
 import { DEFAULT_METRICS, limitsOf } from './core/theme-metrics.mjs';
 import { quoteJa } from './core/quote-ja.mjs';
 import { PREDICT_COUNT_STEP } from './core/predict-steps.mjs';
@@ -118,6 +119,8 @@ export const MESSAGES = {
   },
   // 1.x の形のパーツ（handoff #121 の 2。言葉は kit/core/legacy-parts.mjs と共有）
   ...LEGACY_PARTS_MESSAGES,
+  // 拡張 cast（egatari.json の extensions.cast と台本の {face:…}。言葉は kit/core/cast.mjs と共有。handoff #142 の 1）
+  ...CAST_MESSAGES,
   // ---------------------------------------------------------------- 組み立て・id・鍵
   build: { rule: (a) => (/^narration: スライドが見つからない/.test(a.w) ? 'R-headings' : null), ja: (a) => a.w + (/^narration: スライドが見つからない/.test(a.w) ? '：narration.md の「## 見出し」をスライドの見出しと同じ文字にするか、見出しの後ろに {#スライドの id} を書く（R-headings）' : ''),
     en: (a) => a.w + (/^narration: スライドが見つからない/.test(a.w) ? ': make the “## heading” in narration.md the same text as the slide heading, or end it with {#slide id} (R-headings)' : '') },

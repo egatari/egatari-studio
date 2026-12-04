@@ -62,7 +62,7 @@ export const RULES = Object.freeze([
   { id: 'R-colors', kind: 'authoring', phase: 'C パレット', codes: ['colorOutside', 'textContrast', 'contrastLow'] },
   { id: 'R-balance', kind: 'authoring', phase: 'N 釣り合い', codes: ['balance'] },
   // 台本がない教材にも、ステップごとに narrMissing が出る（台本を書くこと自体がこの決まり）。だから外さない。言語と確かめ直しの知らせも台本なしで出る
-  { id: 'R-narr-steps', kind: 'authoring', phase: 'B 台本', codes: ['narrMissing', 'narrOrphan', 'narrNote', 'narrLang', 'narrRecheck'] },
+  { id: 'R-narr-steps', kind: 'authoring', phase: 'B 台本', codes: ['narrMissing', 'narrOrphan', 'narrNote', 'narrFace', 'narrFaceUnknown', 'narrLang', 'narrRecheck'] },
   { id: 'R-formula', kind: 'authoring', phase: 'B 台本', codes: ['narrFormula'], applies: needs('narration', 'noNarration') },
   { id: 'R-reading', kind: 'authoring', phase: 'B 台本', codes: ['readingExpr', 'readingSeveral', 'readingGap'], applies: needs('narration', 'noNarration') },
   { id: 'R-dialogue', kind: 'authoring', phase: 'B 台本', codes: ['turnLong'], applies: needs('narration', 'noNarration') },
@@ -77,6 +77,8 @@ export const RULES = Object.freeze([
   { id: 'C-vocab', kind: 'checker', phase: '読み込み', codes: ['legacyColorClass', 'legacyStepAttr', 'legacyLectureMode', 'partsLibrary1', 'legacyLocalPart', 'legacyPartApi'] },
   // data-step の要素に書いた transform・opacity（handoff #128）：プレーヤーが書き換えるので効かない
   { id: 'C-stepstyle', kind: 'checker', phase: '読み込み', codes: ['stepStyleLost'] },
+  // 拡張 cast のキャラクター（egatari.json の extensions.cast。kit/core/cast.mjs、handoff #142 の 1）
+  { id: 'C-cast', kind: 'checker', phase: '読み込み', codes: ['castInvalid', 'castImageMissing', 'castImageType', 'castImageTooLarge', 'castImageSize', 'castTotal', 'castLarge', 'castNoCredit'] },
   { id: 'C-template', kind: 'checker', phase: 'B 台本', codes: ['templateText', 'narrPlaceholder'] },
   { id: 'C-font', kind: 'checker', phase: 'A 体裁', codes: ['themeMetricsDrift', 'metricsFontLoad', 'themeMetricsInvalid', 'fontsExtraMissing', 'fontNotCovered', 'fontNotEmbedded'] },
   { id: 'C-links', kind: 'checker', phase: 'J リンク', codes: ['linkFileMissing', 'linkEmpty', 'linkUnknown', 'linkNumberRange', 'linkNoConcl', 'linkStepRange', 'linkBadStep', 'linkNumber', 'linkNoId', 'linkCount'], applies: needs('links', 'noLinks') },

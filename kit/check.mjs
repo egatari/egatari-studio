@@ -48,7 +48,7 @@ import { referenceVoices, matchReference } from './core/ref-voice.mjs';
 import { excludedReason } from './core/portable.mjs';
 import { FORMAT } from './core/format.mjs';
 import { planAttachments, inspectAttachment, ATTACH_LIMITS } from './core/attachments.mjs';
-import { normalizeKey, noteProblems } from './narration.mjs';
+import { normalizeKey, noteProblems, faceProblems } from './narration.mjs';
 import { readingProblems, readingGaps, orphanSteps, orphanDetail, formulaLike, formulaText, narrationLang, textLang } from './core/narration-lint.mjs';
 import { cleanErrorText, componentError } from './core/error-text.mjs';
 import { partReportFinding, message, where, ruleOf, renderNoiseMessage } from './check-messages.mjs';
@@ -173,6 +173,8 @@ for (const w of withoutSwallowed(built.stats.warn, unclosed)) {
 }
 // 1.x の形のパーツ（handoff #121 の 2。kit/core/legacy-parts.mjs、編集アプリと同じ）
 for (const f of legacyPartsFindings(built.stats.legacyParts)) report(null, f.sev, f.code, f.a);
+// 拡張 cast のキャラクター（egatari.json の extensions.cast。kit/core/cast.mjs、編集アプリと同じ）
+for (const f of built.stats.castFindings || []) report(null, f.sev, f.code, f.a);
 if (metricsWarn.length) report(null, 'warn', 'themeMetricsInvalid', { theme: themeInfo.name, list: metricsWarn });
 // 黙って端末の字体にしない：入れ方を言うエラー（同じ字体は fontNotEmbedded に重ねて出さない）
 if (extraMissing.length) report(null, 'error', 'fontsExtraMissing', { fonts: extraMissing, pkg: FONTS_EXTRA_PKG, install: FONTS_EXTRA_INSTALL });
@@ -655,6 +657,10 @@ for (const seg of built.segs) {
   if (i < 0) continue;
   for (const t of seg.turns) for (const p of noteProblems(t.raw)) {
     report(i, 'error', 'narrNote', { t: p.text, line: seg.line }, seg.stepKey);
+  }
+  // 表情 {face:…}（format spec §8.2。kit/core/check-source.mjs と同じ）
+  for (const t of seg.turns) for (const p of faceProblems(t.raw)) {
+    report(i, p.kind === 'form' ? 'error' : 'warn', p.kind === 'form' ? 'narrFace' : 'narrFaceUnknown', { t: p.text, line: seg.line, ...(p.kind === 'form' ? {} : { expr: p.expr }) }, seg.stepKey);
   }
   for (const t of seg.turns) for (const p of readingProblems(t.raw)) {
     report(i, 'warn', p.why === 'operator' ? 'readingExpr' : 'readingSeveral', { t: p.text, line: seg.line }, seg.stepKey);
