@@ -20,25 +20,25 @@
 
 登録した指示は自動では更新されません。指示のはじめに **指示のバージョン：…** の行があるので、編集アプリが更新されたらコピーし直した指示のバージョンと比べ、違えば登録したものを差し替えます。make スキル（`plugins/egatari/skills/make/`）も同じ正本から作ります。2 つのファイルを書き、ローカルの品質チェック・ビルド・音声を付ける手順は別の studio スキル（`skills/studio/`）が案内します。
 
-このファイルとセットの指示を合わせたものが**指示の全体**です：規格・出力の形と、標準と専門のすべてのパーツ（用途のとても限られる特殊のパーツは指示に含めない）。このファイルはいつも標準のパーツを説明します。**セットの指示**はそれぞれ、ある種類の材料の専門のパーツを追加する：[stats](llm-parts/stats.ja.md)（`m-boxplot`・`m-heatmap`・`m-hist`・`m-seq`）、[data](llm-parts/data.ja.md)（`m-balance`・`m-ci`・`m-code`・`m-folds`・`m-mapping`・`m-sampling`）、[algo](llm-parts/algo.ja.md)（`m-network`）、[ml](llm-parts/ml.ja.md)（`m-classify2d`・`m-contour`・`m-nnet`）、[math](llm-parts/math.ja.md)（`m-construct`・`m-hissan`・`m-numberline`・`m-sweep`・`m-tape`）、[maps](llm-parts/maps.ja.md)（`m-map-japan`・`m-map-world`）、[kokugo](llm-parts/kokugo.ja.md)（`m-gendai`・`m-kanbun`・`m-kobun`）、[english](llm-parts/english.ja.md)（`m-syntax`）、[music](llm-parts/music.ja.md)（`m-keyboard`・`m-score`）、[business](llm-parts/business.ja.md)（`m-diverge`・`m-market`）、[tools](llm-parts/tools.ja.md)（`m-callout`・`m-checklist`・`m-numeric`・`m-order`・`m-scroll`・`m-timer`）、[science](llm-parts/science.ja.md)（`m-orbit`・`m-particles`）。編集アプリの新規作成は、標準のパーツと、パーツの一覧で印の付いたパーツのセットをコピーします。軽量の指示では、中核の 4 つのほかの標準のパーツは一覧の 1 行だけにして（`m-predict` は、新規作成の ① が「授業・研修」か、④ で「予想してから確かめる」に印があるときは詳しく書く）、標準すべてが軽量の指示の上限に収まるようにします。軽量の指示の上限は 45 KB と、貼り付けの長さ（UTF-16 の単位の数＋改行の数。Gemini が貼り付けを切るあたり）の 31,000 の、先に届くほうです。`node kit/llm-pack.mjs --sets stats,math --lang ja` は、そのセットを入れた軽量の指示を出す。`--plan paid` を付けるとどのパーツも詳しく、`--sets all --plan paid` で指示の全体。大きさ（KB は UTF-8 のバイト数 / 1024。貼り付けの長さは UTF-16 の単位の数＋改行の数で、CRLF で貼られることがあるため改行を 2 つに数える）：
+このファイルとセットの指示を合わせたものが**指示の全体**です：規格・出力の形と、標準と専門のすべてのパーツ（用途のとても限られる特殊のパーツは指示に含めない）。このファイルはいつも標準のパーツを説明します。**セットの指示**はそれぞれ、ある種類の材料の専門のパーツを追加する：[stats](llm-parts/stats.ja.md)（`m-boxplot`・`m-heatmap`・`m-hist`・`m-seq`）、[data](llm-parts/data.ja.md)（`m-balance`・`m-ci`・`m-code`・`m-folds`・`m-mapping`・`m-sampling`）、[algo](llm-parts/algo.ja.md)（`m-network`）、[ml](llm-parts/ml.ja.md)（`m-classify2d`・`m-contour`・`m-nnet`）、[math](llm-parts/math.ja.md)（`m-construct`・`m-hissan`・`m-numberline`・`m-sweep`・`m-tape`）、[maps](llm-parts/maps.ja.md)（`m-map-japan`・`m-map-world`）、[kokugo](llm-parts/kokugo.ja.md)（`m-gendai`・`m-kanbun`・`m-kobun`）、[english](llm-parts/english.ja.md)（`m-syntax`）、[music](llm-parts/music.ja.md)（`m-keyboard`・`m-score`）、[business](llm-parts/business.ja.md)（`m-diverge`・`m-market`）、[tools](llm-parts/tools.ja.md)（`m-callout`・`m-checklist`・`m-fieldmap`・`m-focus`・`m-numeric`・`m-order`・`m-scroll`・`m-timer`）、[science](llm-parts/science.ja.md)（`m-orbit`・`m-particles`）。編集アプリの新規作成は、標準のパーツと、パーツの一覧で印の付いたパーツのセットをコピーします。軽量の指示では、中核の 4 つのほかの標準のパーツは一覧の 1 行だけにして（`m-predict` は、新規作成の ① が「授業・研修」か、④ で「予想してから確かめる」に印があるときは詳しく書く）、標準すべてが軽量の指示の上限に収まるようにします。軽量の指示の上限は 45 KB と、貼り付けの長さ（UTF-16 の単位の数＋改行の数。Gemini が貼り付けを切るあたり）の 31,000 の、先に届くほうです。`node kit/llm-pack.mjs --sets stats,math --lang ja` は、そのセットを入れた軽量の指示を出す。`--plan paid` を付けるとどのパーツも詳しく、`--sets all --plan paid` で指示の全体。大きさ（KB は UTF-8 のバイト数 / 1024。貼り付けの長さは UTF-16 の単位の数＋改行の数で、CRLF で貼られることがあるため改行を 2 つに数える）：
 
 | 指示 | 大きさ | 上限 | 貼り付けの長さ | 上限 |
 |---|---:|---:|---:|---:|
-| 軽量の指示：標準のパーツすべて（`m-bars`・`m-compare`・`m-flow`・`m-menu` のほかは一覧の 1 行だけ） | 38.3 KB | 45 KB | 22,811 | 31,000 |
-| 軽量の指示：標準＋stats（中核の 4 つも一覧の 1 行だけ） | 38.7 KB | 45 KB | 24,169 | 31,000 |
-| 軽量の指示：標準＋data（中核の 4 つも一覧の 1 行だけ） | 36.0 KB | 45 KB | 22,355 | 31,000 |
-| 軽量の指示：標準＋algo | 40.6 KB | 45 KB | 24,425 | 31,000 |
-| 軽量の指示：標準＋ml | 43.0 KB | 45 KB | 26,124 | 31,000 |
-| 軽量の指示：標準＋math（中核の 4 つも一覧の 1 行だけ） | 44.0 KB | 45 KB | 27,528 | 31,000 |
-| 軽量の指示：標準＋maps（中核の 4 つも一覧の 1 行だけ） | 35.8 KB | 45 KB | 22,294 | 31,000 |
-| 軽量の指示：標準＋kokugo（中核の 4 つも一覧の 1 行だけ） | 38.2 KB | 45 KB | 22,273 | 31,000 |
-| 軽量の指示：標準＋english | 40.0 KB | 45 KB | 23,811 | 31,000 |
-| 軽量の指示：標準＋music | 41.7 KB | 45 KB | 24,847 | 31,000 |
-| 軽量の指示：標準＋business | 45.0 KB | 45 KB | 26,461 | 31,000 |
-| 軽量の指示：標準＋tools（中核の 4 つも一覧の 1 行だけ） | 40.1 KB | 45 KB | 23,876 | 31,000 |
-| 軽量の指示：標準＋science（中核の 4 つも一覧の 1 行だけ） | 40.9 KB | 45 KB | 23,723 | 31,000 |
-| 詳細の指示：標準のパーツすべて | 85.1 KB | 150 KB | — | — |
-| 詳細の指示：すべてのセット（このファイルとすべてのセットの指示）。上限を越えても知らせるだけ | 179.1 KB | 150 KB | — | — |
+| 軽量の指示：標準のパーツすべて（`m-bars`・`m-compare`・`m-flow`・`m-menu` のほかは一覧の 1 行だけ） | 38.9 KB | 45 KB | 23,128 | 31,000 |
+| 軽量の指示：標準＋stats（中核の 4 つも一覧の 1 行だけ） | 38.9 KB | 45 KB | 24,273 | 31,000 |
+| 軽量の指示：標準＋data（中核の 4 つも一覧の 1 行だけ） | 36.1 KB | 45 KB | 22,459 | 31,000 |
+| 軽量の指示：標準＋algo | 41.2 KB | 45 KB | 24,742 | 31,000 |
+| 軽量の指示：標準＋ml | 43.6 KB | 45 KB | 26,441 | 31,000 |
+| 軽量の指示：標準＋math（中核の 4 つも一覧の 1 行だけ） | 44.1 KB | 45 KB | 27,632 | 31,000 |
+| 軽量の指示：標準＋maps（中核の 4 つも一覧の 1 行だけ） | 35.9 KB | 45 KB | 22,398 | 31,000 |
+| 軽量の指示：標準＋kokugo（中核の 4 つも一覧の 1 行だけ） | 38.4 KB | 45 KB | 22,377 | 31,000 |
+| 軽量の指示：標準＋english | 40.6 KB | 45 KB | 24,128 | 31,000 |
+| 軽量の指示：標準＋music | 42.2 KB | 45 KB | 25,164 | 31,000 |
+| 軽量の指示：標準＋business（中核の 4 つも一覧の 1 行だけ） | 35.6 KB | 45 KB | 21,310 | 31,000 |
+| 軽量の指示：標準＋tools（中核の 4 つも一覧の 1 行だけ） | 45.0 KB | 45 KB | 26,589 | 31,000 |
+| 軽量の指示：標準＋science（中核の 4 つも一覧の 1 行だけ） | 41.1 KB | 45 KB | 23,827 | 31,000 |
+| 詳細の指示：標準のパーツすべて | 85.8 KB | 150 KB | — | — |
+| 詳細の指示：すべてのセット（このファイルとすべてのセットの指示）。上限を越えても知らせるだけ | 184.6 KB | 150 KB | — | — |
 
 どれも `node tools/make-llm-guide.mjs` が [contract.ja.md](contract.ja.md)・パーツの README・`tools/llm-guide/` から作るので、手で編集しない。
 
@@ -48,7 +48,7 @@ R-dialogue の Expert と Novice の掛け合い（依頼されたときだけ�
 
 # AI への指示
 
-指示のバージョン：`93f1db84`
+指示のバージョン：`a56afce2`
 
 短い **Egatari のスライドと台本**を 1 つ書いてください。ステップごとに出る HTML のスライド（`deck.html`）と台本（`narration.md`）で、どちらも自動で組まれ、品質チェックを受けます。ここにないものは使えません。スライドと台本は依頼された言語で書きます（どちらも同じ言語）。規格には **R-fit** のような名前があり、修正依頼は破った規格を名前で示します。依頼は最後の **頼みたいこと**（かその前の会話）にあります。空の項目やない項目はほどよく決め、A と B が両方残っていれば書き込みのある方に従います。
 
@@ -135,7 +135,7 @@ R-dialogue の Expert と Novice の掛け合い（依頼されたときだけ�
 | 時間での変化 | `m-curves`、`m-bars`（点が少ないとき） | 線を 1 本ずつ |
 | 全体と内訳 | `m-ctable`、`m-pie`、`m-bars`（積み上げ） | 一度に全部 |
 | 1 つの大事な数字 | `m-kpi` | 一度に全部 |
-| 手順・工程 | `m-cards`、`m-flow` | 1 つの手順ずつ |
+| 手順・工程 | `m-cards`、`m-flow`、`m-menu` | 1 つの手順ずつ |
 | 年表・予定 | `m-timeline` | 1 つの出来事ずつ |
 | 原因と結果 | `m-fishbone`、`m-ctable` | 原因、それから結果 |
 | 循環 | `m-cycle` | 順を追って 1 つずつ |
@@ -149,7 +149,7 @@ R-dialogue の Expert と Novice の掛け合い（依頼されたときだけ�
 
 この指示に入っていないパーツもある。使わない。合いそうなら、何を見せたいかを 1 行のメモで伝える（作成者が新規作成でパーツを追加できる）
 
-各パーツの説明（バージョンを固定）：https://github.com/egatari/components/blob/v2.24.0/components/<名前>/README.md（名前は `m-` を除いたもの）
+各パーツの説明（バージョンを固定）：https://github.com/egatari/components/blob/v2.25.0/components/<名前>/README.md（名前は `m-` を除いたもの）
 
 - **R-whole** 箇条書き・数字のカード・円グラフは全体を一度に見せる。台本が 1 つずつ取り上げるときだけ 1 行ずつ出す（箇条書きなら全体に 1 つの `data-step` を付けるか、スライドに `nostep`）
 
@@ -177,12 +177,12 @@ R-dialogue の Expert と Novice の掛け合い（依頼されたときだけ�
 | `<m-flow>` | 流れ図の箱と矢印をステップごとに出して、図を組み立てる | nodes と edges の step の最大 | `{nodes:{id:str\|int,label?,tex?,x?:num,y?:num,w?:num,h?:num,step?,tone?,at?,shape?:str}[],edges?:{from:str\|int,to:str\|int,step?,label?,tone?,dash?:bool,kind?:"money"\|"service"\|"data",amount?:str\|num,shift?:num,pulse?:bool\|any[],pulseAt?:num,offset?:num,at?,loop?:bool\|str}[]}` |
 | `<m-kpi>` | 大きな数字のカード（KPI）をステップごとに出す。数字は数え上げ、下に増減の矢印と一言 | カードの step の最大（既定はカード 1 枚 = 1 ステップ。per-step で n 枚ずつ） | `{cards:{label?,value:num,digits?:int,unit?:str,prefix?:str,from?:num,tone?,delta?:{dir?:"up"\|"down",text?:str,good?:bool},note?,step?,at?}[]}` |
 | `<m-matrix>` | 研究の位置づけの表。2 本の軸の交差の表（マスに研究の名前、本研究のマスを枠で結論の 1 文と、空きマスは — と注、下に設計の行）か、研究 × 要素の表（✓ △ × や短い字、列の上に要件の出どころ）を、ステップで埋める | cross は 軸と空の表（0）→ 従来（1）→ 本研究（2）→ 注（3、none のマスがあるときだけ）、order="whole" で 1。attributes は whole で 1、col・row で 列・行の数 + 1（枠） | `{kind?:"cross"\|"attributes",rows?:object\|any[],cols?:object\|any[],cells?:(any[]\|object)[][],marks?:{mark:str,text:str}[],design?:{cols:str[],rows:{label?,self?:bool,cells:str[]}[]},self?:str}` — cross：rows・cols は {"axis", "values"}、cells[r][c] は研究の名前の並び・{"self": true か "結論"}・{"none": "理由"}、design は {"cols", "rows"}。attributes：cols は名前か {"name", "source"}、rows は {"label", "cells", "self"?} |
-| `<m-menu>` | スライドへのリンクのカードを格子に並べる（目次・単元の選び方）。カードは <a href="#<スライドの id>">、行ったスライドに「見た」の印 | ceil(カードの数 / per-step)（既定の per-step="0" なら 0：初めから全部） | 子の `<a href>`（JSON ではない） |
+| `<m-menu>` | スライドへのリンクのカードを格子か 1 列に並べる（目次・単元の選び方・困ったとき（症状の札から対処のスライドへ））。カードは <a href="#<スライドの id>">、行ったスライドに「見た」の印 | ceil(カードの数 / per-step)（既定の per-step="0" なら 0：初めから全部） | 子の `<a href>`（JSON ではない） |
 | `<m-pie>` | 円グラフとドーナツグラフ。切れの名前と値・割合は、大きい切れなら中に、小さい切れなら外に引き出し線で書く | 既定は 1（全部を一度に）。per-step で n 切れずつ、切れの step で直接 | `{slices:{label?,value:num,tone?,step?,place?:"auto"\|"in"\|"out"}[],center?:str}` — 切れは "slices" に書く（"data" や "groups" ではない）。value は数（"26%" のような字ではない）。12 時の位置から時計回りに、書いた順に並ぶ |
 | `<m-predict>` | 予想してから答えを開く。選択肢ごとの人数を棒で見せ、答えのステップで正解に枠 | 0 問いと選択肢、1 人数の棒、answer-step（既定 2）で答え | `{question?:str,choices:{label,tone?}[],answer:int,counts?:int[],note?,labels?:{correct?:str}}` — choices は {"label": …} の並び（字の並びではない）。answer は正しい選択肢の番号（0 から数える）。counts（省略可）は選択肢ごとに 0 以上の整数を 1 つずつ |
 | `<m-quad>` | 2 軸の位置づけ（ポジショニングマップ・SWOT 風の 4 象限）に、点をステップごとに 1 つずつ置く | 点の step と to.step の最大（既定は点 1 つ = 1 ステップ） | `{x?:{lo?:str,hi?:str},y?:{lo?:str,hi?:str},quads?:{tr?:str,tl?:str,bl?:str,br?:str,fill?:str},items:{label?,x:num,y:num,step?,at?,tone?,anchor?:"right"\|"left"\|"above"\|"below",r?:num,self?:bool,to?:{x:num,y:num,label?,step?,at?}}[]}` |
 | `<m-scatter>` | 散布図。点の組（系列）をステップごとに出し、そのあと傾向の線（最小二乗の直線か、書いた 2 点）を引く | 系列の数 ＋ 傾向の線（既定は系列 1 つ = 1 ステップ、そのあと線をまとめて 1 ステップ。系列・線の step で直接） | `{series:{label?,tone?,step?,at?,points:([num,num]\|{x:num,y:num,label?,anchor?:"right"\|"left"\|"above"\|"below"\|"top"\|"bottom",tone?})[]}[],trend?:str\|{fit?:"linear",pts?:[[num,num],[num,num]],series?:int\|any[],label?,tone?,dash?:bool,step?,at?,digits?:int}\|[the same {…},…]}` — 点は [x, y] か {"x", "y", "label"}。軸は属性に書く（xr="[0,10]" xl="…"）。trend は "linear" か {"fit": "linear", "label": "…"} か {"pts": [[x0, y0], [x1, y1]]} |
-| `<m-timeline>` | 年表。出来事を時間の軸の上に 1 つずつ出す。期間は軸に沿って長さのとおりに描き、重なれば段を分ける。end は含まない（"1912" は 1912 年の初め） | 出来事の数（既定は時刻の順に 1 つ = 1 ステップ。per-step で n 個ずつ、node の step が優先） | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,when:num\|str,whenLabel?:str,end?:num\|str,lane?:str,step?,at?,after?:(str\|int)[],progress?:num}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — when / end: a number or "YYYY", "YYYY-MM", "YYYY-MM-DD"; end is exclusive ("1912" is the start of 1912). whenLabel: the date text shown instead of the computed one (when still sets the position). A node with end is a period (a band); lane groups bands into named lanes |
+| `<m-timeline>` | 年表。出来事を時間の軸の上に 1 つずつ出す。期間は軸に沿って長さのとおりに描き、重なれば段を分ける。end は含まない（"1912" は 1912 年の初め） | 出来事の数（既定は時刻の順に 1 つ = 1 ステップ。per-step で n 個ずつ、node の step が優先） | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,when:num\|str,whenLabel?:str,end?:num\|str,lane?:str,step?,at?,after?:(str\|int)[],progress?:num}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — when / end: a number or "YYYY", "YYYY-MM", "YYYY-MM-DD", or a time of day "HH:MM" (a day's schedule; do not mix with dates); end is exclusive ("1912" is the start of 1912). whenLabel: the date text shown instead of the computed one (when still sets the position). A node with end is a period (a band); lane groups bands into named lanes |
 | `<m-tree>` | 階層・分類の木（組織図、生物の分類など）を、根から 1 段ずつ組み立てる。座標は書かず、配置はパーツが決める | 節の深さの数（by="level"、既定）か節の数（by="node"）。節と edges の step があればその最大 | `{nodes:{id:str\|int,label?,tex?,note?,tone?,dash?:bool,parent?:str\|int,branch?:str,step?,at?}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[],path?:(str\|int)[],pathStep?:int,pathNote?:str}` — parent のない節（根）はちょうど 1 つ |
 | `<m-vector>` | 平面のベクトルの和・差・スカラー倍・正射影・内積と、2 × 2 の行列の 1 次変換・固有ベクトル・基底の取り替えを 1 ステップずつ。右に式 | ベクトル → ops を 1 つずつ → 行列の変換（matrix があれば）→ 新しい基底（basis があれば） | `{range?:[num,num,num,num],vectors:{id:str,v:[num,num],label?,from?:[num,num]}[],ops?:[{sum?:[str,str],diff?:[str,str],scale?:[str\|num,str\|num],proj?:[str,str],dot?:[str,str],as?:str,label?,value?:num\|num[],note?} (sum or diff or scale or proj or dot),…],matrix?:[[num,num],[num,num]],basis?:[[num,num],[num,num]],basisLabels?:[str,str],show?:("grid"\|"unit"\|"eigen"\|"det")[]}` |
 | `<m-venn>` | 2 つか 3 つの集合の円（ベン図）。集合を 1 つずつ出し、最後に重なりを強めてその中の項目を出す | 集合の数 + 1（overlaps="each" なら 集合の数 + 項目のある重なりの数。項目のある重なりがなければ重なりすべての数：2 集合で 1、3 集合で 4） | `{sets:{label,tone?}[],regions?:{A?:str[]\|str,B?:str[]\|str,C?:str[]\|str,AB?:str[]\|str,AC?:str[]\|str,BC?:str[]\|str,ABC?:str[]\|str}}` |
@@ -480,6 +480,7 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
 | 値 | 型 | 既定 | 意味 |
 |---|---|---|---|
 | `cols` | number | `0` | 列の数（0 ならカードの数から：3 枚までは 1 行、4 枚は 2 列、それより多ければ 3 列） |
+| `layout` | string | `"grid"` | grid（格子）か list（1 列の横に長い札。困ったときの症状の一覧に） |
 | `per-step` | number | `0` | 1 ステップに出すカードの数（0 なら初めから全部出し、ステップを使わない） |
 | `size` | number | `34` | カードの題の字の大きさ（px）。副題はその 0.8 倍（本文の下限の 27px より小さくしない） |
 | `visited` | bool | `true` | このセッションで行き先のスライドを開いたカードに「見た」の印を付ける |
@@ -494,6 +495,7 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
 
 - 子の `<a href>` 1 つがカード 1 枚。`href` は `#<スライドの id>`（そのステップ 0）か `#<id>:<ステップのキー>`（`0`・`1`・… か `concl`）。id は取り込みのときに付く。中身（文字・`<b>` など）がカードの題になる
 - `data-icon`：題の左の丸に入れる短い字（`一`・`1`・`A` など。色は `--term`）。`data-sub`：題の下の副題（`--muted`）
+- 困ったとき：`layout="list"`（1 列の横に長い札）で症状ごとに札を並べ、`data-msg` に画面に出る文をそのまま書く（札の中に枠で出る）。対処のスライドの最後に一覧へ戻るリンク `<a href="#<一覧の id>">困ったときの一覧へ</a>`
 - ステップ：`per-step="n"` ならカードが n 枚ずつステップごとに出る（`data-from` から。同じステップの中は `stagger` 秒ずつずれる）。
   `per-step="0"`（既定）なら初めから全部（ステップを使わない）。ステップは (k, t) だけで決まる
 - 並び：`cols`（既定はカードの数から：3 枚までは 1 行、4 枚は 2 列、それより多ければ 3 列）。カードの高さの下限は CSS の `--mm-h`（既定 104px）、間は `--mm-gap`（18px）。
@@ -614,14 +616,14 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
 | `per-step` | number | `1` | 1 ステップに出す出来事の数（0 = 全部をステップ 1 で） |
 | `size` | number | `26` | 名前の字の大きさ（px。入らなければ 24 まで縮める） |
 | `unit` | string | `""` | 目盛り：day・week・month |
-| `today` | string | `""` | 今日の線（YYYY-MM-DD） |
+| `today` | string | `""` | 今日の線（YYYY-MM-DD。時刻 HH:MM の年表では今の時刻の線） |
 
 歴史の年表、人物の生涯の重なり、計画の日程など、出来事を時間の順に見せるときに使う。
 座標は書かない。中身と時刻だけを書けば、パーツが並べる（共通の決まり §2）。
 
 子の JSON の並び：`edges` は省ける。
 
-- `when`：時刻。数（`1868`、`-500`、`0.5` など）か、文字列 `"YYYY"` `"YYYY-MM"` `"YYYY-MM-DD"`。箱の上の行に日付として出る（日本語の資料なら「1868年」「2026年10月」）
+- `when`：時刻。数（`1868`、`-500`、`0.5` など）か、文字列 `"YYYY"` `"YYYY-MM"` `"YYYY-MM-DD"`。箱の上の行に日付として出る（日本語の資料なら「1868年」「2026年10月」）。1 日の流れ・時間割は `"09:30"`（`"HH:MM"`。日付と混ぜない）
 - `whenLabel`：日付の行に、計算した日付の代わりに書く字（「明治元年」「平成の終わり」など）。位置は `when` で決まる
 - `label`：名前（`\n` で改行）。または `tex`（KaTeX）
 - `note`：箱の**中**の最後の行に小さく（`--muted`）。期間と節目では名前の後ろに続けて。例：「2 月 11 日」「新橋〜横浜」

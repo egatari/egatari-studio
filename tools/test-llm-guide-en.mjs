@@ -41,7 +41,7 @@ ok('frontmatterEn: top-level keys, the indented props map, CRLF; no frontmatter 
 });
 
 // 部品庫 2.12.0・2.13.0 の新しい 6 つ（algo の m-network、ml の 3 つ、受け皿のない univ の 2 つ）も README.en.md を持つ
-const NEW6 = { 'm-network': 'algo', 'm-nnet': 'ml', 'm-classify2d': 'ml', 'm-contour': 'ml', 'm-ctable': 'standard', 'm-vector': 'standard', 'm-matrix': 'standard', 'm-scroll': 'tools', 'm-contrast': 'standard', 'm-construct': 'math', 'm-numeric': 'tools', 'm-order': 'tools' };   // m-matrix：パーツ集 2.17.0（univ、受け皿なし）。m-construct・m-numeric・m-order：パーツ集 2.24.0
+const NEW6 = { 'm-network': 'algo', 'm-nnet': 'ml', 'm-classify2d': 'ml', 'm-contour': 'ml', 'm-ctable': 'standard', 'm-vector': 'standard', 'm-matrix': 'standard', 'm-scroll': 'tools', 'm-contrast': 'standard', 'm-construct': 'math', 'm-numeric': 'tools', 'm-order': 'tools', 'm-fieldmap': 'tools', 'm-focus': 'tools' };   // m-matrix：パーツ集 2.17.0（univ、受け皿なし）。m-construct・m-numeric・m-order：パーツ集 2.24.0。m-fieldmap・m-focus：パーツ集 2.25.0
 ok('the 16 standard parts, the 6 data parts, the 3 parts of 2.9.0 and the 6 of 2.12.0–2.13.0 with README.en.md are the ones read for the en pack, and each has summary and steps', () => {
   assert.deepEqual([...base.enParts].sort(), [...EN16, ...DATA6, ...SPEC3, ...Object.keys(NEW6)].sort());
   for (const [t, set] of Object.entries(NEW6)) { const fm = frontmatterEn(readmeEn(t)); assert.ok(fm && fm.summary && fm.steps, `${t}: summary and steps`); assert.equal(PACK.en.components[t].set, set, `${t} is in ${set}`); }
@@ -103,22 +103,34 @@ ok('no Japanese in the 16 standard and 6 data parts\' en sections (components 2.
 });
 
 // 日本語の指示を、言いたいことの束の組み合わせ（9 つの束のすべての部分集合）× 無料（短くする・しない）・有料で組み立てる。版の行と partsSrc は揃える
-const jaDump = (data) => {
-  const out = [];
+// 並べて持たずに 1 つずつ作る（3 × 2^束の数。2.25.0 で 1 つの指示が伸び、全部を 2 組持つと macOS の CI の node のヒープを超えた）
+function* jaDump(data) {
   for (let m = 0; m < 1 << data.sets.length; m++) {
     const sets = data.sets.filter((_, i) => m & (1 << i));
-    for (const [plan, short] of [['free', false], ['free', true], ['paid', false]]) out.push(assemble(data, { sets, lang: 'ja', plan, short }).split(data.version).join('<version>').split(data.partsSrc).join('<partsSrc>'));
+    for (const [plan, short] of [['free', false], ['free', true], ['paid', false]]) yield assemble(data, { sets, lang: 'ja', plan, short }).split(data.version).join('<version>').split(data.partsSrc).join('<partsSrc>');
   }
-  return out;
+}
+// 2 つの並びを 1 つずつ比べる：{n：数, diff：最初に違う所（'#番号: 字の位置'）か ''、seen：fn が真になったものがあったか}
+const jaCompare = (ga, gb, fa = (x) => x, fb = (x) => x, seen = () => false) => {
+  let n = 0, diff = '', saw = false;
+  for (;;) {
+    const x = ga.next(), y = gb.next();
+    if (x.done || y.done) { if (!(x.done && y.done)) diff = diff || `lengths differ at #${n}`; break; }
+    const a = fa(x.value, n), b = fb(y.value, n);
+    if (seen(a)) saw = true;
+    if (!diff && a !== b) diff = `#${n}: ${[...a].findIndex((ch, k) => ch !== b[k])}`;
+    n++;
+  }
+  return { n, diff, saw };
 };
-const firstDiff = (a, b) => { const i = a.findIndex((x, k) => x !== b[k]); return i < 0 ? '' : `#${i}: ${[...a[i]].findIndex((ch, k) => ch !== b[i][k])}`; };
+
 
 ok('ja is not touched by README.en.md: the ja packs are byte-identical to a generation that reads no README.en.md (apart from the version line)', () => {
   const none = generate({ readmeEn: false });
   assert.deepEqual(none.enParts, []);
-  const a = jaDump(base.data), b = jaDump(none.data);
-  assert.equal(a.length, 3 << base.data.sets.length);
-  assert.ok(a.every((x, i) => x === b[i]), `ja packs differ (${firstDiff(a, b)})`);
+  const r = jaCompare(jaDump(base.data), jaDump(none.data));
+  assert.equal(r.n, 3 << base.data.sets.length);
+  assert.equal(r.diff, '', `ja packs differ (${r.diff})`);
   assert.ok(none.data.version !== base.data.version, 'the en text changes the version');
 });
 
@@ -137,7 +149,7 @@ ok(`ja packs byte-identical to v0.6.6 (${V066.slice(0, 8)}) apart from the versi
     // 部品庫 2.7.0 から部品の説明の言葉が用語集にそろった（45 の部品）。この比べは指示を組む側の変化を見るので、部品庫は 2.6.2 のまま組んで比べる
     const P262 = generate({ catalogue: '2.6.2' }).data;
     assert.match(P262.partsSrc, /\/v2\.6\.2\//);
-    assert.match(PACK.partsSrc, /\/v2\.24\.0\//);
+    assert.match(PACK.partsSrc, /\/v2\.25\.0\//);
     // 部品庫 2.5.0（候補）で m-cards の README（日本語）が変わった（箇条書きの代わりにカードを使う手引き）。その部品の日本語の指示だけは v0.6.6 のものに揃えて比べる
     const cur = structuredClone(P262);
     // v0.6.20：無料のプランを短くした（handoff #95。束の見本・§2 の一部を <!--paid--> に、一覧の欄の共通の項目を 1 行に）。この比べはそれより前の変化を見るので、
@@ -235,10 +247,10 @@ ok(`ja packs byte-identical to v0.6.6 (${V066.slice(0, 8)}) apart from the versi
     for (const D of [cur, oldData]) for (const [tag, c] of Object.entries(D.ja.components)) for (const k of ['row', 'entry', 'free']) if (typeof c[k] === 'string') c[k] = jaWords(tag, c[k]).replace('）の見本: ', '）の例: ').replace('書き方の見本: ', '書き方の例: ');
     // v0.6.19：写真が要る所は図の枠と説明（handoff #85）。R-components の次の 1 行で、有料のプランだけ（jaDump の並びの 3 つ目ごと）
     const PAID_ONLY = ['動きが説明になる所だけに使う（たいていのスライドには要らない）\n', '動きが説明になる所だけに使う（たいていのスライドには要らない）\n- 写真が要る所は、図の枠（テンプレートの「図」）と内容の説明を書き、画像は作成者が後で入れる\n'];
-    const a = jaDump(cur).map(norm), b = jaDump(oldData).map(norm).map(follow).map((x, i) => (i % 3 === 2 ? x.replaceAll(...PAID_ONLY) : x));
-    assert.equal(a.length, b.length);
-    assert.ok(a.every((x, i) => x === b[i]), `ja packs differ from v0.6.6 (${firstDiff(a, b)})`);
-    assert.ok(a.some((x) => x.includes('<version>')) && a.some((x) => x.includes('<partsSrc>')));
+    const r = jaCompare(jaDump(cur), jaDump(oldData), (x) => norm(x), (x, i) => { const y = follow(norm(x)); return i % 3 === 2 ? y.replaceAll(...PAID_ONLY) : y; }, (x) => x.includes('<version>') && x.includes('<partsSrc>'));
+    assert.ok(!r.diff.startsWith('lengths'), r.diff);
+    assert.equal(r.diff, '', `ja packs differ from v0.6.6 (${r.diff})`);
+    assert.ok(r.saw);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

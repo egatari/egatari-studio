@@ -1,0 +1,3 @@
+### Changed
+
+- Parts library 2.25.0 is the default catalogue: new parts `m-fieldmap` (numbered boxes and lines join a field on a document to its field on the input screen, one pair per step) and `m-focus` (close-ups on parts of a screenshot or large figure, one place per step; both in the tools set); `m-timeline` 2.2.0 takes times of day (`"9:30"`) for a day's schedule; `m-menu` 2.1.0 adds `layout="list"` and `data-msg` for troubleshooting pages; `m-callout` 2.2.0 adds touch gestures and a phone frame; `m-ci` 2.0.3 draws each interval on a whole pixel row (handoff #131, #139). English light instructions stay within 31,000 paste units (+math 30,389, +science 30,764, +tools 30,686; +tools leaves out the guides of 9 standard parts, +math of 10, +science of 3)

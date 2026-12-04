@@ -667,6 +667,24 @@
       "keep": true
     },
     {
+      "file": "app/part-thumbs.js",
+      "pattern": "証明書の数を、入力の画面へ写す",
+      "term": "copy",
+      "reason": "Title of the m-fieldmap demo (parts library 2.25.0, generated from demo.html): copying a number from a paper slip into a form field by hand, not Copy."
+    },
+    {
+      "file": "app/part-thumbs.js",
+      "pattern": "送る前に、確認の画面で 3 か所を見る",
+      "term": "send",
+      "reason": "Title of the m-focus demo (parts library 2.25.0, generated from demo.html): sending a tax return on a made-up screen, not Egatari's Send."
+    },
+    {
+      "file": "app/part-thumbs.js",
+      "pattern": "送る前に、確認の画面で 3 か所を見る",
+      "term": "play-sample",
+      "reason": "Title of the m-focus demo (parts library 2.25.0, generated from demo.html): looking at a screen, not playing a sample."
+    },
+    {
       "file": "**",
       "pattern": "控えめ",
       "term": "backup",
