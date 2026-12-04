@@ -1,0 +1,7 @@
+# m-focus changelog
+
+The part's own versions (Egatari spec §6.1). Releases of the whole library are in the repository's CHANGELOG.md.
+
+## 2.0.0 (components 2.25.0)
+
+- New part (handoff #131, the e-Tax guide; the zoom that left the format on 10/25 as a component effect): a child image shown whole at step 0, then one place per step, moving there in `dur` seconds (the size interpolated by ratio). A place whose aspect differs from the element's is widened around its centre, never past the picture. While zoomed, an overview of the whole with the current place framed sits in a column beside the picture (never over it); the place's name is in a strip below and `mark` frames a key spot. Reports a missing image or alt, an image over 1 MiB, boxes outside the picture (clamped), places with too few pixels for the element (blurred) and names too wide.
