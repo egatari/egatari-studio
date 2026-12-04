@@ -1,5 +1,5 @@
 // 発表中の道具（kit/tools.js）の確認：node tools/test-tools.mjs <built.html> [画面の保存先]
-// test-all: serial（消えるペンが 2 秒・レーザーが 2 秒で消えるのを決まった待ちで確かめる。--jobs が 2 以上でも、最後にほかと重ねずに走らせる）
+// test-all: serial（消えるペンが 2 秒で消える・レーザーが 5 秒止まっても消えないのを決まった待ちで確かめる。--jobs が 2 以上でも、最後にほかと重ねずに走らせる）
 // 一覧・ペン（スライドごとに残る）・消えるペン・レーザー・動画モード・印刷・発表者ビューからの書き込み
 import { launch, fileUrl } from '../kit/browser.mjs';
 import fs from 'node:fs';
@@ -64,6 +64,7 @@ ok((await p.evaluate(() => DECK.state().slide)) === 2, 'クリックで移る');
 // ペン：スライドごとに残る
 await p.keyboard.press('d');
 ok(await p.evaluate(() => DECK.tools.mode()) === 'pen' && await p.locator('#dt-ind.on').count() === 1, 'd でペン、表示が出る');
+{ const t = await p.locator('#dt-ind').textContent(); ok(/d で解除|d to exit/.test(t) && !/Esc/.test(t), `ペンの札は「d で解除」で、Esc は書かない（${t}）`); }
 const slideBefore = await p.evaluate(() => DECK.state().slide);
 await stroke(p, wave(200, 520, 500, 30));
 await p.keyboard.press('Shift+D');
@@ -101,14 +102,36 @@ ok(await inked(p) === 0, 'Backspace で今のスライドの線を消す');
 // レーザー
 await p.keyboard.press('Escape');
 ok(await p.evaluate(() => DECK.tools.mode()) === null && await p.locator('#dt-ind.on').count() === 0, 'Esc で道具を解除、表示も消える');
+// レーザーの点（handoff #143）：x で入れたら最後の位置（初めはスライドの中央）に出す。止まっても消さず、少し小さく薄くするだけ。消すのは x で切ったとき
+const dotInfo = () => p.evaluate(() => {
+  const d = document.getElementById('dt-laser'), r = d.getBoundingClientRect(), s = document.getElementById('stage').getBoundingClientRect();
+  return { op: +getComputedStyle(d).opacity, w: Math.round(r.width), x: Math.round((r.left + r.width / 2 - s.left) / s.width * 1280), y: Math.round((r.top + r.height / 2 - s.top) / s.height * 720) };
+});
 await p.keyboard.press('x');
+await p.waitForTimeout(300);
+const d0 = await dotInfo();
+ok(d0.op > .9 && Math.abs(d0.x - 640) <= 4 && Math.abs(d0.y - 360) <= 4, `x で入れると、点がスライドの中央に出る（${JSON.stringify(d0)}）`);
+{ const t = await p.locator('#dt-ind').textContent(); ok(/x で解除|x to exit/.test(t) && !/Esc/.test(t), `レーザーの札は「x で解除」で、Esc は書かない（${t}）`); }
 await p.mouse.move(400, 300); await p.mouse.move(640, 380, { steps: 5 });
 await p.waitForTimeout(200);
 const laser = await p.evaluate(() => { const d = document.getElementById('dt-laser'); return { op: +getComputedStyle(d).opacity, cur: getComputedStyle(document.getElementById('dt-layer')).cursor }; });
 ok(laser.op > .9 && laser.cur === 'none', `レーザーの点が見え、カーソルは隠れる（${JSON.stringify(laser)}）`);
+const d1 = await dotInfo();
 await shot(p, 'laser');
-await p.waitForTimeout(2600);
-ok(+(await p.evaluate(() => getComputedStyle(document.getElementById('dt-laser')).opacity)) < .05, '止まって 2 秒でレーザーが消える');
+await p.waitForTimeout(5000);
+const d2 = await dotInfo();
+ok(d2.op > .3 && d2.op < .9 && d2.w < d1.w && Math.abs(d2.x - d1.x) <= 2 && Math.abs(d2.y - d1.y) <= 2, `止まって 5 秒たっても点は消えず、同じ所で少し小さく薄くなる（${JSON.stringify({ d1, d2 })}）`);
+await p.mouse.move(700, 400, { steps: 3 }); await p.waitForTimeout(200);
+const d3 = await dotInfo();
+ok(d3.op > .9 && d3.w >= d1.w - 1, `動かすと元の大きさと濃さに戻る（${JSON.stringify(d3)}）`);
+await p.keyboard.press('x');
+await p.waitForTimeout(600);
+const d4 = await dotInfo();
+ok(d4.op < .05, `x で切ると点が消える（${JSON.stringify(d4)}）`);
+await p.keyboard.press('x');
+await p.waitForTimeout(300);
+const d5 = await dotInfo();
+ok(d5.op > .9 && Math.abs(d5.x - d3.x) <= 2 && Math.abs(d5.y - d3.y) <= 2, `もう一度 x で入れると、マウスを動かさなくても最後の位置に点が出る（${JSON.stringify({ d3, d5 })}）`);
 await p.keyboard.press('x');
 
 // 数字＋Enter のページ指定は今まで通り

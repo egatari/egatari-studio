@@ -11,6 +11,9 @@
 //     f を押すと「全画面にできませんでした」
 //  4. 1 ファイル（.ega.html）をそのまま開く：帯の「全画面」と f で入って抜ける。接頭辞付きの API（webkitRequestFullscreen）だけでも入る。
 //     ブラウザが断ったら「全画面にできませんでした」。全画面を許さない枠の中では「全画面」を出さない
+//  5. 全画面の間の Esc（handoff #143）：キーボードロック（navigator.keyboard.lock）のあるブラウザ（Chromium。呼び出しを記録する偽物を入れる）では、
+//     全画面に入ると lock(["Escape"]) を呼び（1 ファイルはその文書、Viewer はページ。枠の中では呼ばない）、Esc はレーザーを解くだけで全画面は残る。
+//     f・外から全画面を出ると unlock。ロックのないブラウザ（WebKit）では呼ばず、Esc でレーザーが解けるのは今までどおり
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -78,6 +81,11 @@ const NO_API = `(() => { for (const n of ['requestFullscreen', 'webkitRequestFul
 // an older iPadOS Safari: only the prefixed names (webkitRequestFullscreen returns nothing)
 const PREFIXED_ONLY = `(() => { const go = Element.prototype.requestFullscreen; if (!go) return; delete Element.prototype.requestFullscreen;
   Object.defineProperty(Element.prototype, 'webkitRequestFullscreen', { configurable: true, writable: true, value: function () { go.call(this).catch(() => {}); } }); })();`;
+// keyboard lock (Chromium has it; WebKit has none): record the calls, and pass them on to the browser's own lock when it has one
+const FAKE_LOCK = `(() => { window.__kb = []; const real = navigator.keyboard || null;
+  const kb = { lock(keys) { window.__kb.push(['lock', [...keys]]); return real && real.lock ? real.lock(keys).catch(() => {}) : Promise.resolve(); },
+    unlock() { window.__kb.push(['unlock']); if (real && real.unlock) real.unlock(); }, getLayoutMap() { return real ? real.getLayoutMap() : Promise.resolve(new Map()); } };
+  Object.defineProperty(Navigator.prototype, 'keyboard', { configurable: true, get() { return kb; } }); })();`;
 // a browser that refuses (the request rejects)
 const REFUSE = `(() => { Object.defineProperty(Element.prototype, 'requestFullscreen', { configurable: true, writable: true, value: function () { return Promise.reject(new TypeError('refused')); } }); })();`;
 
@@ -235,6 +243,73 @@ async function run(name, browser) {
     ok(await toastIs(o.p.mainFrame(), '全画面にできませんでした'), `${name}: the browser refuses: 「全画面にできませんでした」`);
     ok(o.errors.length === 0, `${name}: the refusal is caught (no page errors: ${o.errors.join(' | ')})`);
     await o.ctx.close(); }
+  if (name === 'Chromium') {
+    console.log(`${name}: Esc in fullscreen with keyboard lock (handoff #143)`);
+    const kbLog = (fr) => fr.evaluate(() => JSON.stringify(window.__kb || null));
+    const last = async (fr) => { const l = JSON.parse(await kbLog(fr)) || []; return l.length ? JSON.stringify(l[l.length - 1]) : ''; };
+    const LOCK = JSON.stringify(['lock', ['Escape']]), UNLOCK = JSON.stringify(['unlock']);
+    { const o = await context(browser, FAKE_LOCK);
+      await o.p.goto(site + 'files/lesson.play.ega.html');
+      const f = o.p.mainFrame();
+      await deckReady(f);
+      const on = () => o.p.evaluate(() => document.fullscreenElement === document.documentElement);
+      await o.p.keyboard.press('f');
+      ok(await until(on) && await until(async () => await last(f) === LOCK), `${name}: the single file: entering fullscreen calls navigator.keyboard.lock(["Escape"]) (${await kbLog(f)})`);
+      await o.p.keyboard.press('x');
+      ok(await f.evaluate(() => DECK.tools.mode()) === 'laser', `${name}: x turns the laser on in fullscreen`);
+      await o.p.keyboard.press('Escape');
+      await sleep(400);
+      ok(await f.evaluate(() => DECK.tools.mode()) === null && await on(), `${name}: Esc leaves the laser and fullscreen stays`);
+      await o.p.keyboard.press('f');
+      ok(await until(async () => !(await on())) && await until(async () => await last(f) === UNLOCK), `${name}: f leaves fullscreen and calls unlock (${await kbLog(f)})`);
+      await o.p.keyboard.press('f');
+      ok(await until(on) && await until(async () => await last(f) === LOCK), `${name}: f enters again: lock again`);
+      await o.p.evaluate(() => document.exitFullscreen());
+      ok(await until(async () => !(await on())) && await until(async () => await last(f) === UNLOCK), `${name}: leaving from outside (the browser) also calls unlock (${await kbLog(f)})`);
+      ok(o.errors.length === 0, `${name}: no page errors (${o.errors.join(' | ')})`);
+      await o.ctx.close(); }
+    { const o = await context(browser, FAKE_LOCK);
+      const f = await viewerLesson(o);
+      const fsIsFrame = () => o.p.evaluate(() => { const e = document.fullscreenElement || document.webkitFullscreenElement; return !!e && e.id === 'lesson'; });
+      await pressFull(f);
+      ok(await until(fsIsFrame) && await until(async () => await last(o.p.mainFrame()) === LOCK), `${name}: Viewer: putting the lesson's frame fullscreen makes the page call lock(["Escape"]) (${await kbLog(o.p.mainFrame())})`);
+      ok(['[]', 'null'].includes(await kbLog(f)), `${name}: Viewer: the lesson's frame itself does not call lock (it is not the top window) (${await kbLog(f)})`);
+      await f.press('body', 'x');
+      ok(await f.evaluate(() => DECK.tools.mode()) === 'laser', `${name}: Viewer: x turns the laser on`);
+      await f.press('body', 'Escape');
+      await sleep(400);
+      ok(await f.evaluate(() => DECK.tools.mode()) === null && await fsIsFrame(), `${name}: Viewer: Esc leaves the laser and fullscreen stays`);
+      // the focus on the page, not in the frame (the page held Esc by the lock): the page hands Esc to the lesson (play/main.js forwardKey)
+      await f.press('body', 'x');
+      await o.p.evaluate(() => { document.getElementById('lesson').blur(); document.body.tabIndex = -1; document.body.focus(); });
+      const inPage = await o.p.evaluate(() => document.activeElement === document.body);
+      await o.p.keyboard.press('Escape');
+      ok(inPage && await until(async () => await f.evaluate(() => DECK.tools.mode()) === null) && await fsIsFrame(), `${name}: Viewer: Esc with the focus on the page (not in the frame) also leaves the laser, and fullscreen stays (focus on the page: ${inPage})`);
+      await o.p.evaluate(() => { document.body.removeAttribute('tabindex'); document.getElementById('lesson').focus(); });   // back in the frame for f below
+      await f.press('body', 'f');
+      ok(await until(async () => !(await fsIsFrame())) && await until(async () => await last(o.p.mainFrame()) === UNLOCK), `${name}: Viewer: f leaves fullscreen and the page calls unlock (${await kbLog(o.p.mainFrame())})`);
+      ok(o.errors.length === 0, `${name}: no page errors (${o.errors.join(' | ')})`);
+      await o.ctx.close(); }
+  } else {
+    console.log(`${name}: no keyboard lock (as before)`);
+    const o = await context(browser);
+    await o.p.goto(site + 'files/lesson.play.ega.html');
+    const f = o.p.mainFrame();
+    await deckReady(f);
+    const has = await o.p.evaluate(() => !!(navigator.keyboard && navigator.keyboard.lock));
+    await o.p.keyboard.press('f');
+    await until(() => o.p.evaluate(() => !!document.fullscreenElement));
+    await o.p.keyboard.press('x');
+    const laser = await f.evaluate(() => DECK.tools.mode());
+    await o.p.keyboard.press('Escape');
+    // WebKit takes Esc to leave fullscreen (the page may not see the key): as before, Esc leaves fullscreen there; a headless browser that
+    // does not handle the key passes it to the page, which leaves the laser
+    const fsLeft = await until(() => o.p.evaluate(() => !document.fullscreenElement), 3000);
+    const released = await f.evaluate(() => DECK.tools.mode() === null);
+    ok(!has && laser === 'laser' && (fsLeft || released), `${name}: no navigator.keyboard.lock; Esc in fullscreen behaves as before (${JSON.stringify({ has, laser, fsLeft, released })})`);
+    ok(o.errors.length === 0, `${name}: no page errors (${o.errors.join(' | ')})`);
+    await o.ctx.close();
+  }
   { const o = await context(browser);
     await o.p.goto(site + 'files/host.html');
     const f = await (await o.p.waitForSelector('#f')).contentFrame();
