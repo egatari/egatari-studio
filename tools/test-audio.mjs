@@ -257,7 +257,9 @@ try {
   ok(e1 && e1.kind === 'recorded' && e1.sync === 'none' && Array.isArray(e1.cues) && !e1.cues.length && e1.inputHash === await PF.inputHash(seg0), 'use: manifest entry is kind recorded, sync none, inputHash of the narration');
   ok(/^rec_[0-9a-f]{16}\.mp3$/.test(e1.file) && Math.abs(e1.dur - t1.dur) < 0.002, `use: audio/${e1.file} (${e1.dur} s)`);
   ok(e1.processing === 'trim-45-loud-20-cap-v1' && e1.startOffset === MP3.startOffset, `use: processing profile and the MP3 encoder delay as startOffset (${e1.startOffset} s)`);
-  ok(JSON.stringify(Object.keys(e1)) === JSON.stringify(['file', 'dur', 'cues', 'sync', 'kind', 'inputHash', 'processing', 'startOffset']), 'use: no capture metadata (device, file name) in the record: ' + Object.keys(e1).join(','));
+  ok(JSON.stringify(Object.keys(e1)) === JSON.stringify(['file', 'dur', 'cues', 'sync', 'kind', 'inputHash', 'processing', 'startOffset', 'timing']), 'use: no capture metadata (device, file name) in the record: ' + Object.keys(e1).join(','));
+  // 拡張 cast の時刻の元（handoff #142 の 2）：このファイルの sha256 と、書く前の PCM から測った口の区間だけ（1 ターンの区間は組み立てが決める）
+  ok(e1.timing && /^[0-9a-f]{64}$/.test(e1.timing.sha256) && Array.isArray(e1.timing.mouth) && JSON.stringify(Object.keys(e1.timing)) === JSON.stringify(['sha256', 'mouth']) && e1.file.slice(4, 20) === e1.timing.sha256.slice(0, 16), `use: the record keeps the cast timing source (the file's sha256 and the mouth intervals) (${JSON.stringify(e1.timing && { ...e1.timing, mouth: (e1.timing.mouth || []).length })})`);
   // Chrome で戻すと、音の始まりは「残した無音（0.05 秒）＋ startOffset」：startOffset から鳴らせば音声の 0 秒（cues の 0）と合う
   const onset = await page.evaluate(async (rel) => {
     const parts = rel.split('/'); const name = parts.pop(); let d = window.__testDir; for (const x of parts) d = await d.getDirectoryHandle(x);

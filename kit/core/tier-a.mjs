@@ -362,7 +362,7 @@ async function run(original, filesIn, opts) {
     if (!segByKey.has(k)) continue;                                 // 口述原稿ごと消した段階（下で知らせる）
     if (!(typeof v.dur === 'number' && v.dur > 0)) continue;
     const o = oldAudio[k];
-    if (o && o.file === apath && eqBytes(NEW.get(apath) || old[apath], old[apath]) && deepEqual(JSON.parse(manifestFromAudio({ [k]: o })).segments[k], JSON.parse(JSON.stringify(v)))) {
+    if (o && o.file === apath && eqBytes(NEW.get(apath) || old[apath], old[apath]) && deepEqual(JSON.parse(manifestFromAudio({ [k]: o }, { index: ix })).segments[k], JSON.parse(JSON.stringify(v)))) {
       newAudio[k] = o;   // 変わっていない記録はそのまま（口述原稿が変わった段階は inputHash が合わなくなり、古いと分かる。§5.4）
       continue;
     }
@@ -379,6 +379,14 @@ async function run(original, filesIn, opts) {
     audioChanged.push(k);
   }
   for (const k of Object.keys(oldAudio)) if (!own(newAudio, k)) audioChanged.push(k);
+  // 拡張 cast（extensions/cast.md §2）：faces は口述原稿から、timing は音声から、キャラクターは設定のファイルから作る。段 A はそれを作り直さないので、
+  // キャラクターのある（またはこれから入る）ファイルで、そのどれかが変わったら組み直す（段 B）
+  {
+    const cfgCast = (b) => { if (!b) return false; try { const c = parseJsonStrict(dec.decode(b)); return isObj(c) && isObj(c.extensions) && own(c.extensions, 'cast'); } catch { return false; } };
+    const hasCast = (isObj(ix.extensions) && isObj(ix.extensions.cast)) || cfgCast(NEW.get(CFG));
+    const castInputs = changed.filter((p) => p === 'narration.md' || p === CFG);
+    if (hasCast && (castInputs.length || audioChanged.length)) refuse('cast', `the characters (extension cast) are made from the narration, the audio and ${CFG}, which changed: the file must be rebuilt (tier B)`, [...castInputs, ...audioChanged]);
+  }
   // 段階の口述原稿をまるごと消したら、その音声の記録と塊も消す（§5.4。知らせる）。直しただけの段階の音声は残す（古いと分かる）
   const audioRemoved = Object.keys(oldAudio).filter((k) => !segByKey.has(k));
   for (const k of audioRemoved) warnings.push(`the narration of "${k}" was removed, so its audio was removed too (record and audio data)`);

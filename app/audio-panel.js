@@ -33,6 +33,7 @@
 //   （録音モードの間、板は開いたまま隠れ（#deck.rec-on）、閉じると録ったステップの新しい音声を見せる）
 import { processTake, joinParts, takeEntry, setManifestEntry, takeFileName, audioState, decodeWav, encodeWav, AUDIO_LIMITS, PROCESSING } from '../kit/core/audio-core.mjs';
 import { encodeMp3 } from '../kit/core/mp3.mjs';
+import { mouthIntervals, timingRecord } from '../kit/core/cast-timing.mjs';
 import { MP3 } from '../kit/core/audio-core.mjs';
 import { inputHash, sha256Hex } from '../kit/core/portable.mjs';
 import { parseNarration, splitKey } from '../kit/core/narration-core.mjs';
@@ -832,7 +833,7 @@ export function createAudioPanel(o) {
       // recipe（format spec §5.2）：エンジン・モデル・声（話す役の公開の名前だけ）・シード・読み辞書の hash・後処理の版
       const rc = { engine: String(recipe.engine), model: String(recipe.model), voice: {}, seed: Number.isInteger(recipe.seed) ? recipe.seed : null, dictionary: ja && o.yomi ? o.yomi.sha256 : null, processing: PROCESSING, textNormalize: TEXT_NORMALIZE };
       for (const [role, name] of Object.entries(voiceMap)) if ((role === 'expert' || role === 'novice') && seg.turns.some((t) => t.role === role) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(String(name))) rc.voice[role] = String(name);
-      const take = await addTake(key, { kind: 'tts', pcm: joined.pcm, sr: 44100, dur: joined.dur, cues: joined.cues, recipe: rc, inputHash: hash, gainDb: 0, at: Date.now() });
+      const take = await addTake(key, { kind: 'tts', pcm: joined.pcm, sr: 44100, dur: joined.dur, cues: joined.cues, turns: joined.turns, recipe: rc, inputHash: hash, gainDb: 0, at: Date.now() });
       busyMsg = null;
       stopWait();
       await useTake(key, take.id, true);
@@ -968,8 +969,11 @@ export function createAudioPanel(o) {
       const init = o.loadMp3 ? await o.loadMp3() : null;
       if (!live()) return cancelled();
       const bytes = init ? await encodeMp3(t.pcm, { init }) : encodeWav(t.pcm, t.sr);
-      const file = takeFileName(t.kind, await sha256Hex(bytes), init ? 'mp3' : 'wav');
-      const entry = takeEntry({ file, dur: t.dur, cues: t.kind === 'tts' || t.sync === 'manual' ? t.cues : null, sync: t.sync || null, kind: t.kind, inputHash: t.inputHash, recipe: t.recipe, processing: (t.recipe && t.recipe.processing) || PROCESSING, startOffset: init ? MP3.startOffset : 0 });
+      const sha = await sha256Hex(bytes);
+      const file = takeFileName(t.kind, sha, init ? 'mp3' : 'wav');
+      // 拡張 cast の時刻の元（extensions/cast.md §2.3）：口の区間は書く前の PCM（段階の時刻）から。MP3 は組み立てが読めないので、ここで測って記録に残す
+      const timing = timingRecord({ sha256: sha, turns: Array.isArray(t.turns) ? t.turns : null, mouth: mouthIntervals(t.pcm, t.sr) });
+      const entry = takeEntry({ timing, file, dur: t.dur, cues: t.kind === 'tts' || t.sync === 'manual' ? t.cues : null, sync: t.sync || null, kind: t.kind, inputHash: t.inputHash, recipe: t.recipe, processing: (t.recipe && t.recipe.processing) || PROCESSING, startOffset: init ? MP3.startOffset : 0 });
       const prev = await writeEntry(ws, live, key, entry, { file, bytes });
       if (prev === undefined) return cancelled();
       lastKey = key;   // いちばん新しい音声（B の既定と A のボタンのやり方）

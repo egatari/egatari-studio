@@ -233,20 +233,23 @@ def plan(seg: dict, terms, watch_kanji, watch, stats) -> list[list[str]]:
 
 
 def synth_segment(seg: dict, turns: list[list[str]], out: Path, dry: bool,
-                  voices: dict[str, Path | str], server: M.SpeechServer) -> tuple[float, list[float]]:
-    """1 段階分を合成して out に書く。(長さ, cues) を返す。"""
+                  voices: dict[str, Path | str], server: M.SpeechServer) -> tuple[float, list[float], list[list[float]]]:
+    """1 段階分を合成して out に書く。(長さ, cues, spans) を返す。
+    spans：ターンごとの [始め, 終わり]（秒。行間の無音は含めない。拡張 cast §2.3 の turns。kit/core/audio-core.mjs の joinParts と同じ）"""
     pause_s = M.PAUSE_MS / 1000.0
     if dry:
-        t, cues = 0.0, []
+        t, cues, spans = 0.0, [], []
         for ti, parts in enumerate(turns):
             if ti > 0:
                 t += pause_s
+            start = t
             for pi, p in enumerate(parts):
                 if pi > 0:
                     cues.append(round(t, 3))
                 t += est_dur(p)
+            spans.append([round(start, 3), round(t, 3)])
         write_silence(out, t)
-        return round(t, 3), cues
+        return round(t, 3), cues, spans
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -254,12 +257,14 @@ def synth_segment(seg: dict, turns: list[list[str]], out: Path, dry: bool,
         write_silence(sil, pause_s)
         pieces: list[Path] = []
         cues: list[float] = []
+        spans: list[list[float]] = []
         t = 0.0
         for ti, parts in enumerate(turns):
             voice = voices[seg["turns"][ti]["role"]]
             if ti > 0 and pause_s > 0:
                 pieces.append(sil)
                 t += pause_s
+            start = t
             for pi, p in enumerate(parts):
                 if pi > 0:
                     cues.append(round(t, 3))
@@ -272,13 +277,14 @@ def synth_segment(seg: dict, turns: list[list[str]], out: Path, dry: bool,
                 M.normalize_level(f, detail=not server.configured)
                 pieces.append(f)
                 t += M.media_duration(f)
+            spans.append([round(start, 3), round(t, 3)])
         if not pieces:
             write_silence(out, 0.0)
-            return 0.0, cues
+            return 0.0, cues, []
         # 行間の無音は pieces に入れてあるので、ここでは間を足さない
         M.concat_audio_with_pauses(pieces, out, pause_ms=0, detail=not server.configured)
     dur = M.media_duration(out)
-    return round(dur, 3), cues
+    return round(dur, 3), cues, spans
 
 
 def main():
@@ -428,7 +434,7 @@ def main():
             print(f"  [{n+1}/{len(segs)}] {key}: {len(turns)} ターン合成中…", end="")
             tmp_out = no_link(deckdir, out.with_suffix(".tmp.wav"))
             try:
-                dur, cues = synth_segment(seg, turns, tmp_out, args.dry_run, speech_voices, server)
+                dur, cues, spans = synth_segment(seg, turns, tmp_out, args.dry_run, speech_voices, server)
             except Exception as e:
                 tmp_out.unlink(missing_ok=True)
                 print(f"\n    ✗ 合成に失敗: {e}")
@@ -439,13 +445,18 @@ def main():
                     break
                 continue
             tmp_out.replace(out)
-            info = {"dur": dur, "cues": cues, "voice": voice, "tts": turns}
+            info = {"dur": dur, "cues": cues, "voice": voice, "tts": turns, "turns": spans}
             write_text_safe(deckdir, meta, json.dumps(info, ensure_ascii=False, indent=1))
             made += 1
             print(f" {dur:.2f}s" + (f", cues {cues}" if cues else ""))
-        manifest["segments"][key] = {"file": fname, "dur": info["dur"], "cues": info["cues"], "digest": seg["digest"],
-                                     "engine": voice["engine"], "recipe": recipe,
-                                     "kind": "tts", "inputHash": seg.get("inputHash")}
+        entry = {"file": fname, "dur": info["dur"], "cues": info["cues"], "digest": seg["digest"],
+                 "engine": voice["engine"], "recipe": recipe,
+                 "kind": "tts", "inputHash": seg.get("inputHash")}
+        # 拡張 cast の時刻の元（extensions/cast.md §2.3）：ターンの区間と、このファイルの sha256（差し替えた音声に使わないため）。
+        # 口の区間は組み立てが WAV から測る（kit/core/cast-timing.mjs）。前の控え（turns なし）は書かない
+        if isinstance(info.get("turns"), list) and len(info["turns"]) == len(seg["turns"]):
+            entry["timing"] = {"sha256": hashlib.sha256(out.read_bytes()).hexdigest(), "turns": info["turns"]}
+        manifest["segments"][key] = entry
 
     # 原稿の順に並べ直して書く
     order = {s["key"]: i for i, s in enumerate(segs)}

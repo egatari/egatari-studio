@@ -1376,6 +1376,16 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   if (isObj(econf.extensions)) for (const name of ['live', 'embed']) if (own(econf.extensions, name)) extensions[name] = econf.extensions[name];
   // 拡張 cast（extensions/cast.md §2・§3）：組み立てが作ったデータ（画像は data URI、faces は台本から）。誤りがあれば入れず知らせる（品質チェックが同じ code で言う）
   if (r.cast) extensions.cast = r.cast;
+  // 拡張 cast の時刻（§2.3）：組み立てが音声から作った turns・mouth に、その段階の音声の塊の sha256 を audio として結ぶ
+  if (r.cast && isObj(r.castTiming)) {
+    const fileOfKey = new Map(pend.map(({ key, file }) => [key, file]));
+    const timing = {};
+    for (const k of Object.keys(r.castTiming)) {
+      const ap = fileOfKey.has(k) ? fileOfSrc.get(fileOfKey.get(k)) : null;
+      if (ap && audio[k] && shaOf[ap]) timing[k] = { audio: shaOf[ap], ...r.castTiming[k] };
+    }
+    if (Object.keys(timing).length) extensions.cast = { ...r.cast, timing };
+  }
   else if (isObj(econf.extensions) && own(econf.extensions, 'cast')) warnings.push(`${LOG}: ${CFG}: extensions.cast has errors; the characters are left out of the file (run the quality check)`);
 
   // metadata と deck-meta
@@ -1967,7 +1977,11 @@ export function playOnly(text) {
 
 // ---------------------------------------------------------------- 展開したフォルダの audio/manifest.json（tts/synth.py と build が読む形）
 // 音声の記録（index.audio）から作る。kind・inputHash・recipe・sync も残し、もう一度書き出すと同じ記録になるように
-export function manifestFromAudio(audio) {
+// opts.index：その索引（拡張 cast の時刻 extensions.cast.timing を、音声の塊の sha256 が合う段階の記録の timing に戻す。
+// もう一度書き出すと、MP3・AAC のように組み立てが読めない音声でも同じ時刻になる。kit/core/cast-timing.mjs の stepTiming）
+export function manifestFromAudio(audio, opts = {}) {
+  const ix = isObj(opts.index) ? opts.index : null;
+  const ct = ix && isObj(ix.extensions) && isObj(ix.extensions.cast) && isObj(ix.extensions.cast.timing) ? ix.extensions.cast.timing : null;
   const segments = {};
   for (const k of Object.keys(audio)) {   // 索引と同じ順（口述原稿の順）
     const a = audio[k];
@@ -1979,6 +1993,9 @@ export function manifestFromAudio(audio) {
     if (a.recipe) e.recipe = a.recipe;
     if (typeof a.processing === 'string') e.processing = a.processing;
     if (isOffset(a.startOffset) && a.startOffset > 0) e.startOffset = a.startOffset;
+    const t = ct && isObj(ct[k]) ? ct[k] : null;
+    const blob = t && isObj(ix.files) && isObj(ix.blobs) ? ix.blobs[ix.files[a.file]] : null;
+    if (t && blob && t.audio === blob.sha256) e.timing = { sha256: t.audio, ...(Array.isArray(t.turns) ? { turns: t.turns } : {}), ...(Array.isArray(t.mouth) ? { mouth: t.mouth } : {}) };
     segments[k] = e;
   }
   return JSON.stringify({ segments }, null, 1) + '\n';
