@@ -2785,8 +2785,25 @@ DECK.canFullscreen = function(){
   return !!(d.requestFullscreen || d.webkitRequestFullscreen) && en !== false;
 };
 DECK.isFullscreen = fsOn;
+// 全画面の間の Esc（handoff #143）：使えるブラウザ（Chrome・Edge の navigator.keyboard.lock）では、全画面に入ったら Esc を押さえてページに渡す。
+// Esc はツールの解除・一覧などを閉じるのにだけ使い、全画面は残す（抜けるのは f・Esc の長押し・ブラウザの案内）。全画面を出たら（f・外から）放す。
+// 使えないブラウザ（Safari・Firefox）では今までどおり Esc で全画面も解ける。lock はいちばん上の窓だけで効くので、枠の中では呼ばない
+// （Egatari Viewer では枠を全画面にするページの側が押さえる：play/main.js・play/site-player.mjs）
+var kbLocked = false;
+function kbLock(on){
+  var kb = navigator.keyboard;
+  if (!kb || typeof kb.lock !== "function" || window.top !== window) return;
+  if (on && !kbLocked){
+    kbLocked = true;
+    try { var p = kb.lock(["Escape"]); if (p && p.catch) p.catch(function(){ kbLocked = false; }); } catch (e) { kbLocked = false; }
+  } else if (!on && kbLocked){
+    kbLocked = false;
+    try { if (typeof kb.unlock === "function") kb.unlock(); } catch (e) { /* ignore */ }
+  }
+}
+document.addEventListener("fullscreenchange", function(){ kbLock(fsOn()); });
 DECK.toggleFullscreen = function(){
-  if (fsOn()){ fsExit(); return; }
+  if (fsOn()){ kbLock(false); fsExit(); return; }
   var d = document.documentElement, go = d.requestFullscreen || d.webkitRequestFullscreen, p;
   if (!go || !DECK.canFullscreen()){ fsRefused(); return; }
   try { p = go.call(d); } catch (e){ fsRefused(); return; }

@@ -74,7 +74,7 @@
   //    keys over as {egaViewer: "key", key, shift} (play/main.js), and this presses them the way the player's own buttons do
   //    (kit/tools.js press(): a keydown on the document), so it works with any player version inside the file.
   //    Only from the page, only these keys.
-  var NAV = /^(ArrowRight|ArrowLeft|ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/;
+  var NAV = /^(ArrowRight|ArrowLeft|ArrowUp|ArrowDown|PageUp|PageDown|Home|End| |Escape)$/;   // Escape: only while the frame is fullscreen (handoff #143)
   window.addEventListener("message", function (e) {
     var m = e.data;
     if (e.source !== parentWin || !m || m.egaViewer !== "key" || typeof m.key !== "string" || !NAV.test(m.key)) return;

@@ -281,7 +281,7 @@ For 国語 files (kanbun, classical and modern Japanese). The example is [`examp
 | Shift+→ / Shift+↓, Shift+← / Shift+↑ | next / previous slide (step 0) |
 | Home / End | first / last slide |
 | digits + Enter | go to that slide (while playing, playback goes on from there) |
-| f | fullscreen (where the browser has element fullscreen; on iPhone Safari, or framed without the fullscreen permission, the bar has no fullscreen button and the key list leaves f out; when the browser refuses, the player says “Could not go fullscreen”) |
+| f | fullscreen (where the browser has element fullscreen; on iPhone Safari, or framed without the fullscreen permission, the bar has no fullscreen button and the key list leaves f out; when the browser refuses, the player says “Could not go fullscreen”); f again leaves it. In fullscreen on Chrome and Edge, Esc only leaves the tool or closes the overview and other panels, and fullscreen stays (leave with f, by holding Esc, or with the browser's own controls; the player uses the Keyboard Lock API, `navigator.keyboard.lock`, also inside Egatari Viewer). On Safari and Firefox, Esc still leaves fullscreen as well |
 | p | presenter view (p again closes it; in the presenter view, Esc or p closes it, or only leaves fullscreen). Under the current slide, the presenter view has **Previous** and **Next** buttons that move like ← and → (during a black screen they only end it), so it can be moved on without keys (an Apple Pencil on an iPad with Sidecar, or a finger) |
 | a | play / pause from the current step (audio if any). Pause and play again continue from the same point. Any navigation key stops playback |
 | < / > | playback speed slower / faster (0.75, 1, 1.25, 1.5, 2×) |
@@ -292,14 +292,14 @@ For 国語 files (kanbun, classical and modern Japanese). The example is [`examp
 | Shift+s | caption size: S → M → L (22 / 27 / 34px), with a brief notice; the last choice is remembered (localStorage) |
 | o | overview (arrows, Home/End, Enter/Space/click to go, Esc or o to close) |
 | r | layout: Slides → Slides and book → Book (without a book: Slides and script → Read with script); remembered on this device. Not in the dev server's preview |
-| x | laser pointer (hides after 2 s without movement) |
+| x | laser pointer (x again to leave it; turning it on shows the dot where it last was, at first in the middle of the slide; after 2 s without movement the dot gets a little smaller and fainter but stays; it hides only when the laser is turned off or the pointer leaves the slide) |
 | d | pen (pressure-sensitive; ink stays per slide) |
 | v | fading pen (fades 0.7 s after you stop, over 0.5 s) |
 | Shift+d | pen color: Red → Blue → Black, with a brief notice "Pen color: Blue". The pen colors are fixed, whatever the theme: the red `#FF4B00` and blue `#005AFF` of the Color Universal Design palette and black `#000000` (on white 3.4, 5.4 and 21:1, at least 3:1 for lines; at least ΔE*ab 61 apart under simulated colour vision). `tools/test-themes.mjs` checks them on the ground of every bundled theme |
 | Backspace / Shift+Backspace | while the pen or fading pen is active: clear this slide / all slides |
 | Backspace / Alt+← | otherwise, after following a link to a slide: back to where the link was clicked (also the **Back** button at the top left and the browser's back button) |
 | Tab / Shift+Tab | focus the control-bar buttons (Enter / Space presses; Esc returns to the slide) |
-| Esc | leave the tool, close help |
+| Esc | leave the tool, close help (the tool's label shows only its own key, as in “x to exit”) |
 | ? | key list (with dev-server keys when served by `server/dev.mjs`), and File info (title, created by, edited by, copyright, license, attribution) when the file has them |
 
 ### Toolbar (shown when the file opens, then on mouse move or tap)
