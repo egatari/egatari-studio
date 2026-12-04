@@ -169,7 +169,7 @@ async function deckCases(name, url, { button }) {
       ok(l.gsd === 0 && l.rf.length === 0 && JSON.stringify(l.open) === JSON.stringify([OLD]), `#6 ${name}: permission ${perm}: no screen list, the window as before ${JSON.stringify(l)}`);
       ok(await until(() => hintShown(pv)), `#6 ${name}: permission ${perm}: the presenter view shows how to allow it in Chrome's settings`);
       const text = await pv.textContent('#pv-hint p');
-      ok(/chrome:\/\/settings\/content\/windowManagement/.test(text) && /file:\/\/\/\*/.test(text) && /ウィンドウの管理を許可するサイト/.test(text), `#6 ${name}: the notice names the setting (${text})`);
+      ok(/chrome:\/\/settings\/content\/windowManagement/.test(text) && /file:\/\/\/\*/.test(text) && /「全ディスプレイのウィンドウ管理が許可されています」/.test(text), `#6 ${name}: the notice names the setting (${text})`);
       await pv.click('#pv-hint-x');
       ok(!(await hintShown(pv)), `#6 ${name}: its 閉じる hides it`);
     } else {

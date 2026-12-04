@@ -147,7 +147,7 @@
       "file": "**",
       "pattern": "manage windows",
       "term": "live-time",
-      "reason": "Chrome's own permission and setting (“Allowed to manage windows on all your displays”, Window Management API), not the live time (handoff #143)."
+      "reason": "Chrome's own permission and setting (sites allowed to manage windows, Window Management API), not the live time (handoff #143)."
     },
     {
       "file": "**",
