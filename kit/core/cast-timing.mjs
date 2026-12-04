@@ -1,8 +1,13 @@
 // 拡張 cast の時刻（format spec の extensions/cast.md §2.3、handoff #142 の 2）：段階の音声から、発言の区間（turns）と口の開いている区間（mouth）を作る。
 // 純粋な計算（node: も fs も使わない）。組み立て（kit/core/build-core.mjs）・音声を作る所（編集アプリ app/audio-panel.js）・試験が使う
 //
-//   MOUTH                     口の決まり：20 ms の窓の RMS が thresholdDb（-20 LUFS の目標から 15 dB 下、-35 dBFS）を超えたら開く。
-//                             開いた区間は 0.06 秒以上（短いものは捨てる）、閉じた間は 0.04 秒以上（短い間はつなぐ）。時刻は 0.01 秒に丸める
+//   MOUTH                     口の決まり：20 ms の窓の RMS がしきい値を超えたら開く。開いた区間は 0.06 秒以上（短いものは捨てる）、
+//                             閉じた間は 0.04 秒以上（短い間はつなぐ）。時刻は 0.01 秒に丸める。
+//                             しきい値（spec e7d9275、1 つの決まり）：声のある窓（-60 dBFS を超える窓）の RMS の 95 パーセンタイル（その段階の声の大きさ）から
+//                             18 dB 下。ただし -35 dBFS（-20 LUFS の目標から 15 dB 下）より上にはせず、-50 dBFS より下にもしない。
+//                             -20 LUFS にそろえた声は 95 パーセンタイルが -17 dBFS より上なので -35 dBFS（前と同じ）。そろえていない小さな録音・取り込みは
+//                             声の大きさに合わせて下がる（-30 LUFS の録音でも開く）。無音は声のある窓がないので閉じたまま
+//   mouthThreshold(pcm, sr)   → しきい値（dBFS）
 //   mouthIntervals(pcm, sr)   → [[start, end], …]（秒。段階の音声の時刻。モノラルの Float32Array）
 //   mouthFromWav(bytes)       → [[start, end], …] | null（WAV でなければ null。チャンネルは平均する）
 //   sha256Sync(bytes)         → 16 進（組み立ては同期なので。音声の塊の sha256 と同じ値）
@@ -13,21 +18,41 @@
 //   timingRecord({sha256, turns, mouth}) → manifest の段階の記録に入れる timing（作った所が呼ぶ）
 import { toMono, decodeWav } from './wav-core.mjs';
 
-export const MOUTH = Object.freeze({ windowS: 0.02, thresholdDb: -20 - 15, minOpenS: 0.06, minGapS: 0.04 });
+export const MOUTH = Object.freeze({ windowS: 0.02, thresholdDb: -20 - 15, floorDb: -50, voicedDb: -60, percentile: 0.95, belowDb: 18, minOpenS: 0.06, minGapS: 0.04 });
 const r2 = (v) => Math.round(v * 100) / 100;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
-export function mouthIntervals(pcm, sr) {
-  const win = Math.max(1, Math.round(MOUTH.windowS * sr));
-  const thr = Math.pow(10, MOUTH.thresholdDb / 10);   // 平均の 2 乗と比べる
-  const raw = [];
-  let open = null;
-  const n = Math.floor(pcm.length / win) + (pcm.length % win ? 1 : 0);
+// 窓ごとの平均の 2 乗（末尾の短い窓も窓の長さで割る。足りない分は無音とみなす）
+function windowPower(pcm, win) {
+  const n = Math.floor(pcm.length / win) + (pcm.length % win ? 1 : 0), out = new Float64Array(n);
   for (let w = 0; w < n; w++) {
     const a = w * win, b = Math.min(pcm.length, a + win);
     let s = 0;
     for (let i = a; i < b; i++) s += pcm[i] * pcm[i];
-    const loud = s / win > thr;   // 末尾の短い窓も窓の長さで割る（足りない分は無音とみなす）
+    out[w] = s / win;
+  }
+  return out;
+}
+const dbOf = (p) => (p > 0 ? 10 * Math.log10(p) : -Infinity);
+function thresholdOf(power) {
+  const voiced = [...power].filter((p) => dbOf(p) > MOUTH.voicedDb).sort((x, y) => x - y);
+  if (!voiced.length) return MOUTH.thresholdDb;
+  const level = dbOf(voiced[Math.floor(MOUTH.percentile * (voiced.length - 1))]);
+  return Math.min(MOUTH.thresholdDb, Math.max(MOUTH.floorDb, level - MOUTH.belowDb));
+}
+export function mouthThreshold(pcm, sr) {
+  return thresholdOf(windowPower(pcm, Math.max(1, Math.round(MOUTH.windowS * sr))));
+}
+export function mouthIntervals(pcm, sr) {
+  const win = Math.max(1, Math.round(MOUTH.windowS * sr));
+  const power = windowPower(pcm, win);
+  const thr = Math.pow(10, thresholdOf(power) / 10);   // 平均の 2 乗と比べる
+  const raw = [];
+  let open = null;
+  const n = power.length;
+  for (let w = 0; w < n; w++) {
+    const a = w * win;
+    const loud = power[w] > thr;
     if (loud && open === null) open = a;
     if (!loud && open !== null) { raw.push([open / sr, a / sr]); open = null; }
   }

@@ -12,8 +12,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { build, buildPortable } from '../kit/build.mjs';
 import { unpack } from './portable.mjs';
-import { MOUTH, mouthIntervals, mouthFromWav, stepTiming, sha256Sync, timingRecord } from '../kit/core/cast-timing.mjs';
-import { joinParts, encodeWav, takeEntry, TARGET, PAUSE_MS } from '../kit/core/audio-core.mjs';
+import { MOUTH, mouthIntervals, mouthThreshold, mouthFromWav, stepTiming, sha256Sync, timingRecord } from '../kit/core/cast-timing.mjs';
+import { joinParts, encodeWav, takeEntry, TARGET, PAUSE_MS, integratedLoudness } from '../kit/core/audio-core.mjs';
 import { tierA } from '../kit/core/tier-a.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 
@@ -34,7 +34,7 @@ const LOUD = 0.3, QUIET = 0.005;   // -13.5 dBFS と -49 dBFS（しきい値 -35
 
 try {
   // ---------------------------------------------------------------- (a)
-  ok(MOUTH.thresholdDb === TARGET.lufs - 15 && MOUTH.windowS === 0.02 && MOUTH.minOpenS === 0.06 && MOUTH.minGapS === 0.04, '(a) the rule: 20 ms windows, threshold 15 dB under the -20 LUFS target, open ≥ 0.06 s, gap ≥ 0.04 s');
+  ok(MOUTH.thresholdDb === TARGET.lufs - 15 && MOUTH.floorDb === -50 && MOUTH.windowS === 0.02 && MOUTH.minOpenS === 0.06 && MOUTH.minGapS === 0.04, '(a) the rule: 20 ms windows, threshold at most 15 dB under the -20 LUFS target and at least -50 dBFS, open ≥ 0.06 s, gap ≥ 0.04 s');
   const pcm = tones([[0.5, 0], [0.3, LOUD], [0.02, 0], [0.2, LOUD], [0.1, 0], [0.04, LOUD], [0.2, 0], [0.2, QUIET], [0.1, 0], [0.06, LOUD], [0.04, 0], [0.1, LOUD], [0.1, 0]]);
   const m = mouthIntervals(pcm, 44100);
   ok(J(m) === J([[0.5, 1.02], [1.66, 1.72], [1.76, 1.86]]), `(a) a 0.02 s gap is joined, a 0.04 s opening is dropped, a quiet tone stays closed, 0.06 s open and a 0.04 s gap are kept (${J(m)})`);
@@ -43,7 +43,20 @@ try {
   ok(odd.length === 1 && odd.flat().every((x) => Math.round(x * 100) / 100 === x) && odd[0][0] === 0.12 && odd[0][1] === 0.56, `(a) times rounded to 0.01 s (${J(odd)})`);
   ok(J(mouthIntervals(tones([[0.2, LOUD]]), 44100)) === J([[0, 0.2]]) && J(mouthIntervals(new Float32Array(44100), 44100)) === '[]', '(a) sound to the end closes at the end; silence gives no interval');
   const amp = (db) => Math.SQRT2 * Math.pow(10, db / 20);
-  ok(mouthIntervals(tones([[0.2, amp(-34)]]), 44100).length === 1 && mouthIntervals(tones([[0.2, amp(-36)]]), 44100).length === 0, '(a) -34 dBFS opens, -36 dBFS does not');
+  // しきい値：声の大きさの 95 パーセンタイルから 18 dB 下、-35 dBFS から -50 dBFS の間（spec e7d9275）
+  const norm = [[0.4, LOUD], [0.2, 0], [0.2, amp(-34)], [0.2, 0], [0.2, amp(-36)], [0.2, 0]];
+  ok(mouthThreshold(tones(norm), 44100) === -35 && J(mouthIntervals(tones(norm), 44100)) === J([[0, 0.4], [0.6, 0.8]]), '(a) normalized speech: threshold -35 dBFS, so -34 dBFS opens and -36 dBFS does not');
+  for (const lufs of [-30, -40]) {
+    // 積分ラウドネスがちょうど lufs になるように全体の大きさを合わせる（雑音は -55 dBFS のまま）
+    const sp = tones([[0.1, 0], [0.4, amp(lufs)], [0.2, 0], [0.4, amp(lufs)], [0.1, 0]]);
+    const g = Math.pow(10, (lufs - integratedLoudness(sp, 44100)) / 20);
+    const q = tones([[0.1, 0], [0.4, amp(lufs) * g], [0.2, amp(-55)], [0.4, amp(lufs) * g], [0.1, 0]]);
+    const L = integratedLoudness(q, 44100), th = mouthThreshold(q, 44100), mi = mouthIntervals(q, 44100);
+    ok(Math.abs(L - lufs) < 0.2 && J(mi) === J([[0.1, 0.5], [0.7, 1.1]]) && th < -35 && th >= -50, `(a) a quiet recording at ${L.toFixed(1)} LUFS: threshold ${th.toFixed(1)} dBFS (under -35), the mouth opens on the speech and stays closed on -55 dBFS noise (${J(mi)})`);
+  }
+  const fl = tones([[0.4, amp(-45)], [0.2, amp(-52)], [0.4, amp(-45)]]);
+  ok(mouthThreshold(fl, 44100) === MOUTH.floorDb && J(mouthIntervals(fl, 44100)) === J([[0, 0.4], [0.6, 1]]), '(a) very quiet speech: the threshold stops at the floor -50 dBFS (-52 dBFS noise stays closed)');
+  ok(mouthThreshold(new Float32Array(44100), 44100) === -35 && mouthThreshold(tones([[1, amp(-70)]]), 44100) === -35, '(a) silence or only sound under -60 dBFS: no voiced window, threshold -35 dBFS, closed');
   const wav = encodeWav(pcm, 44100);
   ok(J(mouthFromWav(wav)) === J(m) && mouthFromWav(new Uint8Array([1, 2, 3])) === null, '(a) measured from a WAV file the same way; not a WAV: null');
 
@@ -102,11 +115,31 @@ try {
   ok(um.timing && um.timing.sha256 === blobSha && J(um.timing.mouth) === J(wantMouth), '(d) unpacked: the manifest record gets the timing back, bound to the audio file');
   const again = await buildPortable(path.join(U, 'deck.html'), { out: path.join(U, 'out', 'p' + FORMAT.FILE_EXT) });
   ok(again.html === p.html, '(d) pack(unpack(x)) === x with timing');
-  // 段 A の編集：キャラクターのあるファイルで台本を直したら組み直す
-  const files = {}; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'out') walk(f); } else files[path.relative(U, f).split(path.sep).join('/')] = new Uint8Array(fs.readFileSync(f)); } }; walk(U);
-  files['narration.md'] = new TextEncoder().encode('## 見出し {#s-aaaaaa}\n[0] Expert: {face:sad}こんにちは\nNovice: はい\n');
-  const ta = await tierA(p.html, files);
-  ok(!ta.ok && ta.code === 'cast', `(d) a tier A edit of the narration of a file with characters is refused, so the build makes faces and timing again (${ta.code})`);
+  // 段 A の編集（extensions/cast.md §2.3「Edits」）：台本と音声の変更は段 A のまま、その段階の faces と timing を書き直す
+  const files0 = {}; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'out') walk(f); } else files0[path.relative(U, f).split(path.sep).join('/')] = new Uint8Array(fs.readFileSync(f)); } }; walk(U);
+  const enc = (x) => new TextEncoder().encode(typeof x === 'string' ? x : JSON.stringify(x));
+  const ixOf = (html) => JSON.parse(html.match(new RegExp(`id="${FORMAT.INDEX_ID}"[^>]*>([\\s\\S]*?)</script>`))[1]);
+  const fa = { ...files0, 'narration.md': enc('## 見出し {#s-aaaaaa}\n[0] Expert: {face:sad}こんにちは\nNovice: {face:surprised}はい\n') };
+  const ta = await tierA(p.html, fa);
+  const taIx = ta.ok ? ixOf(ta.html) : null;
+  const wantFaces = { 's-aaaaaa:0': [[0, null, 'sad'], [1, null, 'surprised']] };
+  ok(ta.ok && J(taIx.extensions.cast.faces) === J(wantFaces) && J(ext(ta.html).cast.faces) === J(wantFaces), `(d) tier A: a narration edit with {face} stays tier A and rewrites faces in the index and deck-extensions (${ta.ok ? J(taIx.extensions.cast.faces) : ta.code + ' ' + ta.reason})`);
+  ok(ta.ok && J(taIx.extensions.cast.timing) === J(p.index.extensions.cast.timing) && J(taIx.extensions.cast.characters) === J(p.index.extensions.cast.characters), '(d) tier A: the timing of unchanged audio and the characters stay as they were');
+  // 取り直し：新しいファイルと記録（作った所が書く timing つき）
+  const retake = joinParts([[tones([[0.3, LOUD]])], [tones([[0.1, 0], [0.5, LOUD]])]], 44100), wRe = encodeWav(retake.pcm, 44100);
+  const manRe = JSON.parse(new TextDecoder().decode(files0['audio/manifest.json']));
+  manRe.segments['s-aaaaaa:0'] = { ...manRe.segments['s-aaaaaa:0'], file: 'rec_retake.wav', dur: retake.dur, timing: timingRecord({ sha256: sha(wRe), turns: retake.turns, mouth: mouthIntervals(retake.pcm, 44100) }) };
+  delete manRe.segments['s-aaaaaa:0'].startOffset;
+  const tb = await tierA(p.html, { ...files0, 'audio/rec_retake.wav': new Uint8Array(wRe), 'audio/manifest.json': enc(manRe) });
+  const tbT = tb.ok ? ixOf(tb.html).extensions.cast.timing['s-aaaaaa:0'] : null;
+  ok(tb.ok && tbT.audio === sha(wRe) && J(tbT.turns) === J(retake.turns) && J(tbT.mouth) === J(mouthIntervals(retake.pcm, 44100)) && J(ext(tb.html).cast.timing) === J(ixOf(tb.html).extensions.cast.timing), `(d) tier A: an audio retake rewrites that step's timing, bound to the new audio's sha256, in the index and deck-extensions (${tb.ok ? J(tbT) : tb.code + ' ' + tb.reason})`);
+  ok(tb.ok && tbT.audio === ixOf(tb.html).blobs[ixOf(tb.html).files['audio/rec_retake.wav']].sha256, '(d) tier A: the timing\'s audio is the new blob\'s sha256');
+  // キャラクターを変える（form）：配置が変わるので段 B。metadata だけなら段 A のまま
+  const cfg0 = JSON.parse(new TextDecoder().decode(files0[FORMAT.CONFIG_FILE]));
+  const tc = await tierA(p.html, { ...files0, [FORMAT.CONFIG_FILE]: enc({ ...cfg0, extensions: { ...cfg0.extensions, cast: { ...cfg0.extensions.cast, form: 'band' } } }) });
+  ok(!tc.ok && tc.code === 'cast', `(d) tier A: changing form in egatari.json goes to tier B (${tc.code})`);
+  const td = await tierA(p.html, { ...files0, [FORMAT.CONFIG_FILE]: enc({ ...cfg0, metadata: { ...(cfg0.metadata || {}), edits: [{ by: 'moiku', note: '直した' }] } }) });
+  ok(td.ok && J(ixOf(td.html).extensions.cast) === J(p.index.extensions.cast), `(d) tier A: editing metadata only (metadata.edits) stays tier A, characters unchanged (${td.ok ? 'tier A' : td.code + ' ' + td.reason})`);
   // 差し替えた音声：同じ名前で中身が違う（記録の timing は前のもの）
   const wNew = encodeWav(tones([[0.4, 0], [0.3, LOUD]]), 44100);
   put('audio/seg_two.wav', wNew);
