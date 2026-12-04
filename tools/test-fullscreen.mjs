@@ -279,6 +279,13 @@ async function run(name, browser) {
       await f.press('body', 'Escape');
       await sleep(400);
       ok(await f.evaluate(() => DECK.tools.mode()) === null && await fsIsFrame(), `${name}: Viewer: Esc leaves the laser and fullscreen stays`);
+      // the focus on the page, not in the frame (the page held Esc by the lock): the page hands Esc to the lesson (play/main.js forwardKey)
+      await f.press('body', 'x');
+      await o.p.evaluate(() => { document.getElementById('lesson').blur(); document.body.tabIndex = -1; document.body.focus(); });
+      const inPage = await o.p.evaluate(() => document.activeElement === document.body);
+      await o.p.keyboard.press('Escape');
+      ok(inPage && await until(async () => await f.evaluate(() => DECK.tools.mode()) === null) && await fsIsFrame(), `${name}: Viewer: Esc with the focus on the page (not in the frame) also leaves the laser, and fullscreen stays (focus on the page: ${inPage})`);
+      await o.p.evaluate(() => { document.body.removeAttribute('tabindex'); document.getElementById('lesson').focus(); });   // back in the frame for f below
       await f.press('body', 'f');
       ok(await until(async () => !(await fsIsFrame())) && await until(async () => await last(o.p.mainFrame()) === UNLOCK), `${name}: Viewer: f leaves fullscreen and the page calls unlock (${await kbLog(o.p.mainFrame())})`);
       ok(o.errors.length === 0, `${name}: no page errors (${o.errors.join(' | ')})`);

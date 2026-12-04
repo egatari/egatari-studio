@@ -232,7 +232,9 @@ function noteKey(e) {
 function forwardKey(e) {
   if (noteKey(e)) return;
   const f = S.frame;
-  if (!f || !f.contentWindow || !NAV_KEYS.has(e.key) || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.isComposing) return;
+  // Esc while the frame is fullscreen and Esc is locked (handoff #143): the page holds it, so hand it to the lesson (its tool, its overlays)
+  const escFs = e.key === 'Escape' && kbLocked && fsElement() === f;
+  if (!f || !f.contentWindow || !(NAV_KEYS.has(e.key) || escFs) || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.isComposing) return;
   if ($('link-box').open) return;
   const t = e.target;
   if (t && t.nodeType === 1) {
