@@ -106,8 +106,8 @@ if (Q.get("presenter")){
       if (window.opener) window.opener.postMessage({type: "deck-cmd", cmd: "link", frag: m.frag}, "*");
     }
     else if (m.type === "deck-tool-key" && !m.mod && (m.alt || !key(m.key, m.shift))){
-      // Esc（道具を使っていなければ。使っていれば上の key が切る）と p：発表者ビューを閉じる（presenter.js。全画面なら全画面をやめるだけ）
-      if (!m.alt && (m.key === "Escape" || m.key === "p")){ if (DECK.presenterClose) DECK.presenterClose(); return; }
+      // Esc（道具を使っていなければ。使っていれば上の key が切る）と p：発表者ビューを閉じる（presenter.js。全画面なら全画面をやめるだけ。別の画面に出した発表の間の p は発表を終える）
+      if (!m.alt && (m.key === "Escape" || m.key === "p")){ if (DECK.presenterClose) DECK.presenterClose(m.key); return; }
       // 「今の画面」にフォーカスがあるときの q：次のしおりへ（Player P4.3）
       if (!m.alt && !m.shift && m.key === "q"){ if (window.opener) window.opener.postMessage({type: "deck-cmd", cmd: "bookmark", next: true}, "*"); return; }
       // 「今の画面」にフォーカスがあるときの送り操作。Backspace・Alt+← はリンクの前の位置へ戻る

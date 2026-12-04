@@ -4,13 +4,17 @@
 // Element.prototype.requestFullscreen は渡された screen を記録してから本物を（screen なしで）呼び、window.open は features を記録する。
 // 見本：examples/minimal を組んだデッキ。127.0.0.1 で配るもの（http）と file:// のもの
 //   #1  画面 2 つ・許可済み：p で、本体を今の画面でない画面（主でない画面）で全画面にし、発表者ビューを今の画面の位置と大きさで開く。
-//       全画面の後で、本体の全画面は f で出られる。発表者ビューが開いている間の p は今までどおり閉じるだけ（全画面は残る）。
+//       別の画面に出した発表の間の本体の p は「発表を終える」：発表者ビューを閉じて全画面も出る。
 //       全画面の後で窓を開けなかったら知らせ、もう一度の p で窓だけを今の画面に開く
 //   #2  今までどおり（features は width=1400,height=820、screen を渡す全画面なし）：画面 1 つ（isExtended が false：一覧も取らない）・
 //       一覧が画面 1 つ・許可を断られている・一覧を断られた・API がない
 //   #3  発表者ビューの「スライドを 2 つ目の画面に出す」：http で API があり画面が 2 つのときだけ出る（つないだら出る）。押すと本体が
 //       p と同じ画面で全画面になり、発表者ビューが今の画面へ動く。断られたら知らせ。file:// と API のないときは出ない
 //   #4  file:// でも #1 と #2 の API がないとき
+//   #6  file:// で許可が granted でない（prompt・denied）：画面の一覧を取らず今までどおりの窓。発表者ビューに設定の案内を 1 度だけ
+//       （閉じて開き直しても 2 度目は出ない）。http の prompt では案内を出さず、一覧を取る。file:// で granted なら #1 のとおり
+//   #7  発表を終える（本物の発表者ビュー）：別の画面に出した発表の間、発表者ビューの p の行は「発表を終える」で、p で発表者ビューが閉じ
+//       本体の全画面も出る（exitFullscreen）。閉じるのボタン（×）では全画面が残る。画面 1 つの発表者ビューは今までどおり「閉じる」
 //   #5  Egatari Viewer：枠の中の p では画面の一覧を取らない（Viewer には発表者ビューがない：枠は窓を開けない）
 import fs from 'node:fs';
 import os from 'node:os';
@@ -81,6 +85,8 @@ const STUB = () => {
     log.rf.push(o && o.screen ? o.screen.label : null);
     return rf.call(this);   // 本物（偽の screen は渡せない）。使う人の操作がなければ断られる
   };
+  const ex = Document.prototype.exitFullscreen;
+  Document.prototype.exitFullscreen = function () { log.exit = (log.exit || 0) + 1; return ex.call(this); };
   const open = window.open;
   window.open = function (u, n, f) {
     log.open.push(f || '');
@@ -120,7 +126,12 @@ async function deckCases(name, url, { button }) {
     ok(JSON.stringify(l.open) === JSON.stringify([HOME]), `#1 ${name}: and opens the presenter view on the current screen, at its size (${l.open})`);
     ok(await until(() => fsOn(p)), `#1 ${name}: the main window is fullscreen`);
     await p.keyboard.press('p');
-    ok(await until(async () => (await log(p)).closed === true) && await fsOn(p), `#1 ${name}: p again closes the presenter view as before; the slides stay fullscreen`);
+    ok(await until(async () => (await log(p)).closed === true) && await until(async () => !(await fsOn(p))) && (await log(p)).exit >= 1,
+      `#1 ${name}: p again ends the presentation: the presenter view closes and the slides leave fullscreen`);
+    await ctx.close(); }
+  { const { ctx, p } = await openDeck(url);
+    await p.keyboard.press('p');
+    ok(await until(() => fsOn(p)), `#1 ${name}: two screens again: fullscreen`);
     await p.keyboard.press('f');
     ok(await until(async () => !(await fsOn(p))), `#1 ${name}: f leaves fullscreen`);
     await ctx.close(); }
@@ -135,8 +146,9 @@ async function deckCases(name, url, { button }) {
     ok(JSON.stringify(l.open) === JSON.stringify([HOME, HOME]) && l.rf.length === 1 && l.gsd === 1, `#1 ${name}: p again opens only the window, on the remembered screen ${JSON.stringify(l)}`);
     await ctx.close(); }
   // #2 今までどおり
+  const file = url.startsWith('file:');
   for (const [what, scr, gsd] of [['one screen (isExtended false)', { ext: false }, 0], ['a list with one screen', { screens: 1 }, 1],
-    ['permission denied', { perm: 'denied' }, 0], ['the list refused', { perm: 'prompt', reject: true }, 1], ['no API', { api: false }, 0]]) {
+    ['permission denied', { perm: 'denied' }, 0], ['the list refused', { perm: 'prompt', reject: true }, file ? 0 : 1], ['no API', { api: false }, 0]]) {
     const { ctx, p } = await openDeck(url, scr);
     await p.keyboard.press('p');
     await until(async () => (await log(p)).open.length > 0);
@@ -146,6 +158,57 @@ async function deckCases(name, url, { button }) {
       `#2 ${name}: ${what}: the presenter view opens as before (${l.open}), no fullscreen ${JSON.stringify(l)}`);
     await ctx.close();
   }
+  // #6 file:// で許可がないときの案内
+  const hintShown = (pv) => pv.evaluate(() => { const h = document.getElementById('pv-hint'); return !!h && !h.hidden && h.offsetParent !== null; });
+  for (const perm of ['prompt', 'denied']) {
+    const { ctx, p } = await openDeck(url, { perm, realOpen: true });
+    let [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
+    await pv.waitForSelector('#pv-close');
+    const l = await log(p);
+    if (file) {
+      ok(l.gsd === 0 && l.rf.length === 0 && JSON.stringify(l.open) === JSON.stringify([OLD]), `#6 ${name}: permission ${perm}: no screen list, the window as before ${JSON.stringify(l)}`);
+      ok(await until(() => hintShown(pv)), `#6 ${name}: permission ${perm}: the presenter view shows how to allow it in Chrome's settings`);
+      const text = await pv.textContent('#pv-hint p');
+      ok(/chrome:\/\/settings\/content\/windowManagement/.test(text) && /file:\/\/\/\*/.test(text) && /ウィンドウの管理を許可するサイト/.test(text), `#6 ${name}: the notice names the setting (${text})`);
+      await pv.click('#pv-hint-x');
+      ok(!(await hintShown(pv)), `#6 ${name}: its 閉じる hides it`);
+    } else {
+      ok(perm === 'denied' ? l.gsd === 0 : l.gsd === 1, `#6 ${name}: permission ${perm}: as before over http (${l.gsd} screen lists)`);
+      await sleep(1200);
+      ok(!(await hintShown(pv)), `#6 ${name}: permission ${perm}: no notice over http`);
+    }
+    await p.bringToFront();
+    await p.keyboard.press('p');
+    await until(() => pv.isClosed());
+    [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
+    await pv.waitForSelector('#pv-close'); await sleep(1200);
+    ok(!(await hintShown(pv)), `#6 ${name}: permission ${perm}: the second presenter view has no notice (once per page)`);
+    await ctx.close();
+  }
+  // #7 発表を終える（本物の発表者ビュー）
+  { const { ctx, p } = await openDeck(url, { realOpen: true });
+    let [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
+    await pv.waitForSelector('#pv-close');
+    ok(await until(() => fsOn(p)), `#7 ${name}: two screens: the slides are fullscreen and the presenter view is open`);
+    ok(await until(async () => await pv.textContent('#pv-key-p') === '発表を終える') && /全画面は残る/.test(await pv.getAttribute('#pv-close', 'title')),
+      `#7 ${name}: the presenter view's p reads 「発表を終える」; its close button says the slides stay (${await pv.getAttribute('#pv-close', 'title')})`);
+    const e0 = (await log(p)).exit || 0;
+    await pv.bringToFront();
+    await pv.keyboard.press('p').catch(() => {});
+    ok(await until(() => pv.isClosed()) && await until(async () => !(await fsOn(p))) && ((await log(p)).exit || 0) > e0,
+      `#7 ${name}: p in the presenter view ends the presentation: the view closes and the slides leave fullscreen`);
+    await p.bringToFront();
+    [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
+    await pv.waitForSelector('#pv-close');
+    ok(await until(() => fsOn(p)), `#7 ${name}: p again starts it again`);
+    await pv.click('#pv-close');
+    ok(await until(() => pv.isClosed()) && await fsOn(p), `#7 ${name}: the close button (×) closes the view; the slides stay fullscreen`);
+    await ctx.close(); }
+  { const { ctx, p } = await openDeck(url, { ext: false, realOpen: true });
+    const [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
+    await pv.waitForSelector('#pv-close'); await sleep(800);
+    ok(await pv.textContent('#pv-key-p') === '閉じる' && await pv.getAttribute('#pv-close', 'title') === '発表者ビューを閉じる（p）', `#7 ${name}: with one screen the presenter view's p still reads 「閉じる」`);
+    await ctx.close(); }
   // #3 発表者ビューのボタン
   { const { ctx, p } = await openDeck(url, { ext: false, realOpen: true });
     const [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);

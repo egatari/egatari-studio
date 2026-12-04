@@ -2072,7 +2072,8 @@ DECK.toPresenter = function(msg){ if (presenter && !presenter.closed) presenter.
 function openPresenter(){
   // もう開いていれば閉じる（p で入り切り。発表者ビューから抜けられないとき、本体の窓に戻って p）。
   // 編集アプリのプレビューでは presenter は中継する親の窓（hello の送り元）なので閉じない。下の window.open（frame-shim.js）でアプリに頼み、アプリが入り切りする
-  if (presenter && !presenter.closed && presenter !== window.parent){ try { presenter.close(); } catch (e) {} presenter = null; return; }
+  // p で別の画面に出した発表（homeScreen）の間は「発表を終える」：発表者ビューを閉じ、全画面も出る（PowerPoint のスライドショーを終えるのと同じ）
+  if (presenter && !presenter.closed && presenter !== window.parent){ var end = !!homeScreen; try { presenter.close(); } catch (e) {} presenter = null; if (end) endShow(); return; }
   // 2 つ目の画面があれば（handoff #143）、本体をそちらで全画面にし、発表者ビューは今の画面に開く。できなければ今までどおり
   if (screensMaybe()){ presentOnScreens(); return; }
   openPresenterWindow("width=1400,height=820");
@@ -2099,12 +2100,18 @@ function screensMaybe(){ try { return screensApi() && window.screen.isExtended =
 function geom(s){ return {left: s.availLeft, top: s.availTop, width: s.availWidth, height: s.availHeight}; }
 function featuresFor(g){ return "left=" + Math.round(g.left) + ",top=" + Math.round(g.top) + ",width=" + Math.round(g.width) + ",height=" + Math.round(g.height); }
 // 画面の一覧から、本体を出す画面（other）と今の画面（cur）を選ぶ。許可を断られた・別の画面がない・失敗は null
+// file:// の許可（handoff #143、作者の実機）：Chrome は file:// のページで許可したことを覚えず、毎回 prompt に戻る。そのまま画面の一覧を
+// 取ると、許可を聞いている間に p の効き目が切れ、requestFullscreen({screen}) は成功と返しながら今の画面で全画面になり、窓も開かない。
+// そこで file:// では、許可の状態が granted（Chrome の設定のサイトの例外 file:///* を入れたとき）でなければ一覧を取らず、今までどおりの窓にして、
+// 設定の仕方を発表者ビューに 1 度だけ出す（noFileGrant）。granted なら http(s) と同じ
+var fileHint = 0;   // 0：出していない、1：次に開く発表者ビューに出す、2：出した（このページを開いている間は、もう出さない）
 function pickScreens(){
-  var perm;
+  var perm, file = location.protocol === "file:";
   try { perm = navigator.permissions && navigator.permissions.query ? navigator.permissions.query({name: "window-management"}).then(function(s){ return s.state; }, function(){ return "prompt"; }) : Promise.resolve("prompt"); }
   catch (e) { perm = Promise.resolve("prompt"); }
   return perm.then(function(state){
-    if (state === "denied") return null;
+    if (state === "denied" && !file) return null;
+    if (file && state !== "granted"){ if (!fileHint) fileHint = 1; return null; }
     return window.getScreenDetails().then(function(d){
       var list = (d && d.screens) || [], cur = d && d.currentScreen;
       if (list.length < 2 || !cur) return null;
@@ -2141,11 +2148,25 @@ function screenFromPresenter(src){
   pickScreens().then(function(p){
     if (!p){ answer({ok: false}); return; }
     var home = geom(p.cur);
-    return fsOnScreen(p.other).then(function(){ homeScreen = home; answer({ok: true, place: home}); }, function(){ answer({ok: false}); });
+    return fsOnScreen(p.other).then(function(){ homeScreen = home; answer({ok: true, place: home}); screenState(); }, function(){ answer({ok: false}); });
   }).catch(function(){ answer({ok: false}); });
 }
+// 発表者ビューに今の置き方を知らせる：end（別の画面に出した発表の間。発表者ビューの p は「発表を終える」）、fileHint（file:// の設定の案内を出す）
+function screenState(){
+  if (!presenter || presenter.closed || presenter === window.parent) return;
+  var m = {type: "deck-screen-state", end: !!homeScreen};
+  if (fileHint === 1){ m.fileHint = true; fileHint = 2; }
+  try { presenter.postMessage(m, "*"); } catch (e) { /* closed */ }
+}
+document.addEventListener("deck:presenter", screenState);
+// 発表を終える（別の画面に出した発表の間の p：本体の p と、発表者ビューの p の deck-cmd "end"）：全画面を出る。Chrome は全画面の前の窓の位置
+// （元の画面）に戻す。発表者ビューの × で閉じたときは呼ばない（発表中に誤って閉じても投影は続く）
+function endShow(){
+  homeScreen = null;
+  if (fsOn()){ kbLock(false); fsExit(); }
+}
 // 全画面を出たら（f・外から）、覚えた画面は忘れる（次の p はまた画面の一覧から選ぶ）
-document.addEventListener("fullscreenchange", function(){ if (!fsOn()) homeScreen = null; });
+document.addEventListener("fullscreenchange", function(){ if (!fsOn() && homeScreen){ homeScreen = null; screenState(); } });
 window.addEventListener("message", function(e){
   var m = e.data || {};
   // 発表者ビュー自身（スライドを持たない）や起動前の窓に届いた命令は無視する
@@ -2167,7 +2188,8 @@ window.addEventListener("message", function(e){
     // 編集の画面から送られたキー：編集のプレビュー（server/hints.js が DECK_DEV を立てる）で、親の窓から届いたものだけ。ほかの送り手（自分・子の枠・別の窓）は無視する
     else if (m.cmd === "key" && typeof m.key === "string"){ if (window.DECK_DEV && window.parent !== window && e.source === window.parent) forwardedKey(m.key); }
     else if (m.cmd === "input") applyInput(m.input);
-    else if (m.cmd === "screen") screenFromPresenter(e.source);   // 発表者ビューの「スライドを 2 つ目の画面に出す」
+    else if (m.cmd === "screen") screenFromPresenter(e.source);
+    else if (m.cmd === "end"){ if (homeScreen){ try { if (presenter && !presenter.closed) presenter.close(); } catch (x) {} presenter = null; endShow(); } }   // 発表者ビューの p（発表を終える）   // 発表者ビューの「スライドを 2 つ目の画面に出す」
     else if (m.cmd === "hello"){ presenter = e.source; POS.publish(); document.dispatchEvent(new CustomEvent("deck:presenter", {detail: {source: e.source}})); }
   } else if (m.type === "deck-goto" && DECK.view && slides.length && e.source === window.parent){   // 発表者ビューの中の画面：発表者ビュー（親）からだけ
     var newEntry = m.viewer && m.viewer.entry !== mirrorEntry;
