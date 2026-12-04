@@ -43,6 +43,8 @@ export function blockFrom(measured, current = DEFAULT_METRICS) {
     body: { left: dn(m.body.left), right: dn(m.body.right), top: dn(m.body.top), floor: bodyFloor, line: m.body.line ? Math.round(m.body.line) : current.body.line },
     concl: { top: conclTop, height: dn(m.concl.top + m.concl.height) - conclTop },
     tate: { rule: up(m.tate.rule), conclRight: dn(m.tate.conclRight), left: dn(m.tate.left), floor: tateFloor },
+    // 拡張 cast の --cast-head・--cast-band：小さい側へ（四角・帯が小さいほど限りが緩い）。測っていなければ今の値
+    cast: m.cast ? { head: dn(m.cast.head), band: dn(m.cast.band) } : { ...current.cast },
   };
 }
 

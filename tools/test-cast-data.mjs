@@ -215,7 +215,7 @@ try {
   }
 
   // ---------------------------------------------------------------- 言葉
-  const arg = { at: 'extensions.cast.characters.bob', why: 'state', part: 'eyes', states: ['open', 'closed'], path: 'cast/bob/a.png', n: 250000, max: 200000, w: 8, h: 4, want: [4, 4], warn: 2000000, id: 'bob', t: '{face:smile}', expr: 'smile', line: 3 };
+  const arg = { at: 'extensions.cast.characters.bob', why: 'state', part: 'eyes', states: ['open', 'closed'], path: 'cast/bob/a.png', n: 250000, max: 200000, w: 8, h: 4, want: [4, 4], warn: 2000000, id: 'bob', t: '{face:smile}', expr: 'smile', line: 3, side: 'left', head: 132 };
   ok(/キャラクター（extensions\.cast）がない/.test(CAST_MESSAGES.narrFaceNoCast.ja({ n: 2 })) && /1 expression \{face:…\}, but/.test(CAST_MESSAGES.narrFaceNoCast.en({ n: 1 })), 'narrFaceNoCast: says the expressions are not used without extensions.cast');
   for (const code of Object.keys(CAST_MESSAGES)) {
     const ja = CAST_MESSAGES[code].ja(arg), en = CAST_MESSAGES[code].en(arg);

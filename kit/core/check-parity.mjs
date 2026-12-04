@@ -28,6 +28,8 @@ export const IN_EDITOR = Object.freeze([
   'titleLong', 'titleLongEn', 'titleColon', 'tateTitle', 'conclLong', 'conclLongEn', 'conclOverflow', 'tateBodyHead', 'bodyConclCol', 'bodyLeft',
   'smallText', 'smallSvgText', 'textClipped', 'svgTextOut', 'svgTextBox', 'outsideBody', 'partSvgOut', 'colOverflow', 'textOffSlide', 'textOverlap', 'cellWordBreak',
   'secHeading', 'textContrast', 'cardsHint',
+  // 拡張 cast の face の顔の四角の中の本文（kit/core/layout-scan.mjs。handoff #142 の 3）
+  'castHeadBody',
   // 描いた図の形（kit/core/geometry-check.mjs。R-geometry）
   'geoEdgeThroughBox', 'geoLineOverLabel', 'geoLabelOverlap', 'geoLabelOutsideBox', 'geoOutsideFrame', 'geoBadMarkName', 'geoClippedStroke', 'geoTateSlides',
   // プレビューの中（app/frame-shim.js）
