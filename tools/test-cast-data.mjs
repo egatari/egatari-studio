@@ -5,7 +5,9 @@
 //   (b) {face:…} は表示・ttsParts・inputHash・読み上げ・検索に入らない（足しても inputHash が変わらない）。区切りでもない
 //   (c) faces の位置：発言の初め（bound が null）と、直前の区切り（段階の bounds の番号）
 //   (d) 知らない表情は知らせて外す（narrFaceUnknown）、書き損じは narrFace
-//   (e) 組み立て：画像はメタデータを外した data URI（deck-extensions）。1 ファイル：索引の extensions.cast と実行系、展開しても egatari.json の extensions はそのまま
+//   (e) 組み立て：画像はメタデータを外した data URI（deck-extensions）。1 ファイル：画像はファイルの塊として 1 回だけ（索引はパス、実行系は egatari:<blobId>）、
+//       再生専用の派生もその塊を残す、展開しても egatari.json の extensions はそのまま、7 MB の画像でも書き出せる。{face} があって cast がなければ情報 1 つ
+//   (g) つなぐ：先頭のファイルのキャラクターだけ。違うキャラクターのファイルは知らせる
 //   (f) 大きさ：1 つ 200 KB、合わせて 8 MB（2 MB で警告）、look.size と違う画像
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +17,8 @@ import { build, buildPortable } from '../kit/build.mjs';
 import { unpack } from './portable.mjs';
 import { validateCast, buildCast, stepFaces, stripImageMetadata, imageInfo, CAST_MESSAGES, CAST_LIMITS } from '../kit/core/cast.mjs';
 import { parseNarration, faceProblems, presenterParts } from '../kit/core/narration-parse.mjs';
-import { inputHash } from '../kit/core/portable.mjs';
+import { inputHash, playOnly } from '../kit/core/portable.mjs';
+import { joinFolders } from '../kit/core/join.mjs';
 import { sourceFindings } from '../kit/core/check-source.mjs';
 import { spokenText } from '../kit/core/read-aloud.mjs';
 import { findMatches } from '../kit/core/find-replace.mjs';
@@ -123,16 +126,26 @@ try {
   ok(img && imageInfo(fromUri(img.open)).w === 4 && fromUri(img.closed).readUInt32LE(4) + 8 === fromUri(img.closed).length && !(fromUri(img.closed)[20] & 0x08), '(e) stripped images stay readable (PNG size, RIFF length, VP8X flag cleared)');
   ok(ext && JSON.stringify(ext.cast.faces) === JSON.stringify({ 's-aaaaaa:0': [[0, null, 'happy'], [0, 0, 'surprised']] }), `(e) faces written from the narration (${JSON.stringify(ext && ext.cast.faces)})`);
   ok(!/face:/.test(b.html.match(/id="deck-narration">([\s\S]*?)<\/script>/)[1]), '(e) deck-narration has no {face}');
-  const noCast = build(path.join(D, 'deck.html'), { out: path.join(tmp, 'n.html') });
   fs.writeFileSync(path.join(D, FORMAT.CONFIG_FILE), JSON.stringify({ docId: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' }));
   const nc = build(path.join(D, 'deck.html'), { out: path.join(tmp, 'n.html') });
-  ok(!/id="deck-extensions"/.test(nc.html) && !nc.stats.castFindings && noCast.html.includes('deck-extensions'), '(e) without extensions.cast: no cast written, {face} only stripped');
+  ok(!/id="deck-extensions"/.test(nc.html) && !/face:/.test(nc.html.match(/id="deck-narration">([\s\S]*?)<\/script>/)[1]), '(e) without extensions.cast: no cast written, {face} only stripped');
+  ok(JSON.stringify(nc.stats.castFindings) === JSON.stringify([{ sev: 'info', code: 'narrFaceNoCast', a: { n: 2 } }]), `(e) without extensions.cast: one information narrFaceNoCast for the file (${JSON.stringify(nc.stats.castFindings)})`);
+  fs.writeFileSync(path.join(D, 'narration.md'), '## 見出し {#s-aaaaaa}\n[0] こんにちは\n');
+  ok(!build(path.join(D, 'deck.html'), { out: path.join(tmp, 'n.html') }).stats.castFindings, '(e) no {face} and no cast: no finding');
+  fs.writeFileSync(path.join(D, 'narration.md'), '## 見出し {#s-aaaaaa}\n[0] Expert: {face:happy}こんにちは{cue}{face:surprised}ほら\n');
   fs.writeFileSync(path.join(D, FORMAT.CONFIG_FILE), cfgText);
   const p = await buildPortable(path.join(D, 'deck.html'), { out: path.join(tmp, 'p' + FORMAT.FILE_EXT) });
   const ic = p.index.extensions && p.index.extensions.cast;
-  ok(ic && JSON.stringify(ic.faces) === JSON.stringify(ext.cast.faces) && /^data:image\/png;base64,/.test(ic.characters.bob.look.layers[1].images.open), '(e) single file: index.extensions.cast with data URIs and faces');
+  ok(ic && JSON.stringify(ic) === JSON.stringify({ ...LAYERS, faces: ext.cast.faces }), '(e) single file: index.extensions.cast has the archive paths of the images and the faces');
   const rt = JSON.parse(p.html.match(/<script type="application\/json" id="deck-extensions">([\s\S]*?)<\/script>/)?.[1] || 'null');
-  ok(rt && JSON.stringify(rt.cast) === JSON.stringify(ic), '(e) single file: the same cast in deck-extensions (§4)');
+  const rimg = rt && rt.cast.characters.bob.look.layers[1].images;
+  ok(rimg && rimg.open === 'egatari:' + p.index.files['cast/bob/eyes-open.png'] && rimg.closed === 'egatari:' + p.index.files['cast/bob/eyes-closed.webp'] && rimg['open@happy'] === rimg.open, '(e) single file: deck-extensions refers to the images as egatari:<blobId> (§2.1, §4)');
+  ok(!p.html.includes(Buffer.from(p.files['cast/bob/eyes-open.png']).toString('base64').slice(0, 40)) || (p.html.split(Buffer.from(p.files['cast/bob/eyes-open.png']).toString('base64').slice(0, 40)).length === 2), '(e) single file: each image\'s bytes appear once (its blob), not also as a data URI');
+  const castBlobs = [...new Set(Object.entries(p.index.files).filter(([k]) => k.startsWith('cast/')).map(([, v]) => v))];
+  ok(castBlobs.length === 2 && castBlobs.every((id) => (p.html.match(new RegExp(`id="${FORMAT.BLOB_PREFIX}${id}-0"`, 'g')) || []).length === 1), `(e) single file: 4 distinct images (two have the same bytes), one blob each (${castBlobs.length})`);
+  const po = playOnly(p.html);
+  ok(castBlobs.every((id) => po.includes(`id="${FORMAT.BLOB_PREFIX}${id}-0"`)) && !po.includes(`id="${FORMAT.INDEX_ID}"`), '(e) play-only derivative keeps the character image blobs (§3.7)');
+  ok(JSON.stringify(JSON.parse(po.match(/id="deck-extensions">([\s\S]*?)<\/script>/)[1]).cast) === JSON.stringify(rt.cast), '(e) play-only derivative keeps deck-extensions cast');
   ok(p.files && !Buffer.from(p.files['cast/bob/eyes-open.png']).includes('Secret') && imageInfo(p.files['cast/bob/eyes-open.png']), '(e) single file: the archived copy of the image is stripped too');
   const inCfg = JSON.parse(new TextDecoder().decode(p.files[FORMAT.CONFIG_FILE]));
   ok(JSON.stringify(inCfg.extensions) === JSON.stringify({ cast: LAYERS, other: { v: 3, keep: [1, 2] } }), '(e) single file: egatari.json keeps extensions (cast with paths, an unknown extension) unchanged');
@@ -142,6 +155,23 @@ try {
   ok(JSON.stringify(JSON.parse(fs.readFileSync(path.join(U, FORMAT.CONFIG_FILE), 'utf8')).extensions) === JSON.stringify({ cast: LAYERS, other: { v: 3, keep: [1, 2] } }), '(e) unpacked: egatari.json extensions unchanged');
   const again = await buildPortable(path.join(U, 'deck.html'), { out: path.join(U, 'out', 'p' + FORMAT.FILE_EXT) });
   ok(again.html === p.html, '(e) pack(unpack(x)) === x with characters');
+  // 7 MB 近くの画像（8,000,000 バイトより少ない）：索引が大きくなりすぎずに書き出せる
+  {
+    const B = path.join(tmp, 'big');
+    const chars = {};
+    let k = 0;
+    for (let c = 0; c < 7; c++) {
+      const images = {};
+      for (const st of ['open', 'closed', 'half', 'open@happy', 'open@sad']) { const rel = `cast/c${c}/${st.replace('@', '-')}.png`; images[st] = rel; const f = path.join(B, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, png(4, 4, { pad: 199000 - 200 + (k++) })); }
+      chars['c' + c] = { name: 'C', colour: 'term', credit: 'c', look: { kind: 'layers', size: [4, 4], layers: [{ part: 'eyes', images }] } };
+    }
+    fs.copyFileSync(path.join(D, 'deck.html'), path.join(B, 'deck.html'));
+    fs.writeFileSync(path.join(B, FORMAT.CONFIG_FILE), JSON.stringify({ docId: '1f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f', extensions: { cast: { v: 1, characters: chars } } }));
+    let big = null, err = null;
+    try { big = await buildPortable(path.join(B, 'deck.html'), { out: path.join(B, 'out.html') }); } catch (e) { err = e; }
+    const total = Object.entries(big ? big.index.files : {}).filter(([q]) => q.startsWith('cast/')).reduce((n, [, id]) => n + big.index.blobs[id].bytes, 0);
+    ok(big && total > 6900000 && total < CAST_LIMITS.totalBytes && big.index.extensions.cast, `(e) about 7 MB of character images (${total} bytes) export without "portable index too large" (${err ? err.message : 'ok'})`);
+  }
   // 誤ったデータ：入れずに知らせる
   const broken = JSON.parse(cfgText); broken.extensions.cast.characters.bob.look.layers[2].images.closed = 'cast/bob/none.png';
   fs.writeFileSync(path.join(D, FORMAT.CONFIG_FILE), JSON.stringify(broken));
@@ -169,8 +199,24 @@ try {
   ok(codes(m2.findings).join() === 'warn:castLarge' && m2.data, `(f) over 2 MB in all: warning castLarge, data kept (${codes(m2.findings)})`);
   ok(stripImageMetadata(Buffer.from('not a png'), 'image/png') === null, '(f) stripping a broken image gives null');
 
+  // ---------------------------------------------------------------- (g)
+  {
+    const read = (dir) => { const out = {}; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else out[path.relative(dir, f).split(path.sep).join('/')] = new Uint8Array(fs.readFileSync(f)); } }; walk(dir); return out; };
+    const base = read(D);
+    const withCfg = (cfg) => ({ ...base, [FORMAT.CONFIG_FILE]: new TextEncoder().encode(JSON.stringify(cfg)) });
+    const A = { docId: '2f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f', extensions: { cast: LAYERS } };
+    const same = joinFolders([{ name: 'a.ega.html', files: withCfg(A), index: { docId: A.docId } }, { name: 'b.ega.html', files: withCfg({ ...A, docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' }), index: { docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' } }], { rand: (n) => new Uint8Array(n).map((_, i) => i * 7 + 1) });
+    ok(!same.notes.some((n) => n.code === 'cast'), '(g) join: files with the same characters: no notice');
+    const other = { ...LAYERS, characters: { alice: DRAWN.characters.alice }, roles: { expert: 'alice' } };
+    const diff = joinFolders([{ name: 'a.ega.html', files: withCfg(A), index: { docId: A.docId } }, { name: 'b.ega.html', files: withCfg({ docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f', extensions: { cast: other } }), index: { docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' } }], { rand: (n) => new Uint8Array(n).map((_, i) => i * 7 + 1) });
+    const outCfg = JSON.parse(new TextDecoder().decode(diff.files[FORMAT.CONFIG_FILE]));
+    ok(diff.notes.some((n) => n.code === 'cast' && n.file === 'b.ega.html') && diff.warnings.some((w) => /characters/.test(w)), `(g) join: a file with other characters gets a notice (${JSON.stringify(diff.notes)})`);
+    ok(JSON.stringify(outCfg.extensions.cast) === JSON.stringify(LAYERS), '(g) join: the first file\'s characters are kept');
+  }
+
   // ---------------------------------------------------------------- 言葉
   const arg = { at: 'extensions.cast.characters.bob', why: 'state', part: 'eyes', states: ['open', 'closed'], path: 'cast/bob/a.png', n: 250000, max: 200000, w: 8, h: 4, want: [4, 4], warn: 2000000, id: 'bob', t: '{face:smile}', expr: 'smile', line: 3 };
+  ok(/キャラクター（extensions\.cast）がない/.test(CAST_MESSAGES.narrFaceNoCast.ja({ n: 2 })) && /1 expression \{face:…\}, but/.test(CAST_MESSAGES.narrFaceNoCast.en({ n: 1 })), 'narrFaceNoCast: says the expressions are not used without extensions.cast');
   for (const code of Object.keys(CAST_MESSAGES)) {
     const ja = CAST_MESSAGES[code].ja(arg), en = CAST_MESSAGES[code].en(arg);
     ok(MESSAGES[code] === CAST_MESSAGES[code] && IN_EDITOR.includes(code) && ruleOfCode(code), `${code}: the quality check and the editor use the same message, in a rule (${ruleOfCode(code)})`);

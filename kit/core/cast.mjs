@@ -5,10 +5,13 @@
 //
 //   validateCast(cast) → {findings: [{sev, code, a}], images: [{at, path, size}]}
 //       形の誤りは castInvalid（a.at：extensions.cast の中の場所、a.why：わけ）。layers のキャラクターに credit がなければ castNoCredit（警告）
-//   buildCast(cast, {read, segs}) → {data, findings, stripped}
+//   buildCast(cast, {read, segs}) → {data, findings, stripped, uris}
 //       read(path) → Uint8Array | null（作業フォルダの中の相対パス。なければ null）。segs：parseNarration の段階
-//       data：§2 の cast（画像は data URI、faces は台本から。authoring の faces・timing は使わない）。エラーがあれば null
-//       stripped：{パス: メタデータを外したバイト}（1 ファイルの写しにも外したものを入れる。kit/core/portable.mjs）
+//       data：§2 の cast の索引の形（画像は 1 ファイルの中のパス＝作業フォルダのパス、faces は台本から。authoring の faces・timing は使わない）。エラーがあれば null
+//       stripped：{パス: メタデータを外したバイト}（1 ファイルにはこれを入れる。kit/core/portable.mjs）。uris：{パス: data URI}（1 ファイルでない組み立て用）
+//   castImages(data, ref) → 画像のパスを ref(パス) に置き換えた写し（deck-extensions の形：data URI か egatari:<blobId>。§2.1・§4）
+//   castImagePaths(data) → [パス]（layers の画像）
+//   faceWithoutCast(segs) → [{sev: 'info', code: 'narrFaceNoCast', a: {n}}] か []（台本に {face} があるのに extensions.cast がないとき、ファイルに 1 つ）
 //   stepFaces(turns) → [[turn, bound | null, 表情], …]（§2 の faces の 1 段階分。知らない表情は入れない）
 //   stripImageMetadata(bytes, mime) → Uint8Array | null（PNG の tEXt・zTXt・iTXt・eXIf・tIME など、WebP の EXIF・XMP を外す。読めなければ null）
 //   imageInfo(bytes) → {mime, w, h} | null（PNG か WebP だけ）
@@ -208,7 +211,7 @@ function base64(b) {
 // ---------------------------------------------------------------- 組み立て
 export function buildCast(cast, { read, segs } = {}) {
   const { findings, images } = validateCast(cast);
-  const stripped = {}, uri = new Map();
+  const stripped = {}, uris = {};
   let total = 0;
   for (const im of images) {
     const raw = typeof read === 'function' ? read(im.path) : null;
@@ -220,21 +223,40 @@ export function buildCast(cast, { read, segs } = {}) {
     if (clean.length > CAST_LIMITS.imageBytes) findings.push({ sev: 'error', code: 'castImageTooLarge', a: { at: im.at, path: im.path, n: clean.length, max: CAST_LIMITS.imageBytes } });
     if (im.size && (info.w !== im.size[0] || info.h !== im.size[1])) findings.push({ sev: 'error', code: 'castImageSize', a: { at: im.at, path: im.path, w: info.w, h: info.h, want: im.size } });
     stripped[im.path] = clean;
-    if (!uri.has(im.path)) uri.set(im.path, `data:${info.mime};base64,${base64(clean)}`);
+    if (!own(uris, im.path)) uris[im.path] = `data:${info.mime};base64,${base64(clean)}`;
   }
   if (total > CAST_LIMITS.totalBytes) findings.push({ sev: 'error', code: 'castTotal', a: { n: total, max: CAST_LIMITS.totalBytes } });
   else if (total > CAST_LIMITS.warnBytes) findings.push({ sev: 'warn', code: 'castLarge', a: { n: total, warn: CAST_LIMITS.warnBytes } });
-  if (findings.some((f) => f.sev === 'error')) return { data: null, findings, stripped };
-  // ファイルの cast（§2）：authoring の形をそのまま写し（知らない項目も残す）、画像のパスを data URI に、faces を台本から
+  if (findings.some((f) => f.sev === 'error')) return { data: null, findings, stripped, uris };
+  // ファイルの cast（§2）：authoring の形をそのまま写し（知らない項目も残す。画像はパスのまま＝1 ファイルの中のパス）、faces を台本から
   const data = JSON.parse(JSON.stringify(cast));
   delete data.faces; delete data.timing;
-  for (const c of Object.values(data.characters)) {
-    if (c.look.kind !== 'layers') continue;
-    for (const l of c.look.layers) for (const st of Object.keys(l.images)) l.images[st] = uri.get(l.images[st]);
-  }
   const faces = castFaces(segs);
   if (Object.keys(faces).length) data.faces = faces;
-  return { data, findings, stripped };
+  return { data, findings, stripped, uris };
+}
+export function castImagePaths(data) {
+  const out = [];
+  for (const c of isObj(data) && isObj(data.characters) ? Object.values(data.characters) : []) {
+    if (!isObj(c) || !isObj(c.look) || c.look.kind !== 'layers' || !Array.isArray(c.look.layers)) continue;
+    for (const l of c.look.layers) if (isObj(l) && isObj(l.images)) for (const v of Object.values(l.images)) if (typeof v === 'string') out.push(v);
+  }
+  return out;
+}
+export function castImages(data, ref) {
+  const out = JSON.parse(JSON.stringify(data));
+  for (const c of isObj(out.characters) ? Object.values(out.characters) : []) {
+    if (!isObj(c) || !isObj(c.look) || c.look.kind !== 'layers' || !Array.isArray(c.look.layers)) continue;
+    for (const l of c.look.layers) if (isObj(l) && isObj(l.images)) for (const st of Object.keys(l.images)) l.images[st] = ref(l.images[st]);
+  }
+  return out;
+}
+// 台本に {face} があるのに、egatari.json に extensions.cast がない（表情は外れるだけ。§2.5）：ファイルに 1 つの情報
+const FACE_ANY = /\{face:[^{}]*\}/g;
+export function faceWithoutCast(segs) {
+  let n = 0;
+  for (const s of segs || []) for (const t of s.turns || []) n += (String(t.raw ?? '').replace(NOTE, '').match(FACE_ANY) || []).length;
+  return n ? [{ sev: 'info', code: 'narrFaceNoCast', a: { n } }] : [];
 }
 
 // ---------------------------------------------------------------- 言葉（日本語・英語）
@@ -303,6 +325,10 @@ export const CAST_MESSAGES = {
   narrFace: {
     ja: (a) => `表情 ${a.t} の書き方が正しくありません（narration.md ${a.line} 行目）：{face:…} を } で閉じ、中に { や } を書かないでください`,
     en: (a) => `invalid expression ${a.t} (narration.md line ${a.line}): close {face:…} with } and do not put { or } inside`,
+  },
+  narrFaceNoCast: {
+    ja: (a) => `台本に表情 {face:…} が ${a.n} か所ありますが、egatari.json にキャラクター（extensions.cast）がないので、表情は使われません。キャラクターを出すときは extensions.cast を書いてください`,
+    en: (a) => `the script has ${a.n} ${a.n === 1 ? 'expression' : 'expressions'} {face:…}, but egatari.json has no characters (extensions.cast), so ${a.n === 1 ? 'it is' : 'they are'} not used. Add extensions.cast to show characters.`,
   },
   narrFaceUnknown: {
     ja: (a) => `表情 "${a.expr}" はありません（narration.md ${a.line} 行目の ${a.t}。使われずに外れます）。使える表情：${FACE_EXPRESSIONS.join('・')}`,

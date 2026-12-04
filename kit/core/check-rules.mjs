@@ -78,7 +78,7 @@ export const RULES = Object.freeze([
   // data-step の要素に書いた transform・opacity（handoff #128）：プレーヤーが書き換えるので効かない
   { id: 'C-stepstyle', kind: 'checker', phase: '読み込み', codes: ['stepStyleLost'] },
   // 拡張 cast のキャラクター（egatari.json の extensions.cast。kit/core/cast.mjs、handoff #142 の 1）
-  { id: 'C-cast', kind: 'checker', phase: '読み込み', codes: ['castInvalid', 'castImageMissing', 'castImageType', 'castImageTooLarge', 'castImageSize', 'castTotal', 'castLarge', 'castNoCredit'] },
+  { id: 'C-cast', kind: 'checker', phase: '読み込み', codes: ['castInvalid', 'castImageMissing', 'castImageType', 'castImageTooLarge', 'castImageSize', 'castTotal', 'castLarge', 'castNoCredit', 'narrFaceNoCast'] },
   { id: 'C-template', kind: 'checker', phase: 'B 台本', codes: ['templateText', 'narrPlaceholder'] },
   { id: 'C-font', kind: 'checker', phase: 'A 体裁', codes: ['themeMetricsDrift', 'metricsFontLoad', 'themeMetricsInvalid', 'fontsExtraMissing', 'fontNotCovered', 'fontNotEmbedded'] },
   { id: 'C-links', kind: 'checker', phase: 'J リンク', codes: ['linkFileMissing', 'linkEmpty', 'linkUnknown', 'linkNumberRange', 'linkNoConcl', 'linkStepRange', 'linkBadStep', 'linkNumber', 'linkNoId', 'linkCount'], applies: needs('links', 'noLinks') },

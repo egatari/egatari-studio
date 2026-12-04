@@ -15,6 +15,7 @@ import { plural } from './plural.mjs';
 import { codeReasons } from './code-scan.mjs';
 import { build as coreBuild, jsonScript, MIME, buildBudget, chargedEnv, BuildLimitError, DECK_META_RIGHTS, normalizeOffer, OFFER_MODES, OFFER_FACES, normalizeEdits, editsDroppedWarning } from './build-core.mjs';
 import { parseNarration } from './narration-core.mjs';
+import { castImagePaths, castImages } from './cast.mjs';
 import { FORMAT } from './format.mjs';
 import { readLock, vendorDir, resolveComponent, pinsForIndex, versionForSha, VERSION_RE } from './components-lock.mjs';
 import { SUBSET_NAME_RE } from './parts2.mjs';
@@ -1456,8 +1457,14 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   const runtimeExt = {};
   if (isObj(index.extensions)) {
     if (isObj(index.extensions.embed)) runtimeExt.embed = index.extensions.embed;
-    // 拡張 cast（extensions/cast.md §4）：プレーヤーが読むので実行系にも写す（再生専用の派生にも残る）
-    if (isObj(index.extensions.cast)) runtimeExt.cast = index.extensions.cast;
+    // 拡張 cast（extensions/cast.md §2.1・§4）：プレーヤーが読むので実行系にも写す。画像は索引ではパス、実行系では egatari:<blobId>
+    // （画像はファイルの塊として 1 回だけ。再生専用の派生もその塊を残す。playOnly）
+    if (isObj(index.extensions.cast)) {
+      const paths = castImagePaths(index.extensions.cast);
+      const lost = paths.filter((p) => !own(fileMap, p));
+      if (lost.length) warnings.push(`${LOG}: extensions.cast: ${lost.length} character ${plural(lost.length, 'image')} not in the file (${lost.slice(0, 3).join(', ')}); players will not show the characters`);
+      else runtimeExt.cast = castImages(index.extensions.cast, (p) => SCHEME + fileMap[p]);
+    }
     const live = index.extensions.live;
     if (isObj(live) && Number.isInteger(live.v) && live.v > 1) runtimeExt.live = live;
   }
@@ -1915,6 +1922,12 @@ export function playOnly(text) {
   const meta = readDeckMeta(scan), metaEl = scan.byId.get('deck-meta');
   if (!meta || meta.format !== FID) fail('not-portable', `not a ${FORMAT.DISPLAY_NAME} file (no deck-meta with format "${FID}")`);
   const keep = new Set();
+  // 拡張 cast のキャラクターの画像（extensions/cast.md §4、§3.7）：deck-extensions が egatari:<blobId> で参照する塊も残す
+  const dx = scan.byId.get(RUNTIME_EXT_ID);
+  if (isScript(dx, 'application/json')) {
+    let x = null; try { x = parseJsonStrict(dx.text); } catch { x = null; }
+    if (isObj(x) && isObj(x.cast)) for (const v of castImagePaths(x.cast)) { const m = v.match(SRC_RE); if (m) keep.add(m[1]); }
+  }
   const da = scan.byId.get('deck-audio');
   if (isScript(da, 'application/json')) {
     for (const a of Object.values(parseJsonStrict(da.text))) {

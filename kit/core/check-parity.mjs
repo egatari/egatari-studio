@@ -38,7 +38,7 @@ export const IN_EDITOR = Object.freeze([
   // 1.x の形のパーツ（kit/core/legacy-parts.mjs。組み立ての stats.legacyParts から。handoff #121 の 2）
   'partsLibrary1', 'legacyLocalPart', 'legacyPartApi',
   // 拡張 cast（kit/core/cast.mjs。組み立ての stats.castFindings から。台本の {face:…} は kit/core/check-source.mjs。handoff #142 の 1）
-  'castInvalid', 'castImageMissing', 'castImageType', 'castImageTooLarge', 'castImageSize', 'castTotal', 'castLarge', 'castNoCredit', 'narrFace', 'narrFaceUnknown',
+  'castInvalid', 'castImageMissing', 'castImageType', 'castImageTooLarge', 'castImageSize', 'castTotal', 'castLarge', 'castNoCredit', 'narrFaceNoCast', 'narrFace', 'narrFaceUnknown',
 ]);
 export const CLI_ONLY = Object.freeze({
   balance: 'needs screenshots: it rasterizes the slide body to find the centre of mass (kit/fill-scan.mjs)',

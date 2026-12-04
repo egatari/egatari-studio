@@ -1,6 +1,6 @@
 // Egatari ファイルを順につなぐ（handoff #132、最小の版）。Node にもブラウザにも依存しない（純粋な ESM）。読み書きはしない
 //   joinFolders(parts, {rand, at}) → {files: {rel: Uint8Array}, identity: {docId, derivedFrom}, warnings: [英語の文], notes: [{code, file, …}]}
-//     notes の code：'theme'（from・to）・'mode'（from・to）・'setting'（key：offer・primary・completion）・'voice'・'style'・'part-version'（lib・from・to）
+//     notes の code：'theme'（from・to）・'mode'（from・to）・'setting'（key：offer・primary・completion）・'voice'・'style'・'part-version'（lib・from・to）・'cast'（キャラクターが先頭のファイルと違う）
 //     parts：[{name, files: {rel: Uint8Array}, index}]。files は 1 ファイルを展開した作業フォルダ（tools/portable.mjs の unpack と同じ中身。
 //       deck.html・narration.md・egatari.json・audio/manifest.json・timeline.json・図や画像・添付…）、index はその索引（readPortable の index）。
 //     先頭が土台（今の教材）。2 つ目からを、選んだ順に、at（土台のスライドのうち前に残す枚数。0 は先頭、既定は最後）の場所へまとめて入れる。返す files を作業フォルダとして exportPortable で組むと、つないだ 1 ファイルになる
@@ -27,7 +27,7 @@ import { analyzeSlideIds, readMacros } from './build-core.mjs';
 import { slideChunks } from './slide-ops.mjs';
 import { newSlideId, parseHeading } from './narration-parse.mjs';
 import { splitKey } from './narration-core.mjs';
-import { newDocId, parseJsonStrict } from './portable.mjs';
+import { newDocId, parseJsonStrict, sameJson } from './portable.mjs';
 import { FORMAT } from './format.mjs';
 
 export class JoinError extends Error {
@@ -316,6 +316,8 @@ export function joinFolders(parts, { rand, at = null } = {}) {
       cfg.extensions.live = cfg.extensions.live || { ...c.extensions.live, activities: {} };
       cfg.extensions.live.activities = { ...(cfg.extensions.live.activities || {}), ...renameKeys(ext, slide) };
     }
+    // キャラクター（拡張 cast、egatari.json の extensions.cast）：先頭のファイルのものだけを使う。違うものを持つファイルは知らせる（そのキャラクターと表情の絵は使われない）
+    if (c.extensions && c.extensions.cast !== undefined && !sameJson(c.extensions.cast, cfgs[0].extensions && cfgs[0].extensions.cast)) note('cast', p.name, {}, 'its characters (extensions.cast) differ from the first file\'s; the first file\'s characters are used, and its own characters are not shown');
     if (c.metadata && c.metadata.authorship) meta.authorship = { ...(meta.authorship || {}), ...renameKeys(c.metadata.authorship, slide) };
     if (Array.isArray(c.attachments)) cfg.attachments = [...(cfg.attachments || []), ...c.attachments.filter((a) => !(cfg.attachments || []).some((b) => JSON.stringify(b) === JSON.stringify(a)))];
     notePins(c, p.name);

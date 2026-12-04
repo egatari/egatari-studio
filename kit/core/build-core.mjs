@@ -36,7 +36,7 @@ import { readThemesLock, themesVendorDir, pickThemeVersion, configThemePins, the
 import { documentReasons, SCRIPTING } from './code-scan.mjs';
 import { NotRegularFileError, ReadOverError, utf8Length } from './bounded-read-core.mjs';
 import { normalizeKey, parseNarration, narrationMap, marksMap, MARK_EFFECTS, isSlideId, headingText } from './narration-core.mjs';
-import { buildCast } from './cast.mjs';
+import { buildCast, castImages, faceWithoutCast } from './cast.mjs';
 
 // 設定のファイルの metadata から deck-meta に写す権利の項目（format spec §4 の deck-meta の表。schema/deck-meta.schema.json）。1 ファイル（portable.mjs）も作業フォルダの組み立ても同じものを写す
 
@@ -1100,7 +1100,7 @@ export function build(env0, srcPath, opts = {}) {
   checkMarks(html, segs, warn);
   // 拡張 cast（format spec の extensions/cast.md §2・§3、kit/core/cast.mjs）：egatari.json の extensions.cast があるときだけ。画像は作業フォルダから
   // （この env で読むので、1 ファイルの依存の閉包に入る）。知らせは stats.castFindings（品質チェックと編集アプリ）、データは cast（実行系の deck-extensions と索引）
-  let cast = null, castFindings = [], castStripped = null;
+  let cast = null, castFindings = [], castStripped = null, castUris = null;
   {
     const cfg = P.join(deckDir, FORMAT.CONFIG_FILE);
     let conf = null;
@@ -1113,8 +1113,8 @@ export function build(env0, srcPath, opts = {}) {
         try { return fromB64(env.readBase64(f)); } catch (e) { if (e instanceof BuildLimitError) throw e; return null; }
       };
       const r = buildCast(ext.cast, { read: readImage, segs });
-      cast = r.data; castFindings = r.findings; castStripped = r.stripped;
-    }
+      cast = r.data; castFindings = r.findings; castStripped = r.stripped; castUris = r.uris;
+    } else castFindings = faceWithoutCast(segs);
   }
   const timingPath = P.join(deckDir, 'timeline.json');
   const timing = env.exists(timingPath) && inDeck(timingPath) ? JSON.parse(env.readText(timingPath)) : {};
@@ -1211,8 +1211,9 @@ export function build(env0, srcPath, opts = {}) {
   const scriptList = [
     // 通常の build の原稿の控え。持ち運べる形式は索引の archive にだけ原稿を持つ。
     !opts.runtimePrefix && narrSource.includes('{note:') ? j('studio-script-source', narrSource) : '',
-    // 拡張 cast の実行系のデータ（extensions/cast.md §4）。1 ファイル（runtimePrefix）は書き出しが索引と一緒に入れる（kit/core/portable.mjs）
-    !opts.runtimePrefix && cast ? j('deck-extensions', { cast }) : '',
+    // 拡張 cast の実行系のデータ（extensions/cast.md §2.1・§4）：1 ファイルでない組み立ては画像を data URI で。
+    // 1 ファイル（runtimePrefix）は書き出しが egatari:<blobId> にして入れる（kit/core/portable.mjs）
+    !opts.runtimePrefix && cast ? j('deck-extensions', { cast: castImages(cast, (p) => castUris[p]) }) : '',
     j('deck-narration', narration), j('deck-marks', marks), j('deck-audio', audio), j('deck-timing', timing),
     j('deck-meta', opts.deckMeta || { version: env.version, ...folderCompletion() }),
     // マクロは原稿（macros.tex・<script type="text/x-tex-macros">）から来る。< を \u003c にして </script で抜けられないように
