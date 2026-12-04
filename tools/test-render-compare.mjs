@@ -6,7 +6,8 @@
 // 1. diffStats・judgeRenders（作った RGBA の画面で）
 // 2. ブラウザ：domSnapshot（shadow DOM を含む・何もそろえない・canvas は null・部品の箱と面積）と、本物の画面に縁のアンチエイリアスの揺れ・大きな違いを足した compareRenders
 // 3. 品質チェックの D：DOM に出ない形で画素だけを変える試験用の部品（tools/fixtures/render-noise の m-noise）。縁の揺れだけのスライドは compOrder を出さず
-//    （--json の renderNoise に記録する。指摘ではない）、円が 40 px 動くスライドは出す
+//    （--json の renderNoise に記録する。指摘ではない）、円が 40 px 動くスライドは出す。縮めて描いた字の多い画像の縮め方だけが変わるスライドは
+//    上限を超えても出さず（image: true。handoff #144）、その画像が 3 px 動くスライドは出す
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -184,6 +185,51 @@ await t('faint off-edge: 1 non-edge pixel with a large difference (200 per chann
   assert.equal(judged(faintAt([[5, 5]], 20), sq, snap(DOM + ' ', 400000, [[0, 0, 59, 59]])).kind, 'dom');
 });
 
+// 画像の上の揺れ（handoff #144）：四角の縁を 1 周灰色にした違い（どれも縁・部品の箱の中、80 px 足らず）を、上限 50 の小さな部品で比べる
+const ring = diffStats(A, img((set) => { for (let k = 19; k <= 40; k++) { set(k, 19, 128); set(k, 40, 128); set(19, k, 128); set(40, k, 128); } }), W, H, { ...OPT, imgs: [[19, 19, 40, 40]] });
+const withImg = (imgRects = [[19, 19, 40, 40]], imgKey = '19,19,22,22', dom = DOM) => ({ ...snap(dom, 50000), imgRects, imgKey });
+await t('diffStats: counts the clearly differing pixels inside the raster-image boxes (inImg, with the same pad as the part boxes)', () => {
+  assert.deepEqual([ring.n, ring.off, ring.out, ring.inImg], [ring.n, 0, 0, ring.n]);
+  assert.ok(ring.n > 50, `n ${ring.n}`);
+  const part = diffStats(A, img((set) => { for (let k = 19; k <= 40; k++) { set(k, 19, 128); set(k, 40, 128); set(19, k, 128); set(40, k, 128); } }), W, H, { ...OPT, imgs: [[19, 19, 40, 28]] });
+  assert.ok(part.inImg > 0 && part.inImg < part.n, `inImg ${part.inImg} of ${part.n}`);
+  assert.equal(diffStats(A, img((set) => set(19, 22, 128)), W, H, { ...OPT, imgs: [[21, 24, 30, 30]] }).inImg, 1, 'pad 2: (19, 22) is within 2 px of [21, 24, …]');
+  assert.equal(diffStats(A, img((set) => set(19, 22, 128)), W, H, OPT).inImg, 0, 'no image boxes: 0');
+});
+await t('judgeRenders (image): over the cap, but every differing pixel on a raster image whose box is the same in both renders → accepted as noise, with a note', () => {
+  const r = judged(ring, withImg(), withImg());
+  assert.deepEqual([r.same, r.kind, r.cap, r.image], [true, 'noise', 50, true]);
+  assert.match(describeRender(r), new RegExp(`${ring.n} pixels clearly differ .*all within 1 px of an edge, inside the component; component DOM byte-identical; more than the cap 50 .*every differing pixel is on a raster image of the component \\(<img> or SVG <image>\\) whose box is the same in both renders -> accepted as scaled-image sampling noise`));
+  assert.equal(judged(ring, snap(DOM, 50000), snap(DOM, 50000)).same, false, 'without image boxes the cap holds');
+  assert.equal(judged({ ...ring, n: 1e6, inImg: 1e6 }, withImg(), withImg()).same, true, 'no cap on the count');
+});
+await t('judgeRenders (image): the same count with some pixels off the image → fail (pixels)', () => {
+  const part = diffStats(A, img((set) => { for (let k = 19; k <= 40; k++) { set(k, 19, 128); set(k, 40, 128); set(19, k, 128); set(40, k, 128); } }), W, H, { ...OPT, imgs: [[19, 19, 40, 28]] });
+  const r = judged(part, withImg([[19, 19, 40, 28]]), withImg([[19, 19, 40, 28]]));
+  assert.deepEqual([r.same, r.kind, r.image], [false, 'pixels', undefined]);
+  assert.match(describeRender(r), new RegExp(`\(${part.inImg} of them on raster images of the component\)`));
+  assert.equal(judged({ ...ring, inImg: ring.n - 1 }, withImg(), withImg()).same, false, 'one pixel off the image');
+});
+await t('judgeRenders (image): a DOM that differs, an image box that moved, a pixel away from edges or outside the part → still fail', () => {
+  const r = judged(ring, withImg(), withImg(undefined, undefined, DOM.replace('a="1"', 'a="2"')));
+  assert.deepEqual([r.same, r.kind], [false, 'dom']);
+  assert.deepEqual([judged(ring, withImg(), withImg(undefined, '19,19.5,22,22')).same, judged(ring, withImg(), withImg(undefined, '19,19.5,22,22')).kind], [false, 'pixels'], 'the image box moved (not in the DOM: CSS)');
+  assert.equal(judged(ring, withImg([]), withImg([])).same, false, 'no visible image');
+  // 画像の箱の中の、縁から遠い塊（平らなところ）
+  const blk = diffStats(A, img((set) => { for (let k = 19; k <= 40; k++) { set(k, 19, 128); set(k, 40, 128); set(19, k, 128); set(40, k, 128); } for (let y = 2; y < 12; y++) for (let x = 2; x < 12; x++) set(x, y, 0); }), W, H, { ...OPT, rects: [[0, 0, 59, 59]], imgs: [[0, 0, 59, 59]] });
+  assert.ok(blk.off > NOISE_BOUNDS.offMax && blk.inImg === blk.n, `off ${blk.off}, inImg ${blk.inImg} of ${blk.n}`);
+  assert.equal(judged(blk, { ...withImg([[0, 0, 59, 59]]), rects: [[0, 0, 59, 59]] }, { ...withImg([[0, 0, 59, 59]]), rects: [[0, 0, 59, 59]] }).same, false, 'pixels away from edges');
+  assert.equal(judged({ ...ring, out: 3, far: 3 }, withImg(), withImg()).same, false, 'pixels outside the component box');
+});
+await t('noiseLog: an image acceptance is logged with its own note and counted in the summary', () => {
+  const L = noiseLog();
+  L.add('focus slide 1 step 2', { kind: 'noise', n: 3000, cap: 200, image: true });
+  L.add('tree slide 1 step 4', { kind: 'noise', n: 45, cap: 200 });
+  assert.equal(L.imageCount, 1);
+  const P = process.platform;
+  assert.equal(L.summary('x'), `x [${P}]: 2 (of which 0 with isolated faint off-edge pixels, 1 over the cap on raster images)\n  [${P}] focus slide 1 step 2: 3000 px (cap 200), over the cap but all on raster images of the component (scaled-image noise)\n  [${P}] tree slide 1 step 4: 45 px (cap 200)`);
+});
+
 // ---- 2. ブラウザ
 const b = await launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
@@ -213,6 +259,27 @@ await t('domSnapshot: byte-exact (no normalisation, not even whitespace); the pa
   assert.equal(a2.rects.length, 1);
   const both = await domSnapshot(p, { sel: '#a, #a svg' });
   assert.equal(both.area, a2.area, 'the area is the union of the boxes');
+});
+await t('domSnapshot: raster images of the part (<img>, SVG <image>, also in the shadow DOM), cut to the part box and the svg box; hidden ones left out; imgKey', async () => {
+  await p.evaluate(() => {
+    const d = document.createElement('m-i'); d.id = 'i'; d.style.cssText = 'display:block;position:absolute;left:600px;top:10px;width:300px;height:200px;overflow:hidden';
+    const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    d.innerHTML = `<img src="${px}" style="position:absolute;left:10px;top:10px;width:50px;height:40px"><img src="${px}" style="position:absolute;left:100px;top:10px;width:50px;height:40px;opacity:0">`
+      + `<svg width="200" height="100" style="position:absolute;left:0;top:100px" viewBox="0 0 200 100"><image href="${px}" x="150" y="50" width="200" height="200"/></svg>`;
+    document.body.appendChild(d);
+    const e = document.createElement('m-j'); e.id = 'j'; e.style.cssText = 'display:block;position:absolute;left:950px;top:10px;width:100px;height:100px';
+    e.attachShadow({ mode: 'open' }).innerHTML = `<img src="${px}" style="width:30px;height:20px;display:block">`;
+    document.body.appendChild(e);
+  });
+  const s = await domSnapshot(p, { sel: '#i' });
+  assert.deepEqual(s.imgRects, [[610, 20, 659, 59], [750, 160, 799, 209]], JSON.stringify(s.imgRects));
+  assert.equal(s.imgKey, '610,20,50,40;750,160,200,200');
+  assert.deepEqual((await domSnapshot(p, { sel: '#j' })).imgRects, [[950, 10, 979, 29]], 'in the shadow DOM');
+  await p.evaluate(() => { document.querySelector('#i img').style.left = '11px'; });
+  const s2 = await domSnapshot(p, { sel: '#i' });
+  assert.notEqual(s2.imgKey, s.imgKey, 'a moved image changes imgKey');
+  assert.deepEqual((await domSnapshot(p, { sel: '#a' })).imgRects, [], 'no images');
+  await p.evaluate(() => { document.querySelector('#i').remove(); document.querySelector('#j').remove(); });
 });
 await t('domSnapshot: includes the shadow DOM; a part with a canvas has no DOM to compare (null)', async () => {
   const s1 = (await domSnapshot(p, { sel: '#b' })).dom;
@@ -284,12 +351,17 @@ await t('check D: renderer-like noise with an identical DOM is not flagged but l
   const r = spawnSync(process.execPath, [path.join(ROOT, 'kit/check.mjs'), fx, '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
   const j = JSON.parse(r.stdout);
   const co = j.results.filter((x) => x.code === 'compOrder').map((x) => `${x.id}:${x.data.k}`);
-  assert.deepEqual(co, ['s-big:1', 's-big:2'], r.stdout.slice(0, 2000));
-  const nz = (j.renderNoise || []).map((x) => `${x.id}:${x.data.k}`);
+  assert.deepEqual(co, ['s-big:1', 's-big:2', 's-image-move:1', 's-image-move:2'], r.stdout.slice(0, 2000));
+  const nz = (j.renderNoise || []).map((x) => `${x.id}:${x.data.k}${x.data.image ? ':image' : ''}`);
   assert.equal(j.results.filter((x) => x.code === 'compOrderNoise').length, 0, 'accepted noise is not a finding (backlog #210)');
-  assert.deepEqual(nz, ['s-small:1', 's-small:2'], 'every acceptance is logged in renderNoise, not in results');
+  assert.deepEqual(nz, ['s-small:1', 's-small:2', 's-image:1:image', 's-image:2:image'], 'every acceptance is logged in renderNoise, not in results');
+  const im = j.renderNoise.find((x) => x.id === 's-image');
+  assert.ok(im.data.n > im.data.cap, `the scaled image differs in more pixels than the cap: ${im.data.n}`);
+  assert.match(im.msg, /all on raster images of the part/);
+  const mv = j.results.find((x) => x.code === 'compOrderDetail' && x.id === 's-image-move');
+  assert.match(mv.msg, /on raster images of the component, image boxes differ/, 'a moved image is not accepted');
 });
-await t('check D fixture: the small slide really differs in pixels (else the case above proves nothing)', async () => {
+await t('check D fixture: the small slide and the image slide really differ in pixels (else the case above proves nothing)', async () => {
   const out = path.join(work, 'render-noise.html');
   const r = spawnSync(process.execPath, [path.join(ROOT, 'kit/build.mjs'), fx, '-o', out], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -307,7 +379,57 @@ await t('check D fixture: the small slide really differs in pixels (else the cas
     const c = await compareRenders(q, SA, SB, DA, await domSnapshot(q, 1));
     assert.deepEqual([c.exact, c.same, c.kind], [false, true, 'noise'], c.note);
     console.log('     note: ' + c.note);
+    // 画像のスライド（4 枚目）：縮め方が変わるだけ。上限を超えるが、どれも画像の上
+    await q.evaluate(() => DECK.seek(3, 1, 0.4)); await settle();
+    const IA = await q.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 720 } }), DIA = await domSnapshot(q, 3);
+    await q.evaluate(() => { DECK.seek(3, 3, Infinity); DECK.seek(3, 0, Infinity); DECK.seek(3, 1, 0.4); }); await settle();
+    const IB = await q.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 720 } });
+    const ci = await compareRenders(q, IA, IB, DIA, await domSnapshot(q, 3));
+    assert.ok(ci.n > ci.cap && ci.inImg === ci.n, `n ${ci.n}, inImg ${ci.inImg}, cap ${ci.cap}`);
+    assert.deepEqual([ci.same, ci.kind, ci.image], [true, 'noise', true], ci.note);
   } finally { await b2.close(); }
+});
+
+// m-focus（部品庫 2）が字の多い画面の写し（1027 × 862）を縮めて寄る途中（t = 0.4）。開き直してすぐの絵は画像のデコードが済んでおらず、
+// 飛び回った後の絵と画像の上で 2 万画素あまり違っていた（handoff #144。DOM はバイトまで同じ）。品質チェックは画像のデコードを待ち、
+// それでも残る違いがどれも画像の上なら揺れとして通すので、compOrder を出さない
+await t('check D: m-focus zooming into a scaled-down screenshot of small text is not flagged (compOrder) (handoff #144)', async () => {
+  const dir = path.join(work, 'focus');
+  fs.mkdirSync(path.join(dir, 'figs'), { recursive: true });
+  const b3 = await launch();
+  try {
+    const q = await b3.newPage();
+    // 字のような小さな印の多い画面の写し（乱数はシードつき。字の形はその機械の字体による）
+    const png = await q.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 1027; c.height = 862; const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 1027, 862); g.fillStyle = '#eef3fa'; g.fillRect(0, 0, 1027, 40);
+      let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      g.strokeStyle = '#99a'; for (let y = 60; y < 862; y += 28) g.strokeRect(20.5, y + 0.5, 987, 24);
+      g.fillStyle = '#111'; g.font = '11px sans-serif';
+      for (let y = 75; y < 862; y += 28) for (let x = 26; x < 990;) { let w = ''; for (let i = 3 + Math.floor(rnd() * 9); i > 0; i--) w += String.fromCharCode(0x3042 + Math.floor(rnd() * 80)); g.fillText(w, x, y); x += g.measureText(w).width + 8; }
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    fs.writeFileSync(path.join(dir, 'figs/shot.png'), Buffer.from(png, 'base64'));
+  } finally { await b3.close(); }
+  fs.writeFileSync(path.join(dir, 'egatari.json'), '{"componentsCatalogue":"2"}\n');
+  fs.writeFileSync(path.join(dir, 'deck.html'), `<!DOCTYPE html>
+<html lang="ja" data-theme="default">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Focus</title></head>
+<body><div id="stage">
+<section class="slide cover noconcl static" id="s-cover"><h1>Focus</h1></section>
+<section class="slide noconcl" id="s-focus"><h2>画面の写しに寄る</h2><div class="body">
+<m-focus id="f1" style="height:420px"><img src="figs/shot.png" alt="申告書の画面" width="1027" height="862">
+<script type="application/json">{"views":[{"box":[0.02,0.2,0.9,0.52],"mark":[0.1,0.3,0.3,0.1],"label":"所得"},{"box":[0.5,0.6,0.4,0.3],"label":"控除"}]}</script></m-focus>
+</div></section>
+</div></body></html>
+`);
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'kit/check.mjs'), path.join(dir, 'deck.html'), '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  const j = JSON.parse(r.stdout);
+  assert.equal(j.status, 'ok', r.stderr.slice(0, 2000));
+  const errs = j.results.filter((x) => x.sev === 'error').map((x) => `${x.code}: ${x.msg}`);
+  assert.deepEqual(errs, [], errs.join('\n'));
+  assert.ok(!j.results.some((x) => x.code === 'compOrderDetail'));
+  for (const x of j.renderNoise || []) console.log('     note: ' + x.msg);
 });
 
 console.log(fail ? `${fail} of ${n} failed` : `all ${n} ok`);
