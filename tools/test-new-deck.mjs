@@ -58,11 +58,13 @@ const SINGLE_SET_EXPECTED = {
   // data・maps・business・tools は外さずに収まる
   // v0.6.25（パーツ集 2.24.0）：m-construct が束 math に入り、m-flow の説明が長くなった。math は m-timeline・m-kpi・m-tree・m-cards・m-pie を 1 つ多く外す。
   // m-numeric・m-order が束 tools に入り、tools は m-fishbone・m-quad を外す。science は m-cycle を外さずに収まる（パーツ集 2.24.0 のリリースノートどおり。規格化が数学の束について受け入れた）
+  // パーツ集 2.25.0：m-fieldmap・m-focus が束 tools に入り、m-menu・m-callout・m-timeline の README.en が伸びた。tools は 9 つを外す（30,686／31,000。
+  // 規格化の評価どおり、作者が受け入れた）。math は m-scatter、science は m-cycle を 1 つ多く外す
   en: { stats: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree'],
-    math: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-timeline', 'm-kpi', 'm-tree', 'm-cards', 'm-pie'],
+    math: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-timeline', 'm-kpi', 'm-tree', 'm-cards', 'm-pie', 'm-scatter'],
     kokugo: ['m-fishbone'],
-    tools: ['m-fishbone', 'm-quad'],
-    science: ['m-fishbone', 'm-quad'],
+    tools: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree', 'm-timeline', 'm-kpi', 'm-cards', 'm-pie'],
+    science: ['m-fishbone', 'm-quad', 'm-cycle'],
     algo: [], ml: [] },
   ja: { algo: [], ml: [] },
 };
@@ -502,7 +504,8 @@ ok('purposes: the tiles are the default catalogue manifest\'s own purposes (17),
   // m-callout・m-checklist（部品庫 2.9.0、束 tools）の札も process だけ
   // m-network（束 algo）・m-nnet（束 ml）の札も process だけ（model は札なし）
   // m-construct（パーツ集 2.24.0、束 math）の札も process だけ（model は札なし）。m-order は predict の札でも残る
-  assert.deepEqual(componentsOff(['process'], PURPOSES), ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-construct', 'm-flow', 'm-hissan', 'm-network', 'm-nnet']);   // m-code（束 data）の札は process だけ
+  // m-fieldmap・m-focus（パーツ集 2.25.0、束 tools）の札も process だけ
+  assert.deepEqual(componentsOff(['process'], PURPOSES), ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-construct', 'm-fieldmap', 'm-flow', 'm-focus', 'm-hissan', 'm-network', 'm-nnet']);   // m-code（束 data）の札は process だけ
   assert.deepEqual(componentsOff(['deviation'], PURPOSES), [], 'm-diverge also serves compare');
   assert.deepEqual(componentsOff(['compare', 'deviation'], PURPOSES).filter((t) => t === 'm-diverge'), ['m-diverge'], 'm-diverge goes when both its tiles are off');
   assert.deepEqual(componentsOff([], PURPOSES), []);
@@ -814,7 +817,7 @@ ok('purpose table (d5 2026-11-15): in every pack (each language, plan, no set, e
 });
 ok('pack: turning purposes off removes the parts used only for them from the catalog (standard and sets) and tells the AI', () => {
   const off = componentsOff(['key-number', 'process', 'contents'], PURPOSES);
-  assert.deepEqual(off, ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-construct', 'm-flow', 'm-hissan', 'm-kpi', 'm-menu', 'm-network', 'm-nnet']);   // m-construct：パーツ集 2.24.0
+  assert.deepEqual(off, ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-construct', 'm-fieldmap', 'm-flow', 'm-focus', 'm-hissan', 'm-kpi', 'm-menu', 'm-network', 'm-nnet']);   // m-construct：パーツ集 2.24.0。m-fieldmap・m-focus：パーツ集 2.25.0
   const full = packWithRequest({ sets: ['business'], lang: 'en', request: 'R', plan: 'paid' });
   const cut = packWithRequest({ sets: ['business'], lang: 'en', request: 'R', exclude: off, off: ['key-number', 'process', 'contents'], plan: 'paid' });
   assert.ok(full.includes('### `<m-flow>`') && full.includes('### `<m-kpi>`') && full.includes('| `<m-menu>` |'));
