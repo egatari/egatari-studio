@@ -125,6 +125,10 @@ await p.click('#b-lang');
 await open(p, LESSON);
 ok(await until(async () => (await pos(p)) === AT2) && await until(async () => (await notice(p)).startsWith('Opened where you left off')), `English: ${await notice(p)}`);
 ok(await p.evaluate(() => document.getElementById('b-resume-start').textContent === 'Start over' && document.getElementById('b-resume-x').getAttribute('aria-label') === 'Close this notice'), 'English: Start over, and the close button\'s name');
+// マウスが乗っている間は消えない（handoff #140：「Start over」を押そうとした瞬間に消えていた。出しておくのは 12 秒）
+await p.hover('#resume-text');
+await p.waitForTimeout(13000);
+ok((await notice(p)).startsWith('Opened where you left off'), 'the notice stays while the mouse is on it (13 s, longer than the 12 s it is shown)');
 await p.click('#b-resume-x');
 ok((await notice(p)) === '' && (await pos(p)) === AT2, '× closes the notice and stays where it is');
 await p.click('#b-lang');

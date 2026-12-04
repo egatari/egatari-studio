@@ -34,7 +34,7 @@ import { testAppLive } from './test-app-live.mjs';
 import { testAppSlides } from './test-app-slides.mjs';
 import { testAppOutline } from './test-app-outline.mjs';
 import { testNewDeckFlow, checkSkillDownload } from './test-app-newdeck.mjs';
-import { clickUntil, clickDlg, clickMenuOpen, clickMenuItem, clickCommand } from './click-retry.mjs';
+import { clickUntil, clickDlg, clickMenuOpen, clickMenuItem, clickCommand, hoverShows } from './click-retry.mjs';
 import { EXAMPLES, exampleRand, SECTIONS, sectionOf, INDEX } from './examples-portable.mjs';
 import { sectionLayout } from './examples-sync.mjs';
 import { assignIds } from '../kit/core/slide-ids.mjs';
@@ -784,6 +784,79 @@ try {
       ok(await page.isHidden('#m-export') && await page.isVisible('#m-file') && await page.evaluate(() => document.activeElement.id === 'b-exportmenu'), 'menu: Esc closes the Export submenu and returns to its item');
       await page.keyboard.press('Escape');
       ok(await page.isHidden('#m-file') && await page.evaluate(() => document.activeElement.id === 'b-filemenu'), 'menu: Esc again closes the File menu and returns focus to its button');
+      // マウスで入れ子の一覧へ（handoff #140）：項目から一覧の 2 つ目の項目へ斜めに動かし、途中で下の項目の上とすき間を通っても閉じない。
+      // 出てすぐ戻れば閉じない。離れたままなら少し待って閉じる。キーボードの操作（上の → ← Esc）は変えない
+      {
+        await clickMenuOpen(page, '#b-filemenu');
+        const it = await page.locator('#b-exportmenu').boundingBox();
+        await hoverShows(page, '#b-exportmenu', '#m-export');
+        // 水平に：Export の項目から入れ子の一覧まで、1 px ごとにマウスの下が .sub の中（項目・橋・一覧）であること（録画の所見：.sub の右端〜一覧の左端で閉じた）
+        {
+          const gap = await page.evaluate(() => {
+            const sub = document.querySelector('#b-exportmenu').parentElement, L = document.querySelector('#m-export').getBoundingClientRect(), B = document.querySelector('#b-exportmenu').getBoundingClientRect();
+            const y = B.top + B.height / 2, out = [];
+            for (let x = Math.floor(B.left + B.width / 2); x <= Math.ceil(L.left) + 3; x++) { const e = document.elementFromPoint(x, y); if (!e || !sub.contains(e)) out.push(x - Math.round(B.right)); }
+            return { out, item: Math.round(B.right), list: Math.round(L.left) };
+          });
+          ok(gap.out.length === 0, `menu (mouse): moving straight across from Export to its submenu never leaves the item, the bridge or the submenu (item right ${gap.item}, submenu left ${gap.list}, outside at ${JSON.stringify(gap.out)})`);
+        }
+        const subItems = page.locator('#m-export [role^=menuitem]:visible');
+        const t = await subItems.last().boundingBox();
+        const x0 = it.x + 12, y0 = it.y + it.height / 2, x1 = t.x + t.width / 2, y1 = t.y + t.height / 2;
+        // ページが受け取った .sub の出入りを時刻つきで記録する。判定はページが受け取った時刻で行う（CI の macOS では、マウスの動きが遅れて届いたり、
+        // 一覧の下のプレビューの iframe に届いてページに来なかったりする。押しと乗せで同じことが起きる：tools/click-retry.mjs）
+        await page.evaluate(() => {
+          const sub = document.querySelector('#b-exportmenu').parentElement;
+          window.__subLog = [];
+          for (const k of ['pointerenter', 'pointerleave']) sub.addEventListener(k, (e) => { if (e.pointerType === 'mouse') window.__subLog.push([k, performance.now()]); });
+        });
+        // 受け取った出入りから、閉じないはずか（出てから SUB_CLOSE_MS より十分前に戻った・最後が入り）を決める。届き方で決められなければ null
+        const judge = async (since) => page.evaluate(([since, limit]) => {
+          const log = window.__subLog.filter(([, at]) => at >= since);
+          if (!log.length || log[log.length - 1][0] !== 'pointerenter') return { verdict: null, why: 'the page did not get the last pointerenter', log: log.map(([k]) => k) };
+          let worst = 0;
+          for (let i = 0; i < log.length; i++) if (log[i][0] === 'pointerleave') { const back = log.slice(i + 1).find(([k]) => k === 'pointerenter'); worst = Math.max(worst, back[1] - log[i][1]); }
+          return worst < limit ? { verdict: true, worst: Math.round(worst) } : { verdict: null, why: `away ${Math.round(worst)} ms as the page saw it`, worst: Math.round(worst) };
+        }, [since, 250]);
+        const pts = Array.from({ length: 12 }, (_, i) => [x0 + (x1 - x0) * (i + 1) / 12, y0 + (y1 - y0) * (i + 1) / 12]);
+        const left = (await page.evaluate((ps) => ps.map(([x, y]) => !document.elementFromPoint(x, y)?.closest('#tools .menu-list .sub')), pts)).some(Boolean);
+        let since = await page.evaluate(() => performance.now());
+        for (const [x, y] of pts) { await page.mouse.move(x, y); await page.waitForTimeout(15); }
+        await page.waitForTimeout(450);
+        let j = await judge(since);
+        if (j.verdict) ok(await page.isVisible('#m-export') && await page.isVisible('#m-file'), `menu (mouse): moving diagonally from Export to the last item of its submenu keeps the submenu open, though the way passes over the items below Export (away ${j.worst} ms)`);
+        else console.log(`  note menu (mouse): diagonal move not judged on this machine (${j.why}${j.log ? ' ' + JSON.stringify(j.log) : ''}); the timer is checked with page events below`);
+        ok(left, 'menu (mouse): the diagonal way above does leave the Export item (so the test covers the delay)');
+        if (await page.isHidden('#m-export')) await hoverShows(page, '#b-exportmenu', '#m-export');
+        const ff = await page.locator('#b-filemenu').boundingBox();
+        since = await page.evaluate(() => performance.now());
+        await page.mouse.move(ff.x + ff.width / 2, ff.y + ff.height / 2);
+        await page.waitForTimeout(100);
+        await page.mouse.move(x1, y1);
+        await page.waitForTimeout(450);
+        j = await judge(since);
+        if (j.verdict) ok(await page.isVisible('#m-export'), `menu (mouse): leaving the submenu and coming back within a moment keeps it open (away ${j.worst} ms)`);
+        else console.log(`  note menu (mouse): leave-and-return not judged on this machine (${j.why}${j.log ? ' ' + JSON.stringify(j.log) : ''}); the timer is checked with page events below`);
+        if (await page.isHidden('#m-export')) await hoverShows(page, '#b-exportmenu', '#m-export');
+        await page.mouse.move(ff.x + ff.width / 2, ff.y + ff.height / 2);
+        await page.waitForTimeout(450);
+        ok(await page.isHidden('#m-export') && await page.isVisible('#m-file'), 'menu (mouse): staying away closes the submenu after a moment, and the File menu stays open');
+        // 時計そのもの（マウスの届き方によらない）：ページの中で .sub に pointerleave → 100 ms → pointerenter を起こすと閉じない。pointerleave のままなら閉じる
+        {
+          const r = await page.evaluate(async () => {
+            const sub = document.querySelector('#b-exportmenu').parentElement, list = document.querySelector('#m-export');
+            const ev = (k) => sub.dispatchEvent(new PointerEvent(k, { pointerType: 'mouse' }));
+            const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+            ev('pointerenter'); const opened = !list.hidden;
+            ev('pointerleave'); await wait(100); ev('pointerenter'); await wait(450); const kept = !list.hidden;
+            ev('pointerleave'); await wait(150); const stillAt150 = !list.hidden; await wait(450); const closed = list.hidden;
+            return { opened, kept, stillAt150, closed };
+          });
+          ok(r.opened && r.kept && r.stillAt150 && r.closed, `menu (mouse, page events): leave and come back within 100 ms keeps the submenu; leave and stay closes it after the delay, not at once (${JSON.stringify(r)})`);
+        }
+        await page.keyboard.press('Escape');
+        if (await page.isVisible('#m-file')) await page.click('#b-filemenu');
+      }
       ok(ps.portable.stale.length === 0 && ps.portable.readOnly === null, 'portable: no stale audio, editable');
 
       // 最初の編集の前に権利を見せる

@@ -414,6 +414,8 @@ main{flex:1;min-height:0;display:flex}
 .menu-list .sub{position:relative;display:flex;flex-direction:column}
 .menu-list .sub > button::after{content:"";flex:1}
 #tools .menu-list .sub-list{left:calc(100% + 4px);right:auto;top:-5px}
+/* 項目と入れ子の一覧のあいだの 4 px（と一覧の枠）を、見えない橋でふさぐ。マウスがすき間を通っても .sub の外に出ない（handoff #140） */
+#tools .menu-list .sub-list::before{content:"";position:absolute;right:100%;top:0;bottom:0;width:8px}
 .menu-list [role=menuitemcheckbox]::before{content:"";display:inline-block;width:1.2em}
 .menu-list [role=menuitemcheckbox][aria-checked="true"]::before{content:"✓"}
 .menu-note{margin:4px 6px 2px;padding:6px 4px 2px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);white-space:normal;max-width:280px}
