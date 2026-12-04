@@ -190,6 +190,11 @@ await t('check: body content inside the head square is castHeadBody (error, per 
   assert.deepEqual([f[0].data.side, f[0].data.head, f[0].data.t], ['right', 132, '右の隅の字']);
   assert.match(f[0].msg, /右下のキャラクターの顔の場所（132 px 四方）に本文「右の隅の字」が入っている/);
   assert.equal(ruleOfCode('castHeadBody'), 'R-fit');
+  // 字でないもの（図形・画像・枠のある箱）は名前で言う（「本文「<rect>」」にしない）
+  const M = CAST_MESSAGES.castHeadBody;
+  assert.match(M.ja({ side: 'right', head: 132, t: '<rect>' }), /本文の図形（rect）が入っている/);
+  assert.match(M.ja({ side: 'left', head: 132, t: '<img>' }), /本文の画像（img）が入っている/);
+  assert.match(M.en({ side: 'left', head: 132, t: '<div>' }), /: an element \(div\)\./);
   // 左の隅の字：両方の役なら左に出る。expert だけ（右）なら出ない
   const L2 = check(make('chk-left-both', cast('face'), { slides: SLIDES + corner('left') }).src);
   assert.deepEqual(results(L2, 'castHeadBody').map((x) => [x.slide, x.data.side]), [[1, 'left'], [7, 'left']], 'the cover logos (bottom left) and the body');

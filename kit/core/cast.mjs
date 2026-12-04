@@ -302,6 +302,15 @@ const WHY = {
   path: { ja: () => '作業フォルダの中の相対パス（例 "cast/bob/eyes-open.png"）にしてください', en: () => 'use a path relative to the working folder (e.g. "cast/bob/eyes-open.png")' },
 };
 const why = (lang, a) => (WHY[a.why] || WHY.notObject)[lang](a);
+// castHeadBody の中身の言い方：字はそのまま引く。字でないもの（layout-scan が '<名前>' で渡す）は、図形（rect）・画像（img）・要素（div）
+const HEAD_SHAPE = /^(rect|circle|ellipse|line|polyline|polygon|path|use|text)$/, HEAD_IMAGE = /^(img|image|canvas|video|picture|object|embed|iframe)$/;
+function headWhat(t, L) {
+  const m = /^<([a-z][a-z0-9-]*)>$/.exec(String(t || ''));
+  if (!m) return L === 'ja' ? quoteJa(t) : `“${t}”`;
+  const k = HEAD_SHAPE.test(m[1]) ? ['図形', 'a shape'] : HEAD_IMAGE.test(m[1]) ? ['画像', 'an image'] : ['要素', 'an element'];
+  return L === 'ja' ? `の${k[0]}（${m[1]}）` : `${k[1]} (${m[1]})`;
+}
+
 export const CAST_MESSAGES = {
   castInvalid: {
     ja: (a) => `egatari.json の ${a.at} の書き方が正しくありません：${why('ja', a)}。直すまで、キャラクターはファイルに入りません`,
@@ -346,8 +355,8 @@ export const CAST_MESSAGES = {
   // 顔の四角の中の本文（§2.4。form が face のとき、kit/core/layout-scan.mjs）。a.side：'right' | 'left'、a.head：四角の 1 辺（px）、a.t：入った字（なければ要素の名前）
   castHeadBody: {
     rule: 'R-fit',
-    ja: (a) => `${a.side === 'left' ? '左' : '右'}下のキャラクターの顔の場所（${a.head} px 四方）に本文${quoteJa(a.t)}が入っている。プレーヤーではキャラクターに隠れる：本文を減らすか、内側か上へ動かす`,
-    en: (a) => `body content is inside the character's head square at the bottom ${a.side === 'left' ? 'left' : 'right'} (${a.head} px): “${a.t}”. Players draw the character over it: cut the body or move it inwards or up`,
+    ja: (a) => `${a.side === 'left' ? '左' : '右'}下のキャラクターの顔の場所（${a.head} px 四方）に本文${headWhat(a.t, 'ja')}が入っている。プレーヤーではキャラクターに隠れる：本文を減らすか、内側か上へ動かす`,
+    en: (a) => `body content is inside the character's head square at the bottom ${a.side === 'left' ? 'left' : 'right'} (${a.head} px): ${headWhat(a.t, 'en')}. Players draw the character over it: cut the body or move it inwards or up`,
   },
   narrFaceUnknown: {
     ja: (a) => `表情 "${a.expr}" はありません（narration.md ${a.line} 行目の ${a.t}。使われずに外れます）。使える表情：${FACE_EXPRESSIONS.join('・')}`,
