@@ -192,11 +192,28 @@ function fsRequest(on) {
     else fsNoPromise = true;   // an old Safari returns nothing: webkitfullscreenchange or webkitfullscreenerror follows
     return;
   }
+  kbLock(false);
   const ex = document.exitFullscreen || document.webkitExitFullscreen;
   try { const p = ex && ex.call(document); if (p && typeof p.catch === 'function') p.catch(() => fsState()); } catch { fsState(); }
 }
+// Esc in fullscreen (handoff #143): where the browser has keyboard lock (Chrome, Edge), hold Esc for the page while the frame is
+// fullscreen, so Esc reaches the lesson and only releases its tool or closes its overlays; the viewer leaves with f, by holding Esc
+// or with the browser's own controls. Released when fullscreen ends. Elsewhere (Safari, Firefox) Esc leaves fullscreen as before.
+// Lock works only in the top window, so this page does it for the frame (kit/deck.js does it for a file opened as it is).
+let kbLocked = false;
+function kbLock(on) {
+  const kb = navigator.keyboard;
+  if (!kb || typeof kb.lock !== 'function') return;
+  if (on && !kbLocked) {
+    kbLocked = true;
+    try { const p = kb.lock(['Escape']); if (p && typeof p.catch === 'function') p.catch(() => { kbLocked = false; }); } catch { kbLocked = false; }
+  } else if (!on && kbLocked) {
+    kbLocked = false;
+    try { if (typeof kb.unlock === 'function') kb.unlock(); } catch { /* ignore */ }
+  }
+}
 let fsNoPromise = false;
-for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { fsNoPromise = false; fsState(); });
+for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { fsNoPromise = false; kbLock(!!S.frame && fsElement() === S.frame); fsState(); });
 for (const t of ['fullscreenerror', 'webkitfullscreenerror']) document.addEventListener(t, () => { if (fsNoPromise) { fsNoPromise = false; fsState(true); } });
 
 // The navigation keys (arrows, PageUp/PageDown, Home/End, Space) pressed while the focus is in this page, not in the lesson's
