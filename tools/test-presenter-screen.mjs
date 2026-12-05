@@ -185,6 +185,19 @@ async function deckCases(name, url, { button }) {
     ok(!(await hintShown(pv)), `#6 ${name}: permission ${perm}: the second presenter view has no notice (once per page)`);
     await ctx.close();
   }
+  // #6b Edge（#145）：Edge にも getScreenDetails がある。案内は Edge の設定（edge://）で、Chrome の設定の見出しは引かない
+  if (file) for (const [what, init] of [['brands', () => { Object.defineProperty(navigator, 'userAgentData', { configurable: true, get: () => ({ brands: [{ brand: 'Chromium', version: '156' }, { brand: 'Microsoft Edge', version: '156' }] }) }); }],
+    ['no brands, UA Edg/', () => { Object.defineProperty(navigator, 'userAgentData', { configurable: true, get: () => undefined }); Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0' }); }]]) {
+    const { ctx, p } = await openDeck(url, { perm: 'prompt', realOpen: true });
+    await ctx.addInitScript(init);
+    const [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
+    await pv.waitForSelector('#pv-close');
+    ok(await until(() => hintShown(pv)), `#6b ${name}: Edge (${what}): the notice shows`);
+    const text = await pv.textContent('#pv-hint p');
+    ok(/Edge の設定/.test(text) && /edge:\/\/settings\/content\/windowManagement/.test(text) && /file:\/\/\/\*/.test(text) && !/chrome:|Chrome|「全ディスプレイ/.test(text),
+      `#6b ${name}: Edge (${what}): the notice names Edge's setting, not Chrome's (${text})`);
+    await ctx.close();
+  }
   // #7 発表を終える（本物の発表者ビュー）
   { const { ctx, p } = await openDeck(url, { realOpen: true });
     let [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
@@ -201,6 +214,10 @@ async function deckCases(name, url, { button }) {
     [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
     await pv.waitForSelector('#pv-close');
     ok(await until(() => fsOn(p)), `#7 ${name}: p again starts it again`);
+    // 発表者ビューを前に出し、全画面の切り替えが落ち着いてから押す（Linux の CI で、後ろの窓のまま押して click が時間切れになった。#80）
+    await pv.bringToFront();
+    await pv.waitForFunction(() => document.visibilityState === 'visible', null, { timeout: scaled(5000) }).catch(() => {});
+    await sleep(300);
     await pv.click('#pv-close');
     ok(await until(() => pv.isClosed()) && await fsOn(p), `#7 ${name}: the close button (×) closes the view; the slides stay fullscreen`);
     await ctx.close(); }
