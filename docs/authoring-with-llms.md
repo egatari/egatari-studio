@@ -20,25 +20,25 @@ For a free AI chatbot, choose the light instructions in the editor’s “New”
 
 A registered pack does not update itself. Its first lines say **Pack version: …**; after the editor is updated, compare that with a freshly copied pack and replace the registered one when they differ. The make skill (`plugins/egatari/skills/make/`) is generated from the same source. It writes the two files; the separate studio skill (`skills/studio/`) guides local quality checks, builds and adding audio.
 
-This file and the part set packs together are the **full pack**: the standards, the output format and every standard and specialized part (extra parts, used only for very particular material, are never in the pack). This file always describes the standard parts. Each **part set pack** adds the specialized parts of one kind of material: [stats](llm-parts/stats.md) (`m-boxplot`, `m-heatmap`, `m-hist`, `m-seq`); [data](llm-parts/data.md) (`m-balance`, `m-ci`, `m-code`, `m-folds`, `m-mapping`, `m-sampling`); [algo](llm-parts/algo.md) (`m-network`); [ml](llm-parts/ml.md) (`m-classify2d`, `m-contour`, `m-nnet`); [math](llm-parts/math.md) (`m-construct`, `m-hissan`, `m-numberline`, `m-sweep`, `m-tape`); [maps](llm-parts/maps.md) (`m-map-japan`, `m-map-world`); [kokugo](llm-parts/kokugo.md) (`m-gendai`, `m-kanbun`, `m-kobun`); [english](llm-parts/english.md) (`m-syntax`); [music](llm-parts/music.md) (`m-keyboard`, `m-score`); [business](llm-parts/business.md) (`m-diverge`, `m-market`); [tools](llm-parts/tools.md) (`m-callout`, `m-checklist`, `m-numeric`, `m-order`, `m-scroll`, `m-timer`); [science](llm-parts/science.md) (`m-orbit`, `m-particles`). The editor's New… copies the standard parts and the sets of the parts ticked in its parts list; in the light instructions, the standard parts other than the four core ones get only their one-line catalogue entry (`m-predict` is described in full too when New… step 1 is Teaching or “Predict, then check” is ticked in step 4), so that every standard part fits the light instructions' limit: 45 KB and 31,000 for the paste length (UTF-16 code units plus line feeds, about where Gemini cuts a paste), whichever is reached first. `node kit/llm-pack.mjs --sets stats,math --lang en` prints the light instructions with those sets; add `--plan paid` to describe every part in full, and `--sets all --plan paid` for the full pack. Sizes (KB = UTF-8 bytes / 1024; paste length = UTF-16 code units + line feeds, since a paste may arrive with CRLF):
+This file and the part set packs together are the **full pack**: the standards, the output format and every standard and specialized part (extra parts, used only for very particular material, are never in the pack). This file always describes the standard parts. Each **part set pack** adds the specialized parts of one kind of material: [stats](llm-parts/stats.md) (`m-boxplot`, `m-heatmap`, `m-hist`, `m-seq`); [data](llm-parts/data.md) (`m-balance`, `m-ci`, `m-code`, `m-folds`, `m-mapping`, `m-sampling`); [algo](llm-parts/algo.md) (`m-network`); [ml](llm-parts/ml.md) (`m-classify2d`, `m-contour`, `m-nnet`); [math](llm-parts/math.md) (`m-construct`, `m-hissan`, `m-numberline`, `m-sweep`, `m-tape`); [maps](llm-parts/maps.md) (`m-map-japan`, `m-map-world`); [kokugo](llm-parts/kokugo.md) (`m-gendai`, `m-kanbun`, `m-kobun`); [english](llm-parts/english.md) (`m-syntax`); [music](llm-parts/music.md) (`m-keyboard`, `m-score`); [business](llm-parts/business.md) (`m-diverge`, `m-market`); [tools](llm-parts/tools.md) (`m-callout`, `m-checklist`, `m-fieldmap`, `m-focus`, `m-numeric`, `m-order`, `m-scroll`, `m-timer`); [science](llm-parts/science.md) (`m-orbit`, `m-particles`). The editor's New… copies the standard parts and the sets of the parts ticked in its parts list; in the light instructions, the standard parts other than the four core ones get only their one-line catalogue entry (`m-predict` is described in full too when New… step 1 is Teaching or “Predict, then check” is ticked in step 4), so that every standard part fits the light instructions' limit: 45 KB and 31,000 for the paste length (UTF-16 code units plus line feeds, about where Gemini cuts a paste), whichever is reached first. `node kit/llm-pack.mjs --sets stats,math --lang en` prints the light instructions with those sets; add `--plan paid` to describe every part in full, and `--sets all --plan paid` for the full pack. Sizes (KB = UTF-8 bytes / 1024; paste length = UTF-16 code units + line feeds, since a paste may arrive with CRLF):
 
 | Pack | Size | Cap | Paste length | Cap |
 |---|---:|---:|---:|---:|
-| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.2 KB | 45 KB | 29,874 | 31,000 |
-| Light instructions: standard + stats (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-tree left out) | 32.5 KB | 45 KB | 30,770 | 31,000 |
-| Light instructions: standard + data (the core four shortened too) | 29.4 KB | 45 KB | 30,142 | 31,000 |
-| Light instructions: standard + algo (the core four shortened too) | 26.6 KB | 45 KB | 27,217 | 31,000 |
-| Light instructions: standard + ml (the core four shortened too) | 28.3 KB | 45 KB | 28,951 | 31,000 |
-| Light instructions: standard + math (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-timeline, m-kpi, m-tree, m-cards, m-pie left out) | 32.8 KB | 45 KB | 30,994 | 31,000 |
-| Light instructions: standard + maps (the core four shortened too) | 31.7 KB | 45 KB | 30,658 | 31,000 |
-| Light instructions: standard + kokugo (the core four shortened too; m-fishbone left out) | 33.7 KB | 45 KB | 30,635 | 31,000 |
-| Light instructions: standard + english (the core four shortened too) | 26.6 KB | 45 KB | 26,756 | 31,000 |
-| Light instructions: standard + music (the core four shortened too) | 28.2 KB | 45 KB | 27,886 | 31,000 |
-| Light instructions: standard + business (the core four shortened too) | 29.3 KB | 45 KB | 29,066 | 31,000 |
-| Light instructions: standard + tools (the core four shortened too; m-fishbone, m-quad left out) | 30.9 KB | 45 KB | 30,946 | 31,000 |
-| Light instructions: standard + science (the core four shortened too; m-fishbone, m-quad left out) | 36.1 KB | 45 KB | 30,974 | 31,000 |
-| Detailed instructions: every standard part | 53.8 KB | 150 KB | — | — |
-| Detailed instructions: every part set (this file and every set pack) | 132.3 KB | 150 KB | — | — |
+| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.2 KB | 45 KB | 29,961 | 31,000 |
+| Light instructions: standard + stats (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-tree left out) | 32.6 KB | 45 KB | 30,859 | 31,000 |
+| Light instructions: standard + data (the core four shortened too) | 29.5 KB | 45 KB | 30,231 | 31,000 |
+| Light instructions: standard + algo (the core four shortened too) | 26.7 KB | 45 KB | 27,306 | 31,000 |
+| Light instructions: standard + ml (the core four shortened too) | 28.4 KB | 45 KB | 29,040 | 31,000 |
+| Light instructions: standard + math (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-timeline, m-kpi, m-tree, m-cards, m-pie, m-scatter left out) | 32.2 KB | 45 KB | 30,389 | 31,000 |
+| Light instructions: standard + maps (the core four shortened too) | 31.8 KB | 45 KB | 30,747 | 31,000 |
+| Light instructions: standard + kokugo (the core four shortened too; m-fishbone left out) | 33.8 KB | 45 KB | 30,724 | 31,000 |
+| Light instructions: standard + english (the core four shortened too) | 26.6 KB | 45 KB | 26,845 | 31,000 |
+| Light instructions: standard + music (the core four shortened too) | 28.3 KB | 45 KB | 27,975 | 31,000 |
+| Light instructions: standard + business (the core four shortened too) | 29.4 KB | 45 KB | 29,155 | 31,000 |
+| Light instructions: standard + tools (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-tree, m-timeline, m-kpi, m-cards, m-pie left out) | 30.6 KB | 45 KB | 30,686 | 31,000 |
+| Light instructions: standard + science (the core four shortened too; m-fishbone, m-quad, m-cycle left out) | 35.8 KB | 45 KB | 30,764 | 31,000 |
+| Detailed instructions: every standard part | 54.0 KB | 150 KB | — | — |
+| Detailed instructions: every part set (this file and every set pack) | 134.7 KB | 150 KB | — | — |
 
 All of them are generated by `node tools/make-llm-guide.mjs` from [contract.md](contract.md), the part READMEs and `tools/llm-guide/`; do not edit them by hand.
 
@@ -48,7 +48,7 @@ The Expert/Novice dialogue of R-dialogue (written only when asked for) follows t
 
 # Instructions for the AI
 
-Pack version: `93f1db84`
+Pack version: `a56afce2`
 
 You will write one short **Egatari file**: HTML slides with step-by-step reveals (`deck.html`) and a spoken script for it (`narration.md`). Both are built and quality-checked automatically; only what is described here is available. Write slides and script in the language the user asks for. Standards have ids such as **R-fit**; a fix request names the standards a draft broke. The user's request is in **What I want** at the end (or in the conversation before it): choose sensibly for any field that is empty or missing, and if both A and B are left, follow the one with content.
 
@@ -135,7 +135,7 @@ You will write one short **Egatari file**: HTML slides with step-by-step reveals
 | Change over time | `m-curves`, `m-bars` (few points) | One line at a time |
 | Part of a whole | `m-ctable`, `m-pie`, `m-bars` (stacked) | Whole at once |
 | One key number | `m-kpi` | Whole at once |
-| Steps of a process | `m-cards`, `m-flow` | One step at a time |
+| Steps of a process | `m-cards`, `m-flow`, `m-menu` | One step at a time |
 | Timeline, schedule | `m-timeline` | One event at a time |
 | Cause and effect | `m-fishbone`, `m-ctable` | Causes, then the effect |
 | Cycle | `m-cycle` | One stage at a time |
@@ -149,7 +149,7 @@ You will write one short **Egatari file**: HTML slides with step-by-step reveals
 
 Some parts are not included in these instructions. Do not use them; if one would fit, say in a one-line note what you would show (the author can add parts when making a new file).
 
-Each part's description (pinned version): https://github.com/egatari/components/blob/v2.24.0/components/<name>/README.md (the name without `m-`)
+Each part's description (pinned version): https://github.com/egatari/components/blob/v2.25.0/components/<name>/README.md (the name without `m-`)
 
 - **R-whole** Lists, KPI cards and pies are shown whole; do not reveal them line by line unless the script discusses each item in turn (for a list, give it one `data-step` or put `nostep` on the slide).
 
@@ -177,12 +177,12 @@ Standard parts fit any file; a part set after §6 adds the parts for its materia
 | `<m-flow>` | Flow chart: boxes and arrows by step | largest node/edge step | `{nodes:{id:str\|int,label?,tex?,x?:num,y?:num,w?:num,h?:num,step?,tone?,at?,shape?:str}[],edges?:{from:str\|int,to:str\|int,step?,label?,tone?,dash?:bool,kind?:"money"\|"service"\|"data",amount?:str\|num,shift?:num,pulse?:bool\|any[],pulseAt?:num,offset?:num,at?,loop?:bool\|str}[]}` |
 | `<m-kpi>` | KPI cards by step; count-up, change arrow, note | largest card step (default 1 card = 1 step) | `{cards:{label?,value:num,digits?:int,unit?:str,prefix?:str,from?:num,tone?,delta?:{dir?:"up"\|"down",text?:str,good?:bool},note?,step?,at?}[]}` |
 | `<m-matrix>` | A positioning table: the cross of two axes (studies in cells, this work framed, empty cells — with a note) or studies × elements (✓ △ × or short text), filled by step | cross: axes (0) → studies (1) → this work (2) → notes (3, only with a none cell); order="whole": 1. attributes: whole 1; col, row: columns, rows + 1 (frame) | `{kind?:"cross"\|"attributes",rows?:object\|any[],cols?:object\|any[],cells?:(any[]\|object)[][],marks?:{mark:str,text:str}[],design?:{cols:str[],rows:{label?,self?:bool,cells:str[]}[]},self?:str}` — cross: rows, cols {"axis", "values"}; cells[r][c] study names, {"self": true or "finding"} or {"none": "why"}; design {"cols", "rows"}. attributes: cols names or {"name", "source"}, rows {"label", "cells", "self"?} |
-| `<m-menu>` | Grid of slide-link cards (contents); plain <a href="#<slide id>">; visited mark | ceil(cards / per-step) (per-step="0": 0) | child `<a href>` links (not JSON) |
+| `<m-menu>` | Grid or list of slide-link cards (contents, troubleshooting); plain <a href="#<slide id>"> | ceil(cards / per-step) (per-step="0": 0) | child `<a href>` links (not JSON) |
 | `<m-pie>` | Pie/donut; labels inside big slices, leader lines for small | 1 (all at once); per-step n slices; or slice step | `{slices:{label?,value:num,tone?,step?,place?:"auto"\|"in"\|"out"}[],center?:str}` — the slices go in "slices" (not "data" or "groups"); value is a number, not a percentage string; the slices are drawn clockwise from 12 o'clock in the written order |
 | `<m-predict>` | Predict, reveal; votes as bars, answer framed | 0 question, 1 bars, answer-step (2) | `{question?:str,choices:{label,tone?}[],answer:int,counts?:int[],note?,labels?:{correct?:str}}` — choices are objects {"label": …} (not strings); answer is the 0-based index of the right choice; counts (optional) has one whole number ≥ 0 per choice |
 | `<m-quad>` | 2-axis positioning map (4 quadrants); points one per step | largest step / to.step (1 point = 1 step) | `{x?:{lo?:str,hi?:str},y?:{lo?:str,hi?:str},quads?:{tr?:str,tl?:str,bl?:str,br?:str,fill?:str},items:{label?,x:num,y:num,step?,at?,tone?,anchor?:"right"\|"left"\|"above"\|"below",r?:num,self?:bool,to?:{x:num,y:num,label?,step?,at?}}[]}` |
 | `<m-scatter>` | Scatter; point series by step, then a trend line (least squares or 2 points) | series + trend (default 1 step each) | `{series:{label?,tone?,step?,at?,points:([num,num]\|{x:num,y:num,label?,anchor?:"right"\|"left"\|"above"\|"below"\|"top"\|"bottom",tone?})[]}[],trend?:str\|{fit?:"linear",pts?:[[num,num],[num,num]],series?:int\|any[],label?,tone?,dash?:bool,step?,at?,digits?:int}\|[the same {…},…]}` — points are [x, y] or {"x", "y", "label"}; axes go in attributes (xr="[0,10]" xl="…"); trend is "linear" or {"fit": "linear", "label": "…"} or {"pts": [[x0, y0], [x1, y1]]} |
-| `<m-timeline>` | Timeline; events one by one; periods along the axis, overlaps stacked; end exclusive | events (default 1 per step; per-step n; node step wins) | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,when:num\|str,whenLabel?:str,end?:num\|str,lane?:str,step?,at?,after?:(str\|int)[],progress?:num}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — when / end: a number or "YYYY", "YYYY-MM", "YYYY-MM-DD"; end is exclusive ("1912" is the start of 1912). whenLabel: the date text shown instead of the computed one (when still sets the position). A node with end is a period (a band); lane groups bands into named lanes |
+| `<m-timeline>` | Timeline; events one by one; periods along the axis, overlaps stacked; end exclusive | events (default 1 per step; per-step n; node step wins) | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,when:num\|str,whenLabel?:str,end?:num\|str,lane?:str,step?,at?,after?:(str\|int)[],progress?:num}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — when / end: a number or "YYYY", "YYYY-MM", "YYYY-MM-DD", or a time of day "HH:MM" (a day's schedule; do not mix with dates); end is exclusive ("1912" is the start of 1912). whenLabel: the date text shown instead of the computed one (when still sets the position). A node with end is a period (a band); lane groups bands into named lanes |
 | `<m-tree>` | Hierarchy tree (org chart, taxonomy) built level by level; auto layout | depth (by="level"), node count (by="node"), or largest step | `{nodes:{id:str\|int,label?,tex?,note?,tone?,dash?:bool,parent?:str\|int,branch?:str,step?,at?}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[],path?:(str\|int)[],pathStep?:int,pathNote?:str}` — exactly one node without parent (the root) |
 | `<m-vector>` | Plane vectors and 2 × 2 matrices step by step: ops, linear maps, eigenvectors, bases; formulas beside | vectors → each op → matrix → basis | `{range?:[num,num,num,num],vectors:{id:str,v:[num,num],label?,from?:[num,num]}[],ops?:[{sum?:[str,str],diff?:[str,str],scale?:[str\|num,str\|num],proj?:[str,str],dot?:[str,str],as?:str,label?,value?:num\|num[],note?} (sum or diff or scale or proj or dot),…],matrix?:[[num,num],[num,num]],basis?:[[num,num],[num,num]],basisLabels?:[str,str],show?:("grid"\|"unit"\|"eigen"\|"det")[]}` |
 | `<m-venn>` | Venn of 2–3 sets, one by one; then overlaps with items | sets + 1 (overlaps="each": sets + overlaps with items, else all) | `{sets:{label,tone?}[],regions?:{A?:str[]\|str,B?:str[]\|str,C?:str[]\|str,AB?:str[]\|str,AC?:str[]\|str,BC?:str[]\|str,ABC?:str[]\|str}}` |
@@ -442,7 +442,8 @@ Data example (child `<script type="application/json">`): `{"kind":"cross","rows"
 | prop | type | default | meaning |
 |---|---|---|---|
 | `cols` | number | `0` | columns (0 = auto) |
-| `per-step` | number | `0` | cards per step (0 = all, no steps) |
+| `layout` | string | `"grid"` | grid or list |
+| `per-step` | number | `0` | cards per step (0 = all) |
 | `size` | number | `34` | title px |
 | `visited` | bool | `true` | mark visited cards |
 
@@ -454,10 +455,10 @@ Contents; choosing where to start. Add the menu after import; in the first draft
 </m-menu>
 ```
 
-- One child `<a href>` = one card. `href`: `#<slide id>` (step 0) or `#<id>:<step>` (`0`, `1`, … `concl`); ids are added on import; content = title
+- One child `<a href>` = one card: `#<slide id>` or `#<id>:<step>` (`0`…`concl`); ids are added on import; content = title
 - `data-icon`: circle text (`1`, `A`). `data-sub`: subtitle
-- `per-step="n"`: n cards per step (from `data-from`). `0` = all at once
-- `cols` default: ≤ 3 cards 1 row, 4 → 2, more → 3. Min height `--mm-h` (104px), gap `--mm-gap` (18px). Fill, centred: `style="height:100%;align-content:center;--mm-h:150px"`
+- Troubleshooting: `layout="list"`, a card per symptom, `data-msg` = the on-screen message; fix slides link back
+- `cols="0"`: ≤ 3 cards 1 row, 4 → 2, more → 3. Fill, centred: `style="height:100%;align-content:center;--mm-h:150px"`
 
 ### `<m-pie>`
 
@@ -570,7 +571,7 @@ History, lives, schedules. No coordinates; content and times only.
 
 (`edges` optional).
 
-- `when`: number (`1868`, `-500`, `0.5`) or `"YYYY"` `"YYYY-MM"` `"YYYY-MM-DD"`; shown as the date line
+- `when`: number (`1868`, `-500`, `0.5`) or `"YYYY"` `"YYYY-MM"` `"YYYY-MM-DD"`; shown as the date line. A day's schedule: `"09:30"` (`"HH:MM"`; not mixed with dates)
 - `whenLabel`: text replacing the date ("Meiji 1"); `when` still sets position
 - `label` (`\n`) or `tex` (KaTeX)
 - `note`: small last line in the box (`--muted`); after the name for periods/milestones

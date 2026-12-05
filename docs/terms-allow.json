@@ -430,6 +430,18 @@
       "reason": "English as a language name (the lesson's language, a voice's language, the language switch), not the subject tile (subject-english)."
     },
     {
+      "file": "docs/distributing*.md",
+      "pattern": "日本語, English|日本語、English|View in English",
+      "term": "subject-english",
+      "reason": "English as a language name: the language buttons and the switch bar of a SCORM package with several languages (SCORM 1.2 binding §5), not the subject tile (subject-english)."
+    },
+    {
+      "file": "docs/distributing*.md",
+      "pattern": "「日本語で見る」",
+      "term": "play-sample",
+      "reason": "The Japanese label of the language switch in a SCORM package with several languages, quoted as the learner sees it (SCORM 1.2 binding §5.2)."
+    },
+    {
       "file": "docs/editor.md",
       "pattern": "More: English, one speaker|日本語 / English / Other",
       "term": "subject-english",
@@ -695,6 +707,24 @@
       "term": "software-test",
       "reason": "試験導入 is a pilot rollout in an m-kpi demo, not a software test.",
       "keep": true
+    },
+    {
+      "file": "app/part-thumbs.js",
+      "pattern": "証明書の数を、入力の画面へ写す",
+      "term": "copy",
+      "reason": "Title of the m-fieldmap demo (parts library 2.25.0, generated from demo.html): copying a number from a paper slip into a form field by hand, not Copy."
+    },
+    {
+      "file": "app/part-thumbs.js",
+      "pattern": "送る前に、確認の画面で 3 か所を見る",
+      "term": "send",
+      "reason": "Title of the m-focus demo (parts library 2.25.0, generated from demo.html): sending a tax return on a made-up screen, not Egatari's Send."
+    },
+    {
+      "file": "app/part-thumbs.js",
+      "pattern": "送る前に、確認の画面で 3 か所を見る",
+      "term": "play-sample",
+      "reason": "Title of the m-focus demo (parts library 2.25.0, generated from demo.html): looking at a screen, not playing a sample."
     },
     {
       "file": "**",

@@ -11,7 +11,7 @@
 // 段階の末尾の間（pad_after）は実行系が足すので、音声には付けない
 //
 //   processTake(channels, sr)              → {pcm: Float32Array（44.1 kHz モノラル）, sr, dur, gainDb, loudness, peakDb, trimmed: {head, tail}}
-//   joinParts(turns, sr)                    turns：[[Float32Array…]…]（ターンごとの {cue} の部分）→ {pcm, cues}
+//   joinParts(turns, sr)                    turns：[[Float32Array…]…]（ターンごとの {cue} の部分）→ {pcm, cues, dur, turns}（turns：ターンごとの [始め, 終わり]、秒。拡張 cast §2.3）
 //   integratedLoudness(pcm, sr)             LUFS（測れなければ null）
 //   truePeakDb(pcm)                         4 倍の補間で見たピーク（dBTP）
 //   encodeWav(pcm, sr) / decodeWav(bytes)   16 bit の WAV
@@ -178,19 +178,21 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 // 段階の音声：ターンの間に PAUSE_MS の無音。cues は 2 つ目からの {cue} の部分の始まり（秒。tts/synth.py の synth_segment と同じ）
 export function joinParts(turns, sr = SR) {
   const pause = Math.round((PAUSE_MS / 1000) * sr);
-  const pieces = [], cues = [];
+  const pieces = [], cues = [], spans = [];
   let n = 0;
   turns.forEach((parts, ti) => {
     if (ti > 0 && pause > 0) { pieces.push(new Float32Array(pause)); n += pause; }
+    const start = n;
     parts.forEach((p, pi) => {
       if (pi > 0) cues.push(round3(n / sr));
       if (p && p.length) { pieces.push(p); n += p.length; }
     });
+    spans.push([round3(start / sr), round3(n / sr)]);
   });
   const out = new Float32Array(n);
   let o = 0;
   for (const p of pieces) { out.set(p, o); o += p.length; }
-  return { pcm: out, cues, dur: round3(n / sr) };
+  return { pcm: out, cues, dur: round3(n / sr), turns: spans };
 }
 
 // 録音中に C を押した時刻（録音の始めからの秒。生の時刻）を、後処理した音声の cue にする（録音モード。#47・#24）。
@@ -210,7 +212,8 @@ export function cuesFromTaps(taps, n, { head = 0, dur = Infinity } = {}) {
 // processing：後処理の版（すべての種類。§5.2）。startOffset：符号化の遅れ（MP3 のとき。0 なら書かない）。
 // 機器の名前・元のファイル名など人を特定しうる記録は書かない（§3.6。ここに渡す項目はこれだけ）
 // sync：'manual'（録音中に C で置いた cue。cues が配列のときだけ）を渡せる。渡さなければ cues があれば auto、なければ none
-export function takeEntry({ file, dur, cues = null, kind, inputHash, recipe = null, processing = PROCESSING, startOffset = 0, sync = null }) {
+// timing：拡張 cast の時刻の元（kit/core/cast-timing.mjs の timingRecord。{sha256（このファイル）, turns?, mouth?}）。Studio の記録で、索引には入らない
+export function takeEntry({ file, dur, cues = null, kind, inputHash, recipe = null, processing = PROCESSING, startOffset = 0, sync = null, timing = null }) {
   if (!['recorded', 'tts', 'imported'].includes(kind)) throw new Error('bad take kind: ' + kind);
   if (!(typeof dur === 'number' && dur > 0)) throw Object.assign(new Error('the take is empty (no sound after trimming silence)'), { code: 'audio-empty' });
   const e = { file, dur: round3(dur), cues: Array.isArray(cues) ? cues.slice() : [] };
@@ -221,6 +224,7 @@ export function takeEntry({ file, dur, cues = null, kind, inputHash, recipe = nu
   if (kind === 'tts') e.recipe = recipe;
   if (typeof processing === 'string') e.processing = processing;
   if (typeof startOffset === 'number' && startOffset > 0 && startOffset <= 1) e.startOffset = startOffset;
+  if (isObj(timing) && typeof timing.sha256 === 'string') e.timing = timing;
   return e;
 }
 // manifest の文字列（なければ null）に、段階 key の記録を入れる（ほかの段階の記録はそのまま。並びは order（口述原稿の段階の順）に）。

@@ -48,7 +48,7 @@ import { referenceVoices, matchReference } from './core/ref-voice.mjs';
 import { excludedReason } from './core/portable.mjs';
 import { FORMAT } from './core/format.mjs';
 import { planAttachments, inspectAttachment, ATTACH_LIMITS } from './core/attachments.mjs';
-import { normalizeKey, noteProblems } from './narration.mjs';
+import { normalizeKey, noteProblems, faceProblems } from './narration.mjs';
 import { readingProblems, readingGaps, orphanSteps, orphanDetail, formulaLike, formulaText, narrationLang, textLang } from './core/narration-lint.mjs';
 import { cleanErrorText, componentError } from './core/error-text.mjs';
 import { partReportFinding, message, where, ruleOf, renderNoiseMessage } from './check-messages.mjs';
@@ -173,6 +173,8 @@ for (const w of withoutSwallowed(built.stats.warn, unclosed)) {
 }
 // 1.x の形のパーツ（handoff #121 の 2。kit/core/legacy-parts.mjs、編集アプリと同じ）
 for (const f of legacyPartsFindings(built.stats.legacyParts)) report(null, f.sev, f.code, f.a);
+// 拡張 cast のキャラクター（egatari.json の extensions.cast。kit/core/cast.mjs、編集アプリと同じ）
+for (const f of built.stats.castFindings || []) report(null, f.sev, f.code, f.a);
 if (metricsWarn.length) report(null, 'warn', 'themeMetricsInvalid', { theme: themeInfo.name, list: metricsWarn });
 // 黙って端末の字体にしない：入れ方を言うエラー（同じ字体は fontNotEmbedded に重ねて出さない）
 if (extraMissing.length) report(null, 'error', 'fontsExtraMissing', { fonts: extraMissing, pkg: FONTS_EXTRA_PKG, install: FONTS_EXTRA_INSTALL });
@@ -656,6 +658,10 @@ for (const seg of built.segs) {
   for (const t of seg.turns) for (const p of noteProblems(t.raw)) {
     report(i, 'error', 'narrNote', { t: p.text, line: seg.line }, seg.stepKey);
   }
+  // 表情 {face:…}（format spec §8.2。kit/core/check-source.mjs と同じ）
+  for (const t of seg.turns) for (const p of faceProblems(t.raw)) {
+    report(i, p.kind === 'form' ? 'error' : 'warn', p.kind === 'form' ? 'narrFace' : 'narrFaceUnknown', { t: p.text, line: seg.line, ...(p.kind === 'form' ? {} : { expr: p.expr }) }, seg.stepKey);
+  }
   for (const t of seg.turns) for (const p of readingProblems(t.raw)) {
     report(i, 'warn', p.why === 'operator' ? 'readingExpr' : 'readingSeveral', { t: p.text, line: seg.line }, seg.stepKey);
   }
@@ -714,9 +720,15 @@ for (const v of ['--fg', '--term', '--emph', '--title', '--accent2']) {
 phase = 'D 再現性'; visited.add(phase);
 const CLIP = { x: 0, y: 0, width: 1280, height: 720 };
 // 撮る前に字と描画が落ち着くのを待つ（docs/contract.md §1：seek の後に requestAnimationFrame を 2 回）
-// 埋め込みの字はスライドが見えたときに初めて読まれるので、先に全部読んでおく
-const settle = () => page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load().catch(() => {})))
-  .then(() => document.fonts.ready).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+// 埋め込みの字はスライドが見えたときに初めて読まれるので、先に全部読んでおく。画像（<img>・SVG の <image>。shadow DOM の中も）もデコードを待つ
+// （handoff #144：読み込みの途中の画像を撮らないため。1 枚 3 秒まで。デコードできない画像は待たない）
+const settle = () => page.evaluate(() => {
+  const imgs = [], walk = (r) => r.querySelectorAll('*').forEach((e) => { if ((e.localName === 'img' || e.localName === 'image') && typeof e.decode === 'function') imgs.push(e); if (e.shadowRoot) walk(e.shadowRoot); });
+  walk(document);
+  const decoded = Promise.all(imgs.map((e) => Promise.race([e.decode().catch(() => {}), new Promise((r) => setTimeout(r, 3000))])));
+  return Promise.all([...document.fonts].map((f) => f.load().catch(() => {}))).then(() => decoded)
+    .then(() => document.fonts.ready).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+});
 // 1 つの段階について、(A) 開き直して 1 回だけ seek した絵と、(B) 別の段階へ飛び回ってから seek した絵が違うか
 // 操作の帯（kit/tools.js の #dt-cb）は開いたときに一度出て SHOW_MS（2.5 秒）で消えるので、撮る時刻で写ったり写らなかったりする。
 // 遅い機械では A（開いてすぐ）にだけ写り、B（飛び回った後）では消えていて、部品と関係なく「呼び出し順に依存」になっていた。部品の絵だけを比べるため、
@@ -737,7 +749,8 @@ async function orderDiffers(m, k) {
   await settle();
   let bufB = await page.screenshot({ clip: CLIP });
   if (!bufA.equals(bufB)) { await settle(); bufB = await page.screenshot({ clip: CLIP }); }   // 描画の遅れによる誤検出を避ける
-  // まず部品の DOM を比べる。DOM がバイトまで同じで、違いが NOISE_BOUNDS の内側（どれも図形の縁の 1 px・部品の箱の中、数が部品の面積の 0.1 % かつ 200 以下。縁から遠い画素は、ばらばらでわずか（各チャンネル 24/255 以下）なものを 4 個まで）なら、
+  // まず部品の DOM を比べる。DOM がバイトまで同じで、違いが NOISE_BOUNDS の内側（どれも図形の縁の 1 px・部品の箱の中、数が部品の面積の 0.1 % かつ 200 以下
+  // （どれも部品のラスター画像の上で、画像の箱も同じなら数は問わない）。縁から遠い画素は、ばらばらでわずか（各チャンネル 24/255 以下）なものを 4 個まで）なら、
   // 描き方の揺れ（アンチエイリアス。Linux の Chrome は描き直しを重ねると描き方を切り替える）で、呼び出し順への依存ではない（info の compOrderNoise に記録する）。
   // DOM が違う・比べる DOM のない部品（canvas など）は、今までどおり、はっきり違う画素が 40 を超えたら依存とみなす
   // （kit/render-compare.mjs。tools/test-components.mjs の決定性と同じ基準）
@@ -745,7 +758,8 @@ async function orderDiffers(m, k) {
   const r = await compareRenders(page, bufA, bufB, domA, await domSnapshot(page, m.i));
   // 揺れとして通したものは renderNoise に記録する（指摘ではない：出るかどうかが実行ごとに変わり、同じ教材の指摘の数を揺らしていた。backlog #210）。
   // 違う画素が 0 個（PNG のバイトだけが違い、画素は同じ）は揺れでもないので記録しない
-  if (r.same && r.kind === 'noise' && r.n > 0) renderNoise.push({ slide: m.i, step: String(k), a: { k, n: r.n, cap: r.cap, faint: r.faint || 0 } });
+  // 上限を超えても、違う画素がどれも部品のラスター画像の上なら、画像を縮めて描くときの揺れとして通す（image: true。handoff #144）
+  if (r.same && r.kind === 'noise' && r.n > 0) renderNoise.push({ slide: m.i, step: String(k), a: { k, n: r.n, cap: r.cap, faint: r.faint || 0, ...(r.image ? { image: true } : {}) } });
   lastOrderNote = r.note;
   return !r.same;
 }

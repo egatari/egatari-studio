@@ -44,6 +44,8 @@ import { parseNarration, narrationMap, marksMap, splitKey } from './narration-co
 import { isJapanese, LATIN_MAX, parseRange, fontFaceCss, FONTS, fontByFamily, FONT_LIST, normalizeEdits } from './build-core.mjs';
 import { planAttachments, problemText, isAttachPath, inspectAttachment, blocking, nameProblem, roleProblem, attachmentMime, ATTACH_ROLES } from './attachments.mjs';
 import { updateConfig } from './config-file.mjs';
+import { castFaces } from './cast.mjs';
+import { stepTiming } from './cast-timing.mjs';
 
 const IX_ID = FORMAT.INDEX_ID, BP = FORMAT.BLOB_PREFIX, SCHEME = FORMAT.URI_SCHEME, RD_ID = FORMAT.READABLE_ID, CFG = FORMAT.CONFIG_FILE;
 const SUP = FORMAT.FONT_SUPPLEMENT_PREFIX;
@@ -93,7 +95,7 @@ export function scanLayout(text) {
   const visit = (n, inTemplate) => {
     if (n.tagName && n.namespaceURI === 'http://www.w3.org/1999/xhtml' && !inTemplate) {
       const id = attr(n, 'id');
-      if (n.tagName === 'script' && id && BLOCKS.includes(id)) { if (blocks.has(id)) dupBlocks.add(id); else blocks.set(id, loc(n)); }
+      if (n.tagName === 'script' && id && (BLOCKS.includes(id) || id === 'deck-extensions')) { if (blocks.has(id)) dupBlocks.add(id); else blocks.set(id, loc(n)); }
       else if (n.tagName === 'script' && id === IX_ID) index = loc(n);
       else if (n.tagName === 'script' && id && RE.chunkId.test(id)) chunks.push({ id, ...loc(n) });
       else if (n.tagName === 'style') styles.push({ id: id || null, ...loc(n) });
@@ -210,6 +212,24 @@ function jsonSet(t, path, value, order = [], prune = false) {
     if (prev) return t.slice(0, prev.valEnd) + ',' + nl(depth) + text + t.slice(prev.valEnd);
     if (pos < 0) { const lastM = o.members[o.members.length - 1]; return t.slice(0, lastM.valEnd) + ',' + nl(depth) + text + t.slice(lastM.valEnd); }
     return t.slice(0, o.open + 1) + nl(depth) + text + ',' + t.slice(o.open + 1);
+  }
+  return t;
+}
+
+// 拡張 cast の faces・timing の段階の項目を書き換える（extensions/cast.md §2.3「Edits」）。at：cast の object への道筋（索引は
+// ['extensions', 'cast']、deck-extensions は ['cast']）。edits：[[欄, 段階の鍵, 値 | undefined, その欄の並び]]。欄がなければ cast の並びに足し、
+// 最後の項目を消したら欄ごと消す（書き出しと同じ形）
+const CAST_ORDER = ['v', 'form', 'characters', 'roles', 'side', 'faces', 'timing'];
+function castWrite(t, at, edits) {
+  for (const [f, k, v, order] of edits) {
+    let cast = parseJsonStrict(t);
+    for (const x of at) cast = isObj(cast) ? cast[x] : undefined;
+    if (!isObj(cast)) return t;
+    const field = isObj(cast[f]) ? cast[f] : null;
+    if (v === undefined) {
+      if (!field || !own(field, k)) continue;
+      t = Object.keys(field).length === 1 ? jsonSet(t, [...at, f], undefined) : jsonSet(t, [...at, f, k], undefined);
+    } else t = field ? jsonSet(t, [...at, f, k], v, order) : jsonSet(t, [...at, f], { [k]: v }, CAST_ORDER);
   }
   return t;
 }
@@ -362,7 +382,7 @@ async function run(original, filesIn, opts) {
     if (!segByKey.has(k)) continue;                                 // 口述原稿ごと消した段階（下で知らせる）
     if (!(typeof v.dur === 'number' && v.dur > 0)) continue;
     const o = oldAudio[k];
-    if (o && o.file === apath && eqBytes(NEW.get(apath) || old[apath], old[apath]) && deepEqual(JSON.parse(manifestFromAudio({ [k]: o })).segments[k], JSON.parse(JSON.stringify(v)))) {
+    if (o && o.file === apath && eqBytes(NEW.get(apath) || old[apath], old[apath]) && deepEqual(JSON.parse(manifestFromAudio({ [k]: o }, { index: ix })).segments[k], JSON.parse(JSON.stringify(v)))) {
       newAudio[k] = o;   // 変わっていない記録はそのまま（口述原稿が変わった段階は inputHash が合わなくなり、古いと分かる。§5.4）
       continue;
     }
@@ -379,6 +399,13 @@ async function run(original, filesIn, opts) {
     audioChanged.push(k);
   }
   for (const k of Object.keys(oldAudio)) if (!own(newAudio, k)) audioChanged.push(k);
+  // 拡張 cast（extensions/cast.md §2.3「Edits」）：キャラクター（設定のファイルの extensions.cast：form・roles・side・characters）が変われば
+  // 配置が変わるので段 B。台本と音声の変更は段 A のまま、下（6）でその段階の faces と timing を書き直す
+  {
+    const cfgCast = (b) => { if (!b) return undefined; try { const c = parseJsonStrict(dec.decode(b)); return isObj(c) && isObj(c.extensions) ? c.extensions.cast : undefined; } catch { return undefined; } };
+    const before = cfgCast(own(old, CFG) ? old[CFG] : null), after = cfgCast(NEW.has(CFG) ? NEW.get(CFG) : own(old, CFG) ? old[CFG] : null);
+    if (!deepEqual(before, after)) refuse('cast', `the characters (extensions.cast in ${CFG}) changed, which changes the layout: the file must be rebuilt (tier B)`);
+  }
   // 段階の口述原稿をまるごと消したら、その音声の記録と塊も消す（§5.4。知らせる）。直しただけの段階の音声は残す（古いと分かる）
   const audioRemoved = Object.keys(oldAudio).filter((k) => !segByKey.has(k));
   for (const k of audioRemoved) warnings.push(`the narration of "${k}" was removed, so its audio was removed too (record and audio data)`);
@@ -516,6 +543,26 @@ async function run(original, filesIn, opts) {
     for (const k of steps) setIx(['extensions', n, k], gone(k) ? undefined : w[k], [...Object.keys(w || {}), ...Object.keys(cur)]);
   }
   if (exChanged.length && isObj(exNow()) && !Object.keys(exNow()).length) setIx(['extensions'], undefined);
+  // 拡張 cast（extensions/cast.md §2.3「Edits」）：台本が変わった段階の faces と、音声が変わった段階の timing を書き直す（索引と、下で deck-extensions も）。
+  // ほかの段階の項目とキャラクターはバイトのまま
+  const castIx = isObj(ix.extensions) && isObj(ix.extensions.cast) ? ix.extensions.cast : null;
+  const castEdits = [];   // [[欄, 段階の鍵, 値 | undefined, 並び]]
+  if (castIx) {
+    const oldFaces = isObj(castIx.faces) ? castIx.faces : dict(), newFaces = castFaces(newSegs);
+    for (const k of [...new Set([...Object.keys(oldFaces), ...Object.keys(newFaces)])]) if (!deepEqual(oldFaces[k], newFaces[k])) castEdits.push(['faces', k, newFaces[k], Object.keys(newFaces)]);
+    if (castIx.form) {
+      const oldTiming = isObj(castIx.timing) ? castIx.timing : dict(), newTiming = dict();
+      for (const k of Object.keys(newAudio)) {
+        if (!audioChanged.includes(k)) { if (own(oldTiming, k)) newTiming[k] = oldTiming[k]; continue; }
+        const b = bytesOf(newAudio[k].file), seg = segByKey.get(k);
+        if (!b) continue;
+        const t = stepTiming({ entry: isObj(man[k]) ? man[k] : null, bytes: b, turnCount: seg ? seg.turns.length : 0, dur: newAudio[k].dur });
+        newTiming[k] = { audio: t.sha256, ...(t.turns ? { turns: t.turns } : {}), ...(t.mouth ? { mouth: t.mouth } : {}) };
+      }
+      for (const k of [...new Set([...audioChanged, ...Object.keys(oldTiming).filter((x) => !own(newAudio, x))])]) if (!deepEqual(oldTiming[k], newTiming[k])) castEdits.push(['timing', k, newTiming[k], Object.keys(newTiming)]);
+    }
+    ixText = castWrite(ixText, ['extensions', 'cast'], castEdits);
+  }
   const newIndex = parseJsonStrict(ixText);
 
   // 7. 実行系の JSON：変わった段階の項目だけ
@@ -531,6 +578,11 @@ async function run(original, filesIn, opts) {
   const deckAudio = (a) => { const id = fileMap[a.file]; return { src: SCHEME + id, mime: blobs[id].mime, dur: a.dur, cues: a.sync === 'none' ? [] : a.cues, ...(a.sync && a.sync !== 'auto' ? { sync: a.sync } : {}), ...(isOffset(a.startOffset) && a.startOffset > 0 ? { startOffset: a.startOffset } : {}),
     // 記録の kind を写す（組み立てと同じ。dry-run の無音には付けない。format spec §7.3）
     ...(['tts', 'recorded', 'imported'].includes(a.kind) && !(a.recipe && a.recipe.engine === 'dry-run') ? { kind: a.kind } : {}) }; };
+  // 拡張 cast：索引と同じ faces・timing の項目を deck-extensions にも
+  if (castEdits.length) {
+    if (!L.blocks.has('deck-extensions') || !L.blocks.get('deck-extensions').hasEnd) refuse('layout', 'runtime block deck-extensions not found (the file has characters)');
+    edit('deck-extensions', (t) => castWrite(t, ['cast'], castEdits));
+  }
   for (const k of audioChanged) edit('deck-audio', (t) => jsonSet(t, [k], own(newAudio, k) ? deckAudio(newAudio[k]) : undefined, Object.keys(newAudio)));
   if (srcSha !== ix.sourceSha256) edit('deck-meta', (t) => jsonSet(t, ['sourceSha256'], srcSha));
   if (identity) edit('deck-meta', (t) => jsonSet(t, ['docId'], identity.docId));

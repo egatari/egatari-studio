@@ -1,6 +1,6 @@
 // 発表中の道具（tools.js）：一覧表示、レーザーポインタ、ペン、消えるペン。(i, k, t) の描画とは独立した重ね描き
 // - o：一覧（矢印で選び Enter・クリックで移る、Esc / o で閉じる）
-// - x：レーザー、d：ペン、v：消えるペン（もう一度押すか Esc で解除）、Shift+d：ペンの色（赤・青・黒。テーマによらない決まった 3 色：PEN_COLOR）
+// - x：レーザー、d：ペン、v：消えるペン（もう一度押すか Esc で解除。札には「x で解除」のように各自のキーだけを出す：全画面の Esc はブラウザによっては全画面も解くので）、Shift+d：ペンの色（赤・青・黒。テーマによらない決まった 3 色：PEN_COLOR）
 //   ペンの間は帯のペンのボタンの後ろに色のボタンが出る。色を変えると短く知らせ、発表者ビューにも番号で知らせる
 // - m・d：マーカー（編集モードの間だけ。帯のペンのボタンも、編集中は「マーカー」になってこれを切り替える。開発サーバー・編集アプリのプレビュー）。描き終えた線を deck:ink {pts} で知らせ（server/hints.js が
 //   コメントの知らせにする）、描いた線はすぐ消す（残すのは親の画面の重ね #dev-pins）。編集モードでないとき・発表者ビューからは使えない
@@ -27,7 +27,7 @@ var INK_COLOR = "#f59e0b";       // マーカーの描いている途中の線�
 var CNAME = DECK.ja === false ? ["Red", "Blue", "Black"] : ["赤", "青", "黒"];
 var CLAB = function(c){ return (DECK.ja === false ? "Pen color: " : "ペンの色：") + CNAME[c]; };
 var HOLD = .7, FADE = .5;        // 消えるペン：書き終えてから HOLD 秒後に FADE 秒で消える
-var IDLE = 2000;                 // レーザー：マウスが止まって 2 秒で消える
+var IDLE = 2000;                 // レーザー：マウスが止まって 2 秒で少し小さく薄くする（消さない。消すのは切ったときとポインターが舞台を出たとき）
 
 // ボタンの絵（操作の帯と発表者ビューで共通）
 var SVG = function(d){ return '<svg viewBox="0 0 16 16" aria-hidden="true">' + d + "</svg>"; };
@@ -131,6 +131,8 @@ css(
   " background:radial-gradient(circle,#fff 0 18%,#ff3b30 34%,rgba(255,40,40,.85) 60%,rgba(255,40,40,0) 72%);" +
   " box-shadow:0 0 10px 4px rgba(255,40,40,.55),0 0 26px 10px rgba(255,40,40,.22)}" +
   "#dt-laser.show{opacity:1;transition:opacity .08s}" +
+  "#dt-laser.show.idle{opacity:.6;transition:opacity .6s,transform .6s}" +
+  "@media (prefers-reduced-motion:reduce){#dt-laser,#dt-laser.show,#dt-laser.show.idle{transition:none}}" +
   "#dt-ind{position:fixed;left:12px;bottom:12px;z-index:30;display:none;align-items:center;gap:7px;padding:3px 10px 3px 8px;border-radius:999px;" +
   " background:rgba(20,20,20,.62);color:#fff;font:12.5px/1.6 -apple-system,BlinkMacSystemFont,'Hiragino Sans',sans-serif;pointer-events:none;opacity:.85}" +
   "#dt-ind.on{display:flex}#dt-ind i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px #fff}#dt-ind small{opacity:.6;font-size:11px}" +
@@ -243,6 +245,7 @@ var mode = null, color = 0, cur = 0;
 var strokes = {};          // スライド番号 → ペンの線 [{pts:[[x,y,p]…], c, w, v}]
 var vanish = [], vEnd = 0; // 消えるペンの線と、最後に書き終えた時刻
 var drawing = null, layer, canvas, g, dot, ind, idleT = 0, raf = 0, scale = 1;
+var laserAt = {x: W / 2, y: H / 2};   // レーザーの点の最後の位置（舞台の座標）。初めはスライドの中央
 var colorCache = {};
 
 // テーマの色を canvas で使える形にする（oklch() や color-mix() のままだと読めないことがあるので、塗って読む）
@@ -467,10 +470,8 @@ function pt(e){
 function input(phase, q){
   if (FOLLOW && mode) window.parent.postMessage({type: "deck-tool", cmd: "pt", phase: phase, x: q && q.x, y: q && q.y, p: q && q.p, c: COLORS[color]}, "*");
   if (mode === "laser"){
-    if (phase === "leave"){ dot.classList.remove("show"); return; }
-    dot.style.transform = "translate(" + q.x.toFixed(1) + "px," + q.y.toFixed(1) + "px)";
-    dot.classList.add("show");
-    clearTimeout(idleT); idleT = setTimeout(function(){ dot.classList.remove("show"); }, IDLE);
+    if (phase === "leave"){ hideDot(); return; }
+    laserAt = {x: q.x, y: q.y}; showDot();
     return;
   }
   if (mode === "ink"){ ink(phase, q); return; }
@@ -489,6 +490,14 @@ function input(phase, q){
     redraw();
   }
 }
+
+// レーザーの点：最後の位置に出し、止まって IDLE ミリ秒で少し小さく薄くする（.idle）。消すのは hideDot（切ったとき・ポインターが舞台を出たとき）だけ
+function dotAt(k){ dot.style.transform = "translate(" + laserAt.x.toFixed(1) + "px," + laserAt.y.toFixed(1) + "px)" + (k ? " scale(" + k + ")" : ""); }
+function showDot(){
+  dotAt(0); dot.classList.add("show"); dot.classList.remove("idle");
+  clearTimeout(idleT); idleT = setTimeout(function(){ dotAt(.75); dot.classList.add("idle"); }, IDLE);
+}
+function hideDot(){ dot.classList.remove("show", "idle"); clearTimeout(idleT); }
 
 // マーカー：描いている間だけこの面に線を見せ、離したら消して deck:ink {pts: [[x, y], …]}（スライドの座標、0.1 に丸め、1 点目から続けて同じ点なし、
 // 5000 点まで）を送る。線を残す・確かめる・見せるのは親の画面（server/editor-ui.js）。点が 2 つに満たない（押しただけ）なら何も送らない
@@ -561,7 +570,8 @@ function setMode(m){
   mode = m || null; drawing = null; inkLine = null;
   if (!layer) return;
   layer.className = "deck-tools" + (mode ? " on " + mode : "");
-  if (mode !== "laser"){ dot.classList.remove("show"); clearTimeout(idleT); }
+  if (mode !== "laser") hideDot();
+  else if (was !== "laser") showDot();   // x で入れたら、最後の位置（初めはスライドの中央）に点を出す
   showInd(); syncBar();
   if (!FOLLOW && mode !== was) document.dispatchEvent(new CustomEvent("deck:tool", {detail: {mode: mode}}));
 }
@@ -584,8 +594,10 @@ function showInd(){
   ind.className = "deck-tools" + (mode ? " on" : "");
   if (!mode) return;
   ind.innerHTML = '<i style="background:' + (mode === "laser" ? "#ff3b30" : mode === "ink" ? INK_COLOR : rgb(COLORS[color])) + '"></i>' +
-    LABEL[mode] + (mode === "laser" || mode === "ink" ? "" : " · " + CNAME[color]) + (FOLLOW ? "" : "<small>" + (DECK.ja === false ? "Esc to exit" : "Esc で解除") + "</small>");
+    LABEL[mode] + (mode === "laser" || mode === "ink" ? "" : " · " + CNAME[color]) + (FOLLOW ? "" : "<small>" + (DECK.ja === false ? KEY_OF[mode] + " to exit" : KEY_OF[mode] + " で解除") + "</small>");
 }
+// 札に出す「解除のキー」：道具ごとのキー（もう一度押すと解除）。Esc も解除するが書かない（全画面の Esc は、ブラウザによっては全画面も解く）
+var KEY_OF = {laser: "x", pen: "d", vpen: "v", ink: "m"};
 function toggle(m){ setMode(mode === m ? null : m); }
 function clear(all){ if (all) strokes = {}; else delete strokes[cur]; vanish = []; drawing = null; redraw(); }
 // ペンの色を変える（Shift+d・色のボタン・発表者ビュー）。短く知らせ、発表者ビューにも番号を知らせる
@@ -1239,12 +1251,12 @@ function helpHtml(){
       .concat(DECK.bookmarks && DECK.bookmarks().length ? [row(K("q"), j ? "次のしおりへ（最後の次は元の位置へ）" : "Next bookmark (after the last one, back to where you were)")] : [])),
     sec(j ? "表示" : "View", [row(K("a"), PLAY.play + " / " + PLAY.pause), row(K("<") + " " + K(">"), PLAY.rate + (j ? "（遅く / 速く）" : " (slower / faster)"))].concat(DECK.panes && !isDev() && (!DECK.panes.offered || DECK.panes.offered().length > 1) ? [row(K("r"), DECK.panes.order())] : []).concat([row(K("l"), j ? "先のステップを薄く見せる（l）" : "Show later steps faintly (l)"), row(K("s"), j ? "字幕" : "Captions"),
       row(K("Shift") + "+" + K("s"), j ? "字幕の大きさ（S / M / L）" : "Caption size (S / M / L)"),
-      row(K("b"), j ? "暗転" : "Black screen")].concat(canFull() ? [row(K("f"), j ? "全画面" : "Fullscreen")] : []).concat([row(K("p"), j ? "発表者ビュー" : "Presenter view")]).concat([
+      row(K("b"), j ? "暗転" : "Black screen")].concat(canFull() ? [row(K("f"), j ? "全画面（もう一度 f で戻る）" : "Fullscreen (f again to leave)")] : []).concat([row(K("p"), j ? "発表者ビュー" : "Presenter view")]).concat([
       row(K("?"), j ? "このキーの一覧" : "This help")]))),
     sec(j ? "ツール" : "Tools", [
       row(K("x"), j ? "レーザーポインター" : "Laser pointer"), row(K("d"), j ? "ペン" : "Pen"), row(K("v"), j ? "消えるペン" : "Fading pen"),
       row(K("Shift") + "+" + K("d"), j ? "ペンの色" : "Pen color"), row(K("Backspace"), j ? "ペンのとき：書き込みを消去（Shift で全部）" : "With a pen: clear ink (Shift: all slides)"),
-      row(K("Esc"), j ? "ツールを解除" : "Exit tool")])
+      row(K("x", "d", "v") + " / " + K("Esc"), j ? "ツールを解除（x・d・v はもう一度押す）" : "Exit tool (x, d, v: press again)")])
   ];
   if (isDev()) cols.push(sec(j ? "開発サーバー" : "Dev server", [
     row(K("e"), j ? "編集モード" : "Edit mode"), row(K("n"), j ? "台本" : "Script"), row(K("c"), j ? "コメントの一覧" : "Comments"),

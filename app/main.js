@@ -163,9 +163,18 @@ const draftSize = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math
 
 // ---------------------------------------------------------------- 画面の部品
 let toastTimer = 0;
+// 知らせ（toast）：マウスが乗っている間は消さない（長いエラーの理由を読み切れるように。handoff #140）。離れたら数え直す
+let toastMs = 0;
 function toast(msg, bad) {
   const t = $('toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, bad ? 6000 : 2800);
+  toastMs = bad ? 6000 : 2800;
+  if (!t.dataset.wired) {
+    t.dataset.wired = '1';
+    t.addEventListener('pointerenter', () => clearTimeout(toastTimer));
+    t.addEventListener('pointerleave', () => { if (t.className) { clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, toastMs); } });
+  }
+  clearTimeout(toastTimer);
+  if (!t.matches(':hover')) toastTimer = setTimeout(() => { t.className = ''; }, toastMs);
 }
 function status(msg) { $('st-msg').textContent = msg; }
 function el(tag, props = {}, kids = []) {
@@ -356,7 +365,7 @@ function resetDeck(ws, portable) {
   autoSeq++; clearTimeout(autoTimer); showBadge(0, 0, 0);
   if (keeper) stopKeeper(false);
   stopNoteKeeper();
-  S.ws = ws; S.portable = portable; S.base = null; S.preview = null; S.error = null; S.sig = ''; S.pos = null; S.fresh = true; S.ranges = new Set(); S.yanked = []; S.yankedDone = null; S.legacyParts = null; S.themePinned = []; S.themeDone = null; S.codeOk = null; S.allowed = false; S.codeAsking = null; S.earlier = null; S.gen = (S.gen || 0) + 1;
+  S.ws = ws; S.portable = portable; S.base = null; S.preview = null; S.error = null; S.sig = ''; S.pos = null; S.fresh = true; S.ranges = new Set(); S.yanked = []; S.yankedDone = null; S.legacyParts = null; S.castFindings = []; S.themePinned = []; S.themeDone = null; S.codeOk = null; S.allowed = false; S.codeAsking = null; S.earlier = null; S.gen = (S.gen || 0) + 1;
   closePresenter();
   slidesPanel.reset();
   // 元に戻す・やり直し（handoff #86）：開いている間の履歴は、別の文書・フォルダを開いたら消す。1 ファイルは開いたときの中身を「最後に保存した状態」にする
@@ -647,7 +656,7 @@ async function rebuild(reason) {
         S.builds++;
         const wasError = !!S.error;
         S.error = null; failed = false;
-        S.slides = r.slides; S.warn = warn0; S.yanked = r.stats.yanked || []; S.legacyParts = r.stats.legacyParts || null; S.themePinned = r.stats.themePinned || []; S.theme = r.theme || null;
+        S.slides = r.slides; S.warn = warn0; S.yanked = r.stats.yanked || []; S.legacyParts = r.stats.legacyParts || null; S.castFindings = r.stats.castFindings || []; S.themePinned = r.stats.themePinned || []; S.theme = r.theme || null;
         if (S.portable) {
           // 読み取りの知らせと、音声が古い段階（§5.4。作り直さず、消さず、知らせるだけ）
           S.warn.push(...S.portable.warnings);
@@ -1451,7 +1460,8 @@ async function checkResults(rec) {
     const title = (i) => (i === null || !S.slides[i] ? '' : S.slides[i].heading || '');
     // ローカルの画像も埋め込まれた後の文書で数える。パーツ自身の画像は外す
     // 1.x の形のパーツ（handoff #121 の 2）：組み立ての stats.legacyParts から。コマンド版と同じ（kit/core/legacy-parts.mjs）
-    for (const f of [...await sourceChecks(), ...imageSizeFindings(S.base), ...legacyPartsFindings(S.legacyParts).map((f) => ({ ...f, i: null, step: null }))]) results.push({ sev: f.sev, code: f.code, arg: f.a, step: f.step, i: f.i, title: title(f.i) });
+    // 拡張 cast のキャラクター（handoff #142 の 1）：組み立ての stats.castFindings から。コマンド版と同じ（kit/core/cast.mjs）
+    for (const f of [...await sourceChecks(), ...imageSizeFindings(S.base), ...legacyPartsFindings(S.legacyParts).map((f) => ({ ...f, i: null, step: null })), ...(S.castFindings || []).map((f) => ({ ...f, i: null, step: null }))]) results.push({ sev: f.sev, code: f.code, arg: f.a, step: f.step, i: f.i, title: title(f.i) });
   }
   // 音声が古い段階（§5.4）：この画面が作業場所から決めたもの（プレビューの答えではない）
   for (const k of S.stale || []) { const sk = k.slice(0, k.lastIndexOf(':')), i = (S.slides || []).findIndex((x) => x.key === sk); results.push({ sev: 'warn', code: 'audioStale', arg: k.slice(k.lastIndexOf(':') + 1), i: i < 0 ? null : i, title: i < 0 ? '' : S.slides[i].heading || '' }); }
@@ -3245,7 +3255,9 @@ const MENUS = [...document.querySelectorAll('#tools .menu > button[aria-haspopup
 const SUBS = [...document.querySelectorAll('#tools .menu-list .sub > button[aria-haspopup=menu]')].map((btn) => ({ btn, list: $(btn.getAttribute('aria-controls')), sub: true }));
 const menuItems = (M) => [...M.list.querySelectorAll(':scope > [role^=menuitem], :scope > .sub > [role^=menuitem], :scope > [role=group] > [role^=menuitem]')].filter((b) => !b.hidden);
 for (const M of [...MENUS, ...SUBS]) for (const b of menuItems(M)) b.tabIndex = -1;
+const SUB_CLOSE_MS = 300;   // 入れ子の一覧：マウスが出てから閉じるまで（handoff #140）
 function closeMenu(M, focusBtn) {
+  clearTimeout(M.leaveTimer);
   for (const X of SUBS) if (X !== M && M.list.contains(X.list)) closeMenu(X);
   if (M.list.hidden) return;
   M.list.hidden = true; M.btn.setAttribute('aria-expanded', 'false');
@@ -3269,8 +3281,18 @@ for (const M of [...MENUS, ...SUBS]) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openMenu(M, e.key === 'ArrowUp' ? 'last' : 'first'); }
     else if (e.key === 'Escape' && !M.list.hidden) { e.preventDefault(); closeMenu(M, true); }
   });
-  else M.btn.parentElement.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && M.list.hidden) { M.list.hidden = false; M.btn.setAttribute('aria-expanded', 'true'); } });
-  if (M.sub) M.btn.parentElement.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !M.list.contains(document.activeElement)) closeMenu(M); });
+  else M.btn.parentElement.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(M.leaveTimer);   // 出てすぐ戻った：閉じない
+    if (M.list.hidden) { M.list.hidden = false; M.btn.setAttribute('aria-expanded', 'true'); }
+  });
+  // マウスが出たら少し待って閉じる（handoff #140）：入れ子の一覧へ斜めに動くと、途中で下の項目の上を通る。待つ間に戻るか一覧に入れば閉じない
+  // （王道の 300 ms 前後）。キーボードで一覧の中にいるときは閉じない
+  if (M.sub) M.btn.parentElement.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    clearTimeout(M.leaveTimer);
+    M.leaveTimer = setTimeout(() => { if (!M.list.contains(document.activeElement)) closeMenu(M); }, SUB_CLOSE_MS);
+  });
   M.list.addEventListener('keydown', (e) => {
     const items = menuItems(M), i = items.indexOf(e.target);
     if (i < 0) return;                                   // 入れ子の一覧の中のキー（その一覧が受ける）

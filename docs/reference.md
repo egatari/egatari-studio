@@ -175,6 +175,7 @@ Resolution: `--theme` > `<html data-theme>` > `default`. A name is looked up as 
 | `tate.rule` | x of the rule of the vertical heading (`layout-tate`) | 1166 | right limit `tate.rule − 4` (`tateBodyHead`) |
 | `tate.conclRight`, `tate.left` | right edge of the vertical conclusion column; left of the body without a conclusion | 120, 48 | left limit `tate.conclRight + 4` (`bodyConclCol`) / `tate.left − 4` (`bodyLeft`) |
 | `tate.floor` | bottom limit of the vertical body | 680 | bottom limit of `layout-tate` |
+| `cast.head`, `cast.band` | the side of a character's head square and the height of the band of the extension `cast` (`form: face` / `band`); the theme sets them as `--cast-head` and `--cast-band` | 132, 112 | `castHeadBody` (head square); the bottom limits move up by `cast.band` |
 
 A value that is not a number, outside 0–1280 (x) or 0–720 (y), an unknown field, `v` other than 1, or values that do not fit together (the body top below the conclusion line, a body narrower than 320px, …) is a build warning (`theme-metrics: …`) and the parent's (or default) value is used. The checker compares the declaration with what the theme renders (`themeMetricsDrift`, below).
 
@@ -280,7 +281,7 @@ For 国語 files (kanbun, classical and modern Japanese). The example is [`examp
 | Shift+→ / Shift+↓, Shift+← / Shift+↑ | next / previous slide (step 0) |
 | Home / End | first / last slide |
 | digits + Enter | go to that slide (while playing, playback goes on from there) |
-| f | fullscreen (where the browser has element fullscreen; on iPhone Safari, or framed without the fullscreen permission, the bar has no fullscreen button and the key list leaves f out; when the browser refuses, the player says “Could not go fullscreen”) |
+| f | fullscreen (where the browser has element fullscreen; on iPhone Safari, or framed without the fullscreen permission, the bar has no fullscreen button and the key list leaves f out; when the browser refuses, the player says “Could not go fullscreen”); f again leaves it. In fullscreen on Chrome and Edge, Esc only leaves the tool or closes the overview and other panels, and fullscreen stays (leave with f, by holding Esc, or with the browser's own controls; the player uses the Keyboard Lock API, `navigator.keyboard.lock`, also inside Egatari Viewer). On Safari and Firefox, Esc still leaves fullscreen as well |
 | p | presenter view (p again closes it; in the presenter view, Esc or p closes it, or only leaves fullscreen). Under the current slide, the presenter view has **Previous** and **Next** buttons that move like ← and → (during a black screen they only end it), so it can be moved on without keys (an Apple Pencil on an iPad with Sidecar, or a finger) |
 | a | play / pause from the current step (audio if any). Pause and play again continue from the same point. Any navigation key stops playback |
 | < / > | playback speed slower / faster (0.75, 1, 1.25, 1.5, 2×) |
@@ -291,14 +292,14 @@ For 国語 files (kanbun, classical and modern Japanese). The example is [`examp
 | Shift+s | caption size: S → M → L (22 / 27 / 34px), with a brief notice; the last choice is remembered (localStorage) |
 | o | overview (arrows, Home/End, Enter/Space/click to go, Esc or o to close) |
 | r | layout: Slides → Slides and book → Book (without a book: Slides and script → Read with script); remembered on this device. Not in the dev server's preview |
-| x | laser pointer (hides after 2 s without movement) |
+| x | laser pointer (x again to leave it; turning it on shows the dot where it last was, at first in the middle of the slide; after 2 s without movement the dot gets a little smaller and fainter but stays; it hides only when the laser is turned off or the pointer leaves the slide) |
 | d | pen (pressure-sensitive; ink stays per slide) |
 | v | fading pen (fades 0.7 s after you stop, over 0.5 s) |
 | Shift+d | pen color: Red → Blue → Black, with a brief notice "Pen color: Blue". The pen colors are fixed, whatever the theme: the red `#FF4B00` and blue `#005AFF` of the Color Universal Design palette and black `#000000` (on white 3.4, 5.4 and 21:1, at least 3:1 for lines; at least ΔE*ab 61 apart under simulated colour vision). `tools/test-themes.mjs` checks them on the ground of every bundled theme |
 | Backspace / Shift+Backspace | while the pen or fading pen is active: clear this slide / all slides |
 | Backspace / Alt+← | otherwise, after following a link to a slide: back to where the link was clicked (also the **Back** button at the top left and the browser's back button) |
 | Tab / Shift+Tab | focus the control-bar buttons (Enter / Space presses; Esc returns to the slide) |
-| Esc | leave the tool, close help |
+| Esc | leave the tool, close help (the tool's label shows only its own key, as in “x to exit”) |
 | ? | key list (with dev-server keys when served by `server/dev.mjs`), and File info (title, created by, edited by, copyright, license, attribution) when the file has them |
 
 ### Toolbar (shown when the file opens, then on mouse move or tap)
@@ -437,7 +438,7 @@ Quality control in Egatari has three parts: the **standards** (`R-fit`, `R-steps
               "msg": "Slide 2 “The decay law” (s-k3f9q2), step 3: narration [3] has no matching step … (R-narr-steps)"}]}
 ```
 
-If `status` is `crashed` (exit code 2), the result is invalid: the check did not finish, so it is not a pass even though `results` is empty. A finished check says `"status": "ok"`. `renderNoise` lists the step comparisons that differed only by anti-aliasing noise on shape edges and were accepted (`{slide, id, step, data: {k, n, cap, faint}, msg}`); they are not findings and are not counted, because whether they appear changes from run to run. A real difference is the error `compOrder`.
+If `status` is `crashed` (exit code 2), the result is invalid: the check did not finish, so it is not a pass even though `results` is empty. A finished check says `"status": "ok"`. `renderNoise` lists the step comparisons that differed only by anti-aliasing noise on shape edges and were accepted (`{slide, id, step, data: {k, n, cap, faint, image}, msg}`; `image` is `true` when the differing pixels were more than `cap` but all on raster images of the part, `<img>` or SVG `<image>`, in the same place in both renders, as when a part draws a screenshot scaled down); they are not findings and are not counted, because whether they appear changes from run to run. A real difference is the error `compOrder`.
 
 The result also accounts for every rule of the checker (`kit/core/check-rules.mjs`): the authoring rules `R-*` of the [authoring guide](authoring-with-llms.md) and the checker's own families `C-*` (build, slide ids, links, audio, attachments, book, accessibility, morphs, reproducibility, fonts, listings). Every finding's `code` belongs to exactly one rule. Each rule ends in one state:
 
@@ -487,7 +488,7 @@ The result also accounts for every rule of the checker (`kit/core/check-rules.mj
 | title ends with a colon | error |
 | `layout-tate`: the vertical title does not fit its column | error |
 | conclusion > 35 units (Japanese) / > 70 characters (English); conclusion overflows its box (also the vertical column of `layout-tate`) | error / warn; error |
-| body below 565px (680px with `noconcl`) or right of 1236px; with `layout-tate`: below 680px, right of 1162px (over the heading column), left of 124px (over the conclusion column; 44px without one). These are the defaults: the limits come from the theme's `metrics` ([Themes](#themes)) | error |
+| body below 565px (680px with `noconcl`) or right of 1236px; with `layout-tate`: below 680px, right of 1162px (over the heading column), left of 124px (over the conclusion column; 44px without one). These are the defaults: the limits come from the theme's `metrics` ([Themes](#themes)); with the band of the extension `cast` (`form: band`) every bottom limit is `cast.band` higher. With `form: face`, content inside a character's head square (the bottom corner on its role's side; `castHeadBody`) | error |
 | the theme's rendered boxes differ from its `metrics` by more than 1px, or a theme without `metrics` (or the slides' own `<style>`) moves the body, conclusion line or vertical columns (`themeMetricsDrift`, once per file: each field with the declared and rendered value and whether the theme's or the slides' CSS moved it); unusable `metrics` values (`themeMetricsInvalid`, once per file); the bundled fonts did not load, so the boxes were not measured (`metricsFontLoad`, once per file; a fallback font is never measured) | warn |
 | body text < 27px, table/plot text < 24px, SVG text < 24px (skipped on slides whose heading contains 文献; ruby readings in `rt` are not counted; text inside an element with `data-annot`, a deliberately small annotation such as `m-kanbun`'s reading-order numbers, is not counted: [contract §10](contract.md#10-quality-check-intended-clipping)) | error |
 | text cut off by a box with `overflow` other than `visible` (`textClipped`); SVG text cut off by its viewport (viewBox) or going off the slide (`svgTextOut`); SVG text overflowing the `<rect>` around it (`svgTextBox`); text outside `.body` going off the slide or overlapping the heading, conclusion line or page number (`outsideBody`). Text inside an element with `data-clip` is not checked by these ([contract §10](contract.md#10-quality-check-intended-clipping)); on a slide with `bodyBottom`, text in `.body` going off the slide is not reported again | warn |

@@ -35,7 +35,7 @@ export function unpackFiles({ buffers, table }) {
 export function workspaceFromPortable(name, r) {
   const files = new Map(r.files instanceof Map ? r.files : Object.entries(r.files));   // Worker の結果は Map、readPortable は object
   const audio = r.index.audio;
-  if (isObj(audio) && Object.keys(audio).length) files.set('audio/manifest.json', enc.encode(manifestFromAudio(audio)));
+  if (isObj(audio) && Object.keys(audio).length) files.set('audio/manifest.json', enc.encode(manifestFromAudio(audio, { index: r.index })));
   // 設定のファイル：docId（保存しても同じ文書であるように）と、索引の権利の表示（作り直しで消えないように）と添付の一覧（§3.8。展開と同じ。kit/core/portable.mjs の folderConfig）
   const CFG = FORMAT.CONFIG_FILE;
   const text = folderConfig(r.index, files.has(CFG) ? dec.decode(files.get(CFG)) : null);

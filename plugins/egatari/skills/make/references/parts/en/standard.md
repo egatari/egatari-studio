@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # standard parts
 
-Instruction version: 93f1db84
+Instruction version: a56afce2
 
 | part | what it shows | steps | data shape |
 |---|---|---|---|
@@ -16,12 +16,12 @@ Instruction version: 93f1db84
 | `<m-flow>` | Flow chart: boxes and arrows by step | largest node/edge step | `{nodes:{id:str\|int,label?,tex?,x?:num,y?:num,w?:num,h?:num,step?,tone?,at?,shape?:str}[],edges?:{from:str\|int,to:str\|int,step?,label?,tone?,dash?:bool,kind?:"money"\|"service"\|"data",amount?:str\|num,shift?:num,pulse?:bool\|any[],pulseAt?:num,offset?:num,at?,loop?:bool\|str}[]}` |
 | `<m-kpi>` | KPI cards by step; count-up, change arrow, note | largest card step (default 1 card = 1 step) | `{cards:{label?,value:num,digits?:int,unit?:str,prefix?:str,from?:num,tone?,delta?:{dir?:"up"\|"down",text?:str,good?:bool},note?,step?,at?}[]}` |
 | `<m-matrix>` | A positioning table: the cross of two axes (studies in cells, this work framed, empty cells — with a note) or studies × elements (✓ △ × or short text), filled by step | cross: axes (0) → studies (1) → this work (2) → notes (3, only with a none cell); order="whole": 1. attributes: whole 1; col, row: columns, rows + 1 (frame) | `{kind?:"cross"\|"attributes",rows?:object\|any[],cols?:object\|any[],cells?:(any[]\|object)[][],marks?:{mark:str,text:str}[],design?:{cols:str[],rows:{label?,self?:bool,cells:str[]}[]},self?:str}` — cross: rows, cols {"axis", "values"}; cells[r][c] study names, {"self": true or "finding"} or {"none": "why"}; design {"cols", "rows"}. attributes: cols names or {"name", "source"}, rows {"label", "cells", "self"?} |
-| `<m-menu>` | Grid of slide-link cards (contents); plain <a href="#<slide id>">; visited mark | ceil(cards / per-step) (per-step="0": 0) | child `<a href>` links (not JSON) |
+| `<m-menu>` | Grid or list of slide-link cards (contents, troubleshooting); plain <a href="#<slide id>"> | ceil(cards / per-step) (per-step="0": 0) | child `<a href>` links (not JSON) |
 | `<m-pie>` | Pie/donut; labels inside big slices, leader lines for small | 1 (all at once); per-step n slices; or slice step | `{slices:{label?,value:num,tone?,step?,place?:"auto"\|"in"\|"out"}[],center?:str}` — the slices go in "slices" (not "data" or "groups"); value is a number, not a percentage string; the slices are drawn clockwise from 12 o'clock in the written order |
 | `<m-predict>` | Predict, reveal; votes as bars, answer framed | 0 question, 1 bars, answer-step (2) | `{question?:str,choices:{label,tone?}[],answer:int,counts?:int[],note?,labels?:{correct?:str}}` — choices are objects {"label": …} (not strings); answer is the 0-based index of the right choice; counts (optional) has one whole number ≥ 0 per choice |
 | `<m-quad>` | 2-axis positioning map (4 quadrants); points one per step | largest step / to.step (1 point = 1 step) | `{x?:{lo?:str,hi?:str},y?:{lo?:str,hi?:str},quads?:{tr?:str,tl?:str,bl?:str,br?:str,fill?:str},items:{label?,x:num,y:num,step?,at?,tone?,anchor?:"right"\|"left"\|"above"\|"below",r?:num,self?:bool,to?:{x:num,y:num,label?,step?,at?}}[]}` |
 | `<m-scatter>` | Scatter; point series by step, then a trend line (least squares or 2 points) | series + trend (default 1 step each) | `{series:{label?,tone?,step?,at?,points:([num,num]\|{x:num,y:num,label?,anchor?:"right"\|"left"\|"above"\|"below"\|"top"\|"bottom",tone?})[]}[],trend?:str\|{fit?:"linear",pts?:[[num,num],[num,num]],series?:int\|any[],label?,tone?,dash?:bool,step?,at?,digits?:int}\|[the same {…},…]}` — points are [x, y] or {"x", "y", "label"}; axes go in attributes (xr="[0,10]" xl="…"); trend is "linear" or {"fit": "linear", "label": "…"} or {"pts": [[x0, y0], [x1, y1]]} |
-| `<m-timeline>` | Timeline; events one by one; periods along the axis, overlaps stacked; end exclusive | events (default 1 per step; per-step n; `node` step wins) | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,when:num\|str,whenLabel?:str,end?:num\|str,lane?:str,step?,at?,after?:(str\|int)[],progress?:num}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — when / end: a number or "YYYY", "YYYY-MM", "YYYY-MM-DD"; end is exclusive ("1912" is the start of 1912). whenLabel: the date text shown instead of the computed one (when still sets the position). A `node` with end is a period (a band); lane groups bands into named lanes |
+| `<m-timeline>` | Timeline; events one by one; periods along the axis, overlaps stacked; end exclusive | events (default 1 per step; per-step n; `node` step wins) | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,when:num\|str,whenLabel?:str,end?:num\|str,lane?:str,step?,at?,after?:(str\|int)[],progress?:num}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — when / end: a number or "YYYY", "YYYY-MM", "YYYY-MM-DD", or a time of day "HH:MM" (a day's schedule; do not mix with dates); end is exclusive ("1912" is the start of 1912). whenLabel: the date text shown instead of the computed one (when still sets the position). A `node` with end is a period (a band); lane groups bands into named lanes |
 | `<m-tree>` | Hierarchy tree (org chart, taxonomy) built level by level; auto layout | depth (by="level"), `node` count (by="node"), or largest step | `{nodes:{id:str\|int,label?,tex?,note?,tone?,dash?:bool,parent?:str\|int,branch?:str,step?,at?}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[],path?:(str\|int)[],pathStep?:int,pathNote?:str}` — exactly one `node` without parent (the root) |
 | `<m-vector>` | Plane vectors and 2 × 2 matrices step by step: ops, linear maps, eigenvectors, bases; formulas beside | vectors → each op → matrix → basis | `{range?:[num,num,num,num],vectors:{id:str,v:[num,num],label?,from?:[num,num]}[],ops?:[{sum?:[str,str],diff?:[str,str],scale?:[str\|num,str\|num],proj?:[str,str],dot?:[str,str],as?:str,label?,value?:num\|num[],note?} (sum or diff or scale or proj or dot),…],matrix?:[[num,num],[num,num]],basis?:[[num,num],[num,num]],basisLabels?:[str,str],show?:("grid"\|"unit"\|"eigen"\|"det")[]}` |
 | `<m-venn>` | Venn of 2–3 sets, one by one; then overlaps with items | sets + 1 (overlaps="each": sets + overlaps with items, else all) | `{sets:{label,tone?}[],regions?:{A?:str[]\|str,B?:str[]\|str,C?:str[]\|str,AB?:str[]\|str,AC?:str[]\|str,BC?:str[]\|str,ABC?:str[]\|str}}` |
@@ -281,7 +281,8 @@ Data example (child `<script type="application/json">`): `{"kind":"cross","rows"
 | prop | type | default | meaning |
 |---|---|---|---|
 | `cols` | number | `0` | columns (0 = auto) |
-| `per-step` | number | `0` | cards per step (0 = all, no steps) |
+| `layout` | string | `"grid"` | grid or list |
+| `per-step` | number | `0` | cards per step (0 = all) |
 | `size` | number | `34` | title px |
 | `visited` | bool | `true` | mark visited cards |
 
@@ -293,10 +294,10 @@ Contents; choosing where to start. Add the menu after import; in the first draft
 </m-menu>
 ```
 
-- One child `<a href>` = one card. `href`: `#<slide id>` (step 0) or `#<id>:<step>` (`0`, `1`, … `concl`); ids are added on import; content = title
+- One child `<a href>` = one card: `#<slide id>` or `#<id>:<step>` (`0`…`concl`); ids are added on import; content = title
 - `data-icon`: circle text (`1`, `A`). `data-sub`: subtitle
-- `per-step="n"`: n cards per step (from `data-from`). `0` = all at once
-- `cols` default: ≤ 3 cards 1 row, 4 → 2, more → 3. Min height `--mm-h` (104px), gap `--mm-gap` (18px). Fill, centred: `style="height:100%;align-content:center;--mm-h:150px"`
+- Troubleshooting: `layout="list"`, a card per symptom, `data-msg` = the on-screen message; fix slides link back
+- `cols="0"`: ≤ 3 cards 1 row, 4 → 2, more → 3. Fill, centred: `style="height:100%;align-content:center;--mm-h:150px"`
 
 ### `<m-pie>`
 
@@ -409,7 +410,7 @@ History, lives, schedules. No coordinates; content and times only.
 
 (`edges` optional).
 
-- `when`: number (`1868`, `-500`, `0.5`) or `"YYYY"` `"YYYY-MM"` `"YYYY-MM-DD"`; shown as the date line
+- `when`: number (`1868`, `-500`, `0.5`) or `"YYYY"` `"YYYY-MM"` `"YYYY-MM-DD"`; shown as the date line. A day's schedule: `"09:30"` (`"HH:MM"`; not mixed with dates)
 - `whenLabel`: text replacing the date ("Meiji 1"); `when` still sets position
 - `label` (`\n`) or `tex` (KaTeX)
 - `note`: small last line in the box (`--muted`); after the name for periods/milestones

@@ -292,11 +292,28 @@ function fsRequest(on) {
     else fsNoPromise = true;   // an old Safari returns nothing: webkitfullscreenchange or webkitfullscreenerror follows
     return;
   }
+  kbLock(false);
   const ex = document.exitFullscreen || document.webkitExitFullscreen;
   try { const p = ex && ex.call(document); if (p && typeof p.catch === 'function') p.catch(() => fsState()); } catch { fsState(); }
 }
+// Esc in fullscreen (handoff #143): where the browser has keyboard lock (Chrome, Edge), hold Esc for the page while the frame is
+// fullscreen, so Esc reaches the lesson and only releases its tool or closes its overlays; the viewer leaves with f, by holding Esc
+// or with the browser's own controls. Released when fullscreen ends. Elsewhere (Safari, Firefox) Esc leaves fullscreen as before.
+// Lock works only in the top window, so this page does it for the frame (kit/deck.js does it for a file opened as it is).
+let kbLocked = false;
+function kbLock(on) {
+  const kb = navigator.keyboard;
+  if (!kb || typeof kb.lock !== 'function') return;
+  if (on && !kbLocked) {
+    kbLocked = true;
+    try { const p = kb.lock(['Escape']); if (p && typeof p.catch === 'function') p.catch(() => { kbLocked = false; }); } catch { kbLocked = false; }
+  } else if (!on && kbLocked) {
+    kbLocked = false;
+    try { if (typeof kb.unlock === 'function') kb.unlock(); } catch { /* ignore */ }
+  }
+}
 let fsNoPromise = false;
-for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { fsNoPromise = false; fsState(); });
+for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { fsNoPromise = false; kbLock(!!S.frame && fsElement() === S.frame); fsState(); });
 for (const t of ['fullscreenerror', 'webkitfullscreenerror']) document.addEventListener(t, () => { if (fsNoPromise) { fsNoPromise = false; fsState(true); } });
 
 // The navigation keys (arrows, PageUp/PageDown, Home/End, Space) pressed while the focus is in this page, not in the lesson's
@@ -315,7 +332,9 @@ function noteKey(e) {
 function forwardKey(e) {
   if (noteKey(e)) return;
   const f = S.frame;
-  if (!f || !f.contentWindow || !NAV_KEYS.has(e.key) || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.isComposing) return;
+  // Esc while the frame is fullscreen and Esc is locked (handoff #143): the page holds it, so hand it to the lesson (its tool, its overlays)
+  const escFs = e.key === 'Escape' && kbLocked && fsElement() === f;
+  if (!f || !f.contentWindow || !(NAV_KEYS.has(e.key) || escFs) || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.isComposing) return;
   if ($('link-box').open) return;
   const t = e.target;
   if (t && t.nodeType === 1) {
@@ -766,6 +785,7 @@ function goQuote(q) {
 // sends no ready. Untrusted: only slide keys and step keys that are strings are read from the timeline, and a kept position is used
 // only when the timeline has it.
 const RESUME = { timer: 0 };
+const RESUME_MS = 12000;   // 「続きから再生しています」を出しておく時間（乗せている間・フォーカスの間は止める）
 function onReady(timeline, commands) {
   const P = S.playing;
   if (!P || P.timeline) return;
@@ -804,7 +824,16 @@ function showResume(title) {
   $('resume-text').textContent = title ? W().resumedAt(title.slice(0, 80)) : W().resumed;
   el.hidden = false;
   clearTimeout(RESUME.timer);
-  RESUME.timer = setTimeout(hideResume, 12000);
+  if (!RESUME.wired) {
+    // マウスが乗っている間とフォーカスがある間は消さない（「最初から再生」を押そうとした瞬間に消えないように。handoff #140）。離れたら数え直す
+    RESUME.wired = true;
+    const held = () => el.matches(':hover') || el.contains(document.activeElement);
+    const pause = () => clearTimeout(RESUME.timer);
+    const again = () => { if (!el.hidden && !held()) { clearTimeout(RESUME.timer); RESUME.timer = setTimeout(hideResume, RESUME_MS); } };
+    el.addEventListener('pointerenter', pause); el.addEventListener('focusin', pause);
+    el.addEventListener('pointerleave', () => setTimeout(again)); el.addEventListener('focusout', () => setTimeout(again));
+  }
+  if (!(el.matches(':hover') || el.contains(document.activeElement))) RESUME.timer = setTimeout(hideResume, RESUME_MS);
 }
 function hideResume() { clearTimeout(RESUME.timer); $('resume').hidden = true; }
 

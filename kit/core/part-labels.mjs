@@ -80,6 +80,9 @@ const LOCAL = {
   'm-construct': { icon: 'other', desc: { ja: 'コンパスと定規の作図を 1 手ずつ見せる。点を動かしても変わらない量も示す', en: 'Compass-and-straightedge constructions, one move at a time, and what stays the same as a point moves' } },
   'm-numeric': { icon: 'predict', desc: { ja: '数を入力して答える問い。答えのステップで正解と比べる', en: 'A question answered by typing a number, checked at the answer step' } },
   'm-order': { icon: 'checklist', desc: { ja: 'カードを正しい順に並べ替える問い', en: 'A question answered by putting cards in the right order' } },
+  // パーツ集 2.25.0
+  'm-fieldmap': { icon: 'flow', desc: { ja: '書類の欄と入力の画面の欄を、番号と線で 1 組ずつ結ぶ', en: 'Joins a field on a document to its field on the input screen, one numbered pair at a time' } },
+  'm-focus': { icon: 'callout', desc: { ja: '画面の画像や大きな図の一部へ、ステップごとに寄る', en: 'Zooms in on parts of a screenshot or large figure, one place per step' } },
 };
 // 名前は manifest の display を先に。display だけあって表にない部品も名前を出す（絵は汎用）
 export const PART_LABELS = Object.freeze(Object.fromEntries([...Object.keys(LOCAL), ...Object.keys(MANIFEST_NAMES).filter((t) => !LOCAL[t])]

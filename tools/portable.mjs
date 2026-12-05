@@ -56,7 +56,7 @@ export async function unpack(file, dir, { force = false } = {}) {
   const files = { ...r.files };
   if (Object.keys(r.audio).length) {
     if (files['audio/manifest.json']) throw new FormatError('bad-path', 'audio/manifest.json is reserved');
-    files['audio/manifest.json'] = new TextEncoder().encode(manifestFromAudio(r.audio));
+    files['audio/manifest.json'] = new TextEncoder().encode(manifestFromAudio(r.audio, { index: r.index }));
   }
   // 設定のファイル（§3.3・§3.8）：docId・索引の権利の表示・添付の一覧（index.attachments）を残す（展開したフォルダを組み直しても同じ文書と一覧。
   // 編集アプリの作業場所と同じ。kit/core/portable.mjs の folderConfig）

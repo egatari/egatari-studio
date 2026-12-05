@@ -17,6 +17,12 @@
 //    ページを閉じる間（beforeunload・pagehide）の保存は届かないことがある：ILIAS は同期の XHR で送り、Chrome・Safari はそれを止める
 //    （Chrome の ILIAS は beforeunload の中なら sendBeacon で届く）。届かなかった保存の値は ILIAS と同じく捨てる。
 //    どちらでも、開き直すと続きから（位置と見た所）・時間（total_time）が 0 でない・終えた後は exit "" で続きにしない
+// 7. いくつかの言語を 1 つの包みに（§5・§4 の 5。handoff #133）：build ja/ en/ --scorm。lang/<tag>.html は --play-only の出力とバイトまで同じ・
+//    同じバイト・断るもの（1 つだけ・同じ言語（大文字小文字を区別しない）・scorm12 がない・合わせた再開データが 4096 字を超えうる）・
+//    identifier（docId が揃えば egatari-<docId>、揃わなければ新しい UUID と知らせ）・題（重ならない題を " / " で）。
+//    厳しい LMS の模型で：起動のページが言語のボタンを 2 つ出す → 日本語でいくつか進む → English に替えて終える → completed。
+//    閉じて開き直すと English がすぐ開き、日本語に替えると前の位置と見た所から。m:1 のない再開データは使わない・
+//    completed の後の incomplete と exit は LMS に届かない（exit は ""）・LMSInitialize と LMSFinish は 1 度だけ
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,7 +31,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { launch } from '../kit/browser.mjs';
 import { readZip } from '../kit/core/zip-read.mjs';
-import { scormPackage, scormManifest, suspendLength, stepCount, SUSPEND_MAX, SCORM_EXT } from '../kit/core/scorm.mjs';
+import { scormPackage, scormPackageLanguages, scormManifest, suspendLength, combinedSuspendLength, stepCount, SUSPEND_MAX, SCORM_EXT } from '../kit/core/scorm.mjs';
 import { asciiPackageName } from '../kit/core/export-name.mjs';
 import { writeZip } from '../kit/core/zip-write.mjs';
 import { makeSkillZip, MAKE_SKILL_DIR } from './make-llm-guide.mjs';
@@ -43,11 +49,11 @@ const SLIDES = [['s-sc2aaa', '春の朝'], ['s-sc3bbb', '夏の雨'], ['s-sc4ccc
 const N_STEPS = SLIDES.length * 3;
 const DOC_ID = '3b1f7c2e-9a4d-4e6b-8c21-5d0e7f9a1b42';
 const TITLE = '季節の <教材> & "SCORM"';
-function makeFolder(name, completion = null) {
+function makeFolder(name, completion = null, { lang = 'ja', docId = DOC_ID, title = TITLE } = {}) {
   const dir = path.join(work, name);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'deck.html'), `<!DOCTYPE html>
-<html lang="ja" data-theme="default">
+<html lang="${lang}" data-theme="default">
 <head><meta charset="utf-8"><title>季節</title></head>
 <body>
 <div id="stage">
@@ -67,7 +73,7 @@ ${SLIDES.map(([id, t]) => `<section class="slide" id="${id}">
 [1] 一つ目の点です。
 [2] 二つ目の点です。
 `).join('\n'));
-  fs.writeFileSync(path.join(dir, 'egatari.json'), JSON.stringify({ docId: DOC_ID, metadata: { title: TITLE, ...(completion ? { completion } : {}) } }, null, 1));
+  fs.writeFileSync(path.join(dir, 'egatari.json'), JSON.stringify({ docId, metadata: { title, ...(completion ? { completion } : {}) } }, null, 1));
   return dir;
 }
 const cli = (...a) => spawnSync(process.execPath, [path.join(ROOT, 'bin', 'egatari.mjs'), 'build', ...a], { encoding: 'utf8' });
@@ -171,6 +177,67 @@ const refuse = (h) => { try { scormPackage(h); return null; } catch (e) { return
   const many = (k) => `<!DOCTYPE html><html><head>${meta}</head><body><section id="egatari-readable"><article data-slide-key="s">${Array.from({ length: k }, (_, j) => `<div data-step-key="s:${j}"></div>`).join('')}</article></section></body></html>`;
   ok(stepCount(many(n)) === n && refuse(many(n)) === null && refuse(many(n + 1)) === 'scorm-too-many-steps', `refuses more steps than the 4096-character resume data holds with all three bitsets: ${n} steps pass, ${n + 1} are refused (binding §2.2)`);
   ok(suspendLength(N_STEPS) === JSON.stringify({ v: 1, n: N_STEPS, h: '00000000', seen: 'AAA', stage: 'AAA', text: 'AAA' }).length, 'suspendLength matches the player’s suspend data for 12 steps');
+}
+
+// ---------------------------------------------------------------- 7. いくつかの言語（§5）：包み
+const readAll = async (b) => (await readZip(new Uint8Array(b), { maxMembers: 10, maxMemberBytes: () => 64 * 1048576, maxTotalBytes: 256 * 1048576, accept: () => true })).files;
+const ML = path.join(work, 'langs');
+const MJ = makeFolder(path.join('langs', 'ja'), null, { title: '季節' });
+const ME = makeFolder(path.join('langs', 'en'), null, { lang: 'en', title: 'Seasons' });
+const mlOut = path.join(work, 'langs.scorm.zip');
+let mlFiles = null;
+{
+  const pj = cli(MJ, '--play-only'), pe = cli(ME, '--play-only');
+  ok(pj.status === 0 && pe.status === 0, 'languages: both working folders build play-only');
+  const playOf = (d) => fs.readFileSync(path.join(d, fs.readdirSync(d).find((f) => f.endsWith('.play.ega.html'))));
+  const rm = cli(MJ, ME, '--scorm');
+  const def = fs.readdirSync(ML).find((f) => f.endsWith(SCORM_EXT));
+  ok(rm.status === 0 && def === 'Seasons.scorm.zip' && /SCORM 1\.2 package with 2 languages/.test(rm.stdout) && !/docIds/.test(rm.stderr),
+    `languages: build ja/ en/ --scorm writes one package next to the working folders, named from the first ASCII title (${def}; ${(rm.stdout + rm.stderr).trim().split('\n').slice(-2).join(' | ')})`);
+  const r2 = cli(MJ, ME, '--scorm', '-o', mlOut);
+  ok(r2.status === 0 && fs.existsSync(mlOut), 'languages: -o names the package');
+  const b1 = fs.readFileSync(mlOut);
+  ok(Buffer.compare(b1, fs.readFileSync(path.join(ML, def))) === 0, 'languages: building the package twice gives the same bytes');
+  mlFiles = await readAll(b1);
+  ok([...mlFiles.keys()].join() === 'imsmanifest.xml,index.html,lang/ja.html,lang/en.html', `languages: the zip holds imsmanifest.xml, the launcher index.html and lang/<tag>.html in the given order (${[...mlFiles.keys()]})`);
+  ok(Buffer.compare(Buffer.from(mlFiles.get('lang/ja.html')), playOf(MJ)) === 0 && Buffer.compare(Buffer.from(mlFiles.get('lang/en.html')), playOf(ME)) === 0,
+    'languages: lang/ja.html and lang/en.html are the --play-only files, byte for byte');
+  const man = new TextDecoder().decode(mlFiles.get('imsmanifest.xml'));
+  ok(man.includes(`identifier="egatari-${DOC_ID}"`) && man.includes('<title>季節 / Seasons</title>') && man.includes('href="index.html">\n      <file href="index.html"/>\n      <file href="lang/ja.html"/>\n      <file href="lang/en.html"/>\n    </resource>'),
+    'languages: the manifest has identifier egatari-<docId>, the titles joined with " / ", the launcher as href and one <file> per path');
+  const hj = playOf(MJ).toString('utf8'), he = playOf(ME).toString('utf8');
+  const pk = scormPackageLanguages([hj, he]), pk2 = scormPackageLanguages([hj, he]);
+  ok(Buffer.compare(Buffer.from(pk.zip), Buffer.from(pk2.zip)) === 0 && Buffer.compare(Buffer.from(pk.zip), b1) === 0, 'languages: scormPackageLanguages gives the same bytes as the CLI, every time');
+  ok(!/https?:\/\//.test(pk.launcher.replace(/<html[^>]*>/, '')) && !/<(link|img)\b|\bsrc="(?!lang\/)/.test(pk.launcher) && pk.launcher.includes('"n":"日本語","v":"日本語で見る"') && pk.launcher.includes('"n":"English","v":"View in English"'),
+    'languages: the launcher loads nothing from outside and carries each language’s own name and “view in” label');
+  const refuse = (hs, o) => { try { scormPackageLanguages(hs, o); return null; } catch (e) { return e.code || e.message; } };
+  ok(refuse([hj]) === 'scorm-languages-too-few' && refuse([]) === 'scorm-languages-too-few', 'languages: refuses fewer than two files');
+  const relang = (h, l) => h.replace(/("lang":)"[^"]*"/, `$1"${l}"`);
+  ok(refuse([hj, relang(he, 'JA')]) === 'scorm-languages-same-lang', 'languages: refuses two files in the same language, compared case-insensitively (ja, JA)');
+  ok(refuse([hj, he.replace('"tracking":["scorm12","postmessage","local"]', '"tracking":["postmessage","local"]')]) === 'scorm-no-tracking', 'languages: refuses a file whose deck-meta.tracking has no "scorm12"');
+  ok(refuse([hj, relang(he, 'EN-gb')]) === null && scormPackageLanguages([hj, relang(he, 'EN-gb')]).languages[1].tag === 'en-gb', 'languages: the tag is deck-meta.lang in lower case');
+  // 合わせた再開データ（§5.3）：1 つなら通るステップの数でも、2 つ合わせて 4096 字を超えうるなら断る
+  const meta = (l) => `<script type="application/json" id="deck-meta">${JSON.stringify({ format: 'egatari', docId: DOC_ID, title: 'x', lang: l, tracking: ['scorm12'] })}</script>`;
+  const many = (k, l) => `<!DOCTYPE html><html><head>${meta(l)}</head><body><section id="egatari-readable"><article data-slide-key="s">${Array.from({ length: k }, (_, j) => `<div data-step-key="s:${j}"></div>`).join('')}</article></section></body></html>`;
+  let n = 1; while (combinedSuspendLength([{ tag: 'ja', steps: n + 1 }, { tag: 'en', steps: n + 1 }]) <= SUSPEND_MAX) n++;
+  ok(suspendLength(n + 1) <= SUSPEND_MAX && refuse([many(n, 'ja'), many(n, 'en')]) === null && refuse([many(n + 1, 'ja'), many(n + 1, 'en')]) === 'scorm-too-many-steps',
+    `languages: refuses files whose combined resume data could exceed 4096 characters: 2 × ${n} steps pass, 2 × ${n + 1} are refused, though each alone would pass`);
+  {
+    const s0 = suspendLength(12), full = JSON.stringify({ m: 1, l: 'ja', d: { ja: { loc: '#11', s: 0 }, en: { loc: '#11', s: 0 } } }).length - 2 + 2 * s0;
+    ok(combinedSuspendLength([{ tag: 'ja', steps: 12 }, { tag: 'en', steps: 12 }]) === full, `languages: the bound is the sum of the largest §2.2 data plus the members of §5.3 (${full})`);
+  }
+  // docId が揃わない：新しい UUID と知らせ。題は重ならない値をつなぐ
+  const other = he.replace(DOC_ID, '11111111-2222-4333-8444-555555555555');
+  const pd = scormPackageLanguages([hj, other], { uuid: () => '99999999-8888-4777-8666-555555555555' });
+  ok(!pd.sameDoc && pd.docId === null && pd.identifier === 'egatari-99999999-8888-4777-8666-555555555555' && pd.manifest.includes('identifier="egatari-99999999-8888-4777-8666-555555555555"'),
+    'languages: files with different docIds get a fresh UUID as the identifier');
+  const fr = relang(hj, 'fr');
+  ok(scormPackageLanguages([hj, he, fr]).title === '季節 / Seasons' && scormPackageLanguages([hj, relang(hj, 'en')]).title === '季節', 'languages: the title joins the distinct deck-meta.title values in order');
+  const MD = makeFolder(path.join('langs-other', 'en'), null, { lang: 'en', title: 'Seasons', docId: '11111111-2222-4333-8444-555555555555' });
+  const rd = cli(MJ, MD, '--scorm', '-o', path.join(work, 'other.scorm.zip'));
+  ok(rd.status === 0 && /different docIds/.test(rd.stderr) && /docId が揃っていない/.test(rd.stderr), `languages: the CLI tells the author when the docIds differ (${rd.stderr.trim().split('\n').pop()})`);
+  const r1 = cli(MJ, '--play-only', ME);
+  ok(r1.status !== 0 && /only with --scorm/.test(r1.stderr), 'languages: several working folders without --scorm are refused');
 }
 
 // ---------------------------------------------------------------- 3・5. ブラウザ
@@ -418,6 +485,96 @@ window.__reopen = () => new Promise((r) => { const f = document.getElementById('
       `${label}: after completing, exit "" is stored and the next session starts at the beginning with status completed (${db['cmi.core.lesson_status']}, exit ${JSON.stringify(db['cmi.core.exit'])}, at #${w.j})`);
     const bad = await p.evaluate(() => window.__bad);
     ok(!bad.length, `${label}: the strict LMS refused no call (${bad.join('; ') || 'none'})`);
+    await c.close();
+  }
+
+  // ---------------------------------------------------------------- 7. いくつかの言語（§5・§4 の 5）：厳しい LMS の模型で
+  {
+    const out = path.join(work, 'lms-langs');
+    fs.mkdirSync(path.join(out, 'lang'), { recursive: true });
+    for (const [n, b] of mlFiles) fs.writeFileSync(path.join(out, n), b);
+    strictLms(out, ['beforeunload', 'pagehide']);
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`langs: ${e.message}`));
+    const launcher = () => p.frames().find((f) => f.url().endsWith('/lms-langs/index.html'));
+    const inner = async (tag) => {
+      await p.waitForFunction((tag) => { try { const f = document.getElementById('sco').contentDocument.querySelector('iframe'); if (!f || !f.contentWindow.location.pathname.endsWith('/lang/' + tag + '.html')) return false; const D = f.contentWindow.DECK; return D && D.ready && D.tracking && D.tracking().adapter === 'scorm12'; } catch { return false; } }, tag, { timeout: scaled(30000) });
+      return (await launcher().$('iframe')).contentFrame();
+    };
+    const buttons = () => launcher().evaluate(() => [...document.querySelectorAll('#choose:not([hidden]) button, #bar:not([hidden]) button')].map((b) => b.textContent));
+    await p.goto(`${HOST}lms-langs/strict.html`);
+    await p.waitForFunction(() => { try { return document.getElementById('sco').contentDocument.querySelectorAll('#choose button').length === 2; } catch { return false; } }, null, { timeout: scaled(30000) });
+    ok((await buttons()).join() === '日本語,English', `languages: the launcher shows one button per language, in its own language (${await buttons()})`);
+    await launcher().click('#choose button[lang="ja"]');
+    let fj = await inner('ja');
+    // 入り口が自分で答えた呼び出しの後のエラーの問い合わせ（§5.2）：LMS に古いエラー（201）が残っていても "0" とその文を返す
+    {
+      await p.evaluate(() => { window.API.LMSGetValue('cmi.not.a.field'); window.__bad.pop(); });
+      const e = await fj.evaluate(() => { const A = window.parent.API; A.LMSGetValue('cmi.suspend_data'); return [A.LMSGetLastError(), A.LMSGetErrorString('0'), A.LMSGetDiagnostic('')]; });
+      const lmsErr = await p.evaluate(() => window.API.LMSGetLastError());
+      ok(lmsErr === '201' && e.join('|') === '0|No error|No error', `languages: after a call the launcher answers itself, LMSGetLastError is "0" and the strings say no error, though the LMS still holds 201 (${e.join('|')}; LMS ${lmsErr})`);
+    }
+    ok((await buttons()).join() === 'View in English', `languages: with Japanese open, the bar offers “View in English” (${await buttons()})`);
+    await p.mouse.click(300, 400);
+    await forward(p, 3);   // #0 → #3（2 枚目に入った）
+    await p.waitForTimeout(300);
+    let wj = await where(fj);
+    await launcher().click('#bar button[lang="en"]');
+    let fe = await inner('en');
+    ok((await buttons()).join() === '日本語で見る', `languages: with English open, the bar offers 「日本語で見る」 (${await buttons()})`);
+    await p.mouse.click(300, 400);
+    await forward(p, N_STEPS);
+    await p.waitForTimeout(400);
+    ok((await fe.evaluate(() => DECK.tracking().completed)) === true, 'languages: English is completed in the frame');
+    await p.evaluate(() => window.__reopen());
+    let db = await p.evaluate(() => window.__db);
+    let sd = {};
+    try { sd = JSON.parse(db['cmi.suspend_data']); } catch { /* 下で FAIL */ }
+    ok(db['cmi.core.lesson_status'] === 'completed' && db['cmi.core.exit'] === '' && /^en#\d+$/.test(db['cmi.core.lesson_location'] || '') && sd.m === 1 && sd.l === 'en' && sd.d && sd.d.ja && sd.d.en && sd.d.ja.loc === `#${wj.j}` && sd.d.ja.s.v === 1,
+      `languages: after closing, the LMS holds completed, exit "", lesson_location en#…, and suspend data {"m":1,"l":"en","d":{ja,en}} (${db['cmi.core.lesson_status']}, ${JSON.stringify(db['cmi.core.exit'])}, ${db['cmi.core.lesson_location']}, ${(db['cmi.suspend_data'] || '').slice(0, 60)}…)`);
+    ok(/^\d{2,4}:[0-5]\d:[0-5]\d(\.\d{1,2})?$/.test(db['cmi.core.session_time'] || '') && db['cmi.core.total_time'] !== '0000:00:00.00', `languages: the launcher writes session_time (${db['cmi.core.session_time']}, total ${db['cmi.core.total_time']})`);
+    // 開き直す：English がすぐ開く（選ぶ表示は出ない）
+    fe = await inner('en');
+    ok(await launcher().evaluate(() => document.getElementById('choose').hidden) && (await fe.evaluate(() => DECK.tracking().completed)) === true,
+      'languages: reopened, English opens at once and is completed');
+    await launcher().click('#bar button[lang="ja"]');
+    fj = await inner('ja');
+    const wj2 = await where(fj);
+    ok(wj2.j === wj.j && [0, 1, 2, 3].every((j) => wj2.stage.includes(j)), `languages: switching back to Japanese resumes at its position with its visited steps (#${wj2.j} of #${wj.j}; ${wj2.stage})`);
+    db = await p.evaluate(() => window.__db);
+    ok(db['cmi.core.lesson_status'] === 'completed', 'languages: the status stays completed after switching back');
+    const bad = await p.evaluate(() => window.__bad);
+    ok(!bad.length, `languages: the strict LMS refused no call (LMSInitialize and LMSFinish once per session, nothing after finishing) (${bad.join('; ') || 'none'})`);
+    await c.close();
+  }
+  // 取り次ぎの決まり（§5.2 の表・§5.3）：呼び出しを記録する LMS の模型で
+  {
+    const out = path.join(work, 'lms-langs-calls');
+    fs.mkdirSync(path.join(out, 'lang'), { recursive: true });
+    for (const [n, b] of mlFiles) fs.writeFileSync(path.join(out, n), b);
+    lms(out, { ...base, 'cmi.core.lesson_status': 'completed', 'cmi.core.entry': 'resume', 'cmi.core.lesson_location': '#3', 'cmi.suspend_data': JSON.stringify({ v: 1, n: N_STEPS, h: '00000000', seen: 'AAA', l: 'en' }) });
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const p = await c.newPage();
+    p.on('pageerror', (e) => errors.push(`langs-calls: ${e.message}`));
+    await p.goto(`${HOST}lms-langs-calls/lms.html`);
+    await p.waitForFunction(() => { try { return document.getElementById('sco').contentDocument.querySelectorAll('#choose button').length === 2 && !document.getElementById('sco').contentDocument.getElementById('choose').hidden; } catch { return false; } }, null, { timeout: scaled(30000) });
+    ok(true, 'languages: suspend data without "m":1 (a single-language package’s) is ignored: the launcher asks for a language');
+    const L = p.frames().find((f) => f.url().endsWith('/lms-langs-calls/index.html'));
+    await L.click('#choose button[lang="en"]');
+    await p.waitForFunction(() => { try { const f = document.getElementById('sco').contentDocument.querySelector('iframe'); const D = f.contentWindow.DECK; return D && D.ready && D.tracking && D.tracking().adapter === 'scorm12'; } catch { return false; } }, null, { timeout: scaled(30000) });
+    const before = (await calls(p)).length;
+    const got = await L.evaluate(() => [API.LMSGetValue('cmi.core.entry'), API.LMSSetValue('cmi.core.lesson_status', 'incomplete'), API.LMSSetValue('cmi.core.exit', 'suspend'), API.LMSSetValue('cmi.core.session_time', '0000:00:01.00'), API.LMSInitialize(''), API.LMSFinish('')]);
+    const C = (await calls(p)).slice(before);
+    ok(got.join() === 'resume,true,true,true,true,true', `languages: the launcher answers entry resume once this language has stored data (the LMS's own entry is not used) and "true" to the others (${got})`);
+    ok(!sets(C, 'cmi.core.lesson_status').length && sets(C, 'cmi.core.exit').join() === '' && sets(C, 'cmi.core.exit').length === 1 && !sets(C, 'cmi.core.session_time').length && !C.some((x) => x[0] === 'LMSInitialize' || x[0] === 'LMSFinish'),
+      `languages: after completed, incomplete is not forwarded, exit is written as "", session_time from the player and LMSInitialize/LMSFinish are not forwarded (${JSON.stringify(C)})`);
+    const all = await calls(p);
+    ok(all.filter((x) => x[0] === 'LMSInitialize').length === 1 && !all.some((x) => x[0] === 'LMSFinish'), 'languages: the LMS sees one LMSInitialize and no LMSFinish while the launcher is open');
+    await L.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
+    const end = await calls(p);
+    ok(end.filter((x) => x[0] === 'LMSFinish').length === 1 && end[end.length - 1][0] === 'LMSFinish' && sets(end, 'cmi.core.exit').pop() === '' && /^\d{4}:\d{2}:\d{2}\.\d{2}$/.test(sets(end, 'cmi.core.session_time').pop() || ''),
+      'languages: the launcher finishes once on its pagehide, after session_time and exit ""');
     await c.close();
   }
 } catch (e) {

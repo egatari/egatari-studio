@@ -7,7 +7,7 @@
 //         1 つの一致は 1 つの字の塊の中だけ（タグをまたがない）
 //         id も data-key もないスライドの最初の見出し（スライドの鍵になり、台本の節を結ぶ）も探さない
 //   台本：ステップ（[0]・[1]…・[concl]）の話す字だけ。見出し（## …）・題（# …）・ステップの印（[1]）・話者（Expert: など）・注釈・拡張の行（@x-…）・
-//         区切りと指示（{cue}・{mark:…}・{note:…}）は探さない。読み（{語|よみ}）は語の側だけを探す。置換後の文字列の改行は外す
+//         区切りと指示（{cue}・{mark:…}・{note:…}・{face:…}）は探さない。読み（{語|よみ}）は語の側だけを探す。置換後の文字列の改行は外す
 //
 //   findMatches({deck, narr, query, matchCase?, scope?: 'all' | 'slides' | 'script'})
 //     → {matches: [{file: 'deck' | 'narr', start, end, text, slide（スライドの番号。台本は節のスライド、なければ null）, slideKey?, stepKey?}], slides（一致のあるスライドの数）, script（台本の一致の数）}
@@ -92,7 +92,7 @@ export function narrRuns(narr) {
       const c = s.indexOf('}', o + 1);
       if (c < 0) { out.push({ slideKey, stepKey: step, raw: s.slice(o), base: base + o }); break; }
       const inner = s.slice(o + 1, c);
-      if (!/^(cue$|mark:|note:)/.test(inner)) {
+      if (!/^(cue$|mark:|note:|face:)/.test(inner)) {
         const bar = inner.indexOf('|');
         if (bar > 0) out.push({ slideKey, stepKey: step, raw: inner.slice(0, bar), base: base + o + 1 });
         else if (bar < 0 && inner) out.push({ slideKey, stepKey: step, raw: inner, base: base + o + 1 });

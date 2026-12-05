@@ -27,7 +27,19 @@ function run(label, cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { cwd: opts.cwd || tmp, env, encoding: 'utf8', shell: process.platform === 'win32' && cmd !== process.execPath, timeout: 300000 });
   const good = r.status === 0;
   console.log(`${good ? 'ok  ' : 'FAIL'} ${label} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
-  if (!good) { fails++; console.log(String((r.stdout || '') + (r.stderr || '') || r.error || '').split('\n').slice(-25).map((l) => '       ' + l).join('\n')); }
+  if (!good) {
+    fails++;
+    const lines = String((r.stdout || '') + (r.stderr || '') || r.error || '').split('\n');
+    // 品質チェックのエラー・警告の行は、最後の 25 行より前にあっても出す（どのスライドの行かも。たまにしか落ちない項目を追えるように）
+    const tail = lines.length - 25, picked = [];
+    let slide = '';
+    lines.forEach((l, i) => {
+      if (/^\s*■ /.test(l)) slide = l.trim();
+      else if (i < tail && /^\s*\[(エラー|警告|error|warning)\]/.test(l)) picked.push((slide ? slide + '  ' : '') + l.trim());
+    });
+    if (picked.length) console.log(picked.map((l) => '       ' + l).join('\n') + '\n       ...');
+    console.log(lines.slice(-25).map((l) => '       ' + l).join('\n'));
+  }
   return good;
 }
 const node = (label, script, args, opts) => run(label, process.execPath, [path.join(ROOT, script), ...args], opts);

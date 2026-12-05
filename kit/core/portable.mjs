@@ -15,6 +15,7 @@ import { plural } from './plural.mjs';
 import { codeReasons } from './code-scan.mjs';
 import { build as coreBuild, jsonScript, MIME, buildBudget, chargedEnv, BuildLimitError, DECK_META_RIGHTS, normalizeOffer, OFFER_MODES, OFFER_FACES, normalizeEdits, editsDroppedWarning } from './build-core.mjs';
 import { parseNarration } from './narration-core.mjs';
+import { castImagePaths, castImages } from './cast.mjs';
 import { FORMAT } from './format.mjs';
 import { readLock, vendorDir, resolveComponent, pinsForIndex, versionForSha, VERSION_RE } from './components-lock.mjs';
 import { SUBSET_NAME_RE } from './parts2.mjs';
@@ -1000,7 +1001,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
       if (rp.startsWith('audio/')) continue;               // 音声は下で（manifest と控えの JSON は入れない）
       const why = excludedReason(rp);
       if (why) { warnings.push(`${LOG}: "${rp}" was read by the build but is excluded (${why}); the archive cannot rebuild it`); continue; }
-      files[rp] = readBytesVia(env, p);
+      // キャラクターの画像（拡張 cast §3）：メタデータを外したもの（組み立てが入れた data URI と同じバイト。展開して組み直しても同じ）
+      files[rp] = r.castStripped && own(r.castStripped, rp) ? r.castStripped[rp] : readBytesVia(env, p);
     } else if (env.within(p, compDir)) {
       // 場所から版を推測しない。同じ写しを指す版でも、組み立てが選んだ版を記録する。
       for (const { name, version, dir } of componentDirs) {
@@ -1372,6 +1374,19 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   // 設定の live と embed は未知の版・任意の追加項目もそのまま索引へ写す（§9A）
   const confLive = isObj(econf.extensions) && isObj(econf.extensions.live) ? econf.extensions.live : null;
   if (isObj(econf.extensions)) for (const name of ['live', 'embed']) if (own(econf.extensions, name)) extensions[name] = econf.extensions[name];
+  // 拡張 cast（extensions/cast.md §2・§3）：組み立てが作ったデータ（画像は data URI、faces は台本から）。誤りがあれば入れず知らせる（品質チェックが同じ code で言う）
+  if (r.cast) extensions.cast = r.cast;
+  // 拡張 cast の時刻（§2.3）：組み立てが音声から作った turns・mouth に、その段階の音声の塊の sha256 を audio として結ぶ
+  if (r.cast && isObj(r.castTiming)) {
+    const fileOfKey = new Map(pend.map(({ key, file }) => [key, file]));
+    const timing = {};
+    for (const k of Object.keys(r.castTiming)) {
+      const ap = fileOfKey.has(k) ? fileOfSrc.get(fileOfKey.get(k)) : null;
+      if (ap && audio[k] && shaOf[ap]) timing[k] = { audio: shaOf[ap], ...r.castTiming[k] };
+    }
+    if (Object.keys(timing).length) extensions.cast = { ...r.cast, timing };
+  }
+  else if (isObj(econf.extensions) && own(econf.extensions, 'cast')) warnings.push(`${LOG}: ${CFG}: extensions.cast has errors; the characters are left out of the file (run the quality check)`);
 
   // metadata と deck-meta
   const lang = (deckSrc.match(/<html[^>]*\slang\s*=\s*["']([^"']*)["']/i)?.[1] || 'ja').trim() || 'ja';
@@ -1424,6 +1439,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   // 設定のファイルが extensions を持てば、live はそれが決める（編集アプリで部屋を外したら、読み取った文書の索引から戻さない）
   if (isObj(econf.extensions) && isObj(index.extensions)) {
     if (confLive) index.extensions.live = extensions.live; else delete index.extensions.live;
+    // cast も設定のファイルが決める（読み取った文書の索引の古いキャラクターを戻さない）
+    if (extensions.cast) index.extensions.cast = extensions.cast; else delete index.extensions.cast;
     if (!Object.keys(index.extensions).length) delete index.extensions;
   }
   const ie = validateIndex(index);
@@ -1450,6 +1467,14 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   const runtimeExt = {};
   if (isObj(index.extensions)) {
     if (isObj(index.extensions.embed)) runtimeExt.embed = index.extensions.embed;
+    // 拡張 cast（extensions/cast.md §2.1・§4）：プレーヤーが読むので実行系にも写す。画像は索引ではパス、実行系では egatari:<blobId>
+    // （画像はファイルの塊として 1 回だけ。再生専用の派生もその塊を残す。playOnly）
+    if (isObj(index.extensions.cast)) {
+      const paths = castImagePaths(index.extensions.cast);
+      const lost = paths.filter((p) => !own(fileMap, p));
+      if (lost.length) warnings.push(`${LOG}: extensions.cast: ${lost.length} character ${plural(lost.length, 'image')} not in the file (${lost.slice(0, 3).join(', ')}); players will not show the characters`);
+      else runtimeExt.cast = castImages(index.extensions.cast, (p) => SCHEME + fileMap[p]);
+    }
     const live = index.extensions.live;
     if (isObj(live) && Number.isInteger(live.v) && live.v > 1) runtimeExt.live = live;
   }
@@ -1907,6 +1932,12 @@ export function playOnly(text) {
   const meta = readDeckMeta(scan), metaEl = scan.byId.get('deck-meta');
   if (!meta || meta.format !== FID) fail('not-portable', `not a ${FORMAT.DISPLAY_NAME} file (no deck-meta with format "${FID}")`);
   const keep = new Set();
+  // 拡張 cast のキャラクターの画像（extensions/cast.md §4、§3.7）：deck-extensions が egatari:<blobId> で参照する塊も残す
+  const dx = scan.byId.get(RUNTIME_EXT_ID);
+  if (isScript(dx, 'application/json')) {
+    let x = null; try { x = parseJsonStrict(dx.text); } catch { x = null; }
+    if (isObj(x) && isObj(x.cast)) for (const v of castImagePaths(x.cast)) { const m = v.match(SRC_RE); if (m) keep.add(m[1]); }
+  }
   const da = scan.byId.get('deck-audio');
   if (isScript(da, 'application/json')) {
     for (const a of Object.values(parseJsonStrict(da.text))) {
@@ -1928,7 +1959,7 @@ export function playOnly(text) {
   const extensions = ixEl ? parseJsonStrict(ixEl.text).extensions : null;
   const runtime = extEl ? parseJsonStrict(extEl.text) : {};
   let added = false;
-  if (isObj(extensions) && isObj(runtime)) for (const name of ['live', 'embed']) {
+  if (isObj(extensions) && isObj(runtime)) for (const name of ['live', 'embed', 'cast']) {
     const x = extensions[name];
     if (isObj(x) && Number.isInteger(x.v) && x.v > 1 && !own(runtime, name)) { runtime[name] = x; added = true; }
   }
@@ -1946,7 +1977,11 @@ export function playOnly(text) {
 
 // ---------------------------------------------------------------- 展開したフォルダの audio/manifest.json（tts/synth.py と build が読む形）
 // 音声の記録（index.audio）から作る。kind・inputHash・recipe・sync も残し、もう一度書き出すと同じ記録になるように
-export function manifestFromAudio(audio) {
+// opts.index：その索引（拡張 cast の時刻 extensions.cast.timing を、音声の塊の sha256 が合う段階の記録の timing に戻す。
+// もう一度書き出すと、MP3・AAC のように組み立てが読めない音声でも同じ時刻になる。kit/core/cast-timing.mjs の stepTiming）
+export function manifestFromAudio(audio, opts = {}) {
+  const ix = isObj(opts.index) ? opts.index : null;
+  const ct = ix && isObj(ix.extensions) && isObj(ix.extensions.cast) && isObj(ix.extensions.cast.timing) ? ix.extensions.cast.timing : null;
   const segments = {};
   for (const k of Object.keys(audio)) {   // 索引と同じ順（口述原稿の順）
     const a = audio[k];
@@ -1958,6 +1993,9 @@ export function manifestFromAudio(audio) {
     if (a.recipe) e.recipe = a.recipe;
     if (typeof a.processing === 'string') e.processing = a.processing;
     if (isOffset(a.startOffset) && a.startOffset > 0) e.startOffset = a.startOffset;
+    const t = ct && isObj(ct[k]) ? ct[k] : null;
+    const blob = t && isObj(ix.files) && isObj(ix.blobs) ? ix.blobs[ix.files[a.file]] : null;
+    if (t && blob && t.audio === blob.sha256) e.timing = { sha256: t.audio, ...(Array.isArray(t.turns) ? { turns: t.turns } : {}), ...(Array.isArray(t.mouth) ? { mouth: t.mouth } : {}) };
     segments[k] = e;
   }
   return JSON.stringify({ segments }, null, 1) + '\n';

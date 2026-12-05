@@ -6,6 +6,7 @@ import { CLIP_ATTR } from './core/layout-scan.mjs';
 import { plural } from './core/plural.mjs';
 import { catalogueMessage } from './core/parts2.mjs';
 import { LEGACY_PARTS_MESSAGES } from './core/legacy-parts.mjs';
+import { CAST_MESSAGES } from './core/cast.mjs';
 import { DEFAULT_METRICS, limitsOf } from './core/theme-metrics.mjs';
 import { quoteJa } from './core/quote-ja.mjs';
 import { PREDICT_COUNT_STEP } from './core/predict-steps.mjs';
@@ -118,6 +119,8 @@ export const MESSAGES = {
   },
   // 1.x の形のパーツ（handoff #121 の 2。言葉は kit/core/legacy-parts.mjs と共有）
   ...LEGACY_PARTS_MESSAGES,
+  // 拡張 cast（egatari.json の extensions.cast と台本の {face:…}。言葉は kit/core/cast.mjs と共有。handoff #142 の 1）
+  ...CAST_MESSAGES,
   // ---------------------------------------------------------------- 組み立て・id・鍵
   build: { rule: (a) => (/^narration: スライドが見つからない/.test(a.w) ? 'R-headings' : null), ja: (a) => a.w + (/^narration: スライドが見つからない/.test(a.w) ? '：narration.md の「## 見出し」をスライドの見出しと同じ文字にするか、見出しの後ろに {#スライドの id} を書く（R-headings）' : ''),
     en: (a) => a.w + (/^narration: スライドが見つからない/.test(a.w) ? ': make the “## heading” in narration.md the same text as the slide heading, or end it with {#slide id} (R-headings)' : '') },
@@ -485,7 +488,15 @@ export function ruleOf(code, a = {}) {
 }
 
 // 描き方の揺れとして通した描き比べの説明（指摘ではない。kit/check.mjs の --json の renderNoise。backlog #210）
-const RENDER_NOISE = { ja: (a) => `パーツの描画の揺れを許した（ステップ ${a.k}）：2 回の描画でパーツの DOM はバイトまで同じで、違う画素 ${a.n} 個は${a.faint ? `、縁から遠いわずかな違いの ${a.faint} 個（ばらばらで、各チャンネル 24/255 以下）のほかは` : ''}どれも図形の縁にあり、上限 ${a.cap} 以下（描き方のアンチエイリアスの揺れで、呼び出し順への依存ではない。kit/render-compare.mjs）`, en: (a) => `renderer noise accepted (step ${a.k}): the part DOM was byte-identical in both renders and the ${a.n} differing ${plural(a.n, 'pixel')} all lie on shape edges${a.faint ? ` except ${a.faint} isolated faint ${plural(a.faint, 'pixel')} (each channel ≤ 24/255)` : ''}, within the cap of ${a.cap} (anti-aliasing noise, not call-order dependence; kit/render-compare.mjs)` };
+// image：上限を超えたが、違う画素がどれもパーツのラスター画像の上だったもの（handoff #144）
+const RENDER_NOISE = {
+  ja: (a) => a.image
+    ? `パーツの描画の揺れを許した（ステップ ${a.k}）：2 回の描画でパーツの DOM はバイトまで同じで、違う画素 ${a.n} 個は上限 ${a.cap} を超えるが、${a.faint ? `縁から遠いわずかな違いの ${a.faint} 個（ばらばらで、各チャンネル 24/255 以下）のほかは` : ''}どれも縁にあり、どれもパーツのラスター画像（<img>・SVG の <image>。置き場所は 2 回で同じ）の上にある（画像を縮めて描くときの揺れで、呼び出し順への依存ではない。kit/render-compare.mjs）`
+    : `パーツの描画の揺れを許した（ステップ ${a.k}）：2 回の描画でパーツの DOM はバイトまで同じで、違う画素 ${a.n} 個は${a.faint ? `、縁から遠いわずかな違いの ${a.faint} 個（ばらばらで、各チャンネル 24/255 以下）のほかは` : ''}どれも図形の縁にあり、上限 ${a.cap} 以下（描き方のアンチエイリアスの揺れで、呼び出し順への依存ではない。kit/render-compare.mjs）`,
+  en: (a) => a.image
+    ? `renderer noise accepted (step ${a.k}): the part DOM was byte-identical in both renders and the ${a.n} differing ${plural(a.n, 'pixel')}, over the cap of ${a.cap}, all lie on edges${a.faint ? ` except ${a.faint} isolated faint ${plural(a.faint, 'pixel')} (each channel ≤ 24/255)` : ''} and all on raster images of the part (<img> or SVG <image>, in the same place in both renders) (scaled-image sampling noise, not call-order dependence; kit/render-compare.mjs)`
+    : `renderer noise accepted (step ${a.k}): the part DOM was byte-identical in both renders and the ${a.n} differing ${plural(a.n, 'pixel')} all lie on shape edges${a.faint ? ` except ${a.faint} isolated faint ${plural(a.faint, 'pixel')} (each channel ≤ 24/255)` : ''}, within the cap of ${a.cap} (anti-aliasing noise, not call-order dependence; kit/render-compare.mjs)`,
+};
 export const renderNoiseMessage = (lang, a = {}) => (lang === 'en' ? RENDER_NOISE.en : RENDER_NOISE.ja)(a);
 
 export function message(lang, code, a = {}) {

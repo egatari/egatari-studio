@@ -2,11 +2,16 @@
 //   1. まず部品の DOM を比べる（部品の木を文字列にしたもの。shadow DOM も含める。何もそろえない：バイトまで同じかどうか）
 //   2. DOM がバイトまで同じで、違いが NOISE_BOUNDS の内側（下の説明）なら、描き方の揺れ（アンチエイリアス）として成功。必ず知らせを出す（kind noise）
 //   3. DOM が同じでも、NOISE_BOUNDS の外の違いは失敗（kind pixels）
+//   2b. 数が上限を超えても、DOM がバイトまで同じで、ほかの枠（縁・部品の箱・わずかな点）に収まり、はっきり違う画素がどれも部品のラスター画像
+//      （HTML の <img>・SVG の <image>）の上にあり、その画像の置き場所（箱）も 2 回で同じなら、画像を縮めて描くときの揺れとして成功（kind noise、image: true）
 //   4. DOM が違うとき、部品に比べる DOM がない（canvas・video・iframe などを含む）ときは、揺れの許しはなく、今までの基準
 //      （はっきり違う画素が LEGACY_TOL 以下）のまま（kind dom / legacy）。部品庫の部品には、見えない要素の属性が呼び出し順で残るもの
 //      （m-cycle の隠れた矢じりの transform、m-codetree の style の書き方 "fill:x;" と "fill: x;"。画素は同じ）があり、今までどおり通す
 // 理由：Linux の Chrome（SwiftShader）は同じ SVG を何度も描き直すと途中で描き方を切り替え、曲線の縁のアンチエイリアスが 45〜72 px ずれる
 // （CI の実行 40245997855：tree・venn・numberline。部品の DOM はバイトまで同じ）。画素の数だけの基準（40）ではこれを拾ってしまう
+// 2b の理由：文字の多い画面の写しを縮めて描くと（m-focus の寄る途中）、Chrome は飛び回った後と開き直してすぐとで縮め方（キャッシュ・mipmap）が変わり、
+// 画像の中の字の縁の画素が 3000 も揺れる（handoff #144。部品の DOM はバイトまで同じ）。画像やその置き方が変われば DOM（href・viewBox・transform・属性）か
+// 画像の箱が変わるので、DOM と箱が同じで、違いがどれも画像の上の縁なら、画像の描き方の揺れとみなせる。CSS の背景画像は数えない（DOM の外の style で変わりうるので）
 import { plural } from './core/plural.mjs';
 
 // 描き方の揺れとして許す範囲。どれか 1 つでも外れたら失敗（本当の描き違いを隠さないための枠）：
@@ -21,6 +26,7 @@ import { plural } from './core/plural.mjs';
 //   offMax・offMaxCh：縁から遠い画素は、ばらばら（互いに隣り合わない）で offMax 個まで、どれも色の差が各チャンネル offMaxCh/255 以下なら許す
 //             （部品の箱の中に限る。macOS の CI で m-cycle の DOM がバイトまで同じなのに、縁から遠い 2 px がわずかに違った）。
 //             消えた点・字の画素は色の差が大きいか、隣り合って並ぶので通らない
+//   画像の上（2b）：capFrac・capPx の上限だけを外す。縁（edgePx・offMax）と部品の箱（boxPad）の枠はそのまま。画像の箱も boxPad px 広げて数える
 export const NOISE_BOUNDS = Object.freeze({ strong: 48, edgePx: 1, boxPad: 2, capFrac: 0.001, capPx: 200, offMax: 4, offMaxCh: 24 });
 // DOM が違うとき・比べる DOM がないときの、今までの基準（はっきり違う画素の数）
 export const LEGACY_TOL = 40;
@@ -30,11 +36,12 @@ export const noiseCap = (area, b = NOISE_BOUNDS) => Math.min(b.capPx, Math.floor
 // RGBA の 2 枚（同じ大きさ）の違い：{exact, n（はっきり違う画素の数）, off（そのうち縁から edgePx より遠いもの）,
 //   offPts（その画素の [x, y, 各チャンネルの差の最大] を 64 個まで）,
 //   out（そのうち rects を pad 広げた箱のどれにも入らないもの。rects がなければ 0）,
-//   far（そのうち outer（スライドの箱）にも入らないもの。outer がなければ out と同じ）, box（違う画素を囲む箱）, area（画面の面積）}
+//   far（そのうち outer（スライドの箱）にも入らないもの。outer がなければ out と同じ）,
+//   inImg（そのうち imgs（部品のラスター画像の箱）を pad 広げた箱のどれかに入るもの。imgs がなければ 0）, box（違う画素を囲む箱）, area（画面の面積）}
 // （この関数はブラウザの中でも動かすので、外の名前を使わない）
 export function diffStats(da, db, w, h, o = {}) {
-  const strong = o.strong ?? 48, r = o.edgePx ?? 1, pad = o.pad ?? 0, rects = o.rects || null, outer = o.outer || null;
-  let n = 0, off = 0, out = 0, far = 0, any = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  const strong = o.strong ?? 48, r = o.edgePx ?? 1, pad = o.pad ?? 0, rects = o.rects || null, outer = o.outer || null, imgs = o.imgs && o.imgs.length ? o.imgs : null;
+  let n = 0, off = 0, out = 0, far = 0, inImg = 0, any = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
   const offPts = [];
   const edgeNear = (d, x, y) => {
     let l0 = 255, l1 = 255, l2 = 255, h0 = 0, h1 = 0, h2 = 0;
@@ -49,7 +56,7 @@ export function diffStats(da, db, w, h, o = {}) {
     }
     return (h0 - l0) + (h1 - l1) + (h2 - l2) > strong;
   };
-  const inRects = (x, y) => rects.some((q) => x >= q[0] - pad && x <= q[2] + pad && y >= q[1] - pad && y <= q[3] + pad);
+  const inRects = (x, y, L = rects) => L.some((q) => x >= q[0] - pad && x <= q[2] + pad && y >= q[1] - pad && y <= q[3] + pad);
   for (let p = 0, N = w * h; p < N; p++) {
     const j = p * 4;
     const s = Math.abs(da[j] - db[j]) + Math.abs(da[j + 1] - db[j + 1]) + Math.abs(da[j + 2] - db[j + 2]);
@@ -64,17 +71,20 @@ export function diffStats(da, db, w, h, o = {}) {
         if (offPts.length < 64) offPts.push([x, y, Math.max(Math.abs(da[j] - db[j]), Math.abs(da[j + 1] - db[j + 1]), Math.abs(da[j + 2] - db[j + 2]))]);
       }
       if (rects && !inRects(x, y)) { out++; if (!outer || !(x >= outer[0] && x <= outer[2] && y >= outer[1] && y <= outer[3])) far++; }
+      if (imgs && inRects(x, y, imgs)) inImg++;
     }
   }
-  return { exact: any === 0, n, off, out, far, offPts, box: any ? [x0, y0, x1, y1] : null, area: w * h };
+  return { exact: any === 0, n, off, out, far, inImg, offPts, box: any ? [x0, y0, x1, y1] : null, area: w * h };
 }
 
-// 判定：{same, kind（exact | noise | pixels | dom | legacy）, cap}
+// 判定：{same, kind（exact | noise | pixels | dom | legacy）, cap}（画像の上の揺れとして通したときは image: true）
 //   sa・sb：snapshot の結果（{dom, rects, area}）。dom が null（比べる DOM がない）か snapshot がないときは今までどおり画素だけ
 //   stats は rects を渡して作ったもの（compareRenders）
 //   部品の箱の外の違い（out）は、部品の DOM がバイトまで同じうえに、スライド全体の DOM（slideDom。属性の並び・空の class・style の書き方だけはそろえたもの）も同じで、スライドの箱の中（far が 0）のときだけ、
 //   ほかの違いと同じ規則（縁・数）で許す（Windows の CI で、見出しの字の縁の 1 px が部品の箱の外で揺れた。部品の箱の外は部品の DOM では説明できないので、
 //   スライドの DOM が同じことを条件にする）
+//   数が上限を超えても、はっきり違う画素がどれも部品のラスター画像の箱（sa.imgRects。stats.inImg）の中で、画像の箱そのもの（imgKey）も 2 回で同じなら、
+//   画像を縮めて描くときの揺れとして通す（image: true。handoff #144）。縁・部品の箱の枠はそのまま
 export function judgeRenders(stats, sa, sb, b = NOISE_BOUNDS) {
   if (stats.exact) return { same: true, kind: 'exact', cap: 0 };
   if (!sa || !sb || sa.dom == null || sb.dom == null) return { same: stats.n <= LEGACY_TOL, kind: 'legacy', cap: LEGACY_TOL };
@@ -82,8 +92,15 @@ export function judgeRenders(stats, sa, sb, b = NOISE_BOUNDS) {
   const cap = noiseCap(sa.area, b);
   const faint = faintOff(stats, b);
   const outOk = stats.out === 0 || (sa.slideDom != null && sa.slideDom === sb.slideDom && stats.far === 0);
-  return stats.n <= cap && outOk && (stats.off === 0 || faint)
-    ? { same: true, kind: 'noise', cap, faint: stats.off, outside: stats.out || 0 } : { same: false, kind: 'pixels', cap, faint: 0, outside: 0 };
+  const edgeOk = stats.off === 0 || faint;
+  if (stats.n <= cap && outOk && edgeOk) return { same: true, kind: 'noise', cap, faint: stats.off, outside: stats.out || 0 };
+  if (outOk && edgeOk && onImages(stats, sa, sb)) return { same: true, kind: 'noise', cap, faint: stats.off, outside: stats.out || 0, image: true };
+  return { same: false, kind: 'pixels', cap, faint: 0, outside: 0 };
+}
+// はっきり違う画素がどれも部品のラスター画像の上にあり、画像の箱が 2 回で同じか
+function onImages(stats, sa, sb) {
+  return stats.n > 0 && stats.inImg === stats.n && Array.isArray(sa.imgRects) && sa.imgRects.length > 0
+    && sa.imgKey != null && sa.imgKey === sb.imgKey;
 }
 // 縁から遠い画素が、許す範囲（offMax 個まで・ばらばら・色の差が各チャンネル offMaxCh 以下）に収まるか
 export function faintOff(stats, b = NOISE_BOUNDS) {
@@ -104,7 +121,10 @@ export function describeRender(r) {
   const faint = r.same && r.off ? `; ${r.off} isolated faint ${plural(r.off, 'pixel')} away from edges (each channel <= ${NOISE_BOUNDS.offMaxCh}/255, at most ${NOISE_BOUNDS.offMax})` : '';
   const outside = r.same && r.out ? ` (${r.out} outside the component box but inside the slide, whose DOM is identical too)` : '';
   const where = why || `all within ${NOISE_BOUNDS.edgePx} px of an edge${faint}, inside the component${outside}`;
-  return `${r.n} ${plural(r.n, 'pixel')} clearly differ${box}, ${where}; component DOM byte-identical; cap ${r.cap} (${(NOISE_BOUNDS.capFrac * 100).toFixed(1)} % of the component area ${r.compArea} px, at most ${NOISE_BOUNDS.capPx})${r.same ? ' -> accepted as renderer anti-aliasing noise' : ''}`;
+  const capText = `cap ${r.cap} (${(NOISE_BOUNDS.capFrac * 100).toFixed(1)} % of the component area ${r.compArea} px, at most ${NOISE_BOUNDS.capPx})`;
+  if (r.same && r.image) return `${r.n} ${plural(r.n, 'pixel')} clearly differ${box}, ${where}; component DOM byte-identical; more than the ${capText}, but every differing pixel is on a raster image of the component (<img> or SVG <image>) whose box is the same in both renders -> accepted as scaled-image sampling noise`;
+  const img = !r.same && r.n > r.cap && r.inImg ? ` (${r.inImg} of them on raster images of the component${r.imgSame === false ? ', image boxes differ' : ''})` : '';
+  return `${r.n} ${plural(r.n, 'pixel')} clearly differ${box}, ${where}${img}; component DOM byte-identical; ${capText}${r.same ? ' -> accepted as renderer anti-aliasing noise' : ''}`;
 }
 
 // ブラウザの中で 2 枚の PNG（base64）を読み、diffStats をかける
@@ -112,7 +132,7 @@ const STATS_IN_PAGE = new Function('args', `const diffStats = ${diffStats.toStri
 return (async ([a, b, o]) => {
   const load = (s) => new Promise((r, e) => { const im = new Image(); im.onload = () => r(im); im.onerror = e; im.src = 'data:image/png;base64,' + s; });
   const [ia, ib] = await Promise.all([load(a), load(b)]);
-  if (ia.width !== ib.width || ia.height !== ib.height) return { exact: false, n: Infinity, off: Infinity, out: Infinity, box: null, area: ia.width * ia.height };
+  if (ia.width !== ib.width || ia.height !== ib.height) return { exact: false, n: Infinity, off: Infinity, out: Infinity, inImg: 0, box: null, area: ia.width * ia.height };
   const c = document.createElement('canvas'); c.width = ia.width; c.height = ia.height;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(ia, 0, 0); const da = g.getImageData(0, 0, c.width, c.height).data;
@@ -120,16 +140,17 @@ return (async ([a, b, o]) => {
   return diffStats(da, db, c.width, c.height, o);
 })(args);`);
 
-// 画素の比べ方（PNG の Buffer 2 枚。rects：部品の箱 [[x0, y0, x1, y1] …]）：diffStats の結果
-export async function pixelStats(page, A, B, rects = null, b = NOISE_BOUNDS, outer = null) {
-  if (A.equals(B)) return { exact: true, n: 0, off: 0, out: 0, far: 0, box: null, area: 0 };
-  return page.evaluate(STATS_IN_PAGE, [A.toString('base64'), B.toString('base64'), { strong: b.strong, edgePx: b.edgePx, pad: b.boxPad, rects, outer }]);
+// 画素の比べ方（PNG の Buffer 2 枚。rects：部品の箱 [[x0, y0, x1, y1] …]、imgs：部品のラスター画像の箱）：diffStats の結果
+export async function pixelStats(page, A, B, rects = null, b = NOISE_BOUNDS, outer = null, imgs = null) {
+  if (A.equals(B)) return { exact: true, n: 0, off: 0, out: 0, far: 0, inImg: 0, box: null, area: 0 };
+  return page.evaluate(STATS_IN_PAGE, [A.toString('base64'), B.toString('base64'), { strong: b.strong, edgePx: b.edgePx, pad: b.boxPad, rects, outer, imgs }]);
 }
 
 // 2 回の描画を比べる（sa・sb は domSnapshot の結果。A・B は画面の左上から撮ったもの）：diffStats ＋ judgeRenders ＋ {note, compArea}
 export async function compareRenders(page, A, B, sa, sb) {
-  const st = await pixelStats(page, A, B, sa && sa.dom != null ? sa.rects : null, NOISE_BOUNDS, sa && sa.slideRect ? sa.slideRect : null);
-  const r = { ...st, ...judgeRenders(st, sa, sb), compArea: sa ? sa.area : 0, slideSame: sa && sb && sa.slideDom != null ? sa.slideDom === sb.slideDom : undefined };
+  const st = await pixelStats(page, A, B, sa && sa.dom != null ? sa.rects : null, NOISE_BOUNDS, sa && sa.slideRect ? sa.slideRect : null, sa && sa.dom != null ? sa.imgRects || null : null);
+  const r = { ...st, ...judgeRenders(st, sa, sb), compArea: sa ? sa.area : 0, slideSame: sa && sb && sa.slideDom != null ? sa.slideDom === sb.slideDom : undefined,
+    imgSame: sa && sb && sa.imgKey != null ? sa.imgKey === sb.imgKey : undefined };
   r.note = describeRender(r);
   return r;
 }
@@ -151,13 +172,16 @@ export function canonAttrs(attrs) {
 }
 
 // 部品の写し：{dom（部品の木の文字列。shadow DOM も含め、何もそろえない。比べる DOM のない部品があれば null）,
-//   rects（部品の箱。画面の中に切ったもの）, area（箱の和集合の面積。画面の外は数えない）}
+//   rects（部品の箱。画面の中に切ったもの）, area（箱の和集合の面積。画面の外は数えない）,
+//   imgRects（部品の中の見えているラスター画像（<img>・SVG の <image>。shadow DOM も含む）の箱。部品の箱・SVG の箱・画面の中に切ったもの）,
+//   imgKey（その画像の箱を切る前の値で並べた文字列。2 回で画像の置き場所が同じかを比べる）}
 // opts：{i}（DECK.slides[i] の部品）か {sel}（CSS セレクター）
 const SNAPSHOT_IN_PAGE = ({ i, sel }) => {
   const roots = sel ? [...document.querySelectorAll(sel)] : DECK.slides[i]._comps;
   const OPAQUE = new Set(['canvas', 'video', 'iframe', 'object', 'embed']);
   let opaque = false;
-  let out = [], canon = false;
+  let out = [], canon = false, root = null;
+  const imgs = [];   // [画像, それを含む部品]（部品の木を歩くときだけ集める）
   // canon（スライド全体のときだけ）：canonAttrs（属性の並び・空の class・style の空白と宣言の順だけをそろえる）
   const attrs = (n) => { const A = [...n.attributes].map((a) => [a.name, a.value]); return canon ? canonAttrs(A) : A; };
   const walk = (n) => {
@@ -167,13 +191,14 @@ const SNAPSHOT_IN_PAGE = ({ i, sel }) => {
     if (n.nodeType === 1) {
       const tag = n.localName;
       if (OPAQUE.has(tag)) opaque = true;
+      if (!canon && (tag === 'img' || (tag === 'image' && n.namespaceURI === 'http://www.w3.org/2000/svg'))) imgs.push([n, root]);
       out.push('<' + tag + attrs(n).map(([k, v]) => ' ' + k + '=' + JSON.stringify(v)).join('') + '>');
       if (n.shadowRoot) { out.push('#shadow-root('); n.shadowRoot.childNodes.forEach(walk); out.push(')'); }
     }
     n.childNodes.forEach(walk);
     if (n.nodeType === 1) out.push('</' + n.localName + '>');
   };
-  roots.forEach((r) => { walk(r); out.push('\n'); });
+  roots.forEach((r) => { root = r; walk(r); out.push('\n'); });
   const dom = opaque ? null : out.join('');
   // スライド全体（部品の箱の外の違いを許すかどうかに使う）
   let slideDom, slideRect;
@@ -195,7 +220,20 @@ const SNAPSHOT_IN_PAGE = ({ i, sel }) => {
     let e = -1;
     for (const [a, b] of iv) { if (b <= e) continue; area += b - Math.max(a, e + 1) + 1; e = b; }
   }
-  return { dom, rects, area, slideDom, slideRect };
+  // 部品の中のラスター画像の箱（見えないもの・箱のないものは除く。SVG の <image> は外側の svg の箱でも切る：svg の外は描かれない）
+  const clip = (q, c) => [Math.max(q[0], c.left), Math.max(q[1], c.top), Math.min(q[2], c.right), Math.min(q[3], c.bottom)];
+  const imgRects = [], imgKeys = [];
+  for (const [el, r] of imgs) {
+    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const b = el.getBoundingClientRect();
+    if (!(b.width > 0 && b.height > 0)) continue;
+    imgKeys.push([b.left, b.top, b.width, b.height].map((v) => Math.round(v * 100) / 100).join(','));
+    let q = clip([b.left, b.top, b.right, b.bottom], r.getBoundingClientRect());
+    for (let s = el.ownerSVGElement; s; s = s.ownerSVGElement) q = clip(q, s.getBoundingClientRect());
+    const z = [Math.max(0, Math.floor(q[0])), Math.max(0, Math.floor(q[1])), Math.min(W - 1, Math.ceil(q[2]) - 1), Math.min(H - 1, Math.ceil(q[3]) - 1)];
+    if (z[2] >= z[0] && z[3] >= z[1]) imgRects.push(z);
+  }
+  return { dom, rects, area, slideDom, slideRect, imgRects, imgKey: imgKeys.join(';') };
 };
 const SNAPSHOT_FN = new Function('args', `const canonAttrs = ${canonAttrs.toString()};\nreturn (${SNAPSHOT_IN_PAGE.toString()})(args);`);
 export const domSnapshot = (page, opts) => page.evaluate(SNAPSHOT_FN, typeof opts === 'number' ? { i: opts } : opts);
@@ -207,14 +245,15 @@ export function noiseLog() {
     add(where, r) {
       if (r.kind !== 'noise') return;
       const plat = typeof process !== 'undefined' ? process.platform : '?';
-      items.push({ faint: r.faint || 0, s: `[${plat}] ${where}: ${r.n} px (cap ${r.cap})${r.faint ? `, ${r.faint} isolated faint off-edge px` : ''}${r.outside ? `, ${r.outside} outside the component box (slide DOM identical)` : ''}` });
+      items.push({ faint: r.faint || 0, image: !!r.image, s: `[${plat}] ${where}: ${r.n} px (cap ${r.cap})${r.faint ? `, ${r.faint} isolated faint off-edge px` : ''}${r.outside ? `, ${r.outside} outside the component box (slide DOM identical)` : ''}${r.image ? ', over the cap but all on raster images of the component (scaled-image noise)' : ''}` });
     },
     get count() { return items.length; },
     get faintCount() { return items.filter((x) => x.faint).length; },
+    get imageCount() { return items.filter((x) => x.image).length; },
     summary(label = 'renderer-noise acceptances') {
-      const f = items.filter((x) => x.faint).length;
+      const f = items.filter((x) => x.faint).length, im = items.filter((x) => x.image).length;
       const plat = typeof process !== 'undefined' ? process.platform : '?';
-      return `${label} [${plat}]: ${items.length} (of which ${f} with isolated faint off-edge pixels)${items.length ? '\n  ' + items.map((x) => x.s).join('\n  ') : ''}`;
+      return `${label} [${plat}]: ${items.length} (of which ${f} with isolated faint off-edge pixels${im ? `, ${im} over the cap on raster images` : ''})${items.length ? '\n  ' + items.map((x) => x.s).join('\n  ') : ''}`;
     },
   };
 }

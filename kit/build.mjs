@@ -8,6 +8,9 @@
 //   --play-only  その再生専用の派生（<デッキのフォルダ>/<題名><FORMAT.PLAY_EXT>）：原稿を入れず、音声だけを持つ
 //   --scorm      LMS 用の SCORM 1.2 の包み（<デッキのフォルダ>/<題名>.scorm.zip。spec bindings/scorm12.md）：--play-only の出力をそのまま index.html にし、
 //                imsmanifest.xml を足した zip（kit/core/scorm.mjs。時刻と並びを固定：同じ入力から同じバイト）
+//                原稿をいくつか渡すと（node kit/build.mjs ja/ en/ --scorm [-o out.scorm.zip]）、言語ごとの翻訳を 1 つの包みにする（spec §5）：
+//                それぞれを 1 つのときと同じく再生専用に組み、渡した順に lang/<言語>.html に入れ、index.html は言語を選ぶ起動のページ。
+//                既定の書き出し先は初めの作業フォルダの親のフォルダ（名前は ASCII の題名 → そのフォルダの名前 → egatari-<docId の頭 8 字>）
 //   --components-catalogue 2 | <カタログの版>  部品庫 2.0 のパーツで組む（components2.lock.json。既定は 1.x。作業フォルダの設定のファイルの componentsCatalogue と同じ）
 //   --update-themes  教材が固定した同梱のテーマの前の版（FORMAT.CONFIG_FILE の themes。themes.lock.json）を今の版にして組む（設定のファイルも書き換え、
 //                変わる色を出す）。付けなければ固定した版で組み、知らせる（黙って新しい色にしない。kit/core/themes-lock.mjs）
@@ -37,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 import * as core from './core/build-core.mjs';
 import { abcjs } from './abcjs-node.mjs';
 import { exportPortable, playOnly } from './core/portable.mjs';
-import { scormPackage, completionRule, SCORM_EXT } from './core/scorm.mjs';
+import { scormPackage, scormPackageLanguages, completionRule, SCORM_EXT } from './core/scorm.mjs';
 import { liveResultsWarning } from './core/live-results.mjs';
 import { addLive, liveRuntime, mergeLive, parseRoomBlock } from './core/live.mjs';
 import { FORMAT } from './core/format.mjs';
@@ -50,10 +53,13 @@ import { draftLeftovers, leftoverLines } from './core/template-text.mjs';
 import { CITEPROC_CREDIT } from './core/citeproc-credit.mjs';
 import { THEMES_LOCK_FILE, parseThemesLock, configThemePins, themeUpdate } from './core/themes-lock.mjs';
 import { legacyPartsFindings, LEGACY_PARTS_MESSAGES } from './core/legacy-parts.mjs';
+import { CAST_MESSAGES } from './core/cast.mjs';
 // 1.x の形のパーツ（handoff #121 の 2）：品質チェックと同じ言葉（kit/core/legacy-parts.mjs）を、ファイルの言語で 1 行ずつ
+// 拡張 cast のキャラクターの知らせ（kit/core/cast.mjs、handoff #142 の 1）も同じように
 function legacyPartsLines(stats, html) {
   const ja = /^ja\b/i.test(String(html).match(/<html[^>]*\slang="([^"]*)"/)?.[1] || 'ja');
   for (const f of legacyPartsFindings(stats && stats.legacyParts)) console.warn(`  ${f.sev === 'warn' ? '⚠' : 'ℹ'} ${LEGACY_PARTS_MESSAGES[f.code][ja ? 'ja' : 'en'](f.a)}`);
+  for (const f of (stats && stats.castFindings) || []) console.warn(`  ${f.sev === 'error' ? '✖' : f.sev === 'warn' ? '⚠' : 'ℹ'} ${CAST_MESSAGES[f.code][ja ? 'ja' : 'en'](f.a)}`);
 }
 
 export { annotate, analyzeSlideIds, readMacros, isJapanese, decodeEntities, glyphText } from './core/build-core.mjs';
@@ -346,10 +352,48 @@ export function hasArticle(srcPath) {
   return fs.existsSync(path.join(d, 'article.md')) || fs.existsSync(path.join(d, 'article'));
 }
 
+// --scorm に原稿をいくつか：言語ごとの翻訳を 1 つの SCORM 1.2 の包みに（spec bindings/scorm12.md §5。kit/core/scorm.mjs の scormPackageLanguages）。
+// それぞれを 1 つの --scorm と同じく再生専用に組む（雛形のままの知らせ・docId と id の書き戻し・警告も同じ）
+async function scormLanguages(srcs, opts) {
+  const built = [];
+  for (let src of srcs) {
+    try { src = resolveDeckArg(src); } catch (e) { console.error(`build: ${e.message}`); process.exit(1); }
+    if (opts.updateThemes) {
+      let up;
+      try { up = updateThemePins(src); } catch (e) { console.error(`build: --update-themes: ${e.message}`); process.exit(1); }
+      for (const u of up) console.log(`theme updated: ${u.name} ${u.from} → ${u.to}${u.tokens.length ? ` (${u.tokens.map((x) => `${x.token} ${x.from} → ${x.to}`).join(', ')})` : ''} -> ${FORMAT.CONFIG_FILE}`);
+    }
+    {
+      const rd = (p, max) => { try { return readRegularText(p, { max }).text; } catch { return null; } };
+      const lines = leftoverLines(draftLeftovers(rd(src, READ_LIMITS.source), rd(path.join(path.dirname(src), 'narration.md'), READ_LIMITS.narration)));
+      if (lines.length) { console.error(`portable: ${src}: warning: ${lines.length} template ${plural(lines.length, 'leftover')}; the file is written anyway / テンプレートのままのところ（エクスポートはする）:`); for (const l of lines) console.error('  ' + l); }
+    }
+    let r;
+    try { r = await buildPortable(src, { ...opts }); } catch (e) { console.error(`portable: ${src}: ${e.code ? `[${e.code}] ` : ''}${e.message}`); process.exit(1); }
+    if (r.writes[FORMAT.CONFIG_FILE]) console.log(`  docId ${r.index.docId} -> ${path.join(path.dirname(path.resolve(src)), FORMAT.CONFIG_FILE)}（keep this file with the deck）`);
+    const idw = Object.keys(r.writes).filter((k) => k !== FORMAT.CONFIG_FILE);
+    if (idw.length) console.log(`  slide ids written back to the working folder (backups in .cache/edits/): ${idw.join(', ')}`);
+    console.log(`portable (play-only)${opts.live ? ` with live session ${opts.live.room}` : ''}: ${src}: slides: ${r.stats.slides}, source files: ${r.stats.files}, audio: ${r.stats.audio}, profile: ${r.index.profile}, size: ${(Buffer.byteLength(r.html) / 1024).toFixed(0)} KB`);
+    for (const w of r.warnings) console.warn('  ⚠ ' + w);
+    legacyPartsLines(r.stats, r.html);
+    if (r.stats.citeproc) console.log(CITEPROC_CREDIT);
+    built.push({ src, r });
+  }
+  let pkg;
+  try { pkg = scormPackageLanguages(built.map((b) => b.r.html)); } catch (e) { console.error(`scorm: ${e.code ? `[${e.code}] ` : ''}${e.message}`); process.exit(1); }
+  // 既定の書き出し先：初めの作業フォルダの親。名前は ASCII の題名（渡した順）→ その親のフォルダの名前 → egatari-<docId の頭 8 字>（§1）
+  const dir0 = path.dirname(path.dirname(path.resolve(built[0].src)));
+  const out = path.resolve(opts.out || path.join(dir0, asciiPackageName([...pkg.languages.map((l) => l.title), path.basename(dir0)], pkg.docId || pkg.identifier.slice(FORMAT.NAME.length + 1), SCORM_EXT)));
+  try { fs.mkdirSync(path.dirname(out), { recursive: true }); safeWriteFile(path.dirname(out), out, pkg.zip); } catch (e) { console.error(`scorm: ${e.message}`); process.exit(1); }
+  const say = (c) => c.kind === 'end' ? 'the last step is reached' : c.kind === 'fraction' ? `${c.percent}% of the steps are reached` : 'every step is reached';
+  console.log(`scorm: SCORM 1.2 package with ${pkg.languages.length} languages (imsmanifest.xml + index.html + ${pkg.languages.map((l) => `lang/${l.tag}.html`).join(' + ')}), ${pkg.languages.map((l) => `${l.tag} ${l.steps} ${plural(l.steps, 'step')}`).join(', ')}, ${(pkg.zip.length / 1024).toFixed(0)} KB; the learner chooses a language and can switch; completed when one language is completed (${pkg.languages.map((l) => { const c = completionRule(l.completion); return `${l.tag}: ${say(c)}${c.played ? ', played on the slides' : ''}${c.checks === 'answered' ? ', every question answered' : c.checks === 'correct' ? ', every question answered correctly' : ''}`; }).join('; ')})\n  -> ${out}`);
+  if (!pkg.sameDoc) console.warn(`  ⚠ scorm: the files have different docIds (${pkg.languages.map((l) => `${l.tag} ${l.docId}`).join(', ')}), so they are not translations of one document; the package gets a new identifier (${pkg.identifier}) / docId が揃っていないので、1 つの文書の翻訳ではありません。パッケージには新しい identifier を付けました`);
+}
+
 // ---------------------------------------------------------------- CLI
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2);
-  const opts = {}; let src = null;
+  const opts = {}; let src = null; const srcs = [];
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '-o') opts.out = a[++i];
     else if (a[i] === '--theme') opts.theme = a[++i];
@@ -362,11 +406,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if (a[i] === '--without-live-results') opts.withoutLiveResults = true;
     else if (a[i] === '--update-themes') opts.updateThemes = true;
     else if (a[i] === '--components-catalogue') opts.componentsCatalogue = a[++i];
-    else src = a[i];
+    else { src = a[i]; srcs.push(a[i]); }
   }
-  if (!src) { console.error('usage: node kit/build.mjs <deck.html | working folder> [-o out.html] [--theme name] [--dev] [--embed-audio] [--portable [--without-live-results]] [--play-only [--live room.json]] [--scorm] [--update-themes] [--components-catalogue 2 | <catalogue version>]'); process.exit(1); }
-  try { src = resolveDeckArg(src); } catch (e) { console.error(`build: ${e.message}`); process.exit(1); }
-  if (opts.updateThemes) {
+  if (!src) { console.error('usage: node kit/build.mjs <deck.html | working folder> [-o out.html] [--theme name] [--dev] [--embed-audio] [--portable [--without-live-results]] [--play-only [--live room.json]] [--scorm] [--update-themes] [--components-catalogue 2 | <catalogue version>]\n       node kit/build.mjs <working folder | deck.html> <working folder | deck.html> … --scorm [-o out.scorm.zip]   (several languages in one SCORM package)'); process.exit(1); }
+  if (srcs.length > 1 && !opts.scorm) { console.error('build: several working folders only with --scorm (one SCORM package with several languages)'); process.exit(1); }
+  if (srcs.length === 1) try { src = resolveDeckArg(src); } catch (e) { console.error(`build: ${e.message}`); process.exit(1); }
+  if (opts.updateThemes && srcs.length === 1) {
     let up;
     try { up = updateThemePins(src); } catch (e) { console.error(`build: --update-themes: ${e.message}`); process.exit(1); }
     for (const u of up) console.log(`theme updated: ${u.name} ${u.from} → ${u.to}${u.tokens.length ? ` (${u.tokens.map((x) => `${x.token} ${x.from} → ${x.to}`).join(', ')})` : ''} -> ${FORMAT.CONFIG_FILE}`);
@@ -376,8 +421,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     try { opts.live = parseRoomBlock(readRegularText(opts.liveFile, { max: 65536 }).text); }
     catch (e) { console.error(`live: ${opts.liveFile}: ${e.message === 'admin' ? 'this is the teacher link (it has the teacher key); paste the room block instead' : e.details ? e.details.join('; ') : 'not the room JSON from the teacher page'}`); process.exit(1); }
   }
+  if (opts.portable && opts.dev) { console.error('--portable cannot be combined with --dev'); process.exit(1); }
+  if (srcs.length > 1) { await scormLanguages(srcs, opts); process.exit(0); }
   if (opts.portable) {
-    if (opts.dev) { console.error('--portable cannot be combined with --dev'); process.exit(1); }
     // 雛形のまま（編集アプリのスライド一覧が足した雛形の字・仮の口述原稿「✎ 」）：書き出す前に知らせる（止めない。kit/core/template-text.mjs）
     {
       const rd = (p, max) => { try { return readRegularText(p, { max }).text; } catch { return null; } };

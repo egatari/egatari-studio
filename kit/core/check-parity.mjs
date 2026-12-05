@@ -28,6 +28,8 @@ export const IN_EDITOR = Object.freeze([
   'titleLong', 'titleLongEn', 'titleColon', 'tateTitle', 'conclLong', 'conclLongEn', 'conclOverflow', 'tateBodyHead', 'bodyConclCol', 'bodyLeft',
   'smallText', 'smallSvgText', 'textClipped', 'svgTextOut', 'svgTextBox', 'outsideBody', 'partSvgOut', 'colOverflow', 'textOffSlide', 'textOverlap', 'cellWordBreak',
   'secHeading', 'textContrast', 'cardsHint',
+  // 拡張 cast の face の顔の四角の中の本文（kit/core/layout-scan.mjs。handoff #142 の 3）
+  'castHeadBody',
   // 描いた図の形（kit/core/geometry-check.mjs。R-geometry）
   'geoEdgeThroughBox', 'geoLineOverLabel', 'geoLabelOverlap', 'geoLabelOutsideBox', 'geoOutsideFrame', 'geoBadMarkName', 'geoClippedStroke', 'geoTateSlides',
   // プレビューの中（app/frame-shim.js）
@@ -37,6 +39,8 @@ export const IN_EDITOR = Object.freeze([
   'compLayout', 'compReport', 'compData', 'consoleError',
   // 1.x の形のパーツ（kit/core/legacy-parts.mjs。組み立ての stats.legacyParts から。handoff #121 の 2）
   'partsLibrary1', 'legacyLocalPart', 'legacyPartApi',
+  // 拡張 cast（kit/core/cast.mjs。組み立ての stats.castFindings から。台本の {face:…} は kit/core/check-source.mjs。handoff #142 の 1）
+  'castInvalid', 'castImageMissing', 'castImageType', 'castImageTooLarge', 'castImageSize', 'castTotal', 'castLarge', 'castNoCredit', 'narrFaceNoCast', 'narrFace', 'narrFaceUnknown',
 ]);
 export const CLI_ONLY = Object.freeze({
   balance: 'needs screenshots: it rasterizes the slide body to find the centre of mass (kit/fill-scan.mjs)',

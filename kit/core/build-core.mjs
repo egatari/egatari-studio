@@ -36,6 +36,8 @@ import { readThemesLock, themesVendorDir, pickThemeVersion, configThemePins, the
 import { documentReasons, SCRIPTING } from './code-scan.mjs';
 import { NotRegularFileError, ReadOverError, utf8Length } from './bounded-read-core.mjs';
 import { normalizeKey, parseNarration, narrationMap, marksMap, MARK_EFFECTS, isSlideId, headingText } from './narration-core.mjs';
+import { buildCast, castLayout, castImages, faceWithoutCast } from './cast.mjs';
+import { stepTiming, sha256Sync } from './cast-timing.mjs';
 
 // 設定のファイルの metadata から deck-meta に写す権利の項目（format spec §4 の deck-meta の表。schema/deck-meta.schema.json）。1 ファイル（portable.mjs）も作業フォルダの組み立ても同じものを写す
 
@@ -1097,6 +1099,24 @@ export function build(env0, srcPath, opts = {}) {
   const narration = narrationMap(segs, !!opts.dev);
   const marks = marksMap(segs);
   checkMarks(html, segs, warn);
+  // 拡張 cast（format spec の extensions/cast.md §2・§3、kit/core/cast.mjs）：egatari.json の extensions.cast があるときだけ。画像は作業フォルダから
+  // （この env で読むので、1 ファイルの依存の閉包に入る）。知らせは stats.castFindings（品質チェックと編集アプリ）、データは cast（実行系の deck-extensions と索引）
+  let cast = null, castFindings = [], castStripped = null, castUris = null;
+  {
+    const cfg = P.join(deckDir, FORMAT.CONFIG_FILE);
+    let conf = null;
+    if (env.exists(cfg) && inDeck(cfg)) { try { conf = JSON.parse(env.readText(cfg)); } catch { conf = null; } }
+    const ext = conf && typeof conf === 'object' && conf.extensions && typeof conf.extensions === 'object' ? conf.extensions : null;
+    if (ext && Object.prototype.hasOwnProperty.call(ext, 'cast')) {
+      const readImage = (rel) => {
+        const f = P.join(deckDir, ...rel.split('/'));
+        if (!env.exists(f) || !inDeck(f)) return null;
+        try { return fromB64(env.readBase64(f)); } catch (e) { if (e instanceof BuildLimitError) throw e; return null; }
+      };
+      const r = buildCast(ext.cast, { read: readImage, segs });
+      cast = r.data; castFindings = r.findings; castStripped = r.stripped; castUris = r.uris;
+    } else castFindings = faceWithoutCast(segs);
+  }
   const timingPath = P.join(deckDir, 'timeline.json');
   const timing = env.exists(timingPath) && inDeck(timingPath) ? JSON.parse(env.readText(timingPath)) : {};
   const manPath = P.join(deckDir, 'audio', 'manifest.json');
@@ -1105,7 +1125,7 @@ export function build(env0, srcPath, opts = {}) {
   const audioKind = (v, def) => (v.engine === 'dry-run' || (v.recipe && v.recipe.engine === 'dry-run')) ? undefined
     : ['tts', 'recorded', 'imported'].includes(v.kind) ? v.kind : !v.kind && typeof v.engine === 'string' ? 'tts' : v.kind ? undefined : def;
   const offsetOk = (x) => typeof x === 'number' && Number.isFinite(x) && x > 0 && x <= 1;
-  const audio = {};
+  const audio = {}, audioEntry = {};   // audioEntry：入れた段階の manifest の記録と音声のファイル（拡張 cast の時刻に使う）
   if (!opts.noAudio && env.exists(manPath) && inDeck(manPath)) {
     const man = JSON.parse(env.readText(manPath));
     const outDir = P.dirname(P.resolve(opts.out || defaultOut(P, srcPath)));
@@ -1122,6 +1142,7 @@ export function build(env0, srcPath, opts = {}) {
         if (offsetOk(v.startOffset)) audio[k].startOffset = v.startOffset;
         const kd = audioKind(v, 'tts');   // 索引の記録と同じ（kind がなければ tts。portable.mjs）
         if (kd) audio[k].kind = kd;
+        audioEntry[k] = { v, file };
         continue;
       }
       audio[k] = { src: opts.embedAudio ? dataUri(env, env.compressAudio ? env.compressAudio(file) : file) : (opts.audioBase ? opts.audioBase + v.file : P.relative(outDir, file).split(P.sep).join('/')), dur: v.dur, cues: v.sync === 'none' ? [] : v.cues || [] };
@@ -1131,7 +1152,27 @@ export function build(env0, srcPath, opts = {}) {
       if (offsetOk(v.startOffset)) audio[k].startOffset = v.startOffset;
       const kd = audioKind(v);
       if (kd) audio[k].kind = kd;
+      audioEntry[k] = { v, file };
     }
+  }
+  // 拡張 cast の時刻（extensions/cast.md §2.3、kit/core/cast-timing.mjs）：form のあるキャラクターのときだけ、音声のある段階ごとに
+  // 発言の区間と口の開いている区間。audio は再生器が読む音声の塊の sha256（埋め込んだ data URI の中身か、そのままのファイル）。
+  // 1 ファイル（opts.audioRef）は塊が書き出しで決まるので、書き出しが audio を足す（kit/core/portable.mjs）
+  let castTiming = null;
+  if (cast && cast.form && Object.keys(audioEntry).length) {
+    castTiming = {};
+    const segOf = new Map(segs.map((s) => [`${s.slideKey}:${s.stepKey}`, s]));
+    for (const k of Object.keys(audioEntry)) {
+      const { v, file } = audioEntry[k];
+      let bytes;
+      try { bytes = fromB64(env.readBase64(file)); } catch (e) { if (e instanceof BuildLimitError) throw e; continue; }
+      const seg = segOf.get(k);
+      const t = stepTiming({ entry: v, bytes, turnCount: seg ? seg.turns.length : 0, dur: v.dur });
+      const src = audio[k].src;
+      const blob = opts.audioRef ? null : typeof src === 'string' && /^data:/.test(src) ? sha256Sync(fromB64(src.slice(src.indexOf(',') + 1))) : t.sha256;
+      castTiming[k] = { ...(blob ? { audio: blob } : {}), ...(t.turns ? { turns: t.turns } : {}), ...(t.mouth ? { mouth: t.mouth } : {}) };
+    }
+    if (!opts.audioRef && Object.keys(castTiming).length) cast.timing = castTiming;
   }
   if (env.audioFailed && env.audioFailed()) warn.push('音声を AAC に圧縮できなかった（ffmpeg がない？）ので WAV のまま埋め込んだ。ファイルが大きくなる');
   const j = jsonScript;
@@ -1162,7 +1203,10 @@ export function build(env0, srcPath, opts = {}) {
   // 読む順：字 → KaTeX → 実行系（base.css）→ 体裁（layouts.css）→ テーマ（tokens.css。extends の親から順に）→ 英語など（latin.css）。
   // テーマは体裁の後に読むので、同じ詳細度の規則ならテーマが勝つ（表紙の題名の位置や本文の欄の余白などをテーマが替えられる。html を前に付けて詳細度で勝たなくてよい）。
   // latin.css はテーマの後のまま（日本語以外のデッキの字の既定。docs/reference.md「Themes」）
-  const headCss = `<style id="deck-base">\n${styleSafe(`${fonts.css}${kcss}\n${read(KIT, 'base.css')}\n${read(KIT, 'layouts.css')}\n${opts.articleCss || ''}\n${theme.css}\n${isJapanese(lang) ? '' : read(KIT, 'latin.css')}`)}</style>`;
+  // 拡張 cast の場所（extensions/cast.md §2.4、kit/cast.css）：form のあるときだけ。体裁（layouts.css）の後・テーマの前（テーマが --cast-head などを替えられる）。
+  // <html> に data-cast を書く（下の a1）。form がなければ CSS も属性も入れない（出力は cast のないファイルと同じ体裁）
+  const castLay = cast ? castLayout(cast) : null;
+  const headCss = `<style id="deck-base">\n${styleSafe(`${fonts.css}${kcss}\n${read(KIT, 'base.css')}\n${read(KIT, 'layouts.css')}\n${castLay ? read(KIT, 'cast.css') + '\n' : ''}${opts.articleCss || ''}\n${theme.css}\n${isJapanese(lang) ? '' : read(KIT, 'latin.css')}`)}</style>`;
   if (!/id="bar"/.test(html)) html = html.replace(/<\/body>/, '<div id="bar"></div><div id="jump"></div>\n</body>');
   // 作業フォルダの組み立ても、設定のファイルの metadata.completion を deck-meta に写す（format spec §9.2。再生器の記録が終えた判定を読む。1 ファイルと同じ）。
   // 権利の表示と作成者（license・copyright・attribution・creators。§4・§7.3）、編集の記録（edits。§3.6.1）と offer（§1.2）も写す：再生器のファイルの情報と開き方が deck-meta から出る。形の合わない値は写さない
@@ -1192,6 +1236,9 @@ export function build(env0, srcPath, opts = {}) {
   const scriptList = [
     // 通常の build の原稿の控え。持ち運べる形式は索引の archive にだけ原稿を持つ。
     !opts.runtimePrefix && narrSource.includes('{note:') ? j('studio-script-source', narrSource) : '',
+    // 拡張 cast の実行系のデータ（extensions/cast.md §2.1・§4）：1 ファイルでない組み立ては画像を data URI で。
+    // 1 ファイル（runtimePrefix）は書き出しが egatari:<blobId> にして入れる（kit/core/portable.mjs）
+    !opts.runtimePrefix && cast ? j('deck-extensions', { cast: castImages(cast, (p) => castUris[p]) }) : '',
     j('deck-narration', narration), j('deck-marks', marks), j('deck-audio', audio), j('deck-timing', timing),
     j('deck-meta', opts.deckMeta || { version: env.version, ...folderCompletion() }),
     // マクロは原稿（macros.tex・<script type="text/x-tex-macros">）から来る。< を \u003c にして </script で抜けられないように
@@ -1252,7 +1299,11 @@ export function build(env0, srcPath, opts = {}) {
   })();
   const iconLink = wantsFavicon(attr(htmlEl, 'data-favicon'), hasOwnIcon) ? faviconLink() + '\n' : '';
   // opts.policyMeta：ファイルの決まり（format spec §4.2。持ち運べる形式の書き出しが渡す CSP の <meta>）。どのスクリプト・スタイル・<link>・URL の属性よりも前
-  const a1 = html.slice(0, headAt) + '\n' + (opts.policyMeta ? opts.policyMeta + '\n' : '') + iconLink, a2 = html.slice(headAt, at) + pre;
+  let a1 = html.slice(0, headAt) + '\n' + (opts.policyMeta ? opts.policyMeta + '\n' : '') + iconLink;
+  const a2 = html.slice(headAt, at) + pre;
+  // 拡張 cast の場所：<html> の開始タグの名前の直後に data-cast（原稿に同じ名前の属性があっても、先に書いたこちらが効く）。開始タグのない文書には書かない
+  const htmlTag = htmlEl && htmlEl.sourceCodeLocation && htmlEl.sourceCodeLocation.startTag;
+  if (castLay && htmlTag && htmlTag.endOffset <= headAt) a1 = a1.slice(0, htmlTag.startOffset + 5) + ` data-cast="${castLay.attr}"` + a1.slice(htmlTag.startOffset + 5);
   html = a1 + headCss + a2 + scripts + '\n' + html.slice(at);
   const trusted = [
     { name: 'deck-base', start: a1.length, end: a1.length + headCss.length, tags: ['style'] },
@@ -1264,7 +1315,8 @@ export function build(env0, srcPath, opts = {}) {
   for (const f of localComps) codeReasons.push(`script file ${f}`);
 
   // theme：選んだテーマの名前と寸法の宣言（metrics。品質チェックが限りに使う。描くのには使わない）
-  return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, ...(legacyParts.library.length || legacyParts.local.length || legacyParts.scriptApi ? { legacyParts } : {}), themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
+  return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, ...(legacyParts.library.length || legacyParts.local.length || legacyParts.scriptApi ? { legacyParts } : {}), ...(castFindings.length ? { castFindings } : {}), themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
+    ...(cast ? { cast, castStripped, ...(castTiming && opts.audioRef ? { castTiming } : {}) } : {}),
     theme: { name: themeName, metrics: theme.metrics, declared: theme.declared } };
 }
 // 実行系の JSON のブロック。format spec §2：JSON の中の < はすべて \u003c と書く（</script や <!-- で抜けられないように）

@@ -1,0 +1,26 @@
+/* 拡張 cast の場所（format spec の extensions/cast.md §2.4、handoff #142 の 3）。
+   組み立て（kit/core/build-core.mjs）は、egatari.json の extensions.cast に form があるときだけ、この CSS を layouts.css の後に入れ、
+   <html> に data-cast（"face right"・"face left right"・"band" など。kit/core/cast.mjs の castLayout）を書く。form がなければどちらも入れない。
+   場所をあけるだけで、キャラクターは描かない（描くのはプレーヤー）。cast を知らないプレーヤー・本の形・印刷では、あいた場所がそのまま空く。
+   寸法はテーマの変数（--cast-head：顔の四角の 1 辺、--cast-band：帯の高さ。1280×720 の px）。テーマが :root で替えられるように :where で詳細度 0。
+   品質チェックは theme.json の metrics の cast.head・cast.band を限りに使い、ずれは themeMetricsDrift（kit/core/layout-scan.mjs）。
+   箱の位置（left・right・top・bottom）は替えず margin で縮める・ずらす：テーマが箱を動かしても、そこから頭の幅・帯の高さだけ */
+:where(:root){--cast-head:132px;--cast-band:112px}
+
+/* face：頭はその役の側の下の隅（1 辺 --cast-head の四角）。結論の行は、キャラクターのいる側ごとに頭の幅だけ短い。
+   ページ番号は右下の頭の四角に入るので、右にキャラクターがいれば頭の幅だけ左へ（結論の行の右端とそろう）。本文はそのまま */
+html[data-cast~="face"][data-cast~="right"] .slide:not(.layout-tate) .concl{margin-right:var(--cast-head)}
+html[data-cast~="face"][data-cast~="left"] .slide:not(.layout-tate) .concl{margin-left:var(--cast-head)}
+html[data-cast~="face"][data-cast~="right"] .slide .pn{margin-right:var(--cast-head)}
+/* 縦組み：右の見出しの列と左の結論の列が、その側にキャラクターがいれば下で頭の高さだけ短い */
+html[data-cast~="face"][data-cast~="right"] .slide.layout-tate h2{margin-bottom:var(--cast-head)}
+html[data-cast~="face"][data-cast~="left"] .slide.layout-tate .concl{margin-bottom:var(--cast-head)}
+
+/* band：下に高さ --cast-band の帯。本文・結論の行・出典の行・ページ番号・表紙のロゴは帯の上へ（帯の高さだけ上げる・短くする） */
+html[data-cast~="band"] .slide .body,
+html[data-cast~="band"] .slide > .source,
+html[data-cast~="band"] .slide .pn,
+html[data-cast~="band"] .cover .logos,
+html[data-cast~="band"] .slide.layout-tate h2,
+html[data-cast~="band"] .slide.layout-tate .concl{margin-bottom:var(--cast-band)}
+html[data-cast~="band"] .slide:not(.layout-tate) .concl{margin-top:calc(-1 * var(--cast-band))}

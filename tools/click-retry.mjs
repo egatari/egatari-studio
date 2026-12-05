@@ -76,3 +76,24 @@ export async function clickCommand(page, selector) {
 export function clickShows(page, selector, shows) {
   return clickUntil(page, selector, () => page.waitForSelector(shows, { state: 'visible', timeout: EFFECT_MS }));
 }
+
+// マウスを乗せると開く入れ子の一覧（「ファイル ▸ エクスポート ▸」、handoff #140）：乗せても開かなかったら、1 px ずらしてから乗せ直す。
+// 一覧を開いた直後に動かしたマウスが、上の押しと同じように下のプレビューの iframe に届き、ページに pointerenter が来ないことがある
+// （CI の macOS と Linux の両方で、乗せた後 30〜90 秒待っても開かなかった。手元では起きない）。効果：shows が見えること
+export async function hoverShows(page, selector, shows, { tries = 5 } = {}) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    const b = await page.locator(selector).boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    if (i > 0) await page.mouse.move(x - 1, y);
+    await page.mouse.move(x, y);
+    try {
+      await page.waitForSelector(shows, { state: 'visible', timeout: EFFECT_MS });
+      if (i > 0) console.log(`click-retry: hover ${selector} needed ${i + 1} moves (under the mouse: ${await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + (e.id ? '#' + e.id : '') : 'none'; }, [x, y])})`);
+      return i;
+    } catch (e) { last = e; }
+  }
+  const under = await page.evaluate((s) => { const b = document.querySelector(s).getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return e ? e.tagName + (e.id ? '#' + e.id : '') : 'none'; }, selector);
+  last.message += ` (hoverShows: under the middle of ${selector}: ${under})`;
+  throw last;
+}
