@@ -1107,11 +1107,23 @@ function placeBar(){
   cb.style.bottom = (cb._over ? 10 : Math.max(5, Math.round((m - bh) / 2))) + "px";
   placeHint();
   liftCaptions();
+  handleClear(sb, k, m);
 }
+// 拡張 cast の band で左にキャラクターがいるとき（kit/cast.css）：左下の取っ手（窓の座標で固定）が左の頭に重ならないように、
+// 取っ手の右端＋6 px までを舞台の座標で --dt-handle-clear に入れる（頭をその分右へ。取っ手が舞台の下端にかからなければ 0）
+function handleClear(sb, k, m){
+  var de = document.documentElement;
+  if (!handle || !de.matches('[data-cast~="band"]')){ de.style.removeProperty("--dt-handle-clear"); return; }
+  var hb = handle.getBoundingClientRect(), left = sb.x + (sb.w - W * k) / 2, bottom = sb.y + sb.h - m;
+  var x = hb.width && hb.top < bottom ? Math.max(0, Math.ceil((hb.right + 6 - left) / k)) : 0;
+  de.style.setProperty("--dt-handle-clear", x + "px");
+}
+function bandLines(){ var de = document.documentElement, cap = document.getElementById("deck-cap"); return de.matches('[data-cast~="band"]') && !!cap && !cap.hidden; }
 // 帯が出ていて字幕の下端に重なるなら、重なる分（＋6px）だけ字幕を上げる。帯が余白にあるとき・隠れたときは 0（上げた分は戻る）
 function liftCaptions(){
   var cap = document.getElementById("deck-cap"), lift = 0;
-  if (cb && cb.classList.contains("show") && cap && !cap.hidden){
+  // 拡張 cast の band：台詞はバーの中に置いたまま（上げない。帯が出ている短い間だけ帯が重なる）
+  if (cb && cb.classList.contains("show") && cap && !cap.hidden && !bandLines()){
     var sb = sbox(), k = Math.min(sb.w / W, sb.h / H), m = (sb.h - H * k) / 2;
     var need = (parseFloat(cb.style.bottom) || 0) + cb.offsetHeight + 6 - (m + (parseFloat(getComputedStyle(cap).bottom) || 0) * k);
     if (need > 0) lift = Math.ceil(need / k);
@@ -1129,7 +1141,8 @@ function wake(e){
   liftCaptions();
   clearTimeout(hideT);
   hideT = setTimeout(function hide(){
-    if ((!touchLast && cb.matches(":hover")) || cb.contains(document.activeElement) || (handle && handle === document.activeElement)){ hideT = setTimeout(hide, 800); return; }
+    // マウスが帯の上で止まっていても、band の台詞が出ているときは待たずに隠す（台詞を帯で隠し続けない。動かせばまた出る）
+    if ((!touchLast && cb.matches(":hover") && !bandLines()) || cb.contains(document.activeElement) || (handle && handle === document.activeElement)){ hideT = setTimeout(hide, 800); return; }
     cb.classList.remove("show");
     bmMenu(false);
     if (hint){ hint.remove(); hint = null; }

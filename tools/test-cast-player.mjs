@@ -435,6 +435,48 @@ await t('band: the progress bar stays at the bottom edge of the window, over the
   }
 });
 
+await t('band: the line stays in the band while the toolbar is shown (no caption lift; face keeps the lift); with the pointer resting on the toolbar or the band, the toolbar hides after the usual delay and uncovers the line', async () => {
+  const p = await open(BAND.out);
+  await p.evaluate(() => DECK.go(1, 0, false));
+  const lineBox = () => p.evaluate(() => { const r = document.querySelector('#deck-cap .cap-line').getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right, lift: document.documentElement.classList.contains('dt-cb-lift'), show: document.getElementById('dt-cb').classList.contains('show') }; });
+  await p.mouse.move(640, 400); await p.mouse.move(640, 700);
+  await wait(400);
+  const a = await lineBox();
+  assert.ok(a.show, 'the toolbar is shown');
+  assert.ok(!a.lift && a.t >= 720 - 112 && a.b <= 720, `the line frame stays in the band (${JSON.stringify(a)})`);
+  for (const [x, y, what] of [[640, 700, 'on the toolbar'], [300, 660, 'on the band']]) {
+    await p.mouse.move(x, y);
+    await wait(6000);   // 開いてから 5 秒と、止めてから 2.5 秒
+    const c = await lineBox();
+    assert.ok(!c.show, `pointer resting ${what}: the toolbar hides after the delay`);
+    // 台詞は pointer-events:none なので、その点で一番上に描かれているものが帯でないこと（帯は隠れると透明で、押せない）
+    const cover = await p.evaluate(([x, y]) => { const cb = document.getElementById('dt-cb'), e = document.elementFromPoint(x, y); return { onBar: !!(e && e.closest('#dt-cb')), opacity: getComputedStyle(cb).opacity }; }, [(c.l + c.r) / 2, (c.t + c.b) / 2]);
+    assert.ok(!cover.onBar && cover.opacity === '0', `pointer resting ${what}: the line is uncovered (${JSON.stringify(cover)})`);
+  }
+  await p.ctx.close();
+  const q = await open(FACE.out);
+  await q.keyboard.press('s');
+  await q.evaluate(() => DECK.go(0, 0, false));
+  await q.mouse.move(640, 400); await q.mouse.move(640, 700);
+  await wait(400);
+  assert.equal(await q.evaluate(() => document.documentElement.classList.contains('dt-cb-lift')), true, 'face: the captions still move up above the toolbar');
+  await q.ctx.close();
+});
+await t('band with a left character: the small button that brings up the toolbar does not overlap the left head (1280×720 and 640×360); video keeps the head at 16 px', async () => {
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 640, height: 360 }]) {
+    const p = await open(BAND.out, { viewport });
+    const r = await p.evaluate(() => { const box = (e) => { const x = e.getBoundingClientRect(); return { l: x.left, r: x.right, t: x.top, b: x.bottom }; };
+      return { h: box(document.getElementById('dt-handle')), head: box(document.querySelector('#deck-cast .cast-char[data-side="left"]')), line: box(document.getElementById('deck-cap')) }; });
+    const meet = !(r.h.r <= r.head.l || r.h.l >= r.head.r || r.h.b <= r.head.t || r.h.t >= r.head.b);
+    assert.ok(!meet, `${viewport.width}: handle ${JSON.stringify(r.h)} vs head ${JSON.stringify(r.head)}`);
+    assert.ok(r.line.l >= r.head.r, 'the line stays right of the head');
+    await p.ctx.close();
+  }
+  const v = await open(BAND.out, { query: '?mode=video' });
+  assert.equal(await v.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(); return Math.round(document.querySelector('#deck-cast .cast-char[data-side="left"]').getBoundingClientRect().left - s.left); }), 16);
+  await v.ctx.close();
+});
+
 // ---------------------------------------------------------------- 7. 重ねた絵・クレジット・台詞
 await t('layers: the visible image follows the state (eyes open/closed by the blink, mouth open within timing.mouth)', async () => {
   const p = await open(LAYERS.out, { query: '?mode=video' });

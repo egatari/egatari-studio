@@ -42,7 +42,7 @@ html[data-cast~="band"] .slide:not(.layout-tate) .concl{margin-top:calc(-1 * var
 /* band：帯の地と、その中の頭（帯の高さから下の --cast-clear と上の 8 px を引いた四角）。頭は帯の両端から 16 px */
 #deck-cast.cast-band::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--cast-band);background:color-mix(in srgb,var(--fg) 5%,var(--bg));border-top:1px solid var(--line,color-mix(in srgb,var(--fg) 20%,transparent))}
 #deck-cast.cast-band .cast-char{bottom:var(--cast-clear);width:calc(var(--cast-band) - var(--cast-clear) - 8px);height:calc(var(--cast-band) - var(--cast-clear) - 8px);padding:0}
-#deck-cast.cast-band .cast-char[data-side="left"]{left:16px}
+#deck-cast.cast-band .cast-char[data-side="left"]{left:max(16px,var(--dt-handle-clear,0px))}
 #deck-cast.cast-band .cast-char[data-side="right"]{right:16px}
 /* 台詞（字幕 #deck-cap）。face：キャラクターを出している側だけ、頭の幅をあけて頭の間に（名前は deck.js が行の頭に書く） */
 html.cast-on[data-cast~="face"][data-cast~="left"] #deck-cap{left:calc(var(--cast-head) + 12px)}
@@ -52,7 +52,11 @@ html.cast-on[data-cast~="face"][data-cast~="right"] #deck-cap{right:calc(var(--c
    帯の data-cast は "band" だけなので、頭のある側はプレーヤーが <html> の cast-left・cast-right で知らせる */
 html[data-cast~="band"] #deck-cap{left:24px;right:24px;bottom:var(--cast-clear);height:calc(var(--cast-band) - var(--cast-clear) - 8px);justify-content:center;align-items:stretch;
   --cap-max-lines:2;font-size:min(var(--cap-size,27px),27px)}
-html.cast-on.cast-left[data-cast~="band"] #deck-cap{left:calc(16px + var(--cast-band) - var(--cast-clear) - 8px + 14px)}
+html.cast-on.cast-left[data-cast~="band"] #deck-cap{left:calc(max(16px,var(--dt-handle-clear,0px)) + var(--cast-band) - var(--cast-clear) - 8px + 14px)}
+/* 帯を隠す左下の取っ手（kit/tools.js の #dt-handle）は窓の左下に固定：band の左の頭は、取っ手の右へずらす（--dt-handle-clear は tools.js が舞台の座標で入れる。
+   動画・埋め込みで操作を隠したときは取っ手がないので 16 px のまま） */
+html.deck-nocontrols #deck-cast.cast-band .cast-char[data-side="left"]{left:16px}
+html.deck-nocontrols.cast-on.cast-left[data-cast~="band"] #deck-cap{left:calc(16px + var(--cast-band) - var(--cast-clear) - 8px + 14px)}
 html.cast-on.cast-right[data-cast~="band"] #deck-cap{right:calc(16px + var(--cast-band) - var(--cast-clear) - 8px + 14px)}
 html[data-cast~="band"] #deck-cap .cap-line{padding:3px 14px 4px;border:3px solid var(--cast-colour,var(--fg));background:var(--bg);color:var(--fg);box-shadow:none;text-align:left;
   max-height:calc(2 * 1.4em + 13px)}
