@@ -17,7 +17,7 @@ const c = { _v2: true, _slide: s, _i: 2, tagName: 'M-PROBE', getAttribute: () =>
   }, mount() { assert.fail('a layout report must keep the part drawing'); } };
 const deck = { mode: 'talk', componentErrors: [] };
 const events = {};
-const scope = { ASIDE: 0, started: true, slides: [s], document: { addEventListener: (name, fn) => { events[name] = fn; } }, DECK: deck, ctxMode: () => 'talk', previewOn: () => false, RATE: 1, EMBED: false, LEARN: false, console: { warn: (m) => warnings.push(m) },
+const scope = { ASIDE: 0, started: true, CAST: null, slides: [s], document: { addEventListener: (name, fn) => { events[name] = fn; } }, DECK: deck, ctxMode: () => 'talk', previewOn: () => false, RATE: 1, EMBED: false, LEARN: false, console: { warn: (m) => warnings.push(m) },
   compFail: () => assert.fail('a report does not fail the part') };
 vm.createContext(scope);
 vm.runInContext(source.slice(source.indexOf('var CTX_SLIDES ='), source.indexOf('// 大きさ・字が変わった：')), scope);
@@ -69,7 +69,7 @@ let now = 0, serial = 0;
 const frames = new Map(), timers = new Map(), drawn = [];
 const authored = [{ i: 0, k: 1, dur: 2 }, { i: 0, k: 2, dur: 3 }];
 Object.assign(scope, {
-  performance: { now: () => now }, raf: 0, auto: null, REDUCE: false, CAP: { on: false },
+  performance: { now: () => now }, raf: 0, auto: null, REDUCE: false, CAP: { on: false }, CST: { el: null, clock: null },
   POS: { i: 0, k: 1, setT() {}, publish() {}, setPlaying() {}, setCause() {} },
   T: { morph: 0 }, capTurns: () => [], timing: () => ({}), animDur: () => 2, marksEnd: () => 0, morphSrc: () => -1, announce() {}, legacy() {},
   requestAnimationFrame: (fn) => { frames.set(++serial, fn); return serial; },

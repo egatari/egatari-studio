@@ -1,4 +1,4 @@
-<!-- i18n: pair=video.md sha256=f7e8a836f6bbd58b -->
+<!-- i18n: pair=video.md sha256=cfbac211eafb0dbb -->
 # 動画にする（TTS → エクスポート）
 
 [English](video.md) | 日本語
@@ -130,6 +130,10 @@ node kit/build.mjs $D --portable      # 参加者に配る再生専用のコピ�
 ## 背景の音楽
 
 `node tools/video.mjs <作業フォルダ|.ega.html> --music <音声ファイル>`（または `render.mjs … --music <ファイル>`）で、動画の全体の下に音楽を 1 本流す。動画の始まりから 1 回流れ、台本の声の間は 12 dB 小さくなり（声の 0.25 秒前から下げ、0.6 秒後に戻す。0.8 秒より短い切れ目では戻さない）、最後の 3 秒で消える。音量はファイルの大きさ（RMS 0.05）から決めるので、設定するもの（秒・拍）はない。音量は台本の声の区間から決まった式で計算するので、同じ入力からは毎回同じ音声になる。使ってよい音楽だけにする。音楽は Egatari ファイルには含まれない（Egatari ファイルは音楽なしで再生する）。動画にだけ付く。
+
+## キャラクター
+
+キャラクターのいるファイル（形式の拡張 `cast`。`form` あり）では、動画にキャラクターが出て、ステップの全体で動くので、各ステップのすべてのコマを撮る。`node tools/video.mjs <作業フォルダ|.ega.html> --no-characters`（または `render.mjs … --no-characters`）でキャラクターなしの動画にする。場所は空いたまま。Colab のノートでは、3 の `CHARACTERS` のチェックを外す。
 
 ## Google Colab で動画にする
 
