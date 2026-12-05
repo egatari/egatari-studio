@@ -525,60 +525,40 @@ await t('the file info (?) shows each character\'s credit and license; lines: ba
 });
 
 // ---------------------------------------------------------------- 8. 顔のパーツ（facePart）
-// tools/fixtures/cast-face/index.js は egatari/components の cast-face 1.0.0（branch cast-face、961243a）の写し（部品庫のリリースに入るまでの試験用）。
-// カタログに cast-face を足した固定のファイル（components2.lock.json・components.lock.json とその写し）を、組み立ての env の上に重ねる（リポジトリには書かない）
-const core = await import(pathToFileURL(path.join(KIT_ROOT, 'kit', 'core', 'build-core.mjs')).href);
-const { nodeEnv } = await import(pathToFileURL(path.join(KIT_ROOT, 'kit', 'build.mjs')).href);
-const FACE_CODE = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'cast-face', 'index.js'), 'utf8').replace(/\r\n?/g, '\n');
-const FACE_V = FACE_CODE.match(/name: "cast-face", version: "([^"]+)"/)[1];
-function faceEnv(withFace) {
-  const R = nodeEnv.ROOT, virt = new Map();
-  if (withFace) {
-    const hash = sha('cast-face fixture ' + FACE_V);
-    const l1 = JSON.parse(fs.readFileSync(path.join(R, 'components.lock.json'), 'utf8'));
-    l1.components['cast-face'] = { default: FACE_V, versions: [FACE_V], sha256: { [FACE_V]: sha(FACE_CODE) }, content: { [FACE_V]: hash }, catalogue: '2' };
-    const l2 = JSON.parse(fs.readFileSync(path.join(R, 'components2.lock.json'), 'utf8'));
-    const cat = l2.catalogues[l2.default];
-    cat.parts['cast-face'] = FACE_V;
-    if (cat.content) cat.content['cast-face'] = hash;
-    l2.parts['cast-face'] = { [FACE_V]: { sha256: sha(FACE_CODE), kind: 'library', requires: {}, license: 'MIT' } };
-    virt.set(path.join(R, 'components.lock.json'), JSON.stringify(l1));
-    virt.set(path.join(R, 'components2.lock.json'), JSON.stringify(l2));
-    virt.set(path.join(R, 'vendor', 'components', 'sha256', hash, 'index.js'), FACE_CODE);
-  }
-  const env = { ...nodeEnv,
-    exists: (p) => virt.has(path.resolve(p)) || nodeEnv.exists(p),
-    readText: (p, ...a) => (virt.has(path.resolve(p)) ? virt.get(path.resolve(p)) : nodeEnv.readText(p, ...a)),
-    readTextBytes: (p, ...a) => (virt.has(path.resolve(p)) ? { text: virt.get(path.resolve(p)), bytes: Buffer.byteLength(virt.get(path.resolve(p))) } : nodeEnv.readTextBytes(p, ...a)),
-    size: (p) => (virt.has(path.resolve(p)) ? Buffer.byteLength(virt.get(path.resolve(p))) : nodeEnv.size(p)),
-    within: (p, d) => (virt.has(path.resolve(p)) ? path.resolve(p).startsWith(path.resolve(d) + path.sep) : nodeEnv.within(p, d)) };
-  return (src, opts) => core.build(env, src, opts);
-}
+// cast-face はパーツ集 2.26.0 から（components2.lock.json の既定のカタログ。vendor/components の写し）。
+// cast-face のないカタログは 2.25.1 を固定して確かめる（componentsCatalogue: "2.25.1"）
+const LOCK2 = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'components2.lock.json'), 'utf8'));
+const FACE_V = LOCK2.catalogues[LOCK2.default].parts['cast-face'];
+const NO_FACE_CAT = '2.25.1';
+await t('facePart: the default catalogue has cast-face and the pinned older one does not', () => {
+  assert.ok(FACE_V, `cast-face in the default catalogue ${LOCK2.default}`);
+  assert.ok(LOCK2.catalogues[NO_FACE_CAT] && !('cast-face' in LOCK2.catalogues[NO_FACE_CAT].parts), `no cast-face in ${NO_FACE_CAT}`);
+});
 const P2 = { componentsCatalogue: '2' };
-const PF = make('face-part', CAST('face'), { conf: P2, build: faceEnv(true) });
-const PN = make('face-none', CAST('face'), { conf: P2, build: faceEnv(false) });
+const PF = make('face-part', CAST('face'), { conf: P2 });
+const PN = make('face-none', CAST('face'), { conf: { componentsCatalogue: NO_FACE_CAT } });
 const PL = make('face-layers-only', { v: 1, form: 'face', characters: { carol: { name: 'キャロル', colour: 'accent2', credit: 'c', license: 'CC0-1.0',
-  look: { kind: 'layers', size: [4, 4], layers: [{ part: 'base', images: { default: 'cast/carol/base.png' } }] } } }, roles: { expert: 'carol' } }, { conf: P2, build: faceEnv(true) });
+  look: { kind: 'layers', size: [4, 4], layers: [{ part: 'base', images: { default: 'cast/carol/base.png' } }] } } }, roles: { expert: 'carol' } }, { conf: P2 });
 const partIds = (html) => [...html.matchAll(/<script data-egatari-part="([^"]+)">/g)].map((m) => m[1]);
 
 await t('facePart: with cast-face in the selected catalogue, the build writes it (no element part needs it) and names it in deck-extensions only', () => {
   assert.equal(extOf(PF.html).cast.facePart, `cast-face@${FACE_V}`);
   assert.ok(partIds(PF.html).includes(`cast-face@${FACE_V}`), partIds(PF.html).join(','));
   assert.ok(/<script data-egatari-registry>/.test(PF.html), 'the registry is written');
-  const r = faceEnv(true)(path.join(PF.dir, 'deck.html'), { subset: false });
+  const r = build(path.join(PF.dir, 'deck.html'), { subset: false });
   const rec = r.stats.parts.find((p) => p.name === 'cast-face');
   assert.ok(rec && rec.version === FACE_V && rec.source === 'registry' && !rec.tag, 'recorded in stats.parts (index.components)');
   assert.equal(r.cast.facePart, undefined, 'the index\'s cast carries no facePart');
   assert.equal(r.castFacePart, `cast-face@${FACE_V}`);
-  assert.equal(extOf(PN.html).cast.facePart, undefined, 'a catalogue without cast-face: no facePart');
+  assert.equal(extOf(PN.html).cast.facePart, undefined, `a catalogue without cast-face (${NO_FACE_CAT}): no facePart`);
   assert.ok(!partIds(PN.html).some((id) => id.startsWith('cast-face@')));
   assert.ok(!partIds(PL.html).some((id) => id.startsWith('cast-face@')) && extOf(PL.html).cast.facePart === undefined, 'no drawn look: the part is not written');
   assert.ok(!partIds(FACE.html).some((id) => id.startsWith('cast-face@')) && extOf(FACE.html).cast.facePart === undefined, 'parts library 1: unchanged');
 });
 await t('facePart in an Egatari file: deck-extensions names the part, the index records it in components and keeps facePart out of extensions.cast', async () => {
   const { exportPortable } = await import(pathToFileURL(path.join(KIT_ROOT, 'kit', 'core', 'portable.mjs')).href);
-  const fb = faceEnv(true);
-  const r = await exportPortable(nodeEnv, path.join(PF.dir, 'deck.html'), { fromFolder: false, build: (_env, src, o) => fb(src, o) });
+  const { nodeEnv } = await import(pathToFileURL(path.join(KIT_ROOT, 'kit', 'build.mjs')).href);
+  const r = await exportPortable(nodeEnv, path.join(PF.dir, 'deck.html'), { fromFolder: false });
   assert.equal(extOf(r.html).cast.facePart, `cast-face@${FACE_V}`);
   const ix = r.index;
   assert.ok(ix.components.some((c) => c.name === 'cast-face' && c.version === FACE_V && !c.tag), JSON.stringify(ix.components.map((c) => c.name)));

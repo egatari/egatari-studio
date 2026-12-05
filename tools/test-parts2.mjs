@@ -773,12 +773,18 @@ for (const [code, what] of [
     '2.25.0: pinned to the released tarball and manifest (v2.25.0)');
   const ch2250 = Object.keys(v2250.parts).filter((n) => v2240.parts[n] !== v2250.parts[n]).map((n) => `${n}@${v2250.parts[n]}`).sort().join(' ');
   ok(Object.keys(v2240.parts).every((n) => n in v2250.parts) && ch2250 === 'callout@2.2.0 ci@2.0.3 fieldmap@2.0.0 focus@2.0.0 menu@2.1.0 timeline@2.2.0', `2.25.0: nothing removed since 2.24.0; new or changed: ${ch2250}`);
-  // 2.25.1：m-fieldmap・m-focus 2.0.1（と fieldmap・focus・callout の README.en）。既定
+  // 2.25.1：m-fieldmap・m-focus 2.0.1（と fieldmap・focus・callout の README.en）
   const v2251 = lock2.catalogues['2.25.1'];
-  ok(lock2.default === '2.25.1' && v2251 && v2251.tag === 'v2.25.1' && v2251.tarballSha256 === 'c8752a911c919b333e2b170a97242b555fc98d7c9b78e08eef5e23080c878520' && v2251.manifestSha256 === 'ba5b30841892e9e46d27055d8981e8696987e046324754a2e5a2775e07d32e98',
-    '2.25.1: the default; pinned to the released tarball and manifest (v2.25.1)');
+  ok(v2251 && v2251.tag === 'v2.25.1' && v2251.tarballSha256 === 'c8752a911c919b333e2b170a97242b555fc98d7c9b78e08eef5e23080c878520' && v2251.manifestSha256 === 'ba5b30841892e9e46d27055d8981e8696987e046324754a2e5a2775e07d32e98',
+    '2.25.1: pinned to the released tarball and manifest (v2.25.1)');
   const ch2251 = Object.keys(v2251.parts).filter((n) => v2250.parts[n] !== v2251.parts[n]).map((n) => `${n}@${v2251.parts[n]}`).sort().join(' ');
   ok(Object.keys(v2250.parts).every((n) => n in v2251.parts) && ch2251 === 'fieldmap@2.0.1 focus@2.0.1', `2.25.1: nothing removed since 2.25.0; new or changed: ${ch2251}`);
+  // 2.26.0：cast-face 1.0.0 を足す（土台パーツ。拡張 cast の描いた顔）。m-hist 2.0.8（棒の位置を整数の画素に）。既定
+  const v2260 = lock2.catalogues['2.26.0'];
+  ok(lock2.default === '2.26.0' && v2260 && v2260.tag === 'v2.26.0' && v2260.tarballSha256 === 'd1979bf52bd2fead4bf5f3dc1a7b260cd95dacdeabe1bc66cdfd572d984d0b59' && v2260.manifestSha256 === '977399e913001561941f4aabef325e59ffb7e93ffd72487558ea959d29ce1f48',
+    '2.26.0: the default; pinned to the released tarball and manifest (v2.26.0)');
+  const ch2260 = Object.keys(v2260.parts).filter((n) => v2251.parts[n] !== v2260.parts[n]).map((n) => `${n}@${v2260.parts[n]}`).sort().join(' ');
+  ok(Object.keys(v2251.parts).every((n) => n in v2260.parts) && ch2260 === 'cast-face@1.0.0 hist@2.0.8', `2.26.0: nothing removed since 2.25.1; new or changed: ${ch2260}`);
   // 2.0 のパーツは再生器のグローバル（DECK）を使わない（注釈の外）
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'\\])\/\/.*$/gm, '$1');
   const uses = Object.entries(rc.parts).filter(([n, v]) => /\bDECK\s*\./.test(strip(fs.readFileSync(partFile(n, v), 'utf8')))).map(([n]) => n);

@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # science のパーツ
 
-指示のバージョン：6adca47d
+指示のバージョン：4a19fe2a
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|

@@ -44,13 +44,14 @@ for (const { name, version, dir } of vendorComponents()) {
 
 // 2.x 専用の要素パーツ（components2.lock.json の既定のカタログ。vendor-components.mjs の注記のとおり、
 // 1.x の目録に出ない：components.lock.json で catalogue: "2" の部品のうち kind: "element" のもの）
-const { catalogue: catalogue2, parts: parts2 } = vendorComponents2();
+// libs2：土台パーツ（kind: "library"）の名前（既定のカタログから。前は手で書いていて、code-core・contour-core・cast-face が抜けていた）
+const { catalogue: catalogue2, parts: parts2, libraries: libs2 } = vendorComponents2();
 const rows2 = [];
 for (const { name, version, dir } of parts2) {
   const r = row(name, version, dir);
   if (r) rows2.push(r);
 }
-// 土台パーツ（kind: "library"）は一覧に出さないが、icons（名前で引く線のアイコン）だけは README への 1 行の言及を添える
+// 土台パーツは一覧に出さないが、icons（名前で引く線のアイコン）だけは README への 1 行の言及を添える
 const iconsLib = vendorLibrary2(ROOT, 'icons');
 
 const md = `# 部品の一覧
@@ -64,8 +65,8 @@ ${rows.join('\n')}
 
 ## 2.x のパーツ（components2.lock.json の既定の版 ${catalogue2}）
 
-1.x の目録にない、2.x 専用の要素パーツ（\`kind: "element"\`）。土台パーツ（\`kind: "library"\`：base・boxplot-core・codetree-core・
-expr・heatmap-core・hist-core・icons・kanbun-core・markup-reader・plot・shape）は教材の作者が直接書かないので一覧には出さない。
+1.x の目録にない、2.x 専用の要素パーツ（\`kind: "element"\`）。土台パーツ（\`kind: "library"\`：${libs2.join('・')}）は
+教材の作者が直接書かないので一覧には出さない。
 
 | 部品 | 版 | 内容 | 段階の数 | 受け取る値 | 見本 |
 |---|---|---|---|---|---|

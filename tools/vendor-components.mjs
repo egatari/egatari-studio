@@ -28,7 +28,7 @@ export function vendorComponents(root = ROOT) {
 // その版が kind: "element"（kind: "library" の土台パーツ（base・expr・markup-reader・plot・shape・icons …）は含めない）。
 // 写しの場所はそのカタログの写し（components2.lock.json の catalogues.<版>.content。README・demo がそのリリースのバイト）。
 // content のない古い固定なら components.lock.json の content 表（版の写し）に戻る（resolveCatalogueContent）。
-// 返すもの：{catalogue, parts: [{name, version, dir}]}（名前の順）
+// 返すもの：{catalogue, parts: [{name, version, dir}], libraries: [名前]}（名前の順）
 export function vendorComponents2(root = ROOT) {
   const lock = parseLock(fs.readFileSync(path.join(root, LOCK_FILE), 'utf8'));
   const lock2 = JSON.parse(fs.readFileSync(path.join(root, LOCK2_FILE), 'utf8'));
@@ -44,7 +44,9 @@ export function vendorComponents2(root = ROOT) {
     const version = cat.parts[name];
     return { name, version, dir: resolveCatalogueContent(path, root, lock, lock2, catalogue, name, version) };
   });
-  return { catalogue, parts };
+  // 土台パーツ（kind: "library"）の名前（CATALOG.md の注記。表には出さない）
+  const libraries = Object.keys(cat.parts).filter((name) => { const p = lock2.parts[name] && lock2.parts[name][cat.parts[name]]; return !!p && p.kind === 'library'; }).sort();
+  return { catalogue, parts, libraries };
 }
 
 // components2.lock.json の既定のカタログの、名前で指定した土台パーツ（kind: "library"）の写しの場所。
