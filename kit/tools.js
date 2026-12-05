@@ -1141,8 +1141,7 @@ function wake(e){
   liftCaptions();
   clearTimeout(hideT);
   hideT = setTimeout(function hide(){
-    // マウスが帯の上で止まっていても、band の台詞が出ているときは待たずに隠す（台詞を帯で隠し続けない。動かせばまた出る）
-    if ((!touchLast && cb.matches(":hover") && !bandLines()) || cb.contains(document.activeElement) || (handle && handle === document.activeElement)){ hideT = setTimeout(hide, 800); return; }
+    if ((!touchLast && cb.matches(":hover")) || cb.contains(document.activeElement) || (handle && handle === document.activeElement)){ hideT = setTimeout(hide, 800); return; }
     cb.classList.remove("show");
     bmMenu(false);
     if (hint){ hint.remove(); hint = null; }
