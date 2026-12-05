@@ -214,6 +214,10 @@ async function deckCases(name, url, { button }) {
     [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
     await pv.waitForSelector('#pv-close');
     ok(await until(() => fsOn(p)), `#7 ${name}: p again starts it again`);
+    // 発表者ビューを前に出し、全画面の切り替えが落ち着いてから押す（Linux の CI で、後ろの窓のまま押して click が時間切れになった。#80）
+    await pv.bringToFront();
+    await pv.waitForFunction(() => document.visibilityState === 'visible', null, { timeout: scaled(5000) }).catch(() => {});
+    await sleep(300);
     await pv.click('#pv-close');
     ok(await until(() => pv.isClosed()) && await fsOn(p), `#7 ${name}: the close button (×) closes the view; the slides stay fullscreen`);
     await ctx.close(); }
