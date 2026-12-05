@@ -355,7 +355,7 @@ await t('tools/theme-metrics.mjs measure prints the declared block for the fixtu
 await t('measure: whole px, each edge rounded outward to the more lenient limit by less than 1px', () => {
   const m = { body: { left: 47.6, right: 48.4, top: 121.5, line: 46.4, noconclBottom: 656, pnTop: 682 }, concl: { top: 570.2, height: 72.3 }, tate: { rule: 1166.25, conclRight: 120.7, left: 48.9, bottom: 664 } };
   const k = blockFrom(m);
-  assert.deepEqual(k, { v: 1, body: { left: 47, right: 48, top: 121, floor: 680, line: 46 }, concl: { top: 571, height: 71 }, tate: { rule: 1167, conclRight: 120, left: 48, floor: 680 }, cast: { head: 132, band: 112 } });
+  assert.deepEqual(k, { v: 1, body: { left: 47, right: 48, top: 121, floor: 680, line: 46 }, concl: { top: 571, height: 71 }, tate: { rule: 1167, conclRight: 120, left: 48, floor: 680 }, cast: { head: 160, band: 112 } });
   for (const g of ['body', 'concl', 'tate', 'cast']) for (const [f, v] of Object.entries(k[g])) assert.ok(Number.isInteger(v), `${g}.${f}`);
   // 限りは緩くなる側：右の限り（1280 − right + 4）は大きく、下の限り（concl.top − 6）は下へ、縦の右（rule − 4）は右へ、縦の左（conclRight + 4・left − 4）は左へ
   assert.ok(limitsOf(k).right >= 1280 - m.body.right + 4 && limitsOf(k).conclBottom >= m.concl.top - 6 && limitsOf(k).tateRight >= m.tate.rule - 4);

@@ -16,8 +16,10 @@
 //   stepFaces(turns) → [[turn, bound | null, 表情], …]（§2 の faces の 1 段階分。知らない表情は入れない）
 //   stripImageMetadata(bytes, mime) → Uint8Array | null（PNG の tEXt・zTXt・iTXt・eXIf・tIME など、WebP の EXIF・XMP を外す。読めなければ null）
 //   imageInfo(bytes) → {mime, w, h} | null（PNG か WebP だけ）
-//   castLayout(data) → {form, sides, attr} | null（§2.4 の場所。form がなければ null。sides：キャラクターのいる側 ['left'?, 'right'?]、
-//       attr：<html data-cast> の値（"face right"・"face left right"・"band"。kit/cast.css が読む。組み立てが書く）
+//   castLayout(data) → {form, sides, size, scale, attr} | null（§2.4 の場所。form がなければ null。sides：キャラクターのいる側 ['left'?, 'right'?]、
+//       size：顔の大きさ（face だけ。'small' | 'medium' | 'large'、band は null）、scale：頭の四角の 1 辺の --cast-head に対する倍（1・1.5・2）、
+//       attr：<html data-cast> の値（"face right"・"face left right large"・"band"。kit/cast.css が読む。組み立てが書く。small は書かない）
+//   CAST_SIZES：顔の大きさ（§2 size）と、その倍（kit/core/layout-scan.mjs は data-cast の語から同じ倍を読む）
 //   CAST_MESSAGES：品質チェックの言葉（kit/check-messages.mjs が読む）。castHeadBody は体裁の検査（kit/core/layout-scan.mjs）が出す
 import { NOTE, FACE_EXPRESSIONS } from './narration-parse.mjs';
 import { quoteJa } from './quote-ja.mjs';
@@ -25,6 +27,8 @@ import { quoteJa } from './quote-ja.mjs';
 // 上限（§2.1）：200 KB・8 MB・2 MB は 10 進（厳しいほうに読む。ほかのプレーヤーが 10 進で確かめても通るように）
 export const CAST_LIMITS = Object.freeze({ characters: 8, side: 1024, imageBytes: 200000, totalBytes: 8000000, warnBytes: 2000000 });
 const ID = /^[a-z][a-z0-9-]{0,31}$/;
+// 顔の大きさ（§2 size・§2.4）：頭の四角の 1 辺はテーマの --cast-head（small）の 1・1.5・2 倍。form が face のときだけ効く
+export const CAST_SIZES = Object.freeze({ small: 1, medium: 1.5, large: 2 });
 const STYLES = ['round', 'square', 'drop'];
 export const CAST_PARTS = Object.freeze({ base: ['default'], eyes: ['open', 'closed', 'half'], mouth: ['closed', 'open', 'a', 'i', 'u', 'e', 'o'], brows: ['default'], other: ['default'] });
 const REQUIRED = { eyes: 'open', mouth: 'closed' };
@@ -43,6 +47,7 @@ export function validateCast(cast) {
   if (!isObj(cast)) { bad('', 'notObject'); return { findings, images }; }
   if (cast.v !== 1) bad('v', 'v');
   if (own(cast, 'form') && !['face', 'band'].includes(cast.form)) bad('form', 'form');
+  if (own(cast, 'size') && !own(CAST_SIZES, cast.size)) bad('size', 'headSize');
   const chars = cast.characters;
   const ids = new Set();
   if (!isObj(chars)) bad('characters', 'characters');
@@ -269,7 +274,9 @@ export function castLayout(data) {
   const set = new Set();
   for (const r of ['expert', 'novice']) if (typeof roles[r] === 'string') set.add(side[r] === 'left' || side[r] === 'right' ? side[r] : DEF[r]);
   const sides = ['left', 'right'].filter((x) => set.has(x));
-  return { form: data.form, sides, attr: data.form === 'face' ? ['face', ...sides].join(' ') : 'band' };
+  if (data.form !== 'face') return { form: data.form, sides, size: null, scale: 1, attr: 'band' };
+  const size = own(CAST_SIZES, data.size) ? data.size : 'small';
+  return { form: data.form, sides, size, scale: CAST_SIZES[size], attr: ['face', ...sides, ...(size === 'small' ? [] : [size])].join(' ') };
 }
 // 台本に {face} があるのに、egatari.json に extensions.cast がない（表情は外れるだけ。§2.5）：ファイルに 1 つの情報
 const FACE_ANY = /\{face:[^{}]*\}/g;
@@ -298,6 +305,7 @@ const WHY = {
   text: { ja: () => '文字列にしてください', en: () => 'use a string' },
   motion: { ja: () => 'blink の every・for と sway の period は 0 より大きい数、spread は 0〜1、sway の x・y は数にしてください', en: () => 'blink every and for and sway period are numbers above 0, spread is 0–1, sway x and y are numbers' },
   look: { ja: () => '{"kind": "face", "style": …} か {"kind": "layers", "size": …, "layers": […]} にしてください', en: () => 'use {"kind": "face", "style": …} or {"kind": "layers", "size": …, "layers": […]}' },
+  headSize: { ja: () => '"small"（小）・"medium"（中）・"large"（大）のどれかにしてください（書かなければ "small"）', en: () => 'use "small", "medium" or "large" (without it, "small")' },
   style: { ja: () => '"round"・"square"・"drop" のどれかにしてください', en: () => 'use "round", "square" or "drop"' },
   size: { ja: (a) => `[幅, 高さ]（どちらも 1〜${a.max} の整数、px）にしてください`, en: (a) => `use [width, height] (integers 1–${a.max}, px)` },
   layers: { ja: () => '層を 1 つ以上、配列で書いてください', en: () => 'list one or more layers in an array' },

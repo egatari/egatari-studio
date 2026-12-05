@@ -96,6 +96,9 @@ const ja = {
   infoLicNone: 'ライセンスを付けない（すべての権利を留保）', infoLicOther: 'その他（SPDX の名前を入力）', infoLicOtherPh: '例：MIT',
   infoLicHelp: 'ほかの人が使ったり手を加えたりできる範囲です。迷ったら CC BY 4.0（名前を表示すれば、だれでも使ったり手を加えたりできる）',
   infoFAttribution: 'クレジットの表示（例：〇〇大学 〇〇研究室）', infoSaved: 'ファイルの情報を保存しました',
+  // キャラクターの大きさ（拡張 cast の size。egatari.json の extensions.cast に form: face があるときだけ出す。handoff #150）
+  infoFCastSize: 'キャラクターの大きさ', infoCastSmall: '小', infoCastMedium: '中', infoCastLarge: '大',
+  infoCastSizeHelp: 'スライドの下の隅に表示する顔の大きさです。大きくすると、結論の行が短くなり、本文に重なれば品質チェックで知らせます',
   infoLicEmpty: 'ライセンスの名前を入力してください', infoLicFormat: 'ライセンスは SPDX の名前（例：MIT、CC-BY-4.0）で入力してください',
   infoOtherCreator: (n) => `このファイルの作成者は ${n} です。作成者を書き換えるのではなく、編集した人として名前を残すには「編集：名前（内容）」を使ってください`,
   outlineNotice: (left, n) => `構成案：残り ${left} 枚（全 ${n} 枚）。`, outlineNextBtn: (k) => `次の ${k} 枚を作成…`,
@@ -669,6 +672,8 @@ const en = {
   infoLicNone: 'No license (all rights reserved)', infoLicOther: 'Other (enter an SPDX name)', infoLicOtherPh: 'e.g. MIT',
   infoLicHelp: 'What others may do with the file. If unsure, CC BY 4.0 (anyone may use and adapt it if your name is shown)',
   infoFAttribution: 'Attribution (e.g. Lab name, University)', infoSaved: 'File info saved',
+  infoFCastSize: 'Character size', infoCastSmall: 'Small', infoCastMedium: 'Medium', infoCastLarge: 'Large',
+  infoCastSizeHelp: 'The size of the faces shown in the bottom corners of the slides. Larger faces shorten the conclusion line, and the quality check reports any body content they cover',
   infoLicEmpty: 'Enter the name of the license', infoLicFormat: 'Enter the license as an SPDX name (e.g. MIT, CC-BY-4.0)',
   infoOtherCreator: (n) => `The creator of this file is ${n}. To record your own changes, use “Edited by” instead of changing the creator`,
   outlineNotice: (left, n) => `Outline: ${left} ${plural(left, 'slide')} left (of ${n}).`, outlineNextBtn: (k) => `Create the next ${k}…`,

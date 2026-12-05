@@ -9,6 +9,9 @@
 // 4. 作業フォルダ：保存で egatari.json の metadata に書く（ほかの項目はそのまま）
 // 5. ライセンスのない、作ったかを聞かないファイル（Studio 製・権利の表示なし）：初めての保存でライセンスの部分だけを一度聞く。
 //    「付けない」はファイルを変えず、次の保存では聞かない。CC BY 4.0 は書く。ライセンスのあるファイル・作業フォルダでは聞かない
+// 6. キャラクターの大きさ（拡張 cast の size、handoff #150）：egatari.json の extensions.cast が form: face のときだけ欄（小・中・大）が出る。
+//    大にして保存すると extensions.cast.size が "large" になり（cast のほかの項目はそのまま）、組み直したプレビューの頭の四角が 320 px、
+//    小の頭では出ない本文の重なりを編集アプリの品質チェックが castHeadBody で知らせる。小に戻すと size を消す。英語の言葉
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -95,6 +98,17 @@ const NKEY = { [pNo.html]: await keyOf(pNo.html), [pLic.html]: await keyOf(pLic.
 const FOLDER_CONF = { docId: 'ega-test-file-info', producerX: { keep: [1, 2] }, metadata: { title: 'Folder title', lang: 'ja', license: 'CC-BY-4.0' } };
 const FDIR = path.join(work, 'src-folder');
 prepare(FDIR, FOLDER_CONF);
+// キャラクターのいる作業フォルダ（form: face、両方の役）。最後のスライドの本文に、小の頭（160 px）には入らず大の頭（320 px）に入る字を置く
+const CAST_CONF = { docId: 'ega-test-file-info-cast', metadata: { title: 'Cast folder', lang: 'ja', license: 'CC-BY-4.0' },
+  extensions: { cast: { v: 1, form: 'face', characters: { bob: { name: 'Bob', colour: 'term', look: { kind: 'face', style: 'round' } }, alice: { name: 'Alice', colour: 'emph', look: { kind: 'face', style: 'drop' } } }, roles: { expert: 'bob', novice: 'alice' } } } };
+const CDIR = path.join(work, 'src-cast');
+prepare(CDIR, CAST_CONF);
+{
+  const f = path.join(CDIR, 'deck.html');
+  const lastEnd = (h) => h.lastIndexOf('</section>');
+  const h = fs.readFileSync(f, 'utf8');
+  fs.writeFileSync(f, h.slice(0, lastEnd(h)) + '<p style="position:absolute;left:200px;top:470px;margin:0">隅の近くの字</p>\n' + h.slice(lastEnd(h)));
+}
 // 権利の表示がまったくないファイル（2 つ：docId が別）と、権利の表示がなくライセンスだけあるファイル
 const pBare1 = await buildPortable(prepare(path.join(work, 'src-bare1'), { metadata: {} }), { out: path.join(work, 'bare1' + FORMAT.FILE_EXT) });
 const pBare2 = await buildPortable(prepare(path.join(work, 'src-bare2'), { metadata: {} }), { out: path.join(work, 'bare2' + FORMAT.FILE_EXT) });
@@ -363,6 +377,67 @@ try {
     { const saved = await toastIs(page, 'ファイルの情報を保存しました'); ok(saved, 'folder: saved' + (saved ? '' : ` (the toast says: ${JSON.stringify(await page.textContent('#toast'))}; dialog open: ${await page.isVisible('#info-form')})`)); }   // 落ちたとき（Windows の CI で 2 回）に何が出たかを残す
     const conf = JSON.parse(await page.evaluate(async (n) => (await (await window.__fd.getFileHandle(n)).getFile()).text(), CFG));
     ok(same(conf.metadata, { title: 'Folder title', lang: 'ja', license: 'CC0-1.0', creators: ['鈴木 太郎'] }) && conf.docId === FOLDER_CONF.docId && same(conf.producerX, FOLDER_CONF.producerX), 'folder: egatari.json metadata is written, other members kept ' + JSON.stringify(conf));
+    ok(!(await page.$('#info-cast-size')), 'folder without characters: no character size field');
+    await ctx.close();
+  }
+
+  // ---------------------------------------------------------------- 6. キャラクターの大きさ
+  for (const lang of ['ja', 'en']) {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: lang === 'en' ? 'en-US' : 'ja-JP' });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errs.push(`cast-size ${lang}: ${e.message}`));
+    await page.goto(`${HOST}?lang=${lang}`);
+    await page.waitForFunction(() => !!window.__APP_TEST);
+    const ff = {};
+    for (const f of ['deck.html', 'narration.md', CFG]) ff[f] = fs.readFileSync(path.join(CDIR, f)).toString('base64');
+    await page.evaluate(async (files) => {
+      const root = await navigator.storage.getDirectory();
+      await root.removeEntry('castdeck', { recursive: true }).catch(() => {});
+      const d = await root.getDirectoryHandle('castdeck', { create: true });
+      for (const [rel, b64] of Object.entries(files)) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const w = await (await d.getFileHandle(rel, { create: true })).createWritable(); await w.write(u); await w.close(); }
+      window.__fd = d;
+      window.__APP_TEST.open(d);
+    }, ff);
+    await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return s.kind === 'folder' && !s.building; }, null, { timeout: scaled(30000) });
+    const readConf = async () => JSON.parse(await page.evaluate(async (n) => (await (await window.__fd.getFileHandle(n)).getFile()).text(), CFG));
+    // 編集アプリの品質チェックの castHeadBody（[側, 1 辺, 字]）。組み直しとプレビューの読み込みを待ってから
+    const headHits = async () => {
+      for (let i = 0; i < 40; i++) {
+        const r = await page.evaluate(() => window.__APP_TEST.checkResults());
+        if (r) return r.filter((x) => x.code === 'castHeadBody').map((x) => [x.arg.side, x.arg.head, x.arg.t]);
+        await page.waitForTimeout(250);
+      }
+      return null;
+    };
+    const L = lang === 'en' ? { label: 'Character size', opts: ['Small', 'Medium', 'Large'], saved: 'File info saved' } : { label: 'キャラクターの大きさ', opts: ['小', '中', '大'], saved: 'ファイルの情報を保存しました' };
+    if (lang === 'ja') { const h0 = await headHits(); ok(h0 && !h0.length, `cast size: with the small head the editor's check reports nothing in the head squares ${JSON.stringify(h0)}`); }
+    await openInfo(page);
+    ok((await page.textContent('label[for="info-cast-size"]')) === L.label, `cast size (${lang}): the field is 「${L.label}」`);
+    ok(same(await page.$$eval('#info-cast-size option', (xs) => xs.map((x) => [x.value, x.textContent])), [['small', L.opts[0]], ['medium', L.opts[1]], ['large', L.opts[2]]]), `cast size (${lang}): ${L.opts.join(' / ')}`);
+    ok((await page.inputValue('#info-cast-size')) === 'small', `cast size (${lang}): small without size`);
+    ok(!!(await page.textContent('#info-cast-size-help')), `cast size (${lang}): a hint under the field`);
+    await page.selectOption('#info-cast-size', 'large');
+    await page.click('#info-save');
+    ok(await toastIs(page, L.saved), `cast size (${lang}): saved`);
+    await page.waitForFunction(() => !window.__APP_TEST.state().building, null, { timeout: scaled(30000) });
+    const c1 = await readConf();
+    const want = JSON.parse(JSON.stringify(CAST_CONF.extensions.cast)); want.size = 'large';
+    ok(same(c1.extensions.cast, want) && same(c1.metadata, CAST_CONF.metadata) && c1.docId === CAST_CONF.docId, `cast size (${lang}): extensions.cast.size is "large", the rest unchanged ` + JSON.stringify(c1.extensions));
+    if (lang === 'ja') {
+      const html = await page.evaluate(() => window.__APP_TEST.build());
+      ok(/<html data-cast="face left right large"/.test(html), 'cast size: the rebuilt file reserves the large head (data-cast)');
+      const h1 = await headHits();
+      ok(h1 && h1.some(([side, H, t]) => side === 'left' && H === 320 && t === '隅の近くの字'), `cast size: the editor's quality check reports castHeadBody with the 320 px square ${JSON.stringify(h1)}`);
+    }
+    // 小に戻す：size を消す（既定）
+    await openInfo(page);
+    ok((await page.inputValue('#info-cast-size')) === 'large', `cast size (${lang}): the field shows the saved size`);
+    await page.selectOption('#info-cast-size', 'small');
+    await page.click('#info-save');
+    // 知らせは 1 度目の保存と同じ言葉なので、書き終わりは設定のファイルで待つ
+    let c2 = await readConf();
+    for (let i = 0; i < 60 && c2.extensions.cast.size; i++) { await page.waitForTimeout(250); c2 = await readConf(); }
+    ok(same(c2.extensions.cast, CAST_CONF.extensions.cast), `cast size (${lang}): back to small removes size ` + JSON.stringify(c2.extensions.cast));
     await ctx.close();
   }
 
