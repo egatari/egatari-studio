@@ -754,10 +754,16 @@ for (const [code, what] of [
   ok(Object.keys(v2230.parts).every((n) => n in v2240.parts) && ch2240 === 'construct@2.0.0 flow@2.2.0 kpi@2.0.7 numeric@2.0.0 order@2.0.0', `2.24.0: nothing removed since 2.23.0; new or changed: ${ch2240}`);
   // 2.25.0：m-fieldmap・m-focus 2.0.0 を足す（束 tools）。m-timeline 2.2.0、m-menu 2.1.0、m-callout 2.2.0、m-ci 2.0.3。既定
   const v2250 = lock2.catalogues['2.25.0'];
-  ok(lock2.default === '2.25.0' && v2250 && v2250.tag === 'v2.25.0' && v2250.tarballSha256 === '61ae2ab61b80f930f505203075705248fca5ea1415a35107ffe944773a5a83fb' && v2250.manifestSha256 === 'f9433f78d3a29b8b2780591a72298fe0ce9b3ce9ce53b63a399294bb100daca5',
-    '2.25.0: the default; pinned to the released tarball and manifest (v2.25.0)');
+  ok(v2250 && v2250.tag === 'v2.25.0' && v2250.tarballSha256 === '61ae2ab61b80f930f505203075705248fca5ea1415a35107ffe944773a5a83fb' && v2250.manifestSha256 === 'f9433f78d3a29b8b2780591a72298fe0ce9b3ce9ce53b63a399294bb100daca5',
+    '2.25.0: pinned to the released tarball and manifest (v2.25.0)');
   const ch2250 = Object.keys(v2250.parts).filter((n) => v2240.parts[n] !== v2250.parts[n]).map((n) => `${n}@${v2250.parts[n]}`).sort().join(' ');
   ok(Object.keys(v2240.parts).every((n) => n in v2250.parts) && ch2250 === 'callout@2.2.0 ci@2.0.3 fieldmap@2.0.0 focus@2.0.0 menu@2.1.0 timeline@2.2.0', `2.25.0: nothing removed since 2.24.0; new or changed: ${ch2250}`);
+  // 2.25.1：m-fieldmap・m-focus 2.0.1（と fieldmap・focus・callout の README.en）。既定
+  const v2251 = lock2.catalogues['2.25.1'];
+  ok(lock2.default === '2.25.1' && v2251 && v2251.tag === 'v2.25.1' && v2251.tarballSha256 === 'c8752a911c919b333e2b170a97242b555fc98d7c9b78e08eef5e23080c878520' && v2251.manifestSha256 === 'ba5b30841892e9e46d27055d8981e8696987e046324754a2e5a2775e07d32e98',
+    '2.25.1: the default; pinned to the released tarball and manifest (v2.25.1)');
+  const ch2251 = Object.keys(v2251.parts).filter((n) => v2250.parts[n] !== v2251.parts[n]).map((n) => `${n}@${v2251.parts[n]}`).sort().join(' ');
+  ok(Object.keys(v2250.parts).every((n) => n in v2251.parts) && ch2251 === 'fieldmap@2.0.1 focus@2.0.1', `2.25.1: nothing removed since 2.25.0; new or changed: ${ch2251}`);
   // 2.0 のパーツは再生器のグローバル（DECK）を使わない（注釈の外）
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'\\])\/\/.*$/gm, '$1');
   const uses = Object.entries(rc.parts).filter(([n, v]) => /\bDECK\s*\./.test(strip(fs.readFileSync(partFile(n, v), 'utf8')))).map(([n]) => n);

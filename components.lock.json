@@ -4025,26 +4025,32 @@
     "fieldmap": {
       "default": "2.0.0",
       "versions": [
-        "2.0.0"
+        "2.0.0",
+        "2.0.1"
       ],
       "sha256": {
-        "2.0.0": "65679e93684a6be615f2d6bd7bf05a1396e19ff71cd40196407ab8a72a04eecf"
+        "2.0.0": "65679e93684a6be615f2d6bd7bf05a1396e19ff71cd40196407ab8a72a04eecf",
+        "2.0.1": "accfcf906a453f68909376f95e45b280999fd33e3a0965ce9730fdc07039d3da"
       },
       "content": {
-        "2.0.0": "4b96c748f43495658b42ab4acc89d688edc2cee104cd492abbf8ba42c3d6bd8c"
+        "2.0.0": "4b96c748f43495658b42ab4acc89d688edc2cee104cd492abbf8ba42c3d6bd8c",
+        "2.0.1": "3e4db893521fb3afa11a67cb9eaf421661a1587d6096804b7619584490f86569"
       },
       "catalogue": "2"
     },
     "focus": {
       "default": "2.0.0",
       "versions": [
-        "2.0.0"
+        "2.0.0",
+        "2.0.1"
       ],
       "sha256": {
-        "2.0.0": "d749a9d55ad86b88df234de9de8d00927a011f5317a2af005810546a9f5e4973"
+        "2.0.0": "d749a9d55ad86b88df234de9de8d00927a011f5317a2af005810546a9f5e4973",
+        "2.0.1": "5e333590e6189a693942270a1daba6db20f143d775bddd96d4a6180502db0456"
       },
       "content": {
-        "2.0.0": "a0ffd857285e1b9a22e1d67f8948f3f76d9193c42cb0083cce34f023f6713455"
+        "2.0.0": "a0ffd857285e1b9a22e1d67f8948f3f76d9193c42cb0083cce34f023f6713455",
+        "2.0.1": "da517708556e715df4f0896358626031f0ecdf179de9f9a849763e3ed867d2b0"
       },
       "catalogue": "2"
     }

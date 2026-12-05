@@ -1,14 +1,14 @@
 <!-- generated; do not edit by hand -->
 # tools parts
 
-Instruction version: a56afce2
+Instruction version: 6adca47d
 
 | part | what it shows | steps | data shape |
 |---|---|---|---|
-| `<m-callout>` | Screen steps: numbered circles on a screenshot, joined by leader lines to labels beside it, one per step | max callout step (default 1 callout = 1 step) | `{callouts:{x:num,y:num,text:str,box?:[num,num,num,num],step?,at?,gesture?:str}[]}` |
+| `<m-callout>` | Screen steps: numbered circles on a screenshot, leader lines to labels beside it, one per step | max callout step (default 1 callout = 1 step) | `{callouts:{x:num,y:num,text:str,box?:[num,num,num,num],step?,at?,gesture?:str}[]}` |
 | `<m-checklist>` | A checklist: items listed, one mark (✓ or ×) drawn per step. The marks are slide content; nothing a viewer does is stored | max item step (default 1 item = 1 step) | `{items:{label,note?,mark?:"check"\|"cross"\|"none",step?,at?}[]}` |
-| `<m-fieldmap>` | Field mapping: numbered boxes and lines join a field on a document (a tax slip) to the field on the input screen, one pair per step | max pair step (default 1 pair = 1 step) | `{pairs:{from:[num,num,num,num],to:[num,num,num,num],text?:str,step?,at?}[],labels?:str[]}` |
-| `<m-focus>` | Close-ups: the whole, then one place per step on a screenshot or large figure; overview beside, name below | max view step (default 1 view = 1 step; step 0 is the whole) | `{views:{box:[num,num,num,num],mark?:[num,num,num,num],label?,step?}[]}` |
+| `<m-fieldmap>` | Field mapping: numbered boxes and a line join a document field to its screen field, one pair per step | max pair step (default 1 pair = 1 step) | `{pairs:{from:[num,num,num,num],to:[num,num,num,num],text?:str,step?,at?}[],labels?:str[]}` |
+| `<m-focus>` | Close-ups: the whole, then one place per step; overview beside, name below | max view step (default 1 view = 1 step; step 0 is the whole) | `{views:{box:[num,num,num,num],mark?:[num,num,num,num],label?,step?}[]}` |
 | `<m-numeric>` | Answer with a number; then the answer, a ✓/✗ mark, the note | 0 question, 1 answer | `{question:str,answer:num,tolerance?:num,unit?:str,note?,labels?:{correct?:str}}` — answer is a number (not a string); tolerance (optional, default 0) accepts answers within ± that much; unit is shown beside the field and may be typed |
 | `<m-order>` | Order the cards; then they move into the right order, ✓ where right | 0 question, 1 answer | `{question?:str,items:(str\|{label,tone?})[],start?:int[],note?,labels?:{correct?:str}}` — items are written in the right order (2–8; a string or {"label", "tone"}); start (optional) is the starting order as indices into items, not the right order |
 | `<m-scroll>` | A tall figure (SVG, HTML) in a fixed-height frame, scrolled to set places by step; viewers may scroll it | largest child data-scroll-step | attributes only (no JSON child) |
@@ -21,19 +21,18 @@ Data example (child `<script type="application/json">`): `{"callouts":[{"x":0.12
 | prop | type | default | meaning |
 |---|---|---|---|
 | `side` | string | `"right"` | labels on right, left or both |
-| `label-width` | number | `0.32` | label column (share of width) |
+| `label-width` | number | `0.32` | label column share |
 | `per-step` | number | `1` | callouts per step (0 = all) |
 | `size` | number | `28` | label px (≥ 24) |
-| `device` | string | `""` | phone = phone frame |
+| `device` | string | `""` | phone (frame) |
 
-For training and how-to guides: where to click, in order.
+Where to click or tap, in order.
 
-The screenshot is a child `<img src="figs/…" alt width height>` (inlined at build) or a `data:` URL. Without the screenshot, write a figure frame and the steps instead; place circles once it is in.
+The screenshot is a child `<img src="figs/…" alt width height>` (all required) or a `data:` URL. Without it, write a figure frame and the steps; place circles later.
 
-- **Never show real personal data on a screenshot** (names, ID numbers, resident or patient records). Use made-up data, or blur it.
-- `alt`, `width` and `height` (px) are required (else data); an image over 1 MiB is size.
+- **No real personal data on a screenshot** (names, ID numbers, records): made-up or blurred.
 
-; callout: `x`, `y` (0–1 of the image), `text`, `box` (`[x, y, w, h]`, highlighted during its step), `step`, `at`, `gesture` (`tap`, `double-tap`, `long-press`, `swipe-left|right|up|down`). `device="phone"`: a phone frame.
+; callout: `x`, `y` (0–1 of the image), `text`, `box` (`[x, y, w, h]`, highlighted during its step), `step`, `at`, `gesture` (`tap`, `double-tap`, `long-press`, `swipe-left|right|up|down`).
 
 ### `<m-checklist>`
 
@@ -56,17 +55,17 @@ Data example (child `<script type="application/json">`): `{"labels":["Tax slip",
 
 | prop | type | default | meaning |
 |---|---|---|---|
-| `layout` | string | `"row"` | row (document left, screen right) or col (stacked) |
+| `layout` | string | `"row"` | row or col (stacked) |
 | `per-step` | number | `1` | pairs per step (0 = all) |
 | `size` | number | `28` | text px (≥ 24) |
 
-For procedure guides: which number on the paper goes into which field on the screen.
+Which number on the paper goes into which screen field.
 
-Two child `<img src alt width height>`: first the document, then the screen (inlined at build). `alt`, `width` and `height` are required (else data).
+Two child `<img src alt width height>` (all required): the document, then the screen.
 
-- **Never show real personal data** (names, numbers, amounts). Use a made-up example, or blur it first.
+- **No real personal data**: made-up or blurred.
 
-; pair: `from`, `to` (`[x, y, w, h]`, 0–1 of each image), `text` (shown in the strip below), `step`, `at`.
+; pair: `from`, `to` (`[x, y, w, h]`, 0–1 of each image), `text` (strip below), `step`, `at`.
 
 ### `<m-focus>`
 
@@ -74,14 +73,14 @@ Data example (child `<script type="application/json">`): `{"views":[{"box":[0.05
 
 | prop | type | default | meaning |
 |---|---|---|---|
-| `map` | bool | `true` | overview map beside the picture while zoomed |
+| `map` | bool | `true` | overview while zoomed |
 | `size` | number | `28` | label px (≥ 24) |
 
-Child `<img src alt width height>` (all required; else data), at full size: a shrunk one blurs (size).
+Child `<img src alt width height>` (all required), at full size (a shrunk one blurs).
 
 - **No real personal data**: made-up or blurred.
 
-; view: `box` (`[x, y, w, h]`, 0–1 of the picture), `label`, `mark` (a key spot framed in the place), `step`. `map="false"` hides the overview.
+; view: `box` (`[x, y, w, h]`, 0–1 of the picture), `label`, `mark` (a key spot framed in the place), `step`.
 
 ### `<m-numeric>`
 

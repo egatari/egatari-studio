@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # music のパーツ
 
-指示のバージョン：a56afce2
+指示のバージョン：6adca47d
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|

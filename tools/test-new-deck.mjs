@@ -60,10 +60,11 @@ const SINGLE_SET_EXPECTED = {
   // m-numeric・m-order が束 tools に入り、tools は m-fishbone・m-quad を外す。science は m-cycle を外さずに収まる（パーツ集 2.24.0 のリリースノートどおり。規格化が数学の束について受け入れた）
   // パーツ集 2.25.0：m-fieldmap・m-focus が束 tools に入り、m-menu・m-callout・m-timeline の README.en が伸びた。tools は 9 つを外す（30,686／31,000。
   // 規格化の評価どおり、作者が受け入れた）。math は m-scatter、science は m-cycle を 1 つ多く外す
+  // パーツ集 2.25.1：fieldmap・focus・callout の README.en が短くなり、tools は m-kpi・m-cards・m-pie を外さずに収まる（6 つを外す）
   en: { stats: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree'],
     math: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-timeline', 'm-kpi', 'm-tree', 'm-cards', 'm-pie', 'm-scatter'],
     kokugo: ['m-fishbone'],
-    tools: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree', 'm-timeline', 'm-kpi', 'm-cards', 'm-pie'],
+    tools: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree', 'm-timeline'],
     science: ['m-fishbone', 'm-quad', 'm-cycle'],
     algo: [], ml: [] },
   ja: { algo: [], ml: [] },
