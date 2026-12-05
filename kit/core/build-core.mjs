@@ -36,7 +36,7 @@ import { readThemesLock, themesVendorDir, pickThemeVersion, configThemePins, the
 import { documentReasons, SCRIPTING } from './code-scan.mjs';
 import { NotRegularFileError, ReadOverError, utf8Length } from './bounded-read-core.mjs';
 import { normalizeKey, parseNarration, narrationMap, marksMap, MARK_EFFECTS, isSlideId, headingText } from './narration-core.mjs';
-import { buildCast, castImages, faceWithoutCast } from './cast.mjs';
+import { buildCast, castLayout, castImages, faceWithoutCast } from './cast.mjs';
 import { stepTiming, sha256Sync } from './cast-timing.mjs';
 
 // 設定のファイルの metadata から deck-meta に写す権利の項目（format spec §4 の deck-meta の表。schema/deck-meta.schema.json）。1 ファイル（portable.mjs）も作業フォルダの組み立ても同じものを写す
@@ -1203,7 +1203,10 @@ export function build(env0, srcPath, opts = {}) {
   // 読む順：字 → KaTeX → 実行系（base.css）→ 体裁（layouts.css）→ テーマ（tokens.css。extends の親から順に）→ 英語など（latin.css）。
   // テーマは体裁の後に読むので、同じ詳細度の規則ならテーマが勝つ（表紙の題名の位置や本文の欄の余白などをテーマが替えられる。html を前に付けて詳細度で勝たなくてよい）。
   // latin.css はテーマの後のまま（日本語以外のデッキの字の既定。docs/reference.md「Themes」）
-  const headCss = `<style id="deck-base">\n${styleSafe(`${fonts.css}${kcss}\n${read(KIT, 'base.css')}\n${read(KIT, 'layouts.css')}\n${opts.articleCss || ''}\n${theme.css}\n${isJapanese(lang) ? '' : read(KIT, 'latin.css')}`)}</style>`;
+  // 拡張 cast の場所（extensions/cast.md §2.4、kit/cast.css）：form のあるときだけ。体裁（layouts.css）の後・テーマの前（テーマが --cast-head などを替えられる）。
+  // <html> に data-cast を書く（下の a1）。form がなければ CSS も属性も入れない（出力は cast のないファイルと同じ体裁）
+  const castLay = cast ? castLayout(cast) : null;
+  const headCss = `<style id="deck-base">\n${styleSafe(`${fonts.css}${kcss}\n${read(KIT, 'base.css')}\n${read(KIT, 'layouts.css')}\n${castLay ? read(KIT, 'cast.css') + '\n' : ''}${opts.articleCss || ''}\n${theme.css}\n${isJapanese(lang) ? '' : read(KIT, 'latin.css')}`)}</style>`;
   if (!/id="bar"/.test(html)) html = html.replace(/<\/body>/, '<div id="bar"></div><div id="jump"></div>\n</body>');
   // 作業フォルダの組み立ても、設定のファイルの metadata.completion を deck-meta に写す（format spec §9.2。再生器の記録が終えた判定を読む。1 ファイルと同じ）。
   // 権利の表示と作成者（license・copyright・attribution・creators。§4・§7.3）、編集の記録（edits。§3.6.1）と offer（§1.2）も写す：再生器のファイルの情報と開き方が deck-meta から出る。形の合わない値は写さない
@@ -1296,7 +1299,11 @@ export function build(env0, srcPath, opts = {}) {
   })();
   const iconLink = wantsFavicon(attr(htmlEl, 'data-favicon'), hasOwnIcon) ? faviconLink() + '\n' : '';
   // opts.policyMeta：ファイルの決まり（format spec §4.2。持ち運べる形式の書き出しが渡す CSP の <meta>）。どのスクリプト・スタイル・<link>・URL の属性よりも前
-  const a1 = html.slice(0, headAt) + '\n' + (opts.policyMeta ? opts.policyMeta + '\n' : '') + iconLink, a2 = html.slice(headAt, at) + pre;
+  let a1 = html.slice(0, headAt) + '\n' + (opts.policyMeta ? opts.policyMeta + '\n' : '') + iconLink;
+  const a2 = html.slice(headAt, at) + pre;
+  // 拡張 cast の場所：<html> の開始タグの名前の直後に data-cast（原稿に同じ名前の属性があっても、先に書いたこちらが効く）。開始タグのない文書には書かない
+  const htmlTag = htmlEl && htmlEl.sourceCodeLocation && htmlEl.sourceCodeLocation.startTag;
+  if (castLay && htmlTag && htmlTag.endOffset <= headAt) a1 = a1.slice(0, htmlTag.startOffset + 5) + ` data-cast="${castLay.attr}"` + a1.slice(htmlTag.startOffset + 5);
   html = a1 + headCss + a2 + scripts + '\n' + html.slice(at);
   const trusted = [
     { name: 'deck-base', start: a1.length, end: a1.length + headCss.length, tags: ['style'] },

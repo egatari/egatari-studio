@@ -352,6 +352,8 @@ steps.push(
   // テーマの寸法の宣言（theme.json の metrics、backlog #76）：検証と継承、同一性の hash、同梱のテーマの描いた箱が宣言どおり（厳しく）、
   // 宣言した限りで本文の場所を見ること、themeMetricsDrift・themeMetricsInvalid（コマンド版とブラウザ版）、tools/theme-metrics.mjs measure
   ['test-theme-metrics', ['tools/test-theme-metrics.mjs', path.join(tmp, 'theme-metrics')]],
+  // 拡張 cast の場所（handoff #142 の 3）：face の顔の隅・結論の行と縦組みの列を短く、band の帯の上へ、form がなければ変えない、顔の四角の中の本文（castHeadBody）、印刷で空く
+  ['test-cast-layout', ['tools/test-cast-layout.mjs', path.join(tmp, 'cast-layout')]],
   // 印刷でも章の扉（sec）の背景が落ちない（backlog #57）：print の媒体の print-color-adjust・背景色、背景のグラフィックなしの pdf の画素
   ['test-print-backgrounds', ['tools/test-print-backgrounds.mjs', path.join(tmp, 'print-backgrounds')]],
   // 印刷の pdf のページ数がスライド数ちょうど（backlog #162：#deck-live などの sr-only が最後のページの後ろに空白ページを作っていた）

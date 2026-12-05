@@ -23,6 +23,9 @@ export const DEFAULT_METRICS = Object.freeze({
   // （0.01px に丸めただけ）を宣言の値と比べるので、既定のテーマの余裕は 1px の許しに対して 0.25px（1px まるごとではない）。
   // tools/theme-metrics.mjs measure は、塊を写す書き手のために限りが緩くなる側へ外向きに丸めるので、既定のテーマでも 1167 と出す
   tate: Object.freeze({ rule: 1166, conclRight: 120, left: 48, floor: 680 }),
+  // 拡張 cast の場所（extensions/cast.md §2.4、kit/cast.css の --cast-head・--cast-band）：face の顔の四角の 1 辺と band の帯の高さ。
+  // 使うのは form のあるファイルだけ（顔の四角の中の本文 castHeadBody と、帯の上の本文の場所）
+  cast: Object.freeze({ head: 132, band: 112 }),
 });
 
 // 項目と、その値の範囲（x：横の座標・距離、y：縦の座標・高さ）
@@ -30,6 +33,7 @@ export const METRICS_FIELDS = Object.freeze({
   body: { left: 'x', right: 'x', top: 'y', floor: 'y', line: 'h' },
   concl: { top: 'y', height: 'h' },
   tate: { rule: 'x', conclRight: 'x', left: 'x', floor: 'y' },
+  cast: { head: 'h', band: 'h' },
 });
 const RANGE = { x: [0, STAGE.width, true], y: [0, STAGE.height, true], h: [0, STAGE.height, false] };   // [下, 上, 下を含むか]
 
@@ -38,7 +42,7 @@ const CONCL_GAP = 6, EDGE = 4;
 // 本文の幅の下限（本文が狭すぎる宣言は読み違いとみなす）
 const MIN_BODY_WIDTH = 320;
 
-const clone = (m) => ({ v: 1, body: { ...m.body }, concl: { ...m.concl }, tate: { ...m.tate } });
+const clone = (m) => ({ v: 1, body: { ...m.body }, concl: { ...m.concl }, tate: { ...m.tate }, cast: { ...DEFAULT_METRICS.cast, ...m.cast } });
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const show = (x) => { try { return JSON.stringify(x); } catch { return String(x); } };
 
@@ -55,7 +59,7 @@ export function limitsOf(M) {
 }
 
 export function sameMetrics(a, b = DEFAULT_METRICS) {
-  for (const g of Object.keys(METRICS_FIELDS)) for (const f of Object.keys(METRICS_FIELDS[g])) if (a[g][f] !== b[g][f]) return false;
+  for (const g of Object.keys(METRICS_FIELDS)) for (const f of Object.keys(METRICS_FIELDS[g])) if ((a[g] || DEFAULT_METRICS[g])[f] !== (b[g] || DEFAULT_METRICS[g])[f]) return false;
   return true;
 }
 
@@ -67,6 +71,9 @@ function inconsistency(M) {
   if (!(M.body.left + MIN_BODY_WIDTH <= STAGE.width - M.body.right)) return `the body must be at least ${MIN_BODY_WIDTH}px wide (body.left ${M.body.left}, body.right ${M.body.right})`;
   if (!(M.tate.conclRight < M.tate.rule)) return `tate.conclRight (${M.tate.conclRight}) must be left of tate.rule (${M.tate.rule})`;
   if (!(M.tate.left < M.tate.rule)) return `tate.left (${M.tate.left}) must be left of tate.rule (${M.tate.rule})`;
+  // 帯の上に本文が残る（本文の上端が、帯の分だけ上げた結論の行の上の余裕より上）。顔の四角は舞台の半分の幅まで
+  if (!(M.body.top < M.concl.top - CONCL_GAP - M.cast.band)) return `cast.band (${M.cast.band}) must leave room for the body above the band (body.top ${M.body.top} < concl.top − ${CONCL_GAP} − cast.band = ${M.concl.top - CONCL_GAP - M.cast.band})`;
+  if (!(M.cast.head <= STAGE.width / 2)) return `cast.head (${M.cast.head}) must be at most ${STAGE.width / 2}`;
   return null;
 }
 

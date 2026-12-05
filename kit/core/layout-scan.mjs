@@ -8,6 +8,7 @@
 //     annot  小さい注記の印の属性の名前（ANNOT_ATTR）。字の大きさの最小（smallText・smallSvgText）を見ない
 //     overlap 意図した重ね字の印の属性の名前（OVERLAP_ATTR）。値が "ok" のとき SVG の textOverlap だけを見ない
 //     metrics テーマの寸法の宣言（kit/core/theme-metrics.mjs の解決したもの。build の戻り値の theme.metrics）。本文の場所の限りをここから導く。
+//            拡張 cast の場所（<html data-cast>、kit/cast.css）があれば、band は下の限りを cast.band だけ上げ、face は顔の四角（cast.head）の中身を castHeadBody で知らせる。
 //            渡さなければ既定（今の kit/layouts.css。中に書いた既定は DEFAULT_METRICS と同じ：tools/test-theme-metrics.mjs が縛る）。
 //            余裕（結論の行の上 6px・横の 4px）・字の大きさの最小・字数は metrics で変わらない
 //   code と a は kit/check-messages.mjs の知らせ。sev は 'error' | 'warn'
@@ -17,7 +18,8 @@
 //     見えない見本のスライド 4 枚（無印・noconcl・layout-tate・layout-tate noconcl）を #stage に足して測り、すぐに外す。
 //     measured はデッキの CSS も通した箱、theme はデッキの <style> を外した（#deck-base だけの）箱。items は宣言と合わない項目
 //     [{field, declared, measured, by}]（by：'theme' テーマの CSS が違う／'deck' デッキの CSS が動かした。body.floor・tate.floor の measured は [下, 上]、
-//     --bar-h の declared はその上限 720 − body.floor）
+//     --bar-h の declared はその上限 720 − body.floor）。cast.head・cast.band は拡張 cast の変数 --cast-head・--cast-band（kit/cast.css）の値と比べる。
+//     拡張 cast の場所（<html data-cast>）は測る間だけ外す（テーマの箱を測る）
 //
 // この関数は文字列にしてページに入れる（check.mjs は page.evaluate、編集アプリは仲立ちの文字列に埋める）。
 // だから外の名前を使わない（中だけで閉じる）。仲立ちはデッキの script の要素の中にそのまま入るので、閉じるタグと HTML の注釈の始まりを書かない（tools/build-app.mjs が確かめる）
@@ -46,9 +48,9 @@ export const GEO_OPTS = Object.freeze({ bands: TEXT_BANDS, dflt: DEFAULT_BAND, o
 export function layoutScan(s, o) {
   const JA = !!o.JA, CLIP = o.clip, ANNOT = o.annot, OVERLAP = o.overlap, refRe = new RegExp(o.refRe);
   // テーマの寸法（1280×720 の px）。既定は kit/core/theme-metrics.mjs の DEFAULT_METRICS と同じ値
-  const DM = { body: { left: 48, right: 48, top: 122, floor: 680, line: 46 }, concl: { top: 571, height: 72 }, tate: { rule: 1166, conclRight: 120, left: 48, floor: 680 } };
+  const DM = { body: { left: 48, right: 48, top: 122, floor: 680, line: 46 }, concl: { top: 571, height: 72 }, tate: { rule: 1166, conclRight: 120, left: 48, floor: 680 }, cast: { head: 132, band: 112 } };
   const om = o.metrics || {};
-  const M = { body: Object.assign({}, DM.body, om.body), concl: Object.assign({}, DM.concl, om.concl), tate: Object.assign({}, DM.tate, om.tate) };
+  const M = { body: Object.assign({}, DM.body, om.body), concl: Object.assign({}, DM.concl, om.concl), tate: Object.assign({}, DM.tate, om.tate), cast: Object.assign({}, DM.cast, om.cast) };
   const out = [];
   const add = (sev, code, a) => out.push({ code, sev, a: a || {} });
   const units = (t) => [...t].reduce((n, ch) => n + (/[\u0000-ÿ]/.test(ch) ? 0.5 : 1), 0);
@@ -61,6 +63,10 @@ export function layoutScan(s, o) {
   const h2 = s.querySelector('h2'), c = s.querySelector('.concl'), body = s.querySelector('.body');
   const tate = s.classList.contains('layout-tate');
   let bodyOver = false;
+  // 拡張 cast の場所（extensions/cast.md §2.4、kit/cast.css）：組み立てが <html data-cast> に書く（"face right"・"face left right"・"band"）。
+  // band は本文の場所の下の限りを帯の高さ（M.cast.band）だけ上げる。face は顔の四角（M.cast.head）の中の本文を castHeadBody で知らせる（下の「顔の四角」）
+  const castOn = String((s.ownerDocument.documentElement.getAttribute('data-cast')) || '').split(/\s+/);
+  const castBand = castOn.includes('band') ? M.cast.band : 0;
 
   // ---------------------------------------------------------------- 祖先で切られて見えない箱
   // seen(b, from, own, stop) → {v, gone}：箱 b（スライドの座標）のうち、from から stop の手前までの祖先が切ったあとに見える部分 v。
@@ -152,7 +158,7 @@ export function layoutScan(s, o) {
     // 横の右は本文の右端（1232px）の外 1236px。縦組み（layout-tate）は、地 680px・右は見出しの罫（1166px）の手前 1162px・
     // 左は結論の列（右端 120px）の外 124px（結論がなければ本文の左 48px の外 44px）
     const noconcl = s.classList.contains('noconcl');
-    const lim = tate ? M.tate.floor : noconcl ? M.body.floor : M.concl.top - 6;
+    const lim = (tate ? M.tate.floor : noconcl ? M.body.floor : M.concl.top - 6) - castBand;
     const limR = tate ? M.tate.rule - 4 : 1280 - M.body.right + 4, limL = tate ? (c ? M.tate.conclRight + 4 : M.tate.left - 4) : -Infinity;
     let maxB = 0, maxR = 0, minL = Infinity, elB = null, elR = null, elL = null;
     body.querySelectorAll('*').forEach((el) => {
@@ -186,7 +192,7 @@ export function layoutScan(s, o) {
     if (overB >= 1) {
       bodyOver = true;
       const a = { px: lim + overB, lim, concl: !tate && !noconcl };
-      if (a.concl && M.concl.top !== DM.concl.top) a.conclTop = M.concl.top;
+      if (a.concl && (M.concl.top !== DM.concl.top || castBand)) a.conclTop = M.concl.top - castBand;
       if (M.body.line !== DM.body.line) a.line = M.body.line;
       add('error', 'bodyBottom', withPart(a, elB));
     }
@@ -216,6 +222,66 @@ export function layoutScan(s, o) {
         if (fs.length && Math.min(...fs) * sc < 23.9) add('error', 'smallSvgText', { px: (Math.min(...fs) * sc).toFixed(1) });
       });
     }
+  }
+
+  // ---------------------------------------------------------------- 顔の四角（拡張 cast の face。extensions/cast.md §2.4）
+  // キャラクターのいる側の下の隅の、1 辺 M.cast.head の四角に、スライドの中身（見出し・本文・結論の行・表紙のロゴなど。ページ番号は除く）が入れば
+  // castHeadBody（側ごとに 1 つ）。数えるのは見えるもの：字（Range の箱）・SVG の図形・画像などの置き換えの要素・背景か枠線の見える箱（本文の箱 .body と
+  // スライドそのものは除く。空の場所は数えない）。祖先で切られた分は除き（seen）、重なりが縦横どちらも 1px を超えるときだけ
+  if (castOn.includes('face')) {
+    const H = M.cast.head;
+    const sides = ['left', 'right'].filter((x) => castOn.includes(x));
+    const sq = { left: { l: 0, t: 720 - H, r: H, b: 720 }, right: { l: 1280 - H, t: 720 - H, r: 1280, b: 720 } };
+    const hit = {};
+    const test = (v, label) => {
+      for (const side of sides) {
+        const q = sq[side];
+        if (!hit[side] && Math.min(v.r, q.r) - Math.max(v.l, q.l) > 1 && Math.min(v.b, q.b) - Math.max(v.t, q.t) > 1) hit[side] = label;
+      }
+    };
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    const SHAPE = /^(rect|circle|ellipse|line|polyline|polygon|path|text|image|use)$/;
+    const REPLACED = /^(img|canvas|video|iframe|object|embed|input|button|select|textarea)$/;
+    const SKIP = 'script,style,template,.pn,.katex-mathml,defs,clipPath,mask,marker,pattern,symbol,linearGradient,radialGradient,filter';
+    const alpha = (c) => { const m = /rgba?\(([^)]*)\)/.exec(c || ''); if (!m) return c && c !== 'transparent' ? 1 : 0; const p = m[1].split(/[\s,/]+/).filter(Boolean); return p.length > 3 ? parseFloat(p[3]) : 1; };
+    const hidden = new Map();
+    const gone = (el) => {
+      if (!el || el === s) return false;
+      if (hidden.has(el)) return hidden.get(el);
+      const st = getComputedStyle(el);
+      const g = st.display === 'none' || parseFloat(st.opacity) === 0 || gone(el.parentElement);
+      hidden.set(el, g);
+      return g;
+    };
+    const label = (el) => (el.getAttribute('alt') || el.getAttribute('aria-label') || '').trim().slice(0, 24) || '<' + el.localName + '>';
+    for (const el of s.querySelectorAll('*')) {
+      if (sides.every((x) => hit[x])) break;
+      if (el.closest(SKIP) || gone(el)) continue;
+      const st = getComputedStyle(el);
+      if (st.visibility !== 'visible') continue;
+      const own = (e2, lab) => { const r = e2.getBoundingClientRect(); if (!r.width && !r.height) return; const { v } = seen(box(r), e2, true, s); if (v) test(v, lab); };
+      if (el.namespaceURI === SVGNS) {
+        if (SHAPE.test(el.localName)) own(el, el.localName === 'text' ? (el.textContent || '').trim().slice(0, 24) || '<text>' : '<' + el.localName + '>');
+        continue;
+      }
+      if (REPLACED.test(el.localName)) { own(el, label(el)); continue; }
+      // 背景か枠線の見える箱（本文の箱とスライドの箱そのものは除く）
+      if (el !== body) {
+        const bw = ['Top', 'Right', 'Bottom', 'Left'].some((x) => parseFloat(st['border' + x + 'Width']) > 0 && st['border' + x + 'Style'] !== 'none' && alpha(st['border' + x + 'Color']) > 0);
+        if (bw || alpha(st.backgroundColor) > 0 || (st.backgroundImage && st.backgroundImage !== 'none')) own(el, label(el));
+      }
+      // 字：この要素の直下の字（SVG の字は上の text で数える）
+      for (const n of el.childNodes) {
+        if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+        const rg = document.createRange(); rg.selectNodeContents(n);
+        for (const r of rg.getClientRects()) {
+          if (!r.width || !r.height) continue;
+          const { v } = seen(box(r), el, false, s);
+          if (v) test(v, n.textContent.trim().slice(0, 24));
+        }
+      }
+    }
+    for (const side of sides) if (hit[side]) add('error', 'castHeadBody', { side, head: H, t: hit[side] });
   }
 
   // ---------------------------------------------------------------- 切れる字・外に出る字（#52。警告）
@@ -656,9 +722,9 @@ export function layoutScan(s, o) {
 // 比べ方：本文・結論の行・縦組みの列の位置は ±1px で等しい。body.floor は noconcl の本文の下端から .pn の上端の間、tate.floor は縦組みの本文の下端から 720 の間。
 // 進み具合の帯の高さ（--bar-h）は 720 − body.floor 以下
 export function metricsProbe(doc, M0) {
-  const DM = { body: { left: 48, right: 48, top: 122, floor: 680, line: 46 }, concl: { top: 571, height: 72 }, tate: { rule: 1166, conclRight: 120, left: 48, floor: 680 } };
+  const DM = { body: { left: 48, right: 48, top: 122, floor: 680, line: 46 }, concl: { top: 571, height: 72 }, tate: { rule: 1166, conclRight: 120, left: 48, floor: 680 }, cast: { head: 132, band: 112 } };
   const om = M0 || {};
-  const M = { body: Object.assign({}, DM.body, om.body), concl: Object.assign({}, DM.concl, om.concl), tate: Object.assign({}, DM.tate, om.tate) };
+  const M = { body: Object.assign({}, DM.body, om.body), concl: Object.assign({}, DM.concl, om.concl), tate: Object.assign({}, DM.tate, om.tate), cast: Object.assign({}, DM.cast, om.cast) };
   const stage = doc.getElementById('stage') || doc.body;
   const r2 = (x) => Math.round(x * 100) / 100;
   const mk = (cls, concl) => {
@@ -683,6 +749,8 @@ export function metricsProbe(doc, M0) {
     const [h, n, t, tn] = S;
     const b = box(h, '.body'), c = box(h, '.concl'), nb = box(n, '.body'), pn = box(n, '.pn'), th = box(t, 'h2'), tc = box(t, '.concl'), tb = box(t, '.body'), tnb = box(tn, '.body');
     const lh = parseFloat(getComputedStyle(h.querySelector('.body')).lineHeight);
+    // 拡張 cast の寸法（kit/cast.css の変数。cast.css のない組み立てでは既定の値＝cast.css が入ったときの値）
+    const cv = (name, d) => { const x = getComputedStyle(h).getPropertyValue(name).trim(); return /^-?[\d.]+px$/.test(x) ? parseFloat(x) : d; };
     const bar = doc.createElement('div');
     bar.style.cssText = 'position:fixed;left:0;top:0;width:1px;visibility:hidden;height:var(--bar-h,3px)';
     doc.body.appendChild(bar);
@@ -692,17 +760,21 @@ export function metricsProbe(doc, M0) {
       body: { left: r2(b.l), right: r2(1280 - b.r), top: r2(b.t), bottom: r2(b.b), line: isFinite(lh) ? r2(lh) : null, noconclBottom: r2(nb.b), pnTop: r2(pn.t) },
       concl: { top: r2(c.t), height: r2(c.b - c.t) },
       tate: { rule: r2(th.l), conclRight: r2(tc.r), left: r2(tnb.l), bottom: r2(Math.max(tb.b, tnb.b)) },
+      cast: { head: r2(cv('--cast-head', DM.cast.head)), band: r2(cv('--cast-band', DM.cast.band)) },
       barH: r2(barH),
     };
   };
   let measured, theme;
+  // 拡張 cast の場所（<html data-cast>）は、測る間だけ外す（テーマの箱を測る。場所をあけた箱は宣言の値から導く）
+  const root = doc.documentElement, castAttr = root.getAttribute('data-cast');
+  if (castAttr !== null) root.removeAttribute('data-cast');
   try {
     measured = measure();
     // デッキの CSS（#deck-base のほかの <style>・<link>）を外して、もう一度（テーマと体裁の CSS だけの箱）
     const off = [];
     for (const sh of [...doc.styleSheets]) { const nd = sh.ownerNode; if (nd && nd.id !== 'deck-base' && !sh.disabled) { sh.disabled = true; off.push(sh); } }
     try { theme = measure(); } finally { off.forEach((sh) => { sh.disabled = false; }); }
-  } finally { S.forEach((s) => s.remove()); }
+  } finally { S.forEach((s) => s.remove()); if (castAttr !== null) root.setAttribute('data-cast', castAttr); }
   const T = 1;
   const items = [];
   const cmp = (field, decl, get) => {
@@ -717,6 +789,8 @@ export function metricsProbe(doc, M0) {
   cmp('tate.rule', M.tate.rule, (x) => x.tate.rule);
   cmp('tate.conclRight', M.tate.conclRight, (x) => x.tate.conclRight);
   cmp('tate.left', M.tate.left, (x) => x.tate.left);
+  cmp('cast.head', M.cast.head, (x) => x.cast.head);
+  cmp('cast.band', M.cast.band, (x) => x.cast.band);
   // 範囲の項目：measured は [下, 上]
   const rng = (field, decl, get) => {
     const m = get(measured), th = get(theme);
