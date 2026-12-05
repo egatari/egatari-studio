@@ -218,7 +218,8 @@ async function deckCases(name, url, { button }) {
     await pv.bringToFront();
     await pv.waitForFunction(() => document.visibilityState === 'visible', null, { timeout: scaled(5000) }).catch(() => {});
     await sleep(300);
-    await pv.click('#pv-close');
+    // 押すと窓そのものが閉じるので、click が終わる前に閉じれば「閉じた」と投げる（Linux の CI で 1 回。#80）：閉じていれば押しは届いている
+    await pv.click('#pv-close', { noWaitAfter: true }).catch((e) => { if (!pv.isClosed()) throw e; });
     ok(await until(() => pv.isClosed()) && await fsOn(p), `#7 ${name}: the close button (×) closes the view; the slides stay fullscreen`);
     await ctx.close(); }
   { const { ctx, p } = await openDeck(url, { ext: false, realOpen: true });
