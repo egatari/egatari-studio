@@ -21,6 +21,7 @@ var L = DECK.ja === false
 // 道具のボタン：[絵の名前, キー（DECK.ptools.key に渡す）, 表示するキー]
 // Edge か（#145）：Edge にも getScreenDetails があり、設定の場所（edge://）と言葉が Chrome と違う。brands の無い版は UA の "Edg/" で見る
 function isEdge(){
+  if (typeof navigator === "undefined") return false;
   var b = navigator.userAgentData && navigator.userAgentData.brands;
   if (b && b.length) return b.some(function(x){ return /Edge/.test(x.brand); });
   return / Edg\//.test(navigator.userAgent);
