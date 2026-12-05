@@ -399,7 +399,13 @@ try {
       window.__APP_TEST.open(d);
     }, ff);
     await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return s.kind === 'folder' && !s.building; }, null, { timeout: scaled(30000) });
-    const readConf = async () => JSON.parse(await page.evaluate(async (n) => (await (await window.__fd.getFileHandle(n)).getFile()).text(), CFG));
+    // アプリが書いている途中に読むと NotReadableError（Linux の CI で 1 回）・途中の字になることがある：少し待って読み直す
+    const readConf = async () => {
+      for (let i = 0; ; i++) {
+        try { return JSON.parse(await page.evaluate(async (n) => (await (await window.__fd.getFileHandle(n)).getFile()).text(), CFG)); }
+        catch (e) { if (i >= 20) throw e; await page.waitForTimeout(250); }
+      }
+    };
     // 編集アプリの品質チェックの castHeadBody（[側, 1 辺, 字]）。組み直しとプレビューの読み込みを待ってから
     const headHits = async () => {
       for (let i = 0; i < 40; i++) {
