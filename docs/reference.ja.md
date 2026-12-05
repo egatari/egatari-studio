@@ -620,6 +620,7 @@ Egatari ファイルの読み取り（unpack と[編集アプリ](editor.ja.md#e
 | `--dry-run` | TTS を呼ばず、推定の長さの無音（日本語 7.5 字/秒、英語 2.5 語/秒）。キャッシュは別 |
 | `--force` | 音声のキャッシュを無視する |
 | `--replace-recorded` | 録音と取り込みの音声（manifest の `kind` が `recorded`・`imported`。編集アプリの音声のパネルが書く）も TTS で作り直す。付けなければ残す |
+| `--format m4a` | WAV の代わりに AAC（`seg_<digest>.m4a`。64 kbps・モノラル、`--embed-audio` と同じ符号化）を書く。リポジトリに置く音声向け。ffmpeg が要る（なければ止まる）。ビルドは AAC からキャラクターの口の開き（形式の拡張 `cast` §2.3 の `mouth`）を測れないので、符号化の前の WAV から測り、m4a の SHA-256 とともに manifest の `timing` に書いてから WAV を消す。2 回目は m4a をそのまま使う。既定は `wav` |
 
 | `voice.json` の項目 | 意味 |
 |---|---|
@@ -627,7 +628,7 @@ Egatari ファイルの読み取り（unpack と[編集アプリ](editor.ja.md#e
 | `lang` | 言語（既定はスライドの HTML の `lang`。渡したファイル、`<deckdir>/deck.html`、フォルダに 1 つだけある `*.html` の順。なければ `ja`） |
 | `engine` | 組み込みの名前（日本語は `irodori`、それ以外は `voxcpm2` が既定）か `tts.json` の名前 |
 
-`audio/seg_<digest>.wav`、`audio/seg_<digest>.json`、`audio/manifest.json` を書く（台本から消えたステップは manifest から外す。wav は残す）。manifest の各ステップには `kind: "tts"` と、そのステップの台本の hash `inputHash`（format spec §5.4）も書くので、後で台本が変わったことを編集アプリと品質チェックが見分けられる。録音と取り込みの音声は残す（`--replace-recorded` を参照）。編集アプリでも、ブラウザで 1 ステップずつ録音・取り込み・作り直しができる（[編集アプリ](editor.ja.md#台本の音声音声のパネル)）。その後処理は `tts/core.py` と同じ数を使う。dry-run の音声が残っていれば警告する。サーバーが localhost でなければ、声のパスをローカルで確認しない。終わったら build し直す。
+`audio/seg_<digest>.wav`（`--format m4a` なら `.m4a`）、`audio/seg_<digest>.json`、`audio/manifest.json` を書く（台本から消えたステップは manifest から外す。wav は残す）。manifest の各ステップには `kind: "tts"` と、そのステップの台本の hash `inputHash`（format spec §5.4）も書くので、後で台本が変わったことを編集アプリと品質チェックが見分けられる。録音と取り込みの音声は残す（`--replace-recorded` を参照）。編集アプリでも、ブラウザで 1 ステップずつ録音・取り込み・作り直しができる（[編集アプリ](editor.ja.md#台本の音声音声のパネル)）。その後処理は `tts/core.py` と同じ数を使う。dry-run の音声が残っていれば警告する。サーバーが localhost でなければ、声のパスをローカルで確認しない。終わったら build し直す。
 
 ## 動画のエクスポート
 

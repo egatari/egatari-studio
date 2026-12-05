@@ -2,7 +2,7 @@
 """口述原稿（narration.md）→ 段階ごとの音声（audio/seg_<digest>.wav）と audio/manifest.json。
 
     uv run --project tts python tts/synth.py <deckdir> \
-        [--voices expert=bob,novice=alice] [--ref-dir DIR] [--yomi FILE] [--only key,...] [--dry-run]
+        [--voices expert=bob,novice=alice] [--ref-dir DIR] [--yomi FILE] [--only key,...] [--dry-run] [--format m4a]
 
 - 原稿の解析は node（tools/narration-json.mjs → kit/narration.mjs）に任せる。parser を二重に持たない
 - 合成・無音除去・音量の正規化・結合は core.py、読み辞書は yomi.py。行間の無音は PAUSE_MS。
@@ -16,6 +16,9 @@
   既定の声（tts/voices.json）が tts/voices/ になければ（npm の包み）、初めて使うときに取り寄せる（refvoices.py）
 - 読み辞書：--yomi > MOTION_YOMI > tts/yomi.yaml
 - サーバー：tts.json（作業フォルダの外）。既定のエンジンは IRODORI_URL（既定 http://localhost:8882）
+- --format m4a：段階の音声を AAC（seg_<digest>.m4a）にする（リポジトリに置く小さい音声）。組み立ては AAC から口の区間を測れないので、
+  符号化の前の WAV から測った口の区間（extensions/cast.md §2.3 の mouth）を、m4a の sha256 とともに manifest の timing に書く
+  （tools/tts-m4a.mjs。測り方は kit/core/cast-timing.mjs）。WAV は消し、測った値は seg_<digest>.json に控える（m4a が同じならそのまま使う）
 - 録音・取り込みの音声（manifest の kind が recorded か imported。編集アプリの音声の板が書く）は作り直さず、そのまま残す
   （--replace-recorded で TTS に替える）。manifest の各段階には kind と inputHash（その段階の口述原稿の hash。format spec §5.4）も書く
 """
@@ -61,6 +64,8 @@ def parse_args():
     p.add_argument("--dry-run", action="store_true", help="TTS を呼ばず、推定の長さの無音を作る")
     p.add_argument("--force", action="store_true", help="キャッシュを無視して作り直す")
     p.add_argument("--replace-recorded", action="store_true", help="録音・取り込みの音声（kind が recorded か imported）も TTS で作り直す")
+    p.add_argument("--format", choices=["wav", "m4a"], default="wav",
+                   help="音声のファイルの形式。m4a は AAC にし、口の区間を WAV から測って manifest に書く（ffmpeg が要る）")
     return p, p.parse_args()
 
 
@@ -171,6 +176,31 @@ def narration_json(narr: Path, voice: dict) -> list[dict]:
     for w in data.get("warnings", []):
         print(f"  ⚠ {w}")
     return data["segments"]
+
+
+def m4a_current(m4a: Path, info: dict) -> bool:
+    """m4a が、控え（seg_<digest>.json の m4a）に記録したもの（sha256 が同じ）か。"""
+    rec = info.get("m4a")
+    return (isinstance(rec, dict) and isinstance(rec.get("mouth"), list) and m4a.is_file()
+            and hashlib.sha256(m4a.read_bytes()).hexdigest() == rec.get("sha256"))
+
+
+def encode_m4a(deckdir: Path, wav: Path, m4a: Path) -> dict:
+    """wav を m4a にし、{sha256（m4a の）, mouth（wav から測った口の区間）} を返す。測り方と符号化は tools/tts-m4a.mjs（node）。"""
+    node = shutil.which("node")
+    if not node:
+        sys.exit("node が見つかりません（tools/tts-m4a.mjs を動かすのに要ります）")
+    tmp = no_link(deckdir, m4a.with_name(f".{m4a.stem}.{os.urandom(8).hex()}.tmp.m4a"))
+    try:
+        out = subprocess.run([node, str(REPO / "tools/tts-m4a.mjs"), str(wav), str(tmp)],
+                             capture_output=True, text=True, encoding="utf-8")
+        if out.returncode != 0:
+            sys.exit(f"⚠ m4a にできませんでした / could not write the m4a ({m4a.name}):\n{out.stderr.strip()}")
+        rec = json.loads(out.stdout)
+        os.replace(tmp, m4a)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return {"sha256": rec["sha256"], "mouth": rec["mouth"]}
 
 
 def no_link(deckdir: Path, p: Path) -> Path:
@@ -306,6 +336,9 @@ def main():
     narr = deckdir / "narration.md"
     if not narr.exists():
         sys.exit(f"narration.md がありません: {narr}")
+    if args.format == "m4a" and not shutil.which("ffmpeg"):
+        sys.exit("⚠ --format m4a には ffmpeg が要ります（egatari doctor に入れ方が出ます）。WAV のままにするなら --format を付けない\n"
+                 "  --format m4a needs ffmpeg (egatari doctor shows how to install it); leave out --format to keep WAV")
     voices, src = resolve_voices(vjson, args.voices)
     # --engine > voice.json の "engine" > 台本の言語（既定はデッキの <html lang>）。
     m_lang = re.search(r"""<html\b[^>]*\slang=(["'])([^"']+)\1""",
@@ -423,8 +456,13 @@ def main():
         fname = f"seg_{seg['digest']}.wav"
         out = no_link(deckdir, audio_dir / fname)
         meta = no_link(deckdir, audio_dir / f"seg_{seg['digest']}.json")   # 長さと cues の控え（キャッシュ時に測り直さない）
-        if out.exists() and meta.exists() and not args.force:
-            info = json.loads(meta.read_text(encoding="utf-8"))
+        m4a = no_link(deckdir, audio_dir / f"seg_{seg['digest']}.m4a") if args.format == "m4a" else None
+        info = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() and not args.force else None
+        if m4a is not None and info is not None and m4a_current(m4a, info):
+            # 前に作った m4a（控えの sha256 と同じ）：符号化し直さない（同じ音声の m4a のバイトを変えない）
+            cached += 1
+            print(f"  [{n+1}/{len(segs)}] {key}: キャッシュ使用 ({m4a.name}, {info['dur']:.2f}s)")
+        elif out.exists() and info is not None:
             cached += 1
             print(f"  [{n+1}/{len(segs)}] {key}: キャッシュ使用 ({fname}, {info['dur']:.2f}s)")
         else:
@@ -449,12 +487,23 @@ def main():
             write_text_safe(deckdir, meta, json.dumps(info, ensure_ascii=False, indent=1))
             made += 1
             print(f" {dur:.2f}s" + (f", cues {cues}" if cues else ""))
-        entry = {"file": fname, "dur": info["dur"], "cues": info["cues"], "digest": seg["digest"],
+        if m4a is not None and not m4a_current(m4a, info):
+            # WAV → m4a。口の区間は符号化の前の WAV から測り、控えに入れてから WAV を消す
+            info["m4a"] = encode_m4a(deckdir, out, m4a)
+            write_text_safe(deckdir, meta, json.dumps(info, ensure_ascii=False, indent=1))
+            out.unlink(missing_ok=True)
+            print(f"    → {m4a.name}（口の区間 {len(info['m4a']['mouth'])}）")
+        audio = m4a if m4a is not None else out
+        entry = {"file": audio.name, "dur": info["dur"], "cues": info["cues"], "digest": seg["digest"],
                  "engine": voice["engine"], "recipe": recipe,
                  "kind": "tts", "inputHash": seg.get("inputHash")}
         # 拡張 cast の時刻の元（extensions/cast.md §2.3）：ターンの区間と、このファイルの sha256（差し替えた音声に使わないため）。
-        # 口の区間は組み立てが WAV から測る（kit/core/cast-timing.mjs）。前の控え（turns なし）は書かない
-        if isinstance(info.get("turns"), list) and len(info["turns"]) == len(seg["turns"]):
+        # WAV なら口の区間は組み立てが測る（kit/core/cast-timing.mjs）。m4a は測れないので、WAV から測った値を書く。前の控え（turns なし）の turns は書かない
+        turns_ok = isinstance(info.get("turns"), list) and len(info["turns"]) == len(seg["turns"])
+        if m4a is not None:
+            entry["timing"] = {"sha256": info["m4a"]["sha256"], **({"turns": info["turns"]} if turns_ok else {}),
+                               "mouth": info["m4a"]["mouth"]}
+        elif turns_ok:
             entry["timing"] = {"sha256": hashlib.sha256(out.read_bytes()).hexdigest(), "turns": info["turns"]}
         manifest["segments"][key] = entry
 

@@ -621,6 +621,7 @@ Attachments are archive entries, so adding, removing or renaming files under `at
 | `--dry-run` | no TTS: silence of estimated length (7.5 characters/s Japanese, 2.5 words/s English); separate cache |
 | `--force` | ignore the audio cache |
 | `--replace-recorded` | also replace recorded and imported audio (manifest `kind` `recorded` / `imported`, written by the editor app's Audio panel) with TTS; without it they are kept |
+| `--format m4a` | write AAC (`seg_<digest>.m4a`, 64 kbps mono, the same encoding as `--embed-audio`) instead of WAV, for audio kept in a repository; needs ffmpeg (without it, it stops). The build cannot measure the characters' open mouth (format extension `cast` §2.3 `mouth`) from AAC, so the mouth is measured from the WAV before encoding and written to the manifest's `timing` with the m4a's SHA-256; the WAV is then removed. A second run reuses the m4a unchanged. Default `wav` |
 
 | `voice.json` field | Meaning |
 |---|---|
@@ -628,7 +629,7 @@ Attachments are archive entries, so adding, removing or renaming files under `at
 | `lang` | language (default: `lang` of the slides' HTML — the file you pass, `<deckdir>/deck.html`, or the only `*.html` in the folder — else `ja`) |
 | `engine` | a built-in (`irodori` for Japanese narration, `voxcpm2` for other languages by default) or a name in `tts.json` |
 
-Writes `audio/seg_<digest>.wav`, `audio/seg_<digest>.json` and `audio/manifest.json` (steps removed from the script are dropped from the manifest; their wav files stay). Each manifest entry also carries `kind: "tts"` and `inputHash`, the hash of the step's script (format spec §5.4), so the editor app and the quality checker can tell when the script changed afterwards. Recorded and imported takes are kept (see `--replace-recorded`). The editor app can also record, import or regenerate one step at a time in the browser ([editor](editor.md#script-audio-audio-panel)); its post-processing uses the same numbers as `tts/core.py`. Warns if dry-run audio remains. When the server is not localhost, voice paths are not checked locally. Rebuild afterwards.
+Writes `audio/seg_<digest>.wav` (`.m4a` with `--format m4a`), `audio/seg_<digest>.json` and `audio/manifest.json` (steps removed from the script are dropped from the manifest; their wav files stay). Each manifest entry also carries `kind: "tts"` and `inputHash`, the hash of the step's script (format spec §5.4), so the editor app and the quality checker can tell when the script changed afterwards. Recorded and imported takes are kept (see `--replace-recorded`). The editor app can also record, import or regenerate one step at a time in the browser ([editor](editor.md#script-audio-audio-panel)); its post-processing uses the same numbers as `tts/core.py`. Warns if dry-run audio remains. When the server is not localhost, voice paths are not checked locally. Rebuild afterwards.
 
 ## Video export
 
