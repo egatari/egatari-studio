@@ -10,11 +10,13 @@ var DECK = window.DECK;
 var L = DECK.ja === false
   ? {cur: "Current slide", nextFrame: "Next slide", end: "End", auto: "Autoplay", stop: "Stop", autoKey: "Autoplay (a)", reset: "Reset timer", next: "Next slide", notes: "Script", slide: "Slide ", step: "Step ", none: "(no script)", nextStep: "Next step",
      laser: "Laser pointer (x)", pen: "Pen (d)", color: "Pen color", vpen: "Fading pen (v)", clear: "Clear ink", over: "Overview on the main window (o)", lect: "Show later steps faintly (l)",
-     feedback: "Send feedback", goPrev: "Previous", goNext: "Next", back: "Back", bmGroup: "Bookmarks", bm: "Bookmark: ", bmBack: "Back to where you were", close: "Close presenter view (p)", tap: "Click here to control", black: "Black screen", blackT: "The audience screen is black (b, or click it, to return)",
+     feedback: "Send feedback", goPrev: "Previous", goNext: "Next", back: "Back", bmGroup: "Bookmarks", bm: "Bookmark: ", bmBack: "Back to where you were", close: "Close presenter view (p)", screen: "Show slides on the second screen", screenT: "Show the slides fullscreen on the other screen (projector), and this view on this screen", screenNo: "Could not show the slides on a second screen", endShow: "end the presentation", closeEnd: "Close presenter view (the slides stay fullscreen)",
+     fileHint: "To show the slides fullscreen on a second screen (a projector) from a file, allow files to manage windows in Chrome: type chrome://settings/content/windowManagement in the address bar, then click Add next to the list of sites allowed to manage windows and enter file:///*. Then open the file again and press p.", hintClose: "Close", tap: "Click here to control", black: "Black screen", blackT: "The audience screen is black (b, or click it, to return)",
      legend: [["→/Space", "next"], ["←", "prev"], ["a", "autoplay"], ["b", "black screen"], ["x", "laser pointer"], ["d", "pen"], ["v", "fading pen"], ["o", "overview"], ["Esc", "exit tool / close"], ["p", "close"]]}
   : {cur: "今の画面", nextFrame: "次のスライド", end: "終わり", auto: "自動再生", stop: "停止", autoKey: "自動再生（a）", reset: "経過時間を戻す", next: "次のスライド", notes: "台本", slide: "スライド ", step: "ステップ ", none: "（台本なし）", nextStep: "次のステップ",
      laser: "レーザーポインター（x）", pen: "ペン（d）", color: "ペンの色", vpen: "消えるペン（v）", clear: "書き込みを消去", over: "本体でスライド一覧（o）", lect: "先のステップを薄く見せる（l）",
-     feedback: "フィードバックを送信", goPrev: "前へ", goNext: "次へ", back: "戻る", bmGroup: "しおり", bm: "しおり：", bmBack: "元の位置に戻る", close: "発表者ビューを閉じる（p）", tap: "ここを押すと操作できます", black: "暗転中", blackT: "本体の画面を暗転しています（b か、本体の画面のクリックで戻る）",
+     feedback: "フィードバックを送信", goPrev: "前へ", goNext: "次へ", back: "戻る", bmGroup: "しおり", bm: "しおり：", bmBack: "元の位置に戻る", close: "発表者ビューを閉じる（p）", screen: "スライドを 2 つ目の画面に出す", screenT: "スライドをもう 1 つの画面（プロジェクター）に全画面で出し、この表示をこの画面に置く", screenNo: "スライドを 2 つ目の画面に出せませんでした", endShow: "発表を終える", closeEnd: "発表者ビューを閉じる（スライドの全画面は残る）",
+     fileHint: "ファイルのままスライドを 2 つ目の画面（プロジェクター）に全画面で出すには、Chrome の設定で、ファイルにウィンドウの管理を許可します。アドレスバーに chrome://settings/content/windowManagement と入れ、「全ディスプレイのウィンドウ管理が許可されています」の「追加」で file:///* と入れてください。設定したら、ファイルを開き直して p を押してください。", hintClose: "閉じる", tap: "ここを押すと操作できます", black: "暗転中", blackT: "本体の画面を暗転しています（b か、本体の画面のクリックで戻る）",
      legend: [["→/Space", "次"], ["←", "前"], ["a", "自動再生"], ["b", "暗転"], ["x", "レーザーポインター"], ["d", "ペン"], ["v", "消えるペン"], ["o", "一覧"], ["Esc", "解除・閉じる"], ["p", "閉じる"]]};
 // 道具のボタン：[絵の名前, キー（DECK.ptools.key に渡す）, 表示するキー]
 var TOOLS = [["laser", "x", "x"], ["pen", "d", "d"], ["vpen", "v", "v"], ["clear", "clear", "⌫"], ["over", "o", "o"], ["lect", "l", "l"]];
@@ -44,7 +46,8 @@ DECK.presenterView = function(){
         return '<button type="button" data-c="' + j + '" title="' + PT.label(j) + '" aria-label="' + PT.label(j) + '" aria-pressed="false"><i aria-hidden="true" style="background:' + (PT.hex ? PT.hex[c] : "var(--" + c + ")") + '"></i></button>';
       }).join("") + "</span>" : "");
   }).join("") + "</span>" : "";
-  var legend = L.legend.map(function(x){ return "<span><kbd>" + x[0] + "</kbd> " + x[1] + "</span>"; }).join("");
+  // p の行は、別の画面に出した発表の間だけ「発表を終える」にする（deck-screen-state）
+  var legend = L.legend.map(function(x){ return "<span><kbd>" + x[0] + "</kbd> " + (x[0] === "p" ? '<span id="pv-key-p">' + x[1] + "</span>" : x[1]) + "</span>"; }).join("");
   // 凡例の行の右端にフィードバックのリンク（版・ブラウザ・言語・モードだけ。デッキの中身は送らない）
   var fb = DECK.feedbackUrl && DECK.feedbackUrl();
   if (fb) legend += '<a id="pv-fb" href="' + fb.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '" target="_blank" rel="noopener">' + L.feedback +
@@ -57,7 +60,9 @@ DECK.presenterView = function(){
     '  <button type="button" id="pv-auto" title="' + L.autoKey + '" aria-pressed="false" aria-label="' + L.auto + '">▶ <span class="pv-lb">' + L.auto + '</span></button>' + tools +
     '<button type="button" id="pv-reset" title="' + L.reset + '" aria-label="' + L.reset + '">⟲</button>' +
     '  <span id="pv-timer" role="timer">00:00</span><span id="pv-clock"></span>' +
+    '  <span id="pv-scr-msg" role="status" hidden></span><button type="button" id="pv-screen" title="' + L.screenT + '" hidden>' + L.screen + '</button>' +
     '  <button type="button" id="pv-close" title="' + L.close + '" aria-label="' + L.close + '"><span class="pv-lb">' + L.close + '</span></button></header>' +
+    ' <div id="pv-hint" role="note" hidden><p>' + L.fileHint + '</p><button type="button" id="pv-hint-x">' + L.hintClose + '</button></div>' +
     ' <main><div id="pv-cur"><iframe id="f-cur" title="' + L.cur + '"></iframe>' +
     // 前へ・次へ（handoff #104）：キーやリモコンのない所（Sidecar の iPad の Apple Pencil・指のタッチ）でも送れる。帯と同じ言葉と絵、添え字にキー
     '  <div id="pv-nav"><button type="button" id="pv-go-prev" aria-label="' + L.goPrev + '">' + (ic.prev || "") + L.goPrev + '<kbd aria-hidden="true">←</kbd></button>' +
@@ -75,6 +80,7 @@ DECK.presenterView = function(){
     "#pv button{background:#333;color:#eee;border:1px solid #555;border-radius:6px;padding:4px 12px;font-size:15px;cursor:pointer}" +
     "#pv button:focus{outline:none}#pv button:focus-visible{outline:2px solid #9cf;outline-offset:2px}" +
     "#pv main{flex:1;display:flex;gap:14px;padding:14px;min-height:0}" +
+    "#pv-hint{display:flex;gap:14px;align-items:flex-start;padding:10px 16px;background:#3a300c;color:#fde68a;font-size:15px}#pv-hint[hidden]{display:none}#pv-hint p{margin:0;flex:1;overflow-wrap:anywhere}#pv #pv-hint button{flex:none}" +
     "#pv-cur{flex:0 0 62%;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:0}#pv-cur iframe{width:100%;aspect-ratio:16/9;border:0;background:#000;min-height:0}" +
     // 前へ・次へ：指・ペンで押しやすい大きさ（高さ 48 px）。次へを広く
     "#pv-nav{display:flex;gap:12px}#pv #pv-nav button{flex:1 1 0;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;user-select:none;-webkit-user-select:none;touch-action:manipulation}" +
@@ -108,6 +114,7 @@ DECK.presenterView = function(){
     "#pv-auto.on{background:#e8e8e8;color:#151515;border-color:#e8e8e8}" +
     // 暗転中（本体の画面が真っ黒）：見落とさないように、地を反転した札
     "#pv-black{flex:none;white-space:nowrap;padding:2px 12px;border-radius:6px;background:#fff;color:#000;font-weight:700;letter-spacing:.04em;box-shadow:0 0 0 2px #e11d48}#pv-black[hidden]{display:none}" +
+    "#pv-screen[hidden],#pv-scr-msg[hidden]{display:none}#pv-screen{white-space:nowrap}#pv-scr-msg{flex:none;white-space:nowrap;color:#fca5a5;font-size:14px}" +
     "#pv.pv-black #pv-cur iframe{opacity:.35}" +
     // まだキーを受けられない（窓にフォーカスがない）ときの覆い：最初のクリックを受けてフォーカスを取り、消える
     "#pv-tap{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);color:#fff;font-size:34px;font-weight:700;cursor:pointer;border:0;width:100%;border-radius:0}" +
@@ -240,7 +247,55 @@ DECK.presenterView = function(){
     try { if (opener && !opener.closed) opener.focus(); } catch (e) {}
     window.close();
   }
-  DECK.presenterClose = closeView;
+  // p：別の画面に出した発表の間（本体の deck-screen-state の end）は「発表を終える」。本体に頼んで全画面を出てもらい、この窓も閉じる。
+  // それ以外は今までどおり閉じる。閉じるのボタン（×）と Esc はいつも closeView（発表中に誤って閉じても、スライドの全画面は残る）
+  var endMode = false;
+  function pKey(){
+    if (endMode && window.parent === window && opener && !opener.closed && !document.fullscreenElement){ send("end"); window.close(); return; }
+    closeView();
+  }
+  DECK.presenterClose = function(key){ if (key === "p") pKey(); else closeView(); };
+  function setEnd(on){
+    endMode = !!on;
+    document.getElementById("pv-key-p").textContent = endMode ? L.endShow : L.legend.filter(function(x){ return x[0] === "p"; })[0][1];
+    var cb = document.getElementById("pv-close"), t = endMode ? L.closeEnd : L.close;
+    cb.title = t; cb.setAttribute("aria-label", t);
+  }
+  var hint = document.getElementById("pv-hint");
+  document.getElementById("pv-hint-x").onclick = function(){ hint.hidden = true; };
+  window.addEventListener("message", function(e){
+    var m = e.data || {};
+    if (m.type !== "deck-screen-state" || e.source !== opener) return;
+    setEnd(m.end === true);
+    if (m.fileHint === true) hint.hidden = false;
+  });
+  // スライドを 2 つ目の画面に出す（handoff #143）：本体の p と同じ置き方を、このボタンの押下で頼む。本体は別の窓なので、押下の効き目を
+  // 全画面の委任（postMessage の delegate: "fullscreen"。Chrome・Edge）で渡す。委任は送り先の origin を名指すときだけ使えるので、
+  // http(s) で開いたときだけ（file:// は origin がなく、委任した知らせが届かない。そのときは本体で p）。出すのは Window Management API があり、
+  // 画面が 2 つ以上つながっているとき（screen.isExtended。つないだり外したりすると出し入れ）。初めての 1 回は、ブラウザが許可を聞く
+  var sb = document.getElementById("pv-screen"), sm = document.getElementById("pv-scr-msg"), smT = 0;
+  function screenOk(){
+    try { return typeof window.getScreenDetails === "function" && window.parent === window && !!opener && /^https?:$/.test(location.protocol) && window.screen.isExtended === true; } catch (e) { return false; }
+  }
+  function syncScreen(){ var h = !screenOk(); if (sb.hidden !== h){ sb.hidden = h; fitHeader(); } }
+  try { if (window.screen && window.screen.addEventListener) window.screen.addEventListener("change", syncScreen); } catch (e) { /* old browser */ }
+  syncScreen();
+  sb.onclick = function(e){
+    if (e.detail !== 0) sb.blur();
+    try { if (opener && !opener.closed) opener.postMessage({type: "deck-cmd", cmd: "screen"}, {targetOrigin: location.origin, delegate: "fullscreen"}); }
+    catch (err) { screenNo(); }
+  };
+  function screenNo(){ sm.textContent = L.screenNo; sm.hidden = false; clearTimeout(smT); smT = setTimeout(function(){ sm.hidden = true; }, 5000); }
+  window.addEventListener("message", function(e){
+    var m = e.data || {};
+    if (m.type !== "deck-screen" || e.source !== opener) return;
+    if (!m.ok){ screenNo(); return; }
+    // 本体が全画面になった：この窓を、本体がいた画面いっぱいに置く（スクリプトで開いた窓だけが自分を動かせる。断られたらそのまま）
+    var g = m.place;
+    if (g && isFinite(g.left) && isFinite(g.top) && g.width > 0 && g.height > 0){
+      try { window.moveTo(g.left, g.top); window.resizeTo(g.width, g.height); } catch (err) { /* refused */ }
+    }
+  });
   document.getElementById("pv-close").onclick = function(){ closeView(); };
   window.addEventListener("resize", fitHeader);
   // 開いたらフォーカスを取る。まだキーを受けられなければ、大きな覆いで最初のクリックを受ける
@@ -265,7 +320,8 @@ DECK.presenterView = function(){
     // Esc（道具を使っていれば tools.js が先に切る：defaultPrevented）と p：閉じる。全画面のときの Esc は止めない（ブラウザのもの）
     if (!e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.altKey && (k === "Escape" || k === "p")){
       if (k === "p" || !document.fullscreenElement) e.preventDefault();
-      closeView(); return;
+      if (k === "p") pKey(); else closeView();
+      return;
     }
     // 戻る（リンクの前の位置へ）。ペンのときの Backspace は tools.js が書き込みを消すのに使う（defaultPrevented）
     if (!e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && ((k === "Backspace" && !e.altKey) || (k === "ArrowLeft" && e.altKey))){ e.preventDefault(); send("back"); return; }

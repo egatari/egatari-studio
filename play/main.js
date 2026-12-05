@@ -4,7 +4,7 @@
 // - Live is held by this page, not by the lesson (play/live-host.mjs). Links the lesson asks to open go through the
 //   link rule in this page's chrome (play/links.mjs).
 // - The page refuses to run inside a frame (play/guard.js, and the server's frame-ancestors 'none').
-import { WORDS, initialLang, saveLang, apply } from './i18n.mjs';
+import { WORDS, VIEW_IN, initialLang, saveLang, apply } from './i18n.mjs';
 import { lessonDocument, makeFrame } from './frame.mjs';
 import { openRecents } from './recents.mjs';
 import * as resume from './resume.mjs';
@@ -12,11 +12,11 @@ import * as prefs from './prefs.mjs';
 import { startLive } from './live-host.mjs';
 import { computeLayout, isPhoneLandscape } from './layout.mjs';
 import { linkBox } from './links.mjs';
-import { markup, clearAllRecords, countRecords } from './markup.mjs';
+import { markup, clearAllRecords, countRecords, moveRecord } from './markup.mjs';
 import { LivePolicy } from '../kit/core/live-policy.mjs';
 import { readFileBounded, readFileBoundedText } from '../app/bounded-read.js';
 import { sha256Hex } from './markup.mjs';
-import { ink, countInk, clearInk, inkOf, addInk, W as INK_W, H as INK_H, MEMO_H as INK_MEMO, GAP as INK_GAP } from './ink.mjs';
+import { ink, countInk, clearInk, inkOf, addInk, moveInk, W as INK_W, H as INK_H, MEMO_H as INK_MEMO, GAP as INK_GAP } from './ink.mjs';
 import { noteEditor } from './notes.mjs';
 import { exchangeOf, readExchange, markdownOf, fileName } from './notes-export.mjs';
 
@@ -48,6 +48,7 @@ function setLang(l) {
   if (S.playing) $('lesson-kind').textContent = S.playing.kind === 'editable' ? W().kindEditable : W().kindPlayOnly;
   renderCredit();
   renderRecents();
+  renderTrans();
   renderInstallHint();
   if (M) M.setWords(W);
   if (INK.ui) INK.ui.relabel();
@@ -85,13 +86,111 @@ async function openChecked(blob, name, opts) {
   try { const bytes = await readFileBounded(blob, { max: MAX_BYTES, what: 'lesson' }); text = new TextDecoder().decode(bytes); fileSha = sha256Hex(bytes); } catch (e) { showMsg(e && e.code === 'read-over' ? W().errTooLarge(MAX_BYTES / 1024 / 1024) : W().errRead); return false; }
   const r = await scan(text);
   if (!r || !r.ok) { showMsg(r && r.error === 'not-egatari' ? W().errNotEgatari : W().errParse); return false; }
-  const info = { name: String(name || 'lesson.ega.html').slice(0, 300), title: r.meta.title, kind: r.kind, docId: r.meta.docId };
-  if (opts.recentId) { try { await S.recents.touch(opts.recentId); } catch { /* keep playing */ } }
+  const info = { name: String(name || 'lesson.ega.html').slice(0, 300), title: r.meta.title, kind: r.kind, docId: r.meta.docId, lang: r.meta.lang || '' };
+  if (opts.recentId) { try { await S.recents.touch(opts.recentId, { lang: info.lang }); } catch { /* keep playing */ } }
   else if ($('keep').checked && !$('shared').checked && S.recents && S.recents.kind !== 'none') {
     try { await S.recents.add(blob, info); maybeRequestPersist(); } catch { /* storage full or blocked: still play */ }
   }
+  // what was kept for this lesson before it was kept per language (its docId alone) becomes this language's (handoff #134)
+  if (!opts.trans) TRANS.want = null;
+  const key = docKeyOf(r.meta.docId, r.meta.lang);
+  if (key !== r.meta.docId && !$('shared').checked) await moveKept(r.meta.docId, key);
   play(text, r, info, fileSha);
   return true;
+}
+
+// ---------------------------------------------------------------- the same lesson in another language (handoff #134)
+// A translation is a working folder copied and translated: it keeps the docId (and the slide ids) and has another deck-meta lang.
+// When recent files hold the open lesson's docId in another language, a button per language, written in that language
+// (「View in English」), opens it on the head (step 0) of the slide with the same slide id, or on its first slide when it has none;
+// steps are not matched. The Viewer's own words follow when they come in that language. Nothing shows for a lesson with no
+// translation in recent files, with a Live, or when files are not kept (共有の端末, or 「この端末に残す」 off). Notes, handwriting and the
+// kept position are kept per docId and language (docKeyOf); the language's button of the Viewer (English／日本語) is unchanged.
+const TRANS = { list: [], want: null, back: '' };
+const baseLang = (l) => String(l || '').toLowerCase().split('-')[0];
+const docKeyOf = (docId, l) => (docId && baseLang(l) ? docId + '~' + baseLang(l) : docId || '');
+function langName(l) { return langIn(l, l); }
+// the name of language l in language ui (「英語」, 「English」)
+function langIn(l, ui) { try { return new Intl.DisplayNames([ui], { type: 'language' }).of(l) || l; } catch { return l; } }
+const viewIn = (l) => VIEW_IN[baseLang(l)] || langName(l);
+async function moveKept(docId, key) {
+  resume.move('doc:' + docId, 'doc:' + key);
+  await moveInk('doc:' + docId, 'doc:' + key);
+  await moveRecord(docId, key);
+}
+async function langOfRecent(e) {
+  try {
+    const blob = await S.recents.get(e.id); if (!blob || blob.size > MAX_BYTES) return '';
+    const r = await scan(new TextDecoder().decode(await readFileBounded(blob, { max: MAX_BYTES, what: 'lesson' })));
+    return r && r.ok ? r.meta.lang || '' : '';
+  } catch { return ''; }
+}
+async function findTrans() {
+  const P = S.playing;
+  TRANS.list = []; renderTrans();
+  const me = baseLang(P && P.lang);
+  if (!P || !P.docId || !me || P.live || P.liveFrom || P.keyless || !$('keep').checked || $('shared').checked || !S.recents || S.recents.kind === 'none') { TRANS.back = ''; return; }
+  let list = [];
+  try { list = await S.recents.list(); } catch { /* none */ }
+  const found = new Map();
+  for (const e of list) {   // newest first: the newest file of each language
+    if (e.docId !== P.docId) continue;
+    const full = e.lang || await langOfRecent(e);   // an entry kept before languages were (its lang is filled in when it is opened)
+    if (S.playing !== P) return;
+    const l = baseLang(full);
+    if (l && l !== me && !found.has(l)) found.set(l, { lang: l, full, id: e.id, name: e.name });
+  }
+  TRANS.list = [...found.values()];
+  renderTrans();
+  // after a switch the focus goes to the button back to the language left (the pressed one is gone with the lesson it opened)
+  if (TRANS.back) { const back = TRANS.back; TRANS.back = ''; const b = $('trans').querySelector(`[data-lang="${back}"]`) || $('trans').querySelector('select'); if (b) try { b.focus(); } catch { /* ignore */ } }
+}
+// the buttons; when they take too much of the bar (three languages or more on a narrow screen), one list 「ほかの言語」
+function renderTrans() {
+  const box = $('trans');
+  box.replaceChildren();
+  if (!TRANS.list.length || !S.playing) { box.hidden = true; fitBar(); return; }
+  box.hidden = false;
+  for (const t of TRANS.list) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = viewIn(t.full); b.lang = t.full; b.dataset.lang = t.lang;
+    b.addEventListener('click', () => switchTo(t));
+    box.append(b);
+  }
+  if (TRANS.list.length > 1 && box.getBoundingClientRect().width > $('bar').clientWidth * 0.3) {
+    box.replaceChildren();
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', W().transGroup);
+    const o0 = new Option(W().transOther, ''); o0.disabled = true; o0.selected = true; sel.append(o0);
+    for (const t of TRANS.list) { const o = new Option(viewIn(t.full), t.lang); o.lang = t.full; sel.append(o); }
+    sel.addEventListener('change', () => { const t = TRANS.list.find((x) => x.lang === sel.value); if (t) switchTo(t); });
+    box.append(sel);
+  }
+  fitBar();
+}
+// a narrow bar (an iPad held upright with 「View in English」): the title keeps room. First the badge (「Egatari ファイル（編集可）」) goes,
+// then 「ファイルを閉じる」 becomes 「閉じる」. Below 600 px the title has a row of its own (play.css), so nothing is needed there
+const TITLE_MIN = 120;
+function fitBar() {
+  const bar = $('bar');
+  bar.classList.remove('fit-kind', 'fit-close');
+  if (!S.playing || $('lesson-info').hidden || bar.clientWidth < 600) return;
+  // the room the title could take: #lesson-info is the bar's stretching part; the badge takes its width and the gap
+  const room = () => { const k = $('lesson-kind'); const kw = k.offsetParent ? k.getBoundingClientRect().width + 8 : 0; return $('lesson-info').getBoundingClientRect().width - kw; };
+  if (room() >= TITLE_MIN) return;
+  bar.classList.add('fit-kind');
+  if (room() < TITLE_MIN) bar.classList.add('fit-close');
+}
+async function switchTo(t) {
+  const P = S.playing;
+  if (!P || !S.recents || S.opening) return;
+  TRANS.want = S.slideKey || '';
+  TRANS.back = baseLang(P.lang);
+  const blob = await S.recents.get(t.id).catch(() => null);
+  const ok = blob ? await openFile(blob, t.name, { recentId: t.id, trans: true }) : false;
+  if (!ok) { TRANS.want = null; TRANS.back = ''; if (!blob) findTrans(); return; }
+  if (WORDS[t.lang] && t.lang !== lang) setLang(t.lang);
+  announce(W().transNow(langName(t.full)));
 }
 
 // ---------------------------------------------------------------- playing
@@ -102,7 +201,7 @@ function play(text, r, info, fileSha = Promise.resolve('')) {
   closeLesson(true);
   const live = r.live && LP.validate(r.live, { key: true }).length === 0 ? r.live : null;
   const title = r.meta.title || info.name;
-  S.playing = { kind: r.kind, title, live: !!live, liveFrom: r.liveFrom, keyless: !!r.live && !live, docId: r.meta.docId, sourceSha256: r.meta.sourceSha256 || '', fileSha, started: false, credits: r.meta.credits || null, lang: r.meta.lang || '' };
+  S.playing = { kind: r.kind, title, live: !!live, liveFrom: r.liveFrom, keyless: !!r.live && !live, docId: r.meta.docId, sourceSha256: r.meta.sourceSha256 || '', fileSha, started: false, credits: r.meta.credits || null, lang: r.meta.lang || '', key: docKeyOf(r.meta.docId, r.meta.lang) };
   S.doc = lessonDocument(text, { shim: __LESSON_SHIM__, hideLive: !!r.live });
   S.playing.text = text;   // for the frame that prints the notes (printNotes)
   S.title = title;
@@ -115,6 +214,7 @@ function play(text, r, info, fileSha = Promise.resolve('')) {
   $('lesson-kind').textContent = r.kind === 'editable' ? W().kindEditable : W().kindPlayOnly;
   renderCredit();
   $('b-close').hidden = false;
+  findTrans();
   if (!(history.state && history.state.egaViewer)) history.pushState({ egaViewer: 1 }, '');
   if (!live) { startFrame(); return; }
   S.live = startLive({ live, words: W(), lang, allowed: LIVE_ALLOWED, policy: LP, announce, onOpen: onLive, el: liveEls() });
@@ -148,7 +248,7 @@ function startFrame() {
   $('stage-wrap').appendChild(S.frame);
   const f = S.frame;
   // markup (play/markup.mjs): the docId is the one read from this file, never one from the frame
-  M.open({ frame: f, docId: S.playing.docId, sourceSha256: S.playing.sourceSha256, fileSha: S.playing.fileSha, shared: $('shared').checked });
+  M.open({ frame: f, docId: S.playing.docId, key: S.playing.key, lang: S.playing.lang, sourceSha256: S.playing.sourceSha256, fileSha: S.playing.fileSha, shared: $('shared').checked });
   try { f.focus(); } catch { /* not focusable yet */ }
   // Chrome gives the focus to the frame's first, empty document and keeps the keys in this page once the lesson replaces it;
   // so focus it again when the lesson has loaded, unless the viewer has meanwhile moved the focus elsewhere in this page.
@@ -265,6 +365,7 @@ function applyLayout() {
   const live = !!(S.playing && S.playing.live);
   const { vw, vh } = viewSize();
   document.documentElement.style.setProperty('--view-h', vh + 'px');
+  document.documentElement.style.setProperty('--view-w', vw + 'px');
   if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
   const headless = live && isPhoneLandscape(vw, vh);
   document.body.classList.toggle('headless', headless);
@@ -292,6 +393,7 @@ const layoutKey = () => { const { vw, vh } = viewSize(); return `${vw > vh ? 'l'
 let resizeTimer = null, settleTimer = null;
 function onResize() {
   if (!S.frame) return;
+  if (TRANS.list.length > 1) renderTrans(); else fitBar();
   clearTimeout(resizeTimer);
   if (layoutKey() !== S.layoutKey) {
     applyLayout();
@@ -351,7 +453,9 @@ function openCredits() { fillCredits(); $('cred-box').showModal(); $('b-cred-clo
 const INK = { on: false, ui: null };
 const NOTE = { view: false, byInk: false, ed: null, bg: [255, 255, 255], narrow: false };
 const NARROW = 600, NOTE_FONT = 26;
-const inkDoc = () => (S.playing.docId ? 'doc:' + S.playing.docId : 'file:' + S.playing.fileSha);
+const inkDoc = () => (S.playing.docId ? 'doc:' + S.playing.key : 'file:' + S.playing.fileSha);
+// the layout chosen for a lesson is kept per docId (the same in each language)
+const layoutDoc = () => (S.playing.docId ? 'doc:' + S.playing.docId : 'file:' + S.playing.fileSha);
 // the slides: the player's timeline (ready), or, when the player gave none, the list the markup script finds in the frame
 const slideKeys = () => { const P = S.playing; if (P && P.timeline && P.timeline.length) return [...new Set(P.timeline.map((x) => x.s))]; return M ? M.frameSlides().map((x) => x.key) : []; };
 function slideTitle(key) { const P = S.playing, t = P && P.timeline ? P.timeline.find((x) => x.s === key) : null; if (t) return t.title; const f = M ? M.frameSlides().find((x) => x.key === key) : null; return f ? f.title : ''; }
@@ -502,7 +606,7 @@ async function exportAs(kind) {
   if (kind === 'md') saveFile(fileName(P.title, 'md', new Date(), W()), 'text/markdown;charset=utf-8',
     markdownOf({ title: P.title, record: M.state().record, slides: slideList(), sections: M.sections(), words: W(), inkSlides: ink.map((x) => x.slide) }));
   else if (kind === 'json') saveFile(fileName(P.title, 'exchange', new Date(), W()), 'application/json',
-    JSON.stringify(exchangeOf({ record: M.state().record, docId: P.docId || '', fileSha256: await P.fileSha, ink }), null, 1));
+    JSON.stringify(exchangeOf({ record: M.state().record, docId: P.docId || '', lang: P.lang || '', fileSha256: await P.fileSha, ink }), null, 1));
 }
 async function importFile(file) {
   const P = S.playing, st = $('x-status');
@@ -511,8 +615,8 @@ async function importFile(file) {
   // 控えは上限つきの読み取りの口で読む（20 MB まで。test-raw-reads）
   try { j = JSON.parse((await readFileBoundedText(file, { max: 20 * 1024 * 1024, what: 'notes' })).text); }
   catch (e) { if (e && e.code === 'read-over') { st.textContent = W().xTooBig; return; } j = null; }
-  const r = readExchange(j, { docId: P.docId || '', fileSha256: await P.fileSha });
-  if (!r.ok) { st.textContent = r.why === 'other' ? W().xOtherFile : W().xBadFile; return; }
+  const r = readExchange(j, { docId: P.docId || '', lang: P.lang || '', fileSha256: await P.fileSha });
+  if (!r.ok) { st.textContent = r.why === 'lang' ? W().xOtherLang(langIn(r.lang, lang)) : r.why === 'other' ? W().xOtherFile : W().xBadFile; return; }
   if (NOTE.ed) NOTE.ed.flush(); if (PANEL.ed) PANEL.ed.flush();
   const n = M.importRecord(r) || { highlights: 0, notes: 0 };
   const k = $('shared').checked ? 0 : await addInk(inkDoc(), r.ink);
@@ -689,8 +793,15 @@ function onReady(timeline, commands) {
   // preferences first (spec P5: sent before the first step), only to a player that lists the prefs command (an older one would answer unsupported)
   P.prefs = commands.includes('prefs');
   if (P.prefs && !$('shared').checked) {
-    const kept = prefs.get(inkDoc());
+    const kept = prefs.get(layoutDoc());
     if (Object.keys(kept).length && S.frame && S.frame.contentWindow) S.frame.contentWindow.postMessage({ egatari: 'prefs', prefs: kept }, '*');
+  }
+  // switched from the same lesson in another language: the head of the slide with the same id, else the first slide; never the kept position
+  if (TRANS.want !== null) {
+    const want = TRANS.want, head = P.timeline.find((x) => x.s === want);
+    TRANS.want = null;
+    if (head && head !== P.timeline[0]) seekTo(head.s, head.k);
+    return;
   }
   if ($('shared').checked || P.live || P.liveFrom || !P.timeline.length) return;
   const r = resume.get(inkDoc());
@@ -740,9 +851,11 @@ function closeLesson(quiet) {
   $('b-live').hidden = true;
   document.body.classList.remove('headless');
   S.playing = null;
+  TRANS.list = []; renderTrans();
   if (quiet) return;
   document.body.classList.remove('playing');
   document.documentElement.style.removeProperty('--view-h');
+  document.documentElement.style.removeProperty('--view-w');
   $('player').hidden = true;
   $('lesson-info').hidden = true;
   $('b-close').hidden = true;
@@ -788,10 +901,10 @@ window.addEventListener('message', (e) => {
   // spec §9.4 openLink: {egatari, href, text, download?}; text at most 200 characters; download only as true.
   // Untrusted: links.request applies §11 and asks for a tap; a download is refused (the frame cannot save files)
   if (m.egatari === 'openLink' && isStr(m.href, 4096) && isStr(m.text, 200) && openLinkShape(m)) links.request({ href: m.href, text: m.text, download: m.download === true });
-  else if (m.egatari === 'position' && isStr(m.slideKey, 200) && isStr(m.stepKey, 16)) { S.posEvents = true; S.slideKey = m.slideKey; inkPage(m.slideKey); if (S.live) S.live.setStep(m.slideKey + ':' + m.stepKey); keepPosition(m.slideKey, m.stepKey); }
+  else if (m.egatari === 'position' && isStr(m.slideKey, 200) && isStr(m.stepKey, 16)) { S.posEvents = true; S.slideKey = m.slideKey; S.stepKey = m.stepKey; inkPage(m.slideKey); if (S.live) S.live.setStep(m.slideKey + ':' + m.stepKey); keepPosition(m.slideKey, m.stepKey); }
   else if (m.egatari === 'ready' && Array.isArray(m.timeline) && m.timeline.length <= 5000) onReady(m.timeline, Array.isArray(m.commands) ? m.commands : []);
   // the viewer changed a preference in the player (spec P5, P8): kept on this page for this lesson and device (play/prefs.mjs)
-  else if (m.egatari === 'prefs' && S.playing && S.playing.prefs && !$('shared').checked) prefs.keep(inkDoc(), m.prefs);
+  else if (m.egatari === 'prefs' && S.playing && S.playing.prefs && !$('shared').checked) prefs.keep(layoutDoc(), m.prefs);
   else if (m.type === 'deck-pos' && isStr(m.key, 220)) {
     // an older player inside the file sends only these: the slide key is the part before ':'
     if (!S.posEvents) { S.slideKey = m.key.split(':')[0]; inkPage(S.slideKey); }
@@ -1089,7 +1202,7 @@ async function main() {
   initShare();
   let reg = null;
   initSW().then((r) => { reg = r; });
-  window.__play = { version: VERSION, state: () => ({ playing: S.playing, layout: S.layout, live: S.live ? S.live.state() : null, store: S.recents && S.recents.kind, sw: !!reg, markup: M.state() }), openFile, links, markupSaved: () => M.saved() };
+  window.__play = { version: VERSION, state: () => ({ playing: S.playing, layout: S.layout, live: S.live ? S.live.state() : null, store: S.recents && S.recents.kind, sw: !!reg, markup: M.state(), slideKey: S.slideKey, stepKey: S.stepKey, trans: TRANS.list.map((t) => t.lang) }), openFile, links, markupSaved: () => M.saved() };
   document.documentElement.setAttribute('data-ready', '');
 }
 main();

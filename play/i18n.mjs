@@ -45,7 +45,8 @@ const JA = {
   xJson: 'バックアップ（別の端末に移す）', xJsonNote: 'メモ・ハイライト・手書きを全部。別の端末の Egatari Viewer で同じファイルを開いてから、読み込みます。',
   xImport: 'バックアップを読み込む…', xImportNote: '今開いているファイルのバックアップだけを読み込みます。同じメモは新しい方を残し、なにも消しません。',
   xSaved: (f) => `エクスポートしました：${f}`, xRead: (h, n, k) => `読み込みました（ハイライト ${h} 件、メモ ${n} 件、手書き ${k} 本）`,
-  xBadFile: 'このバックアップは読み込めません（Egatari のメモのバックアップではありません）。', xOtherFile: 'このバックアップは、別のファイルのものです。そのファイルを開いてから読み込んでください。', xTooBig: 'このバックアップは大きすぎます（20 MB まで）。',
+  xBadFile: 'このバックアップは読み込めません（Egatari のメモのバックアップではありません）。', xOtherFile: 'このバックアップは、別のファイルのものです。そのファイルを開いてから読み込んでください。',
+  xOtherLang: (l) => `このバックアップは、${l}のファイルのものです。${l}のファイルを開いてから読み込んでください。`, xTooBig: 'このバックアップは大きすぎます（20 MB まで）。',
   fileNotes: (t, d) => `${t}のメモ（${d}）`, fileExchange: (t, d) => `${t}のメモのバックアップ（${d}）`,
   mdTitle: (t) => `${t}のメモ`, mdLost: '場所が分からないメモ', mdNoSection: '本（節の外）', mdEmpty: 'メモもハイライトもありません。', mdHighlights: 'ハイライト', mdColour: { y: '黄', p: '桃', b: '青' }, mdInk: 'このスライドには手書きもあります（Markdown には入りません）',
   pSlide: 'スライド {n}', pSections: '本の節のメモ', pPreparing: '印刷の準備をしています…', pDone: '印刷の画面を閉じました。', pEmpty: '印刷するメモがありません（「メモのないスライドも入れる」で、スライドだけでも印刷できます）。', pFailed: '印刷の準備ができませんでした。',
@@ -59,6 +60,7 @@ const JA = {
   about4: 'Egatari ファイルの作成・編集は Egatari Studio で行います。', specLink: 'Egatari の仕様', version: 'バージョン',
   kindEditable: 'Egatari ファイル（編集可）', kindPlayOnly: 'Egatari ファイル（再生専用）',
   lessonFrame: 'Egatari ファイル', reading: '読み込んでいます…',
+  transGroup: 'ほかの言語で見る', transOther: 'ほかの言語', transNow: (l) => `${l} に切り替えました`,
   errNotEgatari: 'Egatari ファイルではありません。Egatari Studio からエクスポートした .ega.html のファイルを選んでください。',
   errTooLarge: (mb) => `ファイルが大きすぎます（${mb} MB まで）。ファイルの作成者に、${mb} MB までのファイルを依頼してください。`,
   errRead: 'ファイルを読めませんでした。もう一度「ファイルを開く」から選んでください。続くときは、ファイルを保存し直してから開いてください。',
@@ -163,7 +165,8 @@ const EN = {
   xJson: 'Backup (to move to another device)', xJsonNote: 'All notes, highlights and handwriting. In Egatari Viewer on the other device, open the same file and then read it in.',
   xImport: 'Read in a backup…', xImportNote: 'Only a backup of the file that is open is read in. Where a note is on both sides the newer one is kept; nothing is deleted.',
   xSaved: (f) => `Exported: ${f}`, xRead: (h, n, k) => `Read in (${h} highlights, ${n} notes, ${k} strokes)`,
-  xBadFile: 'This backup can\'t be read (it is not a backup of Egatari notes).', xOtherFile: 'This backup is for another file. Open that file first, then read it in.', xTooBig: 'This backup is too large (20 MB at most).',
+  xBadFile: 'This backup can\'t be read (it is not a backup of Egatari notes).', xOtherFile: 'This backup is for another file. Open that file first, then read it in.',
+  xOtherLang: (l) => `This backup is for the ${l} file. Open the ${l} file first, then read it in.`, xTooBig: 'This backup is too large (20 MB at most).',
   fileNotes: (t, d) => `${t} notes (${d})`, fileExchange: (t, d) => `${t} notes backup (${d})`,
   mdTitle: (t) => `Notes on ${t}`, mdLost: 'Notes whose place is not found', mdNoSection: 'Book (outside a section)', mdEmpty: 'No notes or highlights.', mdHighlights: 'Highlights', mdColour: { y: 'Yellow', p: 'Pink', b: 'Blue' }, mdInk: 'This slide also has handwriting (not in Markdown)',
   pSlide: 'Slide {n}', pSections: 'Notes on the book', pPreparing: 'Getting ready to print…', pDone: 'The print dialog closed.', pEmpty: 'There are no notes to print (with “Include slides without a note” you can print the slides alone).', pFailed: 'Printing could not be prepared.',
@@ -177,6 +180,7 @@ const EN = {
   about4: 'Egatari files are made and edited in Egatari Studio.', specLink: 'Egatari specification', version: 'Version',
   kindEditable: 'Egatari file (editable)', kindPlayOnly: 'Egatari file (play-only)',
   lessonFrame: 'Egatari file', reading: 'Reading…',
+  transGroup: 'View in another language', transOther: 'Other languages', transNow: (l) => `Switched to ${l}`,
   errNotEgatari: 'This is not an Egatari file. Choose a .ega.html file exported from Egatari Studio.',
   errTooLarge: (mb) => `The file is too large (up to ${mb} MB). Ask the person who made it for a file of ${mb} MB or less.`,
   errRead: 'The file could not be read. Choose it again with Open a file. If it keeps happening, save the file again and then open it.',
@@ -211,6 +215,11 @@ const EN = {
     download: 'It downloads a file', userinfo: 'The address contains a user name or password part', punycode: 'The site name may use look-alike characters' },
 };
 export const WORDS = { ja: JA, en: EN };
+// the button to the same lesson in another language (handoff #134), written in that language; one not here shows the language's name
+export const VIEW_IN = {
+  ja: '日本語で見る', en: 'View in English', zh: '用中文查看', ko: '한국어로 보기', fr: 'Voir en français', de: 'Auf Deutsch ansehen',
+  es: 'Ver en español', pt: 'Ver em português', it: 'Vedi in italiano', vi: 'Xem bằng tiếng Việt', id: 'Lihat dalam bahasa Indonesia', th: 'ดูเป็นภาษาไทย',
+};
 const LANG_KEY = 'egatari-viewer-lang';
 export function initialLang() {
   try { const s = localStorage.getItem(LANG_KEY); if (s === 'ja' || s === 'en') return s; } catch { /* storage blocked */ }

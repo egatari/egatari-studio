@@ -1,7 +1,7 @@
 // Egatari Viewer: exporting a learner's notes, highlights and handwriting, and reading an exchange file back (handoff #107,
 // annotations.md "Exchange file"). Pure functions: the page gathers the record and the handwriting and saves the result.
-//   exchangeOf({record, docId, fileSha256, ink}) → the object of a .ega-notes.json file
-//   readExchange(json, {docId, fileSha256}) → {ok: true, highlights, notes, ink, madeOn} | {ok: false, why: 'format' | 'other'}
+//   exchangeOf({record, docId, lang, fileSha256, ink}) → the object of a .ega-notes.json file
+//   readExchange(json, {docId, lang, fileSha256}) → {ok: true, highlights, notes, ink, madeOn} | {ok: false, why: 'format' | 'other' | 'lang', lang?}
 //   mergeById(have, add) → have with add merged: an id on both sides keeps the later `modified`; new ids are added
 //   markdownOf({title, record, slides: [{key, name}], sections: {id: title}, words}) → the text of a .md file
 //   fileName(title, kind, date) → 「（題名）のメモ（2026-11-25）.md」 or 「…のメモのバックアップ（…）.ega-notes.json」
@@ -14,10 +14,11 @@ const MAXH = 2000;
 const isStr = (v, n) => typeof v === 'string' && v.length <= n;
 const isTime = (v) => isStr(v, 40) && !Number.isNaN(Date.parse(v));
 
-export function exchangeOf({ record, docId, fileSha256, ink }) {
+export function exchangeOf({ record, docId, lang, fileSha256, ink }) {
   return {
     format: EXCHANGE, version: EXCHANGE_VERSION,
     docId: docId || '',
+    ...(lang ? { lang } : {}),   // deck-meta.lang of the file it was made on (annotations.md, handoff #134)
     madeOn: { ...(record.madeOn && record.madeOn.sourceSha256 ? { sourceSha256: record.madeOn.sourceSha256 } : {}), fileSha256: fileSha256 || (record.madeOn && record.madeOn.fileSha256) || '' },
     highlights: record.highlights || [],
     notes: record.notes || [],
@@ -33,13 +34,18 @@ function cleanHighlight(h) {
 }
 
 // Untrusted: a file the learner chose. It must be for the file that is open: the same docId, or (a file without one) the same
-// SHA-256 of the file's bytes. Every highlight and note is checked as the page checks its own (play/markup.mjs).
-export function readExchange(j, { docId, fileSha256 }) {
+// SHA-256 of the file's bytes. A copy made on the same document in another language (its lang, annotations.md) is not attached: the
+// learner is told which language it was made on (handoff #134); one without lang (made before) is read into the file that is open.
+// Every highlight and note is checked as the page checks its own (play/markup.mjs).
+const baseLang = (l) => String(l || '').toLowerCase().split('-')[0];
+export function readExchange(j, { docId, lang = '', fileSha256 }) {
   if (!j || typeof j !== 'object' || Array.isArray(j) || !Array.isArray(j.highlights) || !Array.isArray(j.notes)) return { ok: false, why: 'format' };
   if (j.format != null && j.format !== EXCHANGE) return { ok: false, why: 'format' };
   const jd = isStr(j.docId, 200) ? j.docId : '', js = j.madeOn && isStr(j.madeOn.fileSha256, 64) ? j.madeOn.fileSha256 : '';
   const same = docId ? jd === docId : !jd && !!fileSha256 && js === fileSha256;
   if (!same) return { ok: false, why: 'other' };
+  const jl = isStr(j.lang, 35) ? j.lang : '';
+  if (jl && lang && baseLang(jl) !== baseLang(lang)) return { ok: false, why: 'lang', lang: jl };
   return {
     ok: true,
     madeOn: j.madeOn && typeof j.madeOn === 'object' ? { ...(isStr(j.madeOn.sourceSha256, 64) && j.madeOn.sourceSha256 ? { sourceSha256: j.madeOn.sourceSha256 } : {}), fileSha256: js } : {},

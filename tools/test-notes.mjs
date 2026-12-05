@@ -84,13 +84,13 @@ try {
   const element = () => ({ classList: { add() {}, toggle() {} }, setAttribute() {}, addEventListener() {}, appendChild() {}, contentWindow: { postMessage() {} } });
   const get = (id) => { if (!els.has(id)) els.set(id, element()); return els.get(id); };
   const opener = { postMessage() {} };
-  const presenter = { DECK: { NARRATION: runtime(ordinary.html), Narration, scriptSource: async () => fs.readFileSync(path.join(work, 'narration.md'), 'utf8') }, opener, addEventListener: (name, fn) => { listeners[name] = fn; }, focus() {} };
+  const presenter = { DECK: { NARRATION: runtime(ordinary.html), Narration, scriptSource: async () => fs.readFileSync(path.join(work, 'narration.md'), 'utf8') }, opener, addEventListener: (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); }, focus() {} };
   presenter.parent = presenter;
   const doc = { documentElement: element(), body: element(), head: { appendChild: (s) => styles.push(s.textContent) }, getElementById: get, createElement: element, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, hasFocus: () => true };
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'kit/presenter.js'), 'utf8'), { window: presenter, document: doc, location: { href: 'file:///notes.html?presenter=1', search: '?presenter=1' }, setInterval() {}, setTimeout() {} });
   presenter.DECK.presenterView();
   await Promise.resolve();
-  listeners.message({ source: opener, data: { type: 'deck-pos', key: 's-a:0', i: 0, k: 0, n: 1, max: 0 } });
+  for (const fn of listeners.message) fn({ source: opener, data: { type: 'deck-pos', key: 's-a:0', i: 0, k: 0, n: 1, max: 0 } });   // every listener, as a browser does
   assert.equal(get('pv-text').innerHTML, '<p>Hello<span class="note">[SECRET &lt;&amp;&gt; | pause]</span> (spoken).</p>');
   assert.ok(styles.some((s) => s.includes('@media print{#pv-text .note{display:none!important}}')));
   console.log('notes: actual presenter renderer preserves position, escapes content and hides notes in print');

@@ -3,7 +3,7 @@
 //   --help：使い方を出して終わる
 //   --list：走らせる段の名前と引数を出して終わる（一時フォルダは <tmp>）
 // 1. examples/minimal・examples/tmlr2026-calibration・examples/pitch-fictional（部品庫のビジネス向けの部品と business テーマ）を組む（部品の見本は test-components が組む）
-// 2. 単体の検査：tools/test-*.mjs のうち、先頭の 40 行に「// test-all: unit」の行があるもの（名前の順。引数なし。ブラウザのいらないもの）・i18n pairs（組が古くなっていないかの知らせ。知らせだけで失敗にしない）・components（部品庫の写しと固定）・themes-lock（同梱のテーマの版の固定）・catalog・katex ranges・part thumbs（作ったファイルの --check）・theme thumbs（新規作成 ③ のテーマの見本の絵。テーマが変わったら知らせるだけ）・changelog（断片の書き方）・check（3 つとも、エラー 0）・smoke・test-components・test-tools・test-controls・test-preview（先のステップを薄く見せる・部品の ctx・? のファイルの版）・test-message-sources（postMessage の送り手）・test-touch（タッチ画面の操作の帯。WebKit があれば WebKit でも）・test-bar-hint（開いたときの帯・出し方の 1 行・取っ手）・test-page-number（帯のスライドの番号。押すとスライド一覧）・test-line-break（日本語の行頭禁則）・test-autoplay・test-blackout（暗転）・test-links（スライドへのリンク）・test-dev-server・test-edit-modes（発表の道具と編集モード）・test-comment-shots（コメントの画像）・test-ink-comments（マーカー）・test-sheet（コンタクトシート）・test-security（守り）・test-a11y・test-mount-hidden（隠れた iframe で起動して後で出す）・test-parts-host（部品庫 2.0 の受け口）・test-particles-zero（m-particles を 0 × 0・幅 0・30 px にしても固まらない）・test-pack-catalogue（指示が出すパーツが新しい教材のカタログ 2 で組めて動く）・test-step-reset（手で変えた部品の状態を段階に入るたびに戻す）・test-capture（画面を撮る道具）・test-portable（持ち運べる 1 ファイル）・test-tier-a（段 A の編集）・test-attachments（添付）・test-ref-voice（参照音声を教材に入れない）・test-app（編集アプリ）・test-app-audio（編集アプリのプレビューの音声）・test-app-theme-thumbs（新規作成 ③ のテーマの見本の絵）・test-pronounce（台本の欄の読み方のボタン）・test-app-theme-workshop（新規作成 ③ のテーマを作る画面）・test-app-earlier（旧形式のファイル）・test-app-player-change（保存でプレーヤーが変わる知らせ）・test-app-exported-marker（手で書き換えた書き出しの印）・test-app-save-rebuild（組み直す保存の確かめとわけ）・test-app-mp4（動画（MP4）にする…の窓）・test-app-part-request（こんなパーツが欲しい…の窓と中継）・test-app-copyshot（品質チェックのスライドの画像と確認の依頼のコピー）・test-app-drafts（保存していない変更をブラウザに残して復元する）・test-app-notes-kept（コメントをブラウザに残して戻す）・test-app-shortcut-save（⌘S で保存）・test-app-look-change（保存で見え方が変わるスライド）・test-input-focus（キーがスライドに届くこと）・test-presenter-exit（発表者ビューから抜けること）・test-embed（埋め込みの命令と知らせ。Player P8）・test-presenter-next（発表者ビューの「次のスライド」と、先のステップを薄く見せる「今の画面」）
+// 2. 単体の検査：tools/test-*.mjs のうち、先頭の 40 行に「// test-all: unit」の行があるもの（名前の順。引数なし。ブラウザのいらないもの）・i18n pairs（組が古くなっていないかの知らせ。知らせだけで失敗にしない）・components（部品庫の写しと固定）・themes-lock（同梱のテーマの版の固定）・catalog・katex ranges・part thumbs（作ったファイルの --check）・theme thumbs（新規作成 ③ のテーマの見本の絵。テーマが変わったら知らせるだけ）・changelog（断片の書き方）・check（3 つとも、エラー 0）・smoke・test-components・test-tools・test-controls・test-preview（先のステップを薄く見せる・部品の ctx・? のファイルの版）・test-message-sources（postMessage の送り手）・test-touch（タッチ画面の操作の帯。WebKit があれば WebKit でも）・test-bar-hint（開いたときの帯・出し方の 1 行・取っ手）・test-page-number（帯のスライドの番号。押すとスライド一覧）・test-line-break（日本語の行頭禁則）・test-autoplay・test-blackout（暗転）・test-links（スライドへのリンク）・test-dev-server・test-edit-modes（発表の道具と編集モード）・test-comment-shots（コメントの画像）・test-ink-comments（マーカー）・test-sheet（コンタクトシート）・test-security（守り）・test-a11y・test-mount-hidden（隠れた iframe で起動して後で出す）・test-parts-host（部品庫 2.0 の受け口）・test-particles-zero（m-particles を 0 × 0・幅 0・30 px にしても固まらない）・test-pack-catalogue（指示が出すパーツが新しい教材のカタログ 2 で組めて動く）・test-step-reset（手で変えた部品の状態を段階に入るたびに戻す）・test-capture（画面を撮る道具）・test-portable（持ち運べる 1 ファイル）・test-tier-a（段 A の編集）・test-attachments（添付）・test-ref-voice（参照音声を教材に入れない）・test-app（編集アプリ）・test-app-audio（編集アプリのプレビューの音声）・test-app-theme-thumbs（新規作成 ③ のテーマの見本の絵）・test-pronounce（台本の欄の読み方のボタン）・test-app-theme-workshop（新規作成 ③ のテーマを作る画面）・test-app-earlier（旧形式のファイル）・test-app-player-change（保存でプレーヤーが変わる知らせ）・test-app-exported-marker（手で書き換えた書き出しの印）・test-app-save-rebuild（組み直す保存の確かめとわけ）・test-app-mp4（動画（MP4）にする…の窓）・test-app-part-request（こんなパーツが欲しい…の窓と中継）・test-app-copyshot（品質チェックのスライドの画像と確認の依頼のコピー）・test-app-drafts（保存していない変更をブラウザに残して復元する）・test-app-notes-kept（コメントをブラウザに残して戻す）・test-app-shortcut-save（⌘S で保存）・test-app-look-change（保存で見え方が変わるスライド）・test-input-focus（キーがスライドに届くこと）・test-presenter-exit（発表者ビューから抜けること）・test-embed（埋め込みの命令と知らせ。Player P8）・test-presenter-next（発表者ビューの「次のスライド」と、先のステップを薄く見せる「今の画面」）・test-presenter-screen（発表者ビューと 2 つ目の画面）
 // 3. npm run new の雛形（ja・en）を作って組み、check でエラー 0。npm の包み（test-npm-pack）
 // どれか 1 つでも失敗すれば終了コード 1。各テストの出力は失敗したものだけ全部見せる
 // tools/test-*.mjs はどれも、単体の印（test-all: unit）があるか、下の段の引数に出てくるか、「// test-all: part of <段>」（ほかの試験が読み込む）の
@@ -243,6 +243,10 @@ const steps = [
   ['test-viewer-notes', ['tools/test-viewer-notes.mjs', path.join(tmp, 'viewer-notes')]],
   // 同じ確かめを WebKit で（WebKit が入っていなければ skip で通る）
   ['test-viewer-notes-webkit', ['tools/test-viewer-notes.mjs', path.join(tmp, 'viewer-notes-webkit'), '--webkit']],
+  // Viewer のほかの言語の版（handoff #134）：最近のファイルに同じ docId・別の言語があればボタン、同じ id のスライドの頭へ、なければ先頭、メモと位置は言語ごと、狭いと「ほかの言語」の一覧
+  ['test-viewer-pair', ['tools/test-viewer-pair.mjs', path.join(tmp, 'viewer-pair')]],
+  // 同じ確かめを WebKit で（WebKit が入っていなければ skip で通る）
+  ['test-viewer-pair-webkit', ['tools/test-viewer-pair.mjs', path.join(tmp, 'viewer-pair-webkit'), '--webkit']],
   // Viewer の前に見ていた所から開く（play/resume.mjs、handoff #94）：ready に seek、知らせと「最初から」、最初の段階で忘れる、共有の端末、壊れた値
   ['test-viewer-resume', ['tools/test-viewer-resume.mjs', path.join(tmp, 'viewer-resume')]],
   // 同じ確かめを WebKit で（WebKit が入っていなければ skip で通る）
@@ -314,6 +318,8 @@ const steps = [
   ['test-presenter-exit', ['tools/test-presenter-exit.mjs', path.join(tmp, 'presenter-exit')]],
   // 発表者ビューの「次のスライド」（すべてのステップを出した次のスライド・最後は「終わり」）と「今の画面」（いつも先のステップを薄く見せる。本体は変えない）。日本語と英語
   ['test-presenter-next', ['tools/test-presenter-next.mjs', path.join(tmp, 'presenter-next')]],
+  // 発表者ビューと 2 つ目の画面（handoff #143）：p で本体を別の画面で全画面にし、発表者ビューを今の画面に開く・画面 1 つ／断られた／API がないときは今までどおり・発表者ビューの「スライドを 2 つ目の画面に出す」（http と file://、Viewer）
+  ['test-presenter-screen', ['tools/test-presenter-screen.mjs', path.join(tmp, 'presenter-screen')]],
   // npm run new の雛形（日本語・英語）を一時フォルダに作り、組んで検査する（エラー 0）
   ...['ja', 'en'].flatMap((l) => [
     [`new ${l}`, ['tools/new.mjs', path.join(tmp, 'new-' + l), '--lang', l]],
@@ -450,7 +456,7 @@ const HINT_S = {
   'test-app-player-change': 27, 'test-app-file-info': 60, 'test-app-double-open': 45, 'test-app-focus': 60, 'test-bar-hint': 26, 'test-page-number': 23, 'test-yanked': 26, 'test-llm': 26, 'test-live-results': 25, 'test-app-earlier': 24, 'test-exported-from': 24,
   'test-controls': 24, 'test-read-aloud': 24, 'test-file-shape': 23, 'test-viewer-input-browser': 21, 'test-extlinks': 21, 'test-shape': 20, 'test-ref-voice': 20,
   'test-colab': 17, 'test-blackout': 17, 'test-ink-comments': 16, 'check tmlr2026': 16, 'test-tools': 16, 'test-preview': 15, 'test-embed': 15, 'check pitch': 15, 'test-favicon': 12,
-  'test-sheet': 12, 'test-extension-versions': 10, 'test-mount-hidden': 10,
+  'test-sheet': 12, 'test-presenter-screen': 25, 'test-extension-versions': 10, 'test-mount-hidden': 10,
 };
 // 先に終わっていなければならない段（needs のほかに）。引数に組んだデッキ（examples/*/out/deck.html）があれば、それを組む段も自動で足す
 const after = {
