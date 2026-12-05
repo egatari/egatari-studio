@@ -17,6 +17,8 @@
 // 再生器（deck.js）と道具が読むための口（パーツは使わない。数えない property）：
 //   egatariParts.status() → {defined: ["name@version", …], failed: [{name, version, element?, reason}, …]}（どちらも呼ばれた順。
 //   element は meta のとおり：再生器が、どの要素を最後の状態の絵か字の代わりにするかを知る）
+//   egatariParts.get("name@version") → そのパーツの factory が返した値（凍らせたもの）。定義されていない・失敗した name@version なら null。
+//   拡張がプレーヤーのために名指すライブラリのパーツ（cast の facePart など）を、再生器はこれで受け取る
 (function(){
 "use strict";
 if (globalThis.egatariParts && !globalThis.egatariParts.playerGuard) return;   // 2 回書き込まれても、最初のものだけ（再生器の登録簿の代わりの受け（kit/deck.js）は置き換える）
@@ -81,7 +83,12 @@ function define(meta, factory){
 function status(){
   return {defined: defined.slice(), failed: failures.map(function(f){ var o = {name: f.name, version: f.version}; if (f.element !== undefined) o.element = f.element; o.reason = f.reason; return o; })};
 }
+function get(id){
+  if (typeof id !== "string" || !own(parts, id)) return null;
+  return parts[id].value;
+}
 var reg = {define: define};
 Object.defineProperty(reg, "status", {value: status, enumerable: false});
+Object.defineProperty(reg, "get", {value: get, enumerable: false});
 Object.defineProperty(globalThis, "egatariParts", {value: Object.freeze(reg), enumerable: false, configurable: false, writable: false});
 })();

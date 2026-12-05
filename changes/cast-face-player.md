@@ -1,0 +1,4 @@
+### Added
+
+- Characters (format extension `cast`, handoff #148, player side): with parts library 2, when a character has a drawn look (`look.kind: "face"`) and the selected catalogue has the library part `cast-face`, the build writes that part (at the catalogue's version) even when no element needs it, records it in `index.components`, and names it as `facePart` in `deck-extensions` (not in the index's `extensions.cast`). The player draws drawn looks with that part's faces, so players and parts show the same faces; without it (a catalogue without `cast-face`, parts library 1, a malformed or unknown `facePart`, or a part that fails while drawing), it draws its own simple face as before.
+- The parts registry (`kit/parts-registry.js`, format §6.1) has `get("<name>@<version>")`, not enumerable like `status()`: the frozen value the part's factory returned, or `null` when that part was not defined or failed. Parts still rely on `define` only.

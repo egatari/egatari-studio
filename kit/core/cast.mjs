@@ -11,6 +11,7 @@
 //       stripped：{パス: メタデータを外したバイト}（1 ファイルにはこれを入れる。kit/core/portable.mjs）。uris：{パス: data URI}（1 ファイルでない組み立て用）
 //   castImages(data, ref) → 画像のパスを ref(パス) に置き換えた写し（deck-extensions の形：data URI か egatari:<blobId>。§2.1・§4）
 //   castImagePaths(data) → [パス]（layers の画像）
+//   castHasDrawnLook(data) → 描いた顔（look.kind "face"）のキャラクターがいるか。CAST_FACE_PART：それを描くライブラリのパーツの名前（facePart、§2）
 //   faceWithoutCast(segs) → [{sev: 'info', code: 'narrFaceNoCast', a: {n}}] か []（台本に {face} があるのに extensions.cast がないとき、ファイルに 1 つ）
 //   stepFaces(turns) → [[turn, bound | null, 表情], …]（§2 の faces の 1 段階分。知らない表情は入れない）
 //   stripImageMetadata(bytes, mime) → Uint8Array | null（PNG の tEXt・zTXt・iTXt・eXIf・tIME など、WebP の EXIF・XMP を外す。読めなければ null）
@@ -237,6 +238,12 @@ export function buildCast(cast, { read, segs } = {}) {
   const faces = castFaces(segs);
   if (Object.keys(faces).length) data.faces = faces;
   return { data, findings, stripped, uris };
+}
+// 描いた顔（§2.1 look.kind "face"）を描くライブラリのパーツの名前（facePart。版は選んだカタログから：kit/core/build-core.mjs）
+export const CAST_FACE_PART = 'cast-face';
+// 描いた顔のキャラクターがいるか（設定のファイルの extensions.cast でも、組み立てが作ったデータでも）
+export function castHasDrawnLook(data) {
+  return isObj(data) && isObj(data.characters) && Object.values(data.characters).some((c) => isObj(c) && isObj(c.look) && c.look.kind === 'face');
 }
 export function castImagePaths(data) {
   const out = [];

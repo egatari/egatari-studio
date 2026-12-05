@@ -242,6 +242,7 @@ if (!window.egatariParts) (function(){
     try { console.warn("[deck] " + f.name + "@" + f.version + ": " + f.why); } catch (e) { /* 知らせに失敗しても続ける */ }
   }};
   Object.defineProperty(guard, "status", {value: function(){ return {defined: [], failed: failed.map(function(f){ return Object.assign({}, f); })}; }});
+  Object.defineProperty(guard, "get", {value: function(){ return null; }});
   Object.defineProperty(guard, "playerGuard", {value: true});
   Object.defineProperty(window, "egatariParts", {value: guard, configurable: true, writable: true, enumerable: false});
 })();
@@ -1557,7 +1558,9 @@ function readCast(){
     if (typeof roles[r] === "string" && chars[roles[r]]) cast.push({role: r, id: roles[r], side: side[r] === "left" || side[r] === "right" ? side[r] : DEF[r]});
   });
   var form = (c.form === "face" || c.form === "band") && cast.length ? c.form : null;
-  return {form: form, chars: chars, cast: cast, faces: dict(castObj(c.faces) ? c.faces : null), timing: dict(castObj(c.timing) ? c.timing : null)};
+  // facePart（§2）：描いた顔を描くライブラリのパーツの name@version。形が違えば使わない（自分の顔を描く）
+  var facePart = typeof c.facePart === "string" && /^[a-z][a-z0-9-]{0,63}@\d{1,6}\.\d{1,6}\.\d{1,6}(?:-[0-9A-Za-z][0-9A-Za-z.-]{0,31})?(?:\+[0-9A-Za-z.-]{1,32})?$/.test(c.facePart) ? c.facePart : null;
+  return {form: form, chars: chars, cast: cast, faces: dict(castObj(c.faces) ? c.faces : null), timing: dict(castObj(c.timing) ? c.timing : null), facePart: facePart};
 }
 var CAST = readCast();
 // 見る人の選び（§2.6）：キャラクターと台詞（字幕）を、ファイルごとにこの端末に覚える（kit/track.js の進み具合と同じ鍵の作り方）。
@@ -1764,12 +1767,13 @@ DECK.captionSize = function(z){ return z === undefined ? (CAP_LIVE ? CAP.size ||
 //   timing は audio が今の音声の sha256 と同じときだけ使う（data URI の音声は読んで確かめる。ファイルを指す音声は組み立てが同じ時に書いたものとして使う）
 // - 動きを減らす設定（prefers-reduced-motion。動画は除く）：§2.1 のとおり止まった絵（目は開き、口は閉じ、揺れない）。話している役の濃さだけ変える
 // - 読み上げソフトからは隠す（aria-hidden）。印刷・本の形（本だけの並べ方）には出さない（kit/cast.css）
-// - 描いた顔（look.kind "face"）は、パーツ集が本当の顔を出すまでの仮の顔（下の TempFace。丸い頭・目 2 つ・口。キャラクターの色で）
+// - 描いた顔（look.kind "face"）は、ファイルが顔のパーツを名指せば（CAST.facePart、§2）、登録簿の get で受けたその make で描く（castFace）。
+//   名指さない・get が null・make がない・make か set が投げたときは、自分の顔（下の TempFace。丸い頭・目 2 つ・口。キャラクターの色で）
 var CP = DECK.CastPlay || null, CAST_LIVE = DECK.mode !== "video";
 var CST = {el: null, chars: [], loop: 0, clock: null, frame: null, sha: Object.create(null), off: Object.create(null)};
 var CAST_HAS_FORM = !!(CAST && CAST.form && CP);
 
-// ---- 仮の顔（パーツ集の顔ができたら、ここだけを差し替える）：make(style) → {el, set(eyes, mouth, expr)}
+// ---- 自分の顔（顔のパーツがないとき）：make(style) → {el, set(eye, open, expr)}。顔のパーツ cast-face と同じ口
 var TempFace = {
   make: function(style){
     var svg = document.createElementNS(NS, "svg");
@@ -1827,6 +1831,30 @@ function castLayers(look){
     });
   }};
 }
+// 描いた顔：顔のパーツ（CAST.facePart の name@version を登録簿の get で）の make(style) → {el, set(eye, open, expr)}。色は opts で渡さない
+// （既定の var(--cast-colour)。castBuild が親に置く）。make・set が投げたら、その場で自分の顔に替える（set が投げたら el も入れ替える）
+function castFace(style){
+  var F = null, id = CAST.facePart, R = window.egatariParts;
+  if (id && R && typeof R.get === "function"){ try { F = R.get(id); } catch (e) { F = null; } }
+  var own = function(){ return TempFace.make(style); };
+  if (!F || typeof F.make !== "function") return own();
+  var f;
+  try { f = F.make(style); } catch (e) { f = null; }
+  if (!f || typeof f.set !== "function" || !f.el || f.el.nodeType !== 1) return own();
+  var w = {el: f.el, set: function(eye, open, expr){
+    if (f){
+      try { return f.set(eye, open, expr); }
+      catch (e){
+        var t = own(), old = w.el;
+        try { console.warn("[deck] " + id + ": set threw; drawing the player's own face"); } catch (e2) { /* 続ける */ }
+        if (old && old.parentNode) old.parentNode.replaceChild(t.el, old);
+        f = null; w.el = t.el; w.set = t.set;
+      }
+    }
+    return w.set(eye, open, expr);
+  }};
+  return w;
+}
 function castBuild(){
   if (!CAST_HAS_FORM || CST.el) return;
   var st = document.getElementById("stage");
@@ -1839,7 +1867,7 @@ function castBuild(){
     d.className = "cast-char"; d.setAttribute("data-role", r.role); d.setAttribute("data-side", r.side); d.setAttribute("data-id", r.id);
     d.style.setProperty("--cast-colour", "var(--" + c.colour + ")");
     sw.className = "cast-sway"; d.appendChild(sw);
-    var face = c.look.kind === "layers" ? castLayers(c.look) : TempFace.make(c.look.style);
+    var face = c.look.kind === "layers" ? castLayers(c.look) : castFace(c.look.style);
     sw.appendChild(face.el);
     el.appendChild(d);
     // 揺れ：書いていなければ、描いた顔は小さく、重ねた絵は揺れない（§2.1）

@@ -9,6 +9,9 @@
 // 5. 手で見ているとき：ステップの長さを過ぎても瞬きを続ける。動きを減らす設定では止まった絵（目は開き、口は閉じ、揺れない）
 // 6. 印刷・本の形には出さない。部品の ctx.cast。動画のキャラクターなし（?characters=0・--no-characters）。帯の字と頭は進み具合の線にかからない
 // 7. 重ねた絵（layers）：状態の絵を切り替える。ファイルの情報にクレジットとライセンス。帯の台詞はキャラクターの色の枠、face の台詞は名前から
+// 8. 顔のパーツ（facePart、§2・core §6.1 の get。handoff #148）：パーツライブラリ 2 のカタログに cast-face があれば、要素のパーツがなくても書き、
+//    deck-extensions に facePart（索引の cast には書かない）。プレーヤーは get の値の make で描く（.cast-face）。なければ facePart なしで自分の顔（.cast-temp）。
+//    get が null・make が投げる・set が投げる・形の違う facePart は自分の顔。登録簿の get（数えない・知らない名前は null・凍った値）
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -112,9 +115,9 @@ function make(name, c, o = {}) {
   put('audio/manifest.json', JSON.stringify({ segments: segs }));
   for (const [p, col] of [['cast/carol/base.png', [200, 200, 255, 255]], ['cast/carol/eyes-open.png', [0, 0, 0, 255]], ['cast/carol/eyes-closed.png', [80, 80, 80, 255]],
     ['cast/carol/mouth-closed.png', [255, 0, 0, 255]], ['cast/carol/mouth-open.png', [0, 128, 0, 255]]]) put(p, png(4, 4, col));
-  put(FORMAT.CONFIG_FILE, JSON.stringify({ docId: o.docId || DOC.none, ...(c ? { extensions: { cast: c } } : {}) }));
+  put(FORMAT.CONFIG_FILE, JSON.stringify({ docId: o.docId || DOC.none, ...(o.conf || {}), ...(c ? { extensions: { cast: c } } : {}) }));
   const out = path.join(dir, 'out', 'deck.html');
-  const r = build(path.join(dir, 'deck.html'), { out, subset: false, ...(o.embedAudio ? { embedAudio: true } : {}) });
+  const r = (o.build || build)(path.join(dir, 'deck.html'), { out, subset: false, ...(o.embedAudio ? { embedAudio: true } : {}) });
   let html = r.html;
   if (o.edit) {
     const re = /(<script type="application\/json" id="deck-extensions">)([\s\S]*?)(<\/script>)/;
@@ -519,6 +522,109 @@ await t('the file info (?) shows each character\'s credit and license; lines: ba
   assert.ok(face.cap.startsWith('ボブ'), 'face: the speaker\'s name first: ' + face.cap);
   assert.ok(face.l >= 132 && face.r <= 1280 - 132, `face: lines kept between the heads (${face.l}, ${face.r})`);
   await r.ctx.close();
+});
+
+// ---------------------------------------------------------------- 8. 顔のパーツ（facePart）
+// tools/fixtures/cast-face/index.js は egatari/components の cast-face 1.0.0（branch cast-face、961243a）の写し（部品庫のリリースに入るまでの試験用）。
+// カタログに cast-face を足した固定のファイル（components2.lock.json・components.lock.json とその写し）を、組み立ての env の上に重ねる（リポジトリには書かない）
+const core = await import(pathToFileURL(path.join(KIT_ROOT, 'kit', 'core', 'build-core.mjs')).href);
+const { nodeEnv } = await import(pathToFileURL(path.join(KIT_ROOT, 'kit', 'build.mjs')).href);
+const FACE_CODE = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'cast-face', 'index.js'), 'utf8').replace(/\r\n?/g, '\n');
+const FACE_V = FACE_CODE.match(/name: "cast-face", version: "([^"]+)"/)[1];
+function faceEnv(withFace) {
+  const R = nodeEnv.ROOT, virt = new Map();
+  if (withFace) {
+    const hash = sha('cast-face fixture ' + FACE_V);
+    const l1 = JSON.parse(fs.readFileSync(path.join(R, 'components.lock.json'), 'utf8'));
+    l1.components['cast-face'] = { default: FACE_V, versions: [FACE_V], sha256: { [FACE_V]: sha(FACE_CODE) }, content: { [FACE_V]: hash }, catalogue: '2' };
+    const l2 = JSON.parse(fs.readFileSync(path.join(R, 'components2.lock.json'), 'utf8'));
+    const cat = l2.catalogues[l2.default];
+    cat.parts['cast-face'] = FACE_V;
+    if (cat.content) cat.content['cast-face'] = hash;
+    l2.parts['cast-face'] = { [FACE_V]: { sha256: sha(FACE_CODE), kind: 'library', requires: {}, license: 'MIT' } };
+    virt.set(path.join(R, 'components.lock.json'), JSON.stringify(l1));
+    virt.set(path.join(R, 'components2.lock.json'), JSON.stringify(l2));
+    virt.set(path.join(R, 'vendor', 'components', 'sha256', hash, 'index.js'), FACE_CODE);
+  }
+  const env = { ...nodeEnv,
+    exists: (p) => virt.has(path.resolve(p)) || nodeEnv.exists(p),
+    readText: (p, ...a) => (virt.has(path.resolve(p)) ? virt.get(path.resolve(p)) : nodeEnv.readText(p, ...a)),
+    readTextBytes: (p, ...a) => (virt.has(path.resolve(p)) ? { text: virt.get(path.resolve(p)), bytes: Buffer.byteLength(virt.get(path.resolve(p))) } : nodeEnv.readTextBytes(p, ...a)),
+    size: (p) => (virt.has(path.resolve(p)) ? Buffer.byteLength(virt.get(path.resolve(p))) : nodeEnv.size(p)),
+    within: (p, d) => (virt.has(path.resolve(p)) ? path.resolve(p).startsWith(path.resolve(d) + path.sep) : nodeEnv.within(p, d)) };
+  return (src, opts) => core.build(env, src, opts);
+}
+const P2 = { componentsCatalogue: '2' };
+const PF = make('face-part', CAST('face'), { conf: P2, build: faceEnv(true) });
+const PN = make('face-none', CAST('face'), { conf: P2, build: faceEnv(false) });
+const PL = make('face-layers-only', { v: 1, form: 'face', characters: { carol: { name: 'キャロル', colour: 'accent2', credit: 'c', license: 'CC0-1.0',
+  look: { kind: 'layers', size: [4, 4], layers: [{ part: 'base', images: { default: 'cast/carol/base.png' } }] } } }, roles: { expert: 'carol' } }, { conf: P2, build: faceEnv(true) });
+const partIds = (html) => [...html.matchAll(/<script data-egatari-part="([^"]+)">/g)].map((m) => m[1]);
+
+await t('facePart: with cast-face in the selected catalogue, the build writes it (no element part needs it) and names it in deck-extensions only', () => {
+  assert.equal(extOf(PF.html).cast.facePart, `cast-face@${FACE_V}`);
+  assert.ok(partIds(PF.html).includes(`cast-face@${FACE_V}`), partIds(PF.html).join(','));
+  assert.ok(/<script data-egatari-registry>/.test(PF.html), 'the registry is written');
+  const r = faceEnv(true)(path.join(PF.dir, 'deck.html'), { subset: false });
+  const rec = r.stats.parts.find((p) => p.name === 'cast-face');
+  assert.ok(rec && rec.version === FACE_V && rec.source === 'registry' && !rec.tag, 'recorded in stats.parts (index.components)');
+  assert.equal(r.cast.facePart, undefined, 'the index\'s cast carries no facePart');
+  assert.equal(r.castFacePart, `cast-face@${FACE_V}`);
+  assert.equal(extOf(PN.html).cast.facePart, undefined, 'a catalogue without cast-face: no facePart');
+  assert.ok(!partIds(PN.html).some((id) => id.startsWith('cast-face@')));
+  assert.ok(!partIds(PL.html).some((id) => id.startsWith('cast-face@')) && extOf(PL.html).cast.facePart === undefined, 'no drawn look: the part is not written');
+  assert.ok(!partIds(FACE.html).some((id) => id.startsWith('cast-face@')) && extOf(FACE.html).cast.facePart === undefined, 'parts library 1: unchanged');
+});
+await t('facePart in an Egatari file: deck-extensions names the part, the index records it in components and keeps facePart out of extensions.cast', async () => {
+  const { exportPortable } = await import(pathToFileURL(path.join(KIT_ROOT, 'kit', 'core', 'portable.mjs')).href);
+  const fb = faceEnv(true);
+  const r = await exportPortable(nodeEnv, path.join(PF.dir, 'deck.html'), { fromFolder: false, build: (_env, src, o) => fb(src, o) });
+  assert.equal(extOf(r.html).cast.facePart, `cast-face@${FACE_V}`);
+  const ix = r.index;
+  assert.ok(ix.components.some((c) => c.name === 'cast-face' && c.version === FACE_V && !c.tag), JSON.stringify(ix.components.map((c) => c.name)));
+  assert.equal(ix.extensions.cast.facePart, undefined);
+});
+await t('facePart: the player draws drawn looks with the part (.cast-face, set reaches it); without it, its own face (.cast-temp)', async () => {
+  const p = await open(PF.out, { query: '?mode=video' });
+  const st = await p.evaluate((id) => { const v = egatariParts.get(id); return { make: typeof (v && v.make), frozen: Object.isFrozen(v), faces: document.querySelectorAll('#deck-cast .cast-face').length, temps: document.querySelectorAll('#deck-cast .cast-temp').length,
+    keys: Object.keys(egatariParts), unknown: egatariParts.get('cast-face@9.9.9'), bad: egatariParts.get(42) }; }, `cast-face@${FACE_V}`);
+  assert.deepEqual(st, { make: 'function', frozen: true, faces: 2, temps: 0, keys: ['define'], unknown: null, bad: null });
+  const M = extOf(PF.html).cast.timing['s-bbbbbb:0'].mouth;
+  const fr = await frameAt(p, 1, 0, vt((M[0][0] + M[0][1]) / 2));
+  assert.equal(fr.chars.bob.mouth, 'open');
+  assert.equal(await p.evaluate(() => document.querySelector('#deck-cast .cast-char[data-id="bob"] .cast-face').getAttribute('data-mouth')), 'open', 'set(eye, open, expr) reaches the part');
+  const box = await p.evaluate(() => { const r = document.querySelector('#deck-cast .cast-char[data-id="bob"] .cast-face').getBoundingClientRect(), q = document.querySelector('#deck-cast .cast-char[data-id="bob"] .cast-sway').getBoundingClientRect(); return [Math.round(r.width), Math.round(q.width)]; });
+  assert.ok(box[0] > 0 && box[0] === box[1], 'kit/cast.css sizes .cast-face like .cast-temp: ' + box);
+  assert.deepEqual(p.errs, []);
+  await p.ctx.close();
+  const q = await open(PN.out);
+  assert.deepEqual(await q.evaluate(() => [document.querySelectorAll('#deck-cast .cast-face').length, document.querySelectorAll('#deck-cast .cast-temp').length, typeof egatariParts.get]), [0, 2, 'function']);
+  await q.ctx.close();
+});
+await t('facePart: null from get, a throwing make or set, an unknown or malformed facePart all fall back to the player\'s own face', async () => {
+  const id = `cast-face@${FACE_V}`;
+  const variant = (name, fn) => { const f = path.join(PF.dir, 'out', name + '.html'); fs.writeFileSync(f, fn(PF.html)); return f; };
+  const extRe = /(<script type="application\/json" id="deck-extensions">)([\s\S]*?)(<\/script>)/;
+  const withPart = (v) => (h) => h.replace(extRe, (_, a, m, z) => { const e = JSON.parse(m); e.cast.facePart = v; return a + JSON.stringify(e).replace(/</g, '\\u003c') + z; });
+  const partCode = (fn) => (h) => h.replace(/(<script data-egatari-part="cast-face@[^"]+">)([\s\S]*?)(<\/script>)/, (_, a, c, z) => a + fn(c) + z);
+  const cases = {
+    unknown: withPart('cast-face@9.9.9'),
+    malformed: withPart('cast face'),
+    'make-throws': partCode((c) => c.replace('function make(style, opts){', 'function make(style, opts){ throw new Error("x");')),
+    'no-make': partCode((c) => c.replace('return Object.freeze({make: make,', 'return Object.freeze({mk: make,')),
+  };
+  for (const [name, fn] of Object.entries(cases)) {
+    const p = await open(variant(name, fn));
+    assert.deepEqual(await p.evaluate(() => [document.querySelectorAll('#deck-cast .cast-face').length, document.querySelectorAll('#deck-cast .cast-temp').length]), [0, 2], name);
+    await p.ctx.close();
+  }
+  // set が投げる：最初の set（見せたとき）で自分の顔に替わる
+  const p = await open(variant('set-throws', partCode((c) => c.replace('function set(eyeState, open, expr){', 'var calls = 0; function set(eyeState, open, expr){ if (calls++) throw new Error("x");'))), { query: '?mode=video' });
+  await frameAt(p, 0, 0, 0.5);
+  await frameAt(p, 0, 0, 0.6);
+  assert.deepEqual(await p.evaluate(() => [document.querySelectorAll('#deck-cast .cast-face').length, document.querySelectorAll('#deck-cast .cast-temp').length]), [0, 2], 'set throws');
+  assert.ok(id && p.errs.length === 0, p.errs.join('; '));
+  await p.ctx.close();
 });
 
 await b.close();

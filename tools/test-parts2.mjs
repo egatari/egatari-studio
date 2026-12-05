@@ -195,6 +195,15 @@ function sandbox() {
   ok(eq(st.defined, ['lib@1.0.0', 'lib@1.1.0', 'a@2.0.0', 'b@2.0.0', 'later@1.0.0']), `defined lists what was defined, in call order (${st.defined.join(' ')})`);
   ok(eq(st.failed.map((f) => f.name), ['late', 'bad', 'dep', 'notcls', 'Bad Name', 'rng', 'lib', 'taken', 'a2', 'usestaken', 'undefined', 'nofn', 'badname']), `failed is in call order (${st.failed.map((f) => f.name).join(' ')})`);
   ok(R.status() !== R.status() && (R.status().failed.push(1), R.status().failed.length === st.failed.length), 'status() returns a fresh copy');
+  // get（§6.1 Registry、handoff #148）：プレーヤーと道具のための口。数えない・凍った値・定義されていない／失敗した name@version は null
+  const gd = Object.getOwnPropertyDescriptor(R, 'get');
+  ok(gd && gd.enumerable === false && typeof gd.value === 'function', 'get is a non-enumerable function beside status');
+  const lib1 = R.get('lib@1.0.0');
+  ok(lib1 && lib1.x === 1 && Object.isFrozen(lib1) && R.get('lib@1.1.0').x === 11, 'get returns the value the registry keeps (the first define, frozen; each version its own)');
+  ok(R.get('a@2.0.0') === defined.get('m-a'), 'get of an element part returns its class');
+  ok(R.get('bad@1.0.0') === null && R.get('late@1.0.0') === null && R.get('nope@1.0.0') === null && R.get('lib') === null && R.get(null) === null && R.get({ toString: () => 'lib@1.0.0' }) === null,
+    'get returns null for a failed, undefined or malformed name@version (and for a non-string)');
+  ok(R.get('toString') === null && R.get('__proto__') === null, 'get does not reach object properties');
   const again = sandbox();
   again.run('globalThis.first = egatariParts;');
   again.run(REG);
@@ -211,6 +220,12 @@ const lock2 = parseLock2(fs.readFileSync(path.join(ROOT, 'components2.lock.json'
   ok(pos('shape') < pos('base') && pos('base') < pos('plot') && pos('plot') < pos('boxplot') && pos('boxplot-core') < pos('boxplot') && pos('markup-reader') < pos('cycle'), `dependency order: ${ids.join(' ')}`);
   ok(new Set(ids).size === ids.length && eq(r.missing, ['m-nope']), 'each part once; unknown elements are listed as missing');
   ok(eq(resolveParts(lock2, cat, ['m-cycle', 'm-boxplot']).parts.map((p) => p.name), r.parts.map((p) => p.name)), 'the order does not depend on the order of use');
+  // libraries（拡張がプレーヤーのために名指すライブラリのパーツ。cast の facePart）：要素のパーツが要らなくても、カタログの版で依存の順に入る。
+  // カタログにない名前・要素のパーツの名前は黙って飛ばす
+  const lib = resolveParts(lock2, cat, [], { libraries: ['base', 'nope-lib', 'bars'] });
+  ok(eq(lib.parts.map((p) => `${p.name}@${p.version}`), ['shape', 'base'].map((n) => `${n}@${lock2.catalogues[cat].parts[n]}`)) && !lib.warn.length && !lib.missing.length,
+    `libraries add catalogue library parts with their requirements, skipping unknown names and element parts quietly (${lib.parts.map((p) => p.name).join(' ')})`);
+  ok(eq(resolveParts(lock2, cat, ['m-boxplot'], { libraries: ['base'] }).parts.map((p) => p.name), resolveParts(lock2, cat, ['m-boxplot']).parts.map((p) => p.name)), 'a library already required is written once');
   // 同じ名前の 2 つの版：埋め込みのパーツが base の別の版を要る（固定のファイルにない版は書かず、知らせる）
   const local = { 'm-x': { meta: { name: 'x', version: '0.1.0', requires: { base: '9.9.9' }, element: 'm-x' }, code: '', where: 'components/x/index.js' } };
   const r2 = resolveParts(lock2, cat, ['m-bars', 'm-x'], { local });

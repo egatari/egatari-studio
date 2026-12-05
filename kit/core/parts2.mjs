@@ -197,7 +197,9 @@ const eqObj = (a, b) => { const ka = Object.keys(a).sort(), kb = Object.keys(b).
 // 順：要るパーツが先（深さ優先の後順、名前の順に辿る）。同じ名前のライブラリのパーツの違う版は両方入る（name@version で分ける）。
 // 要素の名前は 1 つのファイルで 1 つ（§6.1 Order）：同じ要素の名前を定義するパーツが 2 つ要る（1 つのパーツの 2 つの版でも、名前の違うパーツでも）なら
 // conflicts に書く。組み立てはそのとき断る（どちらかの版を落とすと、それを要るパーツが動かない。作り手がパーツを直す：§7.2 段 C）
-export function resolveParts(lock2, catalogue, used, { local = {}, pins = {} } = {}) {
+// libraries：要素のパーツが要らなくても書くライブラリのパーツの名前（拡張がプレーヤーのために名指すもの。cast の facePart など、§6.1 Registry）。
+// 版は選んだカタログ（固定した版があればそれ）から。カタログにない名前は黙って飛ばす（missing にも warn にも入れない）
+export function resolveParts(lock2, catalogue, used, { local = {}, pins = {}, libraries = [] } = {}) {
   const cat = lock2.catalogues[catalogue];
   const byTag = new Map();
   for (const [n, v] of Object.entries(cat.parts)) { const p = lock2.parts[n][v]; if (p.kind === 'element') byTag.set(p.tag, n); }
@@ -239,6 +241,10 @@ export function resolveParts(lock2, catalogue, used, { local = {}, pins = {} } =
       if (own(local, tag)) { visit(local[tag].meta.name, local[tag].meta.version, null); continue; }
       const n = byTag.get(tag);
       if (!n) { missing.push(tag); continue; }
+      visit(n, versionOf(n), null);
+    }
+    for (const n of [...libraries].sort()) {
+      if (!own(cat.parts, n) || lock2.parts[n]?.[cat.parts[n]]?.kind !== 'library') continue;
       visit(n, versionOf(n), null);
     }
     return { parts: out, missing, requiresMissing, warn, unresolved };

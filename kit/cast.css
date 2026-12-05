@@ -37,7 +37,7 @@ html[data-cast~="band"] .slide:not(.layout-tate) .concl{margin-top:calc(-1 * var
 /* 話している役は濃く、ほかは薄く（動画のコマが (i, k, t) で決まるように、移り変わりの動きは付けない） */
 #deck-cast .cast-char.dim{opacity:.4}
 #deck-cast .cast-sway,#deck-cast .cast-layers{position:relative;width:100%;height:100%}
-#deck-cast .cast-temp{display:block;width:100%;height:100%;overflow:visible}
+#deck-cast .cast-temp,#deck-cast .cast-face{display:block;width:100%;height:100%;overflow:visible}
 #deck-cast .cast-layers img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
 /* band：帯の地と、その中の頭（帯の高さから下の --cast-clear と上の 8 px を引いた四角）。頭は帯の両端から 16 px */
 #deck-cast.cast-band::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--cast-band);background:color-mix(in srgb,var(--fg) 5%,var(--bg));border-top:1px solid var(--line,color-mix(in srgb,var(--fg) 20%,transparent))}

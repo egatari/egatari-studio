@@ -1473,7 +1473,7 @@ export async function exportPortable(env0, srcPath, opts = {}) {
       const paths = castImagePaths(index.extensions.cast);
       const lost = paths.filter((p) => !own(fileMap, p));
       if (lost.length) warnings.push(`${LOG}: extensions.cast: ${lost.length} character ${plural(lost.length, 'image')} not in the file (${lost.slice(0, 3).join(', ')}); players will not show the characters`);
-      else runtimeExt.cast = castImages(index.extensions.cast, (p) => SCHEME + fileMap[p]);
+      else runtimeExt.cast = { ...castImages(index.extensions.cast, (p) => SCHEME + fileMap[p]), ...(typeof r.castFacePart === 'string' ? { facePart: r.castFacePart } : {}) };   // facePart は実行系だけ（§2）
     }
     const live = index.extensions.live;
     if (isObj(live) && Number.isInteger(live.v) && live.v > 1) runtimeExt.live = live;

@@ -36,7 +36,7 @@ import { readThemesLock, themesVendorDir, pickThemeVersion, configThemePins, the
 import { documentReasons, SCRIPTING } from './code-scan.mjs';
 import { NotRegularFileError, ReadOverError, utf8Length } from './bounded-read-core.mjs';
 import { normalizeKey, parseNarration, narrationMap, marksMap, MARK_EFFECTS, isSlideId, headingText } from './narration-core.mjs';
-import { buildCast, castLayout, castImages, faceWithoutCast } from './cast.mjs';
+import { buildCast, castLayout, castImages, faceWithoutCast, castHasDrawnLook, CAST_FACE_PART } from './cast.mjs';
 import { stepTiming, sha256Sync } from './cast-timing.mjs';
 
 // 設定のファイルの metadata から deck-meta に写す権利の項目（format spec §4 の deck-meta の表。schema/deck-meta.schema.json）。1 ファイル（portable.mjs）も作業フォルダの組み立ても同じものを写す
@@ -1001,7 +1001,11 @@ export function build(env0, srcPath, opts = {}) {
         // 絞り込みの教材の字（§6.2 Subset、parts2.mjs の lessonText）：原稿（書いたままのもの。{{JSON:…}} だけは読んだデータに置き換えて、パーツに渡すデータとして数える）と口述原稿。
         // パーツの glyphs は buildParts2 がパーツごとに足す
         const slideSource = raw.replace(/\{\{JSON:([^}]+?)\}\}/g, (m) => (jsonIncluded.has(m) ? jsonIncluded.get(m) : m));
-        parts2 = buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue: pc.catalogue, pins, warn, macros, lessonSources: [{ html: slideSource }, { narration: narrText }] });
+        // 拡張 cast の描いた顔（extensions/cast.md §2.1、facePart）：描いた顔のキャラクターがいれば、要素のパーツが要らなくても顔のパーツ（CAST_FACE_PART）を書く。
+        // 版は選んだカタログから（カタログになければ書かず、facePart も書かない：プレーヤーは自分の顔を描く）
+        const castExt = conf && typeof conf === 'object' && conf.extensions && typeof conf.extensions === 'object' ? conf.extensions.cast : null;
+        const libraries = castHasDrawnLook(castExt) ? [CAST_FACE_PART] : [];
+        parts2 = buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue: pc.catalogue, pins, warn, macros, libraries, lessonSources: [{ html: slideSource }, { narration: narrText }] });
         lock2Hint = lock2;
         for (const t of parts2.missing) {
           if (deckUse.defined.has(t)) continue;   // 原稿の <script> が定義する
@@ -1101,7 +1105,7 @@ export function build(env0, srcPath, opts = {}) {
   checkMarks(html, segs, warn);
   // 拡張 cast（format spec の extensions/cast.md §2・§3、kit/core/cast.mjs）：egatari.json の extensions.cast があるときだけ。画像は作業フォルダから
   // （この env で読むので、1 ファイルの依存の閉包に入る）。知らせは stats.castFindings（品質チェックと編集アプリ）、データは cast（実行系の deck-extensions と索引）
-  let cast = null, castFindings = [], castStripped = null, castUris = null;
+  let cast = null, castFindings = [], castStripped = null, castUris = null, castFacePart = null;
   {
     const cfg = P.join(deckDir, FORMAT.CONFIG_FILE);
     let conf = null;
@@ -1115,6 +1119,9 @@ export function build(env0, srcPath, opts = {}) {
       };
       const r = buildCast(ext.cast, { read: readImage, segs });
       cast = r.data; castFindings = r.findings; castStripped = r.stripped; castUris = r.uris;
+      // facePart（§2、deck-extensions だけ。索引の cast には書かない）：顔のパーツを書いたときだけ
+      const fp = cast && castHasDrawnLook(cast) && parts2 ? parts2.parts.find((p) => p.name === CAST_FACE_PART && p.source === 'registry' && !p.tag) : null;
+      if (fp) castFacePart = `${fp.name}@${fp.version}`;
     } else castFindings = faceWithoutCast(segs);
   }
   const timingPath = P.join(deckDir, 'timeline.json');
@@ -1238,7 +1245,7 @@ export function build(env0, srcPath, opts = {}) {
     !opts.runtimePrefix && narrSource.includes('{note:') ? j('studio-script-source', narrSource) : '',
     // 拡張 cast の実行系のデータ（extensions/cast.md §2.1・§4）：1 ファイルでない組み立ては画像を data URI で。
     // 1 ファイル（runtimePrefix）は書き出しが egatari:<blobId> にして入れる（kit/core/portable.mjs）
-    !opts.runtimePrefix && cast ? j('deck-extensions', { cast: castImages(cast, (p) => castUris[p]) }) : '',
+    !opts.runtimePrefix && cast ? j('deck-extensions', { cast: { ...castImages(cast, (p) => castUris[p]), ...(castFacePart ? { facePart: castFacePart } : {}) } }) : '',
     j('deck-narration', narration), j('deck-marks', marks), j('deck-audio', audio), j('deck-timing', timing),
     j('deck-meta', opts.deckMeta || { version: env.version, ...folderCompletion() }),
     // マクロは原稿（macros.tex・<script type="text/x-tex-macros">）から来る。< を \u003c にして </script で抜けられないように
@@ -1316,7 +1323,7 @@ export function build(env0, srcPath, opts = {}) {
 
   // theme：選んだテーマの名前と寸法の宣言（metrics。品質チェックが限りに使う。描くのには使わない）
   return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, ...(legacyParts.library.length || legacyParts.local.length || legacyParts.scriptApi ? { legacyParts } : {}), ...(castFindings.length ? { castFindings } : {}), themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
-    ...(cast ? { cast, castStripped, ...(castTiming && opts.audioRef ? { castTiming } : {}) } : {}),
+    ...(cast ? { cast, castStripped, ...(castFacePart ? { castFacePart } : {}), ...(castTiming && opts.audioRef ? { castTiming } : {}) } : {}),
     theme: { name: themeName, metrics: theme.metrics, declared: theme.declared } };
 }
 // 実行系の JSON のブロック。format spec §2：JSON の中の < はすべて \u003c と書く（</script や <!-- で抜けられないように）
@@ -1367,7 +1374,7 @@ export function defaultOut(P, srcPath) {
 // （match: "name" の宣言は、同じ字を a–z・0–9・- 以外で切った語にちょうど等しいキーだけ。索引に subset.names。字は parts2.mjs の lessonText）。
 // meta は字で読む（§6.1：式のない object の字。読めないパーツは書かない）。同じ要素の名前を定義するパーツが 2 つ要るなら断る（resolveParts の conflicts）。
 // 返すもの：{html, js, legacy: [1.x として読む要素], localFiles, catalogue, missing: [カタログにない要素], parts: [{name, version, source, tag?, requires, license?, sha256?, subset?, renderers?}]}
-function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins, warn, macros, lessonSources }) {
+function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins, warn, macros, libraries = [], lessonSources }) {
   const local = {}, legacy = [], localFiles = [], refused = new Set();
   for (const tag of used) {
     const lf = localPartFile(env, P, deckDir, tag);
@@ -1380,7 +1387,7 @@ function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins
     if (rd.meta.element !== tag) { warn.push(`refused: ${where}: the meta's element is ${rd.meta.element ? '<' + rd.meta.element + '>' : '(none)'}, not <${tag}>; the part is not written`); refused.add(tag); continue; }
     local[tag] = { meta: rd.meta, code, where };
   }
-  const r = resolveParts(lock2, catalogue, used.filter((t) => !legacy.includes(t) && !refused.has(t)), { local, pins });
+  const r = resolveParts(lock2, catalogue, used.filter((t) => !legacy.includes(t) && !refused.has(t)), { local, pins, libraries });
   // 要素の名前がぶつかる：組まずに断る（§6.1 Order。どれかの版を落とすと、それを要るパーツが動かない。作り手がパーツを直す：§7.2 段 C）
   if (r.conflicts.length) throw new Error(`components ${catalogue}: ${r.conflicts.join('; ')}`);
   if (r.requiresMissing.length) throw Object.assign(new Error(r.requiresMissing.map((p) => `Part ${p.part} requires ${p.requires}, which is not available. Update the parts.`).join('\n')), {
