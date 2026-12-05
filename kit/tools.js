@@ -51,6 +51,7 @@ var ICON = {
   attach: SVG('<path d="M10.6 4.6L5.4 9.8a1.4 1.4 0 0 0 2 2l5.4-5.4a2.6 2.6 0 0 0-3.7-3.7L3.7 8.1a3.8 3.8 0 0 0 5.4 5.4l4.2-4.2"/>'),
   cap: SVG('<rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1.6"/><path d="M7 6.6a1.7 1.7 0 1 0 0 2.8M11.6 6.6a1.7 1.7 0 1 0 0 2.8"/>'),
   mute: SVG('<path d="M2.4 6.2h2.4L8.2 3.4v9.2L4.8 9.8H2.4z"/><path d="m11 6 4 4m0-4-4 4"/>'),
+  cast: SVG('<circle cx="8" cy="8" r="6"/><circle cx="6" cy="7" r=".6" fill="currentColor"/><circle cx="10" cy="7" r=".6" fill="currentColor"/><path d="M5.8 10.2q2.2 1.6 4.4 0"/>'),
   read: SVG('<path d="M2.4 6.2h2.4L8.2 3.4v9.2L4.8 9.8H2.4z"/><path d="M10.6 5.6a3.2 3.2 0 0 1 0 4.8M12.4 3.8a5.8 5.8 0 0 1 0 8.4"/>')
 };
 // 入力中か：キーを受けた要素（影の木の中の欄も composedPath の先頭で見る）が文字を受けるもの。そのキーは道具に使わない
@@ -811,9 +812,9 @@ function press(k, shift){ document.dispatchEvent(new KeyboardEvent("keydown", {k
 var JA = DECK.ja !== false;
 var TIP = JA
   ? {prev: "前へ", next: "次へ", auto: "再生", laser: "レーザーポインター", pen: "ペン", vpen: "消えるペン", clear: "書き込みを消去", over: "スライド一覧", view: "表示",
-     lect: "先のステップを薄く見せる", cap: "字幕", mute: "効果音をミュート", read: "読み上げで聞く（音声ファイルにはなりません）", pres: "発表者ビュー", full: "全画面", help: "キーの一覧", ink: "マーカー"}
+     lect: "先のステップを薄く見せる", cap: "字幕", cast: "キャラクター", mute: "効果音をミュート", read: "読み上げで聞く（音声ファイルにはなりません）", pres: "発表者ビュー", full: "全画面", help: "キーの一覧", ink: "マーカー"}
   : {prev: "Previous", next: "Next", auto: "Play", laser: "Laser pointer", pen: "Pen", vpen: "Fading pen", clear: "Clear ink", over: "Slide overview", view: "View",
-     lect: "Show later steps faintly", cap: "Captions", mute: "Mute sound effects", read: "Listen with read-aloud (not saved as audio)", pres: "Presenter view", full: "Fullscreen", help: "Keyboard shortcuts", ink: "Marker"};
+     lect: "Show later steps faintly", cap: "Captions", cast: "Characters", mute: "Mute sound effects", read: "Listen with read-aloud (not saved as audio)", pres: "Presenter view", full: "Fullscreen", help: "Keyboard shortcuts", ink: "Marker"};
 // 再生（Player P1）：前へ・スライドの番号・次へ・再生 / 一時停止・再生速度。帯の前へ・次へは再生の状態を保つ（DECK.playStep。キーの ← → は発表者の送りで、再生を止める）。
 // 発表者の道具（レーザー・ペン・消えるペン・発表者ビュー）も同じ帯に並べる
 var PLAY = JA ? {play: "再生", pause: "一時停止", rate: "再生速度"} : {play: "Play", pause: "Pause", rate: "Playback speed"};
@@ -823,7 +824,7 @@ function playStep(d){ if (DECK.playStep) DECK.playStep(d); else press(d < 0 ? "A
 // page：今のスライドの番号と枚数（「3 / 12」。handoff #135）。押すと o と同じにスライド一覧を開く（数字＋Enter を知らなくても、キーボードのない iPad でも遠くへ跳べる）
 var BTNS = [["prev", "←", function(){ playStep(-1); }], ["page", "o", "o"], ["next", "→", function(){ playStep(1); }], ["auto", "a", "a"], ["rate", "", rateNext], null,
   ["laser", "x", "x"], ["pen", "d", "d"], ["vpen", "v", "v"], ["clear", "⌫", function(){ clear(false); }], null,
-  ["over", "o", "o"], ["view", "r", function(b){ DECK.panes.menu(b); }], ["lect", "l", "l"], ["cap", "s", "s"], ["read", "", function(){ raStart(); }], ["mute", "", function(){ DECK.muteSounds(!DECK.muteSounds()); }], ["pres", "p", "p"], ["full", "f", "f"], null, ["bm"], null, ["help", "?", "?"]];
+  ["over", "o", "o"], ["view", "r", function(b){ DECK.panes.menu(b); }], ["lect", "l", "l"], ["cap", "s", "s"], ["cast", "k", "k"], ["read", "", function(){ raStart(); }], ["mute", "", function(){ DECK.muteSounds(!DECK.muteSounds()); }], ["pres", "p", "p"], ["full", "f", "f"], null, ["bm"], null, ["help", "?", "?"]];
 TIP.auto = PLAY.play; TIP.rate = PLAY.rate; TIP.page = TIP.over;
 // スライドの番号のボタンの名前（見える字は「3 / 12」だけ。読み上げソフトには、押すと何が起きるかも）
 // 数え方はスライドの隅の番号と同じ（deck.js の setupSlide）：本編（DECK.mainEnd 枚）は「3 / 9」、付録のスライドは「付録」
@@ -831,7 +832,7 @@ function pageMain(){ var a = (DECK.slides || []).length, m = DECK.mainEnd; retur
 function pageText(n){ var m = pageMain(); return n <= m ? n + " / " + m : (JA ? "付録" : "Appendix"); }
 function pageLabel(n){ var m = pageMain(); return n <= m ? (JA ? "スライド " + n + " / " + m + "。押すとスライド一覧" : "Slide " + n + " of " + m + ". Opens the slide overview") : (JA ? "付録のスライド。押すとスライド一覧" : "Appendix slide. Opens the slide overview"); }
 // 押すと入／切が変わるボタン（aria-pressed を付ける）
-var TOGGLES = ["auto", "laser", "pen", "vpen", "lect", "cap", "read", "mute", "full", "help"];
+var TOGGLES = ["auto", "laser", "pen", "vpen", "lect", "cap", "cast", "read", "mute", "full", "help"];
 function canFull(){ return DECK.canFullscreen ? DECK.canFullscreen() : true; }
 function kk(k){ return JA ? "（" + k + "）" : " (" + k + ")"; }
 var cb = null, hideT = 0, helpBox = null, OVER_ZONE = 140, SHOW_MS = 2500, touchLast = false;
@@ -896,6 +897,7 @@ function buildBar(){
     if (!b){ var s = document.createElement("i"); s.className = "sep" + (cb.querySelector('[data-b="clear"]') && !cb.querySelector(".dt-tsep") ? " dt-tsep" : ""); s.setAttribute("aria-hidden", "true"); cb.appendChild(s); return; }
     if (b[0] === "read" && !RA) return;   // 読み上げ：端末で読めないとき・読めるステップがないときは出さない
     if (b[0] === "mute" && !(DECK.hasComponentSounds && DECK.hasComponentSounds())) return;
+    if (b[0] === "cast" && !(DECK.castForm && DECK.castForm())) return;   // キャラクター（拡張 cast）：キャラクターを描くファイルだけ
     if (b[0] === "view" && !(DECK.panes && (!DECK.panes.offered || DECK.panes.offered().length > 1))) return;   // 表示（並べ方。kit/panes.js）：動画・発表者ビューの中の画面にはない
     if (b[0] === "full" && !canFull()) return;   // 全画面：要素の全画面がない所（iPhone の Safari・全画面を許さない枠の中）では出さない（deck.js）
     var e = document.createElement("button"); e.type = "button";
@@ -961,6 +963,7 @@ function buildBar(){
   // Tab で帯に入ったら見せておく
   cb.addEventListener("focusin", function(){ wake(); });
   document.addEventListener("deck:captions", function(){ syncBar(); liftCaptions(); });
+  document.addEventListener("deck:characters", syncBar);
   window.addEventListener("pointermove", function(e){ if (!e.buttons) wakeByPointer(e); }, {passive: true});
   // 最後に押したのが指か（指で押した後の :hover は残ることがあるので、隠すかどうかの判断に使わない）
   window.addEventListener("pointerdown", function(e){ touchLast = e.pointerType === "touch"; }, {capture: true, passive: true});
@@ -1104,11 +1107,23 @@ function placeBar(){
   cb.style.bottom = (cb._over ? 10 : Math.max(5, Math.round((m - bh) / 2))) + "px";
   placeHint();
   liftCaptions();
+  handleClear(sb, k, m);
 }
+// 拡張 cast の band で左にキャラクターがいるとき（kit/cast.css）：左下の取っ手（窓の座標で固定）が左の頭に重ならないように、
+// 取っ手の右端＋6 px までを舞台の座標で --dt-handle-clear に入れる（頭をその分右へ。取っ手が舞台の下端にかからなければ 0）
+function handleClear(sb, k, m){
+  var de = document.documentElement;
+  if (!handle || !de.matches('[data-cast~="band"]')){ de.style.removeProperty("--dt-handle-clear"); return; }
+  var hb = handle.getBoundingClientRect(), left = sb.x + (sb.w - W * k) / 2, bottom = sb.y + sb.h - m;
+  var x = hb.width && hb.top < bottom ? Math.max(0, Math.ceil((hb.right + 6 - left) / k)) : 0;
+  de.style.setProperty("--dt-handle-clear", x + "px");
+}
+function bandLines(){ var de = document.documentElement, cap = document.getElementById("deck-cap"); return de.matches('[data-cast~="band"]') && !!cap && !cap.hidden; }
 // 帯が出ていて字幕の下端に重なるなら、重なる分（＋6px）だけ字幕を上げる。帯が余白にあるとき・隠れたときは 0（上げた分は戻る）
 function liftCaptions(){
   var cap = document.getElementById("deck-cap"), lift = 0;
-  if (cb && cb.classList.contains("show") && cap && !cap.hidden){
+  // 拡張 cast の band：台詞はバーの中に置いたまま（上げない。帯が出ている短い間だけ帯が重なる）
+  if (cb && cb.classList.contains("show") && cap && !cap.hidden && !bandLines()){
     var sb = sbox(), k = Math.min(sb.w / W, sb.h / H), m = (sb.h - H * k) / 2;
     var need = (parseFloat(cb.style.bottom) || 0) + cb.offsetHeight + 6 - (m + (parseFloat(getComputedStyle(cap).bottom) || 0) * k);
     if (need > 0) lift = Math.ceil(need / k);
@@ -1201,6 +1216,7 @@ function syncBar(){
   [].forEach.call(cb.querySelectorAll(".dt-dot"), function(d){ d.style.background = PEN_COLOR[COLORS[color]]; });
   on("lect", DECK.previewOn ? DECK.previewOn() : DECK.mode === "lecture"); on("cap", DECK.captions && DECK.captions()); on("full", DECK.isFullscreen ? DECK.isFullscreen() : !!document.fullscreenElement); on("help", !!(helpBox && helpBox.classList.contains("show")));
   on("mute", DECK.muteSounds && DECK.muteSounds());
+  on("cast", DECK.characters && DECK.characters());
   if (RA) raSync(on("read", RA.key !== null));
   var playing = document.documentElement.classList.contains("autoplay"), a = on("auto", playing);
   if (a && a._p !== playing){
@@ -1250,8 +1266,8 @@ function helpHtml(){
       row(K("Backspace") + " / " + K("Alt") + "+" + K("←"), j ? "リンクの前に戻る" : "Back (after a link)")]
       .concat(DECK.bookmarks && DECK.bookmarks().length ? [row(K("q"), j ? "次のしおりへ（最後の次は元の位置へ）" : "Next bookmark (after the last one, back to where you were)")] : [])),
     sec(j ? "表示" : "View", [row(K("a"), PLAY.play + " / " + PLAY.pause), row(K("<") + " " + K(">"), PLAY.rate + (j ? "（遅く / 速く）" : " (slower / faster)"))].concat(DECK.panes && !isDev() && (!DECK.panes.offered || DECK.panes.offered().length > 1) ? [row(K("r"), DECK.panes.order())] : []).concat([row(K("l"), j ? "先のステップを薄く見せる（l）" : "Show later steps faintly (l)"), row(K("s"), j ? "字幕" : "Captions"),
-      row(K("Shift") + "+" + K("s"), j ? "字幕の大きさ（S / M / L）" : "Caption size (S / M / L)"),
-      row(K("b"), j ? "暗転" : "Black screen")].concat(canFull() ? [row(K("f"), j ? "全画面（もう一度 f で戻る）" : "Fullscreen (f again to leave)")] : []).concat([row(K("p"), j ? "発表者ビュー" : "Presenter view")]).concat([
+      row(K("Shift") + "+" + K("s"), j ? "字幕の大きさ（S / M / L）" : "Caption size (S / M / L)")].concat(DECK.castForm && DECK.castForm() ? [row(K("k"), j ? "キャラクター" : "Characters")] : []).concat([
+      row(K("b"), j ? "暗転" : "Black screen")]).concat(canFull() ? [row(K("f"), j ? "全画面（もう一度 f で戻る）" : "Fullscreen (f again to leave)")] : []).concat([row(K("p"), j ? "発表者ビュー" : "Presenter view")]).concat([
       row(K("?"), j ? "このキーの一覧" : "This help")]))),
     sec(j ? "ツール" : "Tools", [
       row(K("x"), j ? "レーザーポインター" : "Laser pointer"), row(K("d"), j ? "ペン" : "Pen"), row(K("v"), j ? "消えるペン" : "Fading pen"),
@@ -1293,7 +1309,9 @@ function rightsHtml(){
   var title = str(pick("title")), creators = list(pick("creators")), copyright = str(pick("copyright")), license = str(pick("license")), attribution = str(pick("attribution"));
   // 編集の記録（§3.6.1）：作成者の後に、古い順に 1 件 1 行。名前のない項目は「元の教材から編集されています」（直した部分を作成者のものに見せない）
   var edits = Array.isArray(pick("edits")) ? pick("edits").filter(function(x){ return x && typeof x === "object" && !Array.isArray(x); }).slice(0, 50) : [];
-  if (!creators.length && !copyright && !license && !attribution && !edits.length) return "";
+  // キャラクターのクレジットとライセンス（拡張 cast §8）：キャラクターごとに 1 行
+  var castRows = DECK.castCredits ? DECK.castCredits().slice(0, 8) : [];
+  if (!creators.length && !copyright && !license && !attribution && !edits.length && !castRows.length) return "";
   var rows = [];
   if (title) rows.push([j ? "題名" : "Title", title]);
   if (creators.length) rows.push([j ? "作成者" : "Created by", creators.join(j ? "、" : ", ")]);
@@ -1305,6 +1323,10 @@ function rightsHtml(){
   if (copyright) rows.push([j ? "著作権" : "Copyright", copyright]);
   rows.push([j ? "ライセンス" : "License", license || (j ? "書かれていません" : "not stated")]);
   if (attribution) rows.push([j ? "クレジットの表示" : "Attribution", attribution]);
+  castRows.forEach(function(c){
+    var lic = c.license ? (j ? "ライセンス：" : "License: ") + c.license : "";
+    rows.push([j ? "キャラクター" : "Character", c.name + (j ? "：" : ": ") + [c.credit, lic].filter(Boolean).join(j ? "、" : "; ")]);
+  });
   return '<div class="dt-rights"><h3>' + (j ? "ファイルの情報" : "File info") + "</h3><dl>" + rows.map(function(r){
     return '<div class="dt-rights-r"><dt>' + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl></div>";
 }

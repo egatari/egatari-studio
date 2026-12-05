@@ -428,12 +428,16 @@ DECK.VERSION = (DECK.META.player && typeof DECK.META.player.version === "string"
 // 持ち運べる形式の音声の参照（<scheme><blobId>）を data: URI にする：塊 <prefix><blobId>-0, -1, … を、次が無くなるまで順に復号してつなぐ
 // （format spec §3.7・§4。形式の識別子は build が DECK.FORMAT に入れる（kit/core/format.mjs）。塊の境が 3 バイトの倍数（= を含まない）なら base64 の文字列をそのままつなげる）
 var FMT = DECK.FORMAT || null;
-function blobUri(id, known){
+function blobB64(id){
   if (!FMT) return null;
   var parts = [], n = 0, el, pad = false, P = FMT.blobPrefix + id + "-";
   while ((el = document.getElementById(P + n))){ var t = (el.textContent || "").trim(); if (t.indexOf("=") >= 0 && document.getElementById(P + (n + 1))) pad = true; parts.push(t); n++; }
   if (!n) return null;
-  var b64 = pad ? btoa(parts.map(function(t){ return atob(t); }).join("")) : parts.join("");
+  return pad ? btoa(parts.map(function(t){ return atob(t); }).join("")) : parts.join("");
+}
+function blobUri(id, known){
+  var b64 = blobB64(id);
+  if (b64 === null) return null;
   // deck-audio の mime があればそれを使い、なければ中身の先頭から推し量る
   if (typeof known === "string" && /^audio\/[a-z0-9.+-]+$/.test(known)) return "data:" + known + ";base64," + b64;
   var head = atob(b64.slice(0, 16)), mime = "audio/mpeg";
@@ -903,6 +907,8 @@ function ctxFor(c, s, o){
   var x = {mode: ctxMode(), preview: previewOn() && !c._ctxNoPrev, slide: s._key, lang: CTX_LANG, slides: CTX_SLIDES,
     go: ctxGo, report: c._reportFn || (c._reportFn = reporter(c)), answer: c._answerFn || (c._answerFn = answerer(c)), visited: ctxVisited, extend: function(seconds){ return ctxExtend(s, seconds, c); },
     live: viewerInput() && !DECK.view && DECK.live && typeof DECK.live.poll === "function" ? CTX_LIVE : null};
+  // 拡張 cast（§8.4 ctx.cast）：ファイルにキャラクターがあるときだけ
+  if (CAST) x.cast = ctxCast();
   for (var k in o) x[k] = o[k];
   if (!c._v2) x.deck = DECK;
   return x;
@@ -1036,6 +1042,7 @@ function seek(i, k, t, from, cont){
   s._final = k === s._max && t === Infinity;
   POS.at(i, k);
   if (CAP.on) drawCaption(i, k, t);
+  if (CST.el && CAST_ON) castDraw(i, k, t);
   var bar = document.getElementById("bar");
   if (bar) bar.style.width = ((i + 1) / slides.length * 100) + "%";
   lastPos = {i: i, k: k};
@@ -1408,13 +1415,18 @@ function timing(i, k){
 }
 // 音声の符号化の遅れ（format spec §5.2 startOffset。秒、0〜1）：その時刻から鳴らし、そこを音声の 0 秒（dur と cues の 0）とみなす
 function audioOffset(a){ var x = a && a.startOffset; return typeof x === "number" && isFinite(x) && x > 0 && x <= 1 ? x : 0; }
+// 段階の長さ（format spec §5.5。タイムラインと、キャラクターの動きのスライドの時刻が使う）
+function stepLen(i, k){
+  var tm = timing(i, k), anim = animDur(i, k), me = marksEnd(i, k);
+  // 音声のない段階では、注目の演出が出そろうまで（+ pad_after）止まる
+  var dur = tm.dur !== undefined ? tm.dur : Math.max(anim, tm.audio ? tm.lead + tm.audio.dur + tm.pad : Math.max(tm.hold, me ? me + tm.pad : 0));
+  return {tm: tm, anim: anim, me: me, dur: dur};
+}
 DECK.timeline = function(){
   var out = [], start = 0;
   slides.forEach(function(s, i){
     for (var k = 0; k <= s._max; k++){
-      var tm = timing(i, k), anim = animDur(i, k), me = marksEnd(i, k);
-      // 音声のない段階では、注目の演出が出そろうまで（+ pad_after）止まる
-      var dur = tm.dur !== undefined ? tm.dur : Math.max(anim, tm.audio ? tm.lead + tm.audio.dur + tm.pad : Math.max(tm.hold, me ? me + tm.pad : 0));
+      var L = stepLen(i, k), tm = L.tm, anim = L.anim, me = L.me, dur = L.dur;
       out.push({i: i, k: k, key: tm.key, slideKey: s._key, title: titleOf(s), anim: anim, motion: Math.max(anim, me), lead: tm.lead,
                 audio: tm.audio ? tm.audio.src : null, audioDur: tm.audio ? tm.audio.dur : 0, audioOffset: audioOffset(tm.audio), dur: dur, start: start,
                 chapter: chapterOf(i)});
@@ -1483,6 +1495,89 @@ function setupA11y(){
 }
 DECK.announce = function(){ return live ? live.textContent : null; };
 
+// ---------------------------------------------------------------- キャラクターのデータ（拡張 cast。format spec の extensions/cast.md §2・§4・§8、handoff #142 の 4）
+// deck-extensions の cast を読む（組み立てが書く。1 ファイルの画像は egatari:<blobId>、ほかは data URI）。形の崩れたものは使わない（描かないだけで、ほかは止めない）。
+// 画像は中身の先頭が PNG か WebP の印のものだけ（§8。SVG やほかの形式は読まない）。描くのは下の「キャラクター」の節
+var CAST_ID = /^[a-z][a-z0-9-]{0,31}$/, CAST_EXPR = {neutral: 1, happy: 1, sad: 1, angry: 1, surprised: 1, fear: 1, relaxed: 1};
+function castObj(v){ return v !== null && typeof v === "object" && !Array.isArray(v); }
+function castOwn(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
+// 画像の参照 → data URI（PNG か WebP の印を確かめる）。読めなければ null
+function castImage(ref){
+  if (typeof ref !== "string") return null;
+  var b64 = null;
+  if (FMT && ref.indexOf(FMT.uriScheme) === 0){ var id = ref.slice(FMT.uriScheme.length); if (/^[A-Za-z0-9_]{1,32}$/.test(id)) try { b64 = blobB64(id); } catch (e) { b64 = null; } }
+  else { var m = /^data:image\/(?:png|webp);base64,([A-Za-z0-9+\/=\s]+)$/.exec(ref); if (m) b64 = m[1].replace(/\s+/g, ""); }
+  if (!b64) return null;
+  var head;
+  try { head = atob(b64.slice(0, 24)); } catch (e) { return null; }
+  if (head.length >= 8 && head.slice(0, 8) === "\x89PNG\r\n\x1a\n") return "data:image/png;base64," + b64;
+  if (head.length >= 12 && head.slice(0, 4) === "RIFF" && head.slice(8, 12) === "WEBP") return "data:image/webp;base64," + b64;
+  return null;
+}
+// 名前：文書の言語、その主の部分（ja-JP → ja）、en、最初のもの
+function castName(nm, lang){
+  if (typeof nm === "string") return nm;
+  if (!castObj(nm)) return "";
+  var l = String(lang || "").toLowerCase(), keys = Object.keys(nm), pick = null;
+  keys.forEach(function(k){ if (pick === null && k.toLowerCase() === l) pick = k; });
+  keys.forEach(function(k){ if (pick === null && k.toLowerCase() === l.split("-")[0]) pick = k; });
+  if (pick === null && castOwn(nm, "en")) pick = "en";
+  if (pick === null) pick = keys[0];
+  return pick !== undefined && typeof nm[pick] === "string" ? nm[pick] : "";
+}
+function readCast(){
+  var ext = json("deck-extensions"), c = castObj(ext) ? ext.cast : null;
+  if (!castObj(c) || c.v !== 1 || !castObj(c.characters)) return null;
+  var lang = (typeof DECK.META.lang === "string" && DECK.META.lang) || document.documentElement.lang || "ja";
+  var chars = Object.create(null), n = 0;
+  Object.keys(c.characters).forEach(function(id){
+    var x = c.characters[id];
+    if (n >= 8 || !CAST_ID.test(id) || !castObj(x) || !castObj(x.look)) return;
+    var name = castName(x.name, lang).trim(), colour = typeof x.colour === "string" && /^[a-z0-9-]{1,32}$/.test(x.colour) ? x.colour : "fg", look = null;
+    if (x.look.kind === "face") look = {kind: "face", style: x.look.style === "square" || x.look.style === "drop" ? x.look.style : "round"};
+    else if (x.look.kind === "layers" && Array.isArray(x.look.layers) && Array.isArray(x.look.size) && x.look.size.length === 2 && x.look.size.every(function(v){ return Number.isInteger(v) && v > 0 && v <= 1024; })){
+      var layers = [];
+      x.look.layers.forEach(function(l){
+        if (!castObj(l) || !castObj(l.images) || ["base", "eyes", "mouth", "brows", "other"].indexOf(l.part) < 0) return;
+        var im = {}, any = false;
+        Object.keys(l.images).forEach(function(st){ var u = castImage(l.images[st]); if (u && /^[a-z]+(@[a-z]+)?$/.test(st)){ im[st] = u; any = true; } });
+        if (any) layers.push({part: l.part, images: im});
+      });
+      if (layers.length) look = {kind: "layers", size: [x.look.size[0], x.look.size[1]], layers: layers};
+    }
+    if (!name || !look) return;
+    var mo = castObj(x.motion) ? x.motion : {};
+    chars[id] = {id: id, name: name, colour: colour, look: look, blink: castObj(mo.blink) ? mo.blink : null, sway: castObj(mo.sway) ? mo.sway : null,
+      credit: typeof x.credit === "string" ? x.credit.trim().slice(0, 300) : "", license: typeof x.license === "string" ? x.license.trim().slice(0, 300) : ""};
+    n++;
+  });
+  if (!n) return null;
+  var roles = castObj(c.roles) ? c.roles : {}, side = castObj(c.side) ? c.side : {}, DEF = {expert: "right", novice: "left"}, cast = [];
+  ["expert", "novice"].forEach(function(r){
+    if (typeof roles[r] === "string" && chars[roles[r]]) cast.push({role: r, id: roles[r], side: side[r] === "left" || side[r] === "right" ? side[r] : DEF[r]});
+  });
+  var form = (c.form === "face" || c.form === "band") && cast.length ? c.form : null;
+  return {form: form, chars: chars, cast: cast, faces: dict(castObj(c.faces) ? c.faces : null), timing: dict(castObj(c.timing) ? c.timing : null)};
+}
+var CAST = readCast();
+// 見る人の選び（§2.6）：キャラクターと台詞（字幕）を、ファイルごとにこの端末に覚える（kit/track.js の進み具合と同じ鍵の作り方）。
+// 動画（?mode=video）と発表者ビューの中の画面は覚えない。動画は ?characters=0 で出さない（書き出しの「キャラクターなし」。§2.7）
+var CAST_KEY = ((FMT && FMT.id) || "deck") + "-player-cast:" + ((DECK.META && typeof DECK.META.docId === "string" && DECK.META.docId) || location.pathname);
+var CAST_STORE = !!(CAST && CAST.form) && DECK.mode !== "video" && !DECK.view;
+function castStored(){ if (!CAST_STORE) return {}; try { var o = JSON.parse(localStorage.getItem(CAST_KEY) || "null"); return castObj(o) ? o : {}; } catch (e) { return {}; } }
+function castQuery(name){ var v = Q.get(name); return v === null ? null : /^(1|true|on|yes)$/i.test(v) ? true : /^(0|false|off|no)$/i.test(v) ? false : null; }
+var CAST_ON = (function(){
+  if (!CAST || !CAST.form) return false;
+  var q = castQuery("characters");
+  if (q !== null) return q;
+  var st = castStored();
+  return typeof st.characters === "boolean" ? st.characters : true;   // face・band とも、初めはキャラクターを出す
+})();
+function castSave(){
+  if (!CAST_STORE) return;
+  try { localStorage.setItem(CAST_KEY, JSON.stringify({characters: CAST_ON, captions: !!CAP.on})); } catch (e) {}
+}
+
 // ---------------------------------------------------------------- 字幕（s。動画では ?captions=1 のときだけ）
 // 今の段階の口述原稿（表示用の文字）を舞台の下に、文のまとまり（およそ 2 行）を 1 つずつ出す
 // - 動画では (i, k, t) だけで決まる：区切りの時刻は音声の長さを字数で按分する（音声がなければ全部を重ねて出す）
@@ -1499,6 +1594,8 @@ if (CAP_LIVE){
   if (CAP_SIZES[qs]) CAP.size = qs;
   else { try { var ls = localStorage.getItem("deck-capsize"); if (CAP_SIZES[ls]) CAP.size = ls; } catch (e) {} }
 }
+// キャラクターのいるファイル（拡張 cast の form）の台詞の初め（§2.6）：?captions があればそれ、なければこの端末にファイルごとに覚えた値、なければ face は出さず band は出す
+if (CAST_STORE && Q.get("captions") === null){ var castSt = castStored(); CAP.on = typeof castSt.captions === "boolean" ? castSt.captions : CAST.form === "band"; }
 function capTurns(i, k){
   var s = slides[i], key = stepKey(s, k);
   return ((DECK.NARRATION[s._key] || {})[key]) || [];
@@ -1583,14 +1680,23 @@ function drawCaption(i, k, t){
   if (!e) return;
   var ch = capChunks(i, k), j = capIndex(i, k, t);
   var shown = j < 0 ? ch : [ch[j]];
-  var key = i + ":" + k + ":" + j + ":" + (CAP.size || "");
+  // キャラクターのいるファイル（拡張 cast §2.2）：台詞はその役のキャラクターの色の枠で、band でキャラクターを出していれば帯の中の頭の横に。
+  // そのほか（face・キャラクターを隠した band）は、ふつうの字幕の頭に話し手の名前
+  var who = CAST_HAS_FORM ? function(role){ var r = CAST.cast.filter(function(x){ return x.role === role; })[0]; return r ? CAST.chars[r.id] : null; } : null;
+  var named = !!who && !(CAST.form === "band" && CAST_ON);
+  var key = i + ":" + k + ":" + j + ":" + (CAP.size || "") + ":" + (named ? 1 : 0);
   if (CAP.key === key) return;
   CAP.key = key;
   e.textContent = "";
   shown.forEach(function(c){
     var p = document.createElement("span");
     p.className = "cap-line" + (c.role === "novice" ? " novice" : "");
-    p.textContent = c.text;
+    var ch = who && who(c.role === "novice" ? "novice" : "expert");
+    if (ch){
+      p.style.setProperty("--cast-colour", "var(--" + ch.colour + ")");
+      if (named){ var b = document.createElement("b"); b.className = "cap-name"; b.textContent = ch.name; p.appendChild(b); p.appendChild(document.createTextNode(DECK.ja ? "　" : " ")); }
+    }
+    p.appendChild(document.createTextNode(c.text));
     e.appendChild(p);
   });
   e.classList.toggle("empty", !shown.length);
@@ -1602,7 +1708,9 @@ function capApplySize(){
 }
 function setCaptions(on){
   if (!CAP.allowed) return false;
+  var capWas = CAP.on;
   CAP.on = on === undefined ? !CAP.on : !!on;
+  if (capWas !== CAP.on) castSave();
   if (CAP.on && !CAP.el){
     var st = document.getElementById("stage");
     CAP.el = document.createElement("div"); CAP.el.id = "deck-cap"; CAP.el.className = "empty";
@@ -1646,6 +1754,220 @@ function capSize(z){
 DECK.captions = function(on){ if (on === undefined) return CAP.on; return setCaptions(on); };
 DECK.caption = function(){ return CAP.on && CAP.el ? CAP.el.textContent : null; };
 DECK.captionSize = function(z){ return z === undefined ? (CAP_LIVE ? CAP.size || "m" : null) : capSize(z); };
+
+// ---------------------------------------------------------------- キャラクター（k。拡張 cast §2.1・§2.2・§2.6・§2.7、handoff #142 の 4）
+// 話し手のキャラクターを、組み立てがあけた場所（kit/cast.css の data-cast。face は下の隅の頭の四角、band は下の帯）に描く。計算は kit/core/cast-play.mjs（DECK.CastPlay）
+// - 描く入口は seek と同じ (i, k, t)：動画は seek の t（仮想の時刻）で描き、同じ (i, k, t) は同じ絵。手で見ているときは、段階に入った時からの実時間を t にして
+//   瞬きと揺れを続け（段階の長さを過ぎても）、声は自動再生の音声の時刻から（鳴っていない間は口を閉じる）
+// - 動きの時刻はスライドの時刻（そのスライドの前の段階の長さ（§5.5）＋ t）。瞬きの種はキャラクターの id とスライドの鍵
+// - 話している役のキャラクターは濃く、ほかは薄く。口は timing.mouth の区間で開く。timing がなければ、話しているターンの間 1 秒に 8 回開閉（§2.2）。
+//   timing は audio が今の音声の sha256 と同じときだけ使う（data URI の音声は読んで確かめる。ファイルを指す音声は組み立てが同じ時に書いたものとして使う）
+// - 動きを減らす設定（prefers-reduced-motion。動画は除く）：§2.1 のとおり止まった絵（目は開き、口は閉じ、揺れない）。話している役の濃さだけ変える
+// - 読み上げソフトからは隠す（aria-hidden）。印刷・本の形（本だけの並べ方）には出さない（kit/cast.css）
+// - 描いた顔（look.kind "face"）は、パーツ集が本当の顔を出すまでの仮の顔（下の TempFace。丸い頭・目 2 つ・口。キャラクターの色で）
+var CP = DECK.CastPlay || null, CAST_LIVE = DECK.mode !== "video";
+var CST = {el: null, chars: [], loop: 0, clock: null, frame: null, sha: Object.create(null), off: Object.create(null)};
+var CAST_HAS_FORM = !!(CAST && CAST.form && CP);
+
+// ---- 仮の顔（パーツ集の顔ができたら、ここだけを差し替える）：make(style) → {el, set(eyes, mouth, expr)}
+var TempFace = {
+  make: function(style){
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("class", "cast-temp");
+    function add(tag, a){ var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; }
+    var head = {fill: "color-mix(in srgb, var(--cast-colour) 16%, var(--bg))", stroke: "var(--cast-colour)", "stroke-width": 4};
+    if (style === "square") add("rect", Object.assign({x: 12, y: 14, width: 76, height: 76, rx: 14}, head));
+    else if (style === "drop") add("path", Object.assign({d: "M50 8C66 30 90 46 90 62A40 32 0 0 1 10 62C10 46 34 30 50 8Z"}, head));
+    else add("circle", Object.assign({cx: 50, cy: 54, r: 40}, head));
+    var ink = {fill: "var(--cast-colour)", stroke: "var(--cast-colour)", "stroke-width": 3, "stroke-linecap": "round"};
+    var brows = [add("path", Object.assign({d: "", fill: "none"}, ink)), add("path", Object.assign({d: "", fill: "none"}, ink))];
+    var eyes = [add("ellipse", Object.assign({cx: 37, cy: 52, rx: 4.5, ry: 5.5}, ink)), add("ellipse", Object.assign({cx: 63, cy: 52, rx: 4.5, ry: 5.5}, ink))];
+    var mouth = add("path", Object.assign({d: ""}, ink));
+    var last = "";
+    return {el: svg, set: function(eye, open, expr){
+      var key = eye + (open ? 1 : 0) + expr;
+      if (key === last) return;
+      last = key;
+      eyes.forEach(function(e){ e.setAttribute("ry", eye === "closed" ? 0.6 : eye === "half" ? 2.5 : 5.5); });
+      var b = expr === "angry" ? ["M30 40L43 45", "M70 40L57 45"] : expr === "sad" || expr === "fear" ? ["M30 45L43 40", "M70 45L57 40"] : expr === "surprised" ? ["M30 39Q36 35 43 39", "M57 39Q64 35 70 39"] : ["", ""];
+      brows[0].setAttribute("d", b[0]); brows[1].setAttribute("d", b[1]);
+      var m = open ? (expr === "surprised" ? "M50 64a6 8 0 1 0 0.01 0Z" : "M41 69Q50 64 59 69Q50 80 41 69Z")
+        : expr === "happy" || expr === "relaxed" ? "M40 69Q50 77 60 69" : expr === "sad" || expr === "fear" ? "M40 74Q50 67 60 74" : expr === "surprised" ? "M50 67a3.5 4.5 0 1 0 0.01 0Z" : "M41 71L59 71";
+      mouth.setAttribute("d", m);
+      mouth.setAttribute("fill", open || expr === "surprised" ? "var(--cast-colour)" : "none");
+    }};
+  }
+};
+
+// ---- 重ねた絵（look.kind "layers"）：層ごとに状態の絵を全部置き、見せる 1 枚だけ visible にする（動画のコマで読み込みを待たない）
+function castLayers(look){
+  var box = document.createElement("div"); box.className = "cast-layers";
+  var parts = look.layers.map(function(l){
+    var imgs = {};
+    Object.keys(l.images).forEach(function(st){
+      var im = document.createElement("img"); im.alt = ""; im.decoding = "sync"; im.src = l.images[st]; im.style.visibility = "hidden";
+      box.appendChild(im); imgs[st] = im;
+    });
+    return {part: l.part, imgs: imgs, shown: null};
+  });
+  var has = function(p, st){ return parts.some(function(x){ return x.part === p && (x.imgs[st] || Object.keys(x.imgs).some(function(k){ return k.indexOf(st + "@") === 0; })); }); };
+  var last = "";
+  return {el: box, half: has("eyes", "half"), closed: has("eyes", "closed"), set: function(eye, open, expr){
+    var key = eye + (open ? 1 : 0) + expr;
+    if (key === last) return;
+    last = key;
+    parts.forEach(function(x){
+      var want = x.part === "eyes" ? [eye, eye === "closed" ? "half" : "open", "open"] : x.part === "mouth" ? (open ? ["open", "closed"] : ["closed"]) : ["default"];
+      var pick = null;
+      want.forEach(function(st){ if (!pick) pick = x.imgs[st + "@" + expr] || x.imgs[st] || null; });
+      if (!pick){ var k0 = Object.keys(x.imgs)[0]; pick = x.imgs[k0]; }
+      if (x.shown === pick) return;
+      if (x.shown) x.shown.style.visibility = "hidden";
+      pick.style.visibility = "visible"; x.shown = pick;
+    });
+  }};
+}
+function castBuild(){
+  if (!CAST_HAS_FORM || CST.el) return;
+  var st = document.getElementById("stage");
+  if (!st) return;
+  var el = CST.el = document.createElement("div");
+  el.id = "deck-cast"; el.className = "cast-" + CAST.form;
+  el.setAttribute("aria-hidden", "true");
+  CAST.cast.forEach(function(r){
+    var c = CAST.chars[r.id], d = document.createElement("div"), sw = document.createElement("div");
+    d.className = "cast-char"; d.setAttribute("data-role", r.role); d.setAttribute("data-side", r.side); d.setAttribute("data-id", r.id);
+    d.style.setProperty("--cast-colour", "var(--" + c.colour + ")");
+    sw.className = "cast-sway"; d.appendChild(sw);
+    var face = c.look.kind === "layers" ? castLayers(c.look) : TempFace.make(c.look.style);
+    sw.appendChild(face.el);
+    el.appendChild(d);
+    // 揺れ：書いていなければ、描いた顔は小さく、重ねた絵は揺れない（§2.1）
+    CST.chars.push({role: r.role, id: r.id, c: c, el: d, sway: sw, face: face, blinks: c.look.kind === "face" || face.closed, half: c.look.kind === "face" || face.half,
+      swayM: c.sway || (c.look.kind === "face" ? CP.CAST_PLAY.swayFace : null), last: ""});
+  });
+  st.appendChild(el);
+  castShow();
+}
+function castShow(){
+  if (CST.el) CST.el.hidden = !CAST_ON;
+  var de = document.documentElement, on = CAST_HAS_FORM && CAST_ON;
+  de.classList.toggle("cast-on", on);
+  de.classList.toggle("cast-left", on && CAST.cast.some(function(r){ return r.side === "left"; }));
+  de.classList.toggle("cast-right", on && CAST.cast.some(function(r){ return r.side === "right"; }));
+}
+// timing（§2.3）：audio が今の音声の sha256 と同じときだけ。data URI は読んで確かめる（段階ごとに 1 度）
+function castTiming(key){
+  var t = CAST && CAST.timing[key], a = DECK.AUDIO[key];
+  if (!castObj(t) || !a || typeof t.audio !== "string") return null;
+  var src = typeof a.src === "string" ? a.src : "", m = CST.sha[key];
+  if (!m || m.src !== src){
+    var ok = true;
+    if (/^data:/i.test(src)){
+      try {
+        var b = atob(src.slice(src.indexOf(",") + 1)), u = new Uint8Array(b.length);
+        for (var x = 0; x < b.length; x++) u[x] = b.charCodeAt(x);
+        ok = CP.sha256Sync(u) === t.audio;
+      } catch (e) { ok = false; }
+    }
+    m = CST.sha[key] = {src: src, ok: ok};
+  }
+  return m.ok ? t : null;
+}
+// そのスライドの、段階 k より前の段階の長さの和（§5.5）
+function castOffset(i, k){
+  var s = slides[i], o = CST.off[s._key];
+  if (!o){ o = CST.off[s._key] = [0]; for (var j = 0; j < s._max; j++) o.push(o[j] + stepLen(i, j).dur); }
+  return o[Math.min(k, o.length - 1)] || 0;
+}
+// 手で見ているときの時計：段階に入った時（play。自動再生ではその段階の予定の開始）から
+function castClock(i, k, start, t0){ CST.clock = {i: i, k: k, start: start, t0: t0 || 0}; castLoop(); }
+function castClockT(){ var c = CST.clock; return c ? c.t0 + (performance.now() - c.start) / 1000 * RATE : 0; }
+// (i, k, t) の絵。動画：t は seek の t。ほかは時計と声の時刻
+function castDraw(i, k, t){
+  if (!CST.el || ASIDE) return;
+  var s = slides[i], key = DECK.stepKey(i, k), a = DECK.AUDIO[key], tm = timing(i, k), motion, audioT = null, speaking = false;
+  if (!CAST_LIVE){
+    motion = t === Infinity ? castOffset(i, k) + stepLen(i, k).dur : castOffset(i, k) + t;
+    if (a && t !== Infinity){ audioT = t - tm.lead; speaking = audioT >= 0 && audioT < (a.dur || 0); }
+  } else {
+    var c = CST.clock;
+    if (!(c && c.i === i && c.k === k)) castClock(i, k, performance.now(), 0);
+    motion = castOffset(i, k) + castClockT();
+    if (a && audioEl && auto && auto.playing === key){ audioT = (audioEl.currentTime || 0) - audioOffset(a); speaking = !audioEl.paused && !audioEl.ended; }
+    else if (a && paused && paused.key === key && paused.audio !== null) audioT = paused.audio - audioOffset(a);
+  }
+  var turns = capTurns(i, k), n = turns.length, tg = castTiming(key), tt = tg && tg.turns, j = CP.speakingTurn(tt, n, audioT);
+  var role = n ? turns[j] && turns[j].role === "novice" ? "novice" : "expert" : null;
+  var expr = CP.faceAt(CAST.faces[key], tt, a && a.cues, audioT, j);
+  if (!CAST_EXPR[expr]) expr = "neutral";
+  var open = !REDUCE && CP.mouthOpen({mouth: tg && tg.mouth, turns: tt, n: n, audioT: audioT, speaking: speaking});
+  var frame = {key: key, slideTime: motion, audioT: audioT, speaking: speaking, role: role, chars: {}};
+  CST.chars.forEach(function(x){
+    var me = role === x.role, eye = REDUCE || !x.blinks ? "open" : CP.eyesAt(x.c.blink, x.id, s._key, motion, x.half);
+    var sw = REDUCE ? {x: 0, y: 0} : CP.swayAt(x.swayM, motion), ex = me ? expr : "neutral", mo = me && open;
+    var dim = role !== null && !me;
+    x.face.set(eye, mo, ex);
+    var tr = "translate(" + sw.x.toFixed(2) + "px," + sw.y.toFixed(2) + "px)";
+    if (x.last !== tr + dim){ x.last = tr + dim; x.sway.style.transform = tr; x.el.classList.toggle("speaking", !dim); x.el.classList.toggle("dim", dim); }
+    frame.chars[x.id] = {eyes: eye, mouth: mo ? "open" : "closed", expression: ex, dim: dim, x: +sw.x.toFixed(2), y: +sw.y.toFixed(2)};
+  });
+  CST.frame = frame;
+}
+// 手で見ているときは毎コマ描き直す（瞬き・揺れ・声に合わせた口）。隠しているとき・動画・印刷の間は回さない
+function castLoop(){
+  if (!CAST_LIVE || !CST.el || !CAST_ON || CST.loop) return;
+  CST.loop = requestAnimationFrame(function tick(){
+    CST.loop = 0;
+    if (!CAST_ON || !CST.el || !started) return;
+    if (!document.documentElement.classList.contains("printing")) castDraw(POS.i, POS.k, Infinity);
+    CST.loop = requestAnimationFrame(tick);
+  });
+}
+function setCharacters(on){
+  if (!CAST_HAS_FORM) return false;
+  var was = CAST_ON;
+  CAST_ON = on === undefined ? !CAST_ON : !!on;
+  castShow();
+  if (CAST_ON && started){ castDraw(POS.i, POS.k, Infinity); castLoop(); }
+  if (CAST_ON !== was){ castSave(); document.dispatchEvent(new CustomEvent("deck:characters", {detail: {on: CAST_ON}})); }
+  if (CAP.on){ CAP.key = null; drawCaption(POS.i, POS.k, Infinity); }
+  return CAST_ON;
+}
+DECK.characters = function(on){ if (on === undefined) return CAST_HAS_FORM && CAST_ON; return setCharacters(on); };
+DECK.castForm = function(){ return CAST_HAS_FORM ? CAST.form : null; };
+// 今描いているキャラクターの様子（試験と発表者の道具が読む）。描いていなければ null
+DECK.castFrame = function(){ return CST.el && CAST_ON && CST.frame ? JSON.parse(JSON.stringify(CST.frame)) : null; };
+// 動画の書き出し（render/render.mjs）の、段階の入力の印に入れるキャラクターのデータ（描き方が変われば撮り直す）。
+// 画像は大きいので印（FNV-1a）だけ。スライドの時刻の始まり（前の段階の長さ）も入れる
+var CAST_SIG = null;
+DECK.castStep = function(key){
+  if (!CAST_HAS_FORM) return null;
+  if (CAST_SIG === null) CAST_SIG = CP.fnv1a32(JSON.stringify({chars: CAST.chars, cast: CAST.cast, form: CAST.form}));
+  var c = String(key).lastIndexOf(":"), i = slides.findIndex(function(s){ return s._key === String(key).slice(0, c); });
+  var k = i < 0 ? -1 : stepIndexOf(slides[i], String(key).slice(c + 1));
+  return {sig: CAST_SIG, faces: CAST.faces[key] || null, timing: CAST.timing[key] || null, off: typeof k === "number" && k >= 0 ? castOffset(i, k) : null};
+};
+// ファイルの情報に出すクレジットとライセンス（§8。kit/tools.js の ? の窓）
+DECK.castCredits = function(){
+  if (!CAST) return [];
+  return Object.keys(CAST.chars).map(function(id){ var c = CAST.chars[id]; return {name: c.name, credit: c.credit, license: c.license}; }).filter(function(x){ return x.credit || x.license; });
+};
+// 部品に渡すキャラクター（format spec §8.4 ctx.cast・§2.8）：{id: {name, colour, look}}。名前は文書の言語、画像は data URI
+var CTX_CAST = null;
+function ctxCast(){
+  if (!CAST) return null;
+  if (CTX_CAST) return CTX_CAST;
+  var o = {};
+  Object.keys(CAST.chars).forEach(function(id){
+    var c = CAST.chars[id], look = JSON.parse(JSON.stringify(c.look));
+    if (look.layers) look.layers.forEach(function(l){ Object.freeze(l.images); Object.freeze(l); });
+    if (look.size) Object.freeze(look.size);
+    if (look.layers) Object.freeze(look.layers);
+    o[id] = Object.freeze({name: c.name, colour: c.colour, look: Object.freeze(look)});
+  });
+  return (CTX_CAST = Object.freeze(o));
+}
 
 // ---------------------------------------------------------------- 短い知らせ（字幕の大きさ・ペンの色など）。動画と埋め込みでは出さない
 var toastEl = null, toastT = 0;
@@ -1817,6 +2139,9 @@ function play(i, k, animate, from, sounds){
   // 埋め込みの seek（Player P8）で段階の中の時刻 t を頼まれたら、その t で描き、位置の知らせも t にする（seekAt）
   var at = seekAt && seekAt.i === i && seekAt.k === k ? seekAt.t : null;
   POS.setT(at !== null ? at : !animate || REDUCE ? null : 0);
+  // キャラクターの時計（瞬き・揺れ）：段階に入った時から。自動再生ではその段階の予定の開始から
+  var agc = autoGo && autoGo.i === i && autoGo.k === k ? autoGo : null;
+  if (CST.el) castClock(i, k, agc ? agc.start : performance.now(), agc ? agc.e0 : at !== null ? at : 0);
   if (!animate || (REDUCE && !(animDur(i, k) > 0) && !sounds)){ seek(i, k, at !== null ? at : Infinity); POS.publish(); return; }
   if (i !== POS.i){ slides[POS.i]._tok++; slides[POS.i]._legacyAt = undefined; }
   legacy(slides[i], k, REDUCE);   // 動きを減らす設定で時計の部品のために回すときも、ほかは最後の状態
@@ -2000,6 +2325,7 @@ DECK.playing = function(){ return !!auto; };
 // 再生速度を変える：段階の動き（liveRun）と自動再生の時刻を今の所で付け替え、声の速さも替える
 function rebaseRate(v){
   var now = performance.now();
+  if (CST.clock){ CST.clock.t0 = castClockT(); CST.clock.start = now; }
   if (liveRun){ liveRun.t0 = runT(liveRun); liveRun.start = now; }
   // Sounds scheduled ahead were placed at the old rate: drop them; the next frame schedules them again.
   if (liveRun) soundCancelAhead(liveRun, liveRun.t0);
@@ -2255,6 +2581,7 @@ function prefsNow(){
   var p = {};
   if (DECK.panes && DECK.panes.prefs) { var q = DECK.panes.prefs(); for (var x in q) p[x] = q[x]; }
   if (CAP_LIVE){ p.captions = !!CAP.on; p.captionSize = CAP.size || "m"; }
+  if (CAST_HAS_FORM) p.characters = !!CAST_ON;   // 拡張 cast（Player P8 prefs の characters）
   return p;
 }
 function postPrefs(){
@@ -2266,6 +2593,7 @@ function postPrefs(){
 }
 DECK.prefsChanged = postPrefs;
 document.addEventListener("deck:captions", postPrefs);
+document.addEventListener("deck:characters", postPrefs);
 function applyPrefs(p){
   prefsQuiet++;
   try {
@@ -2275,6 +2603,7 @@ function applyPrefs(p){
       else { CAP.size = p.captionSize; try { localStorage.setItem("deck-capsize", CAP.size); } catch (e) {} capApplySize(); }
     }
     if (CAP_LIVE && typeof p.captions === "boolean" && p.captions !== CAP.on) setCaptions(p.captions);
+    if (CAST_HAS_FORM && typeof p.characters === "boolean" && p.characters !== CAST_ON) setCharacters(p.characters);
   } finally { prefsQuiet--; }
   prefsSent = JSON.stringify(prefsNow());
 }
@@ -2722,6 +3051,7 @@ function start(){
   });
   DECK.slides = slides;
   setupA11y();
+  castBuild();
   if (CAP.on) setCaptions(true);
   fit();
   if (DECK.view) document.documentElement.classList.add("embedded");
@@ -2964,6 +3294,7 @@ document.addEventListener("keydown", function(e){
   else if (k === "b") setBlack(true);
   else if (k === "s") setCaptions();
   else if (k === "S") capSize();
+  else if (k === "k" && CAST_HAS_FORM) setCharacters();   // キャラクターを出す・隠す（拡張 cast §2.6）
 });
 
 // 印刷（PDF 化）では、すべての段階を出した最終状態にする

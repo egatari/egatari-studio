@@ -1,4 +1,4 @@
-<!-- i18n: pair=reference.ja.md sha256=9748cc0903c59e93 -->
+<!-- i18n: pair=reference.ja.md sha256=1d110571877b7b06 -->
 # Reference
 
 English | [日本語](reference.ja.md)
@@ -264,6 +264,7 @@ For 国語 files (kanbun, classical and modern Japanese). The example is [`examp
 | `?mode=video` | for rendering: no tools or toolbar, reduced-motion ignored. Opened by a person (not by an automated browser, which is how the export and the tools capture it), video mode shows one **Play** button in the middle; pressing it plays the file along the timeline to the end with no other controls (Player P1). `offer.open.mode` `video` opens this way too |
 | `?captions=1` | start with captions on (same as `s`). With `?mode=video` this is the only way to get captions, so a render can burn them in |
 | `?capsize=s` / `m` / `l` | caption size (22 / 27 / 34px); overrides the remembered size; ignored with `?mode=video` |
+| `?characters=0` / `1` | hide or show the characters of a file with characters; overrides the remembered choice. `?mode=video&characters=0` is the video without characters |
 | `?presenter=1` | presenter view (opened by `p`) |
 | `?view=follow` / `?view=next` | internal: the iframes inside the presenter view |
 | `#N` | open at slide N (1-based); updated while navigating |
@@ -290,6 +291,7 @@ For 国語 files (kanbun, classical and modern Japanese). The example is [`examp
 | b | black screen (turns the whole window black, with a faint hint in the corner for 2 s and on mouse move; b again, Esc, a click, the arrows, Space, PageUp/PageDown or Home/End bring it back without moving the slide; the presenter view shows "Black screen", and b there toggles it on the main window; the arrows, Space and PageUp/PageDown there also only end it) |
 | s | captions on/off: the current step's script (display text) at the bottom of the slide |
 | Shift+s | caption size: S → M → L (22 / 27 / 34px), with a brief notice; the last choice is remembered (localStorage) |
+| k | characters on/off, in a file with characters ([Characters](#characters)) |
 | o | overview (arrows, Home/End, Enter/Space/click to go, Esc or o to close) |
 | r | layout: Slides → Slides and book → Book (without a book: Slides and script → Read with script); remembered on this device. Not in the dev server's preview |
 | x | laser pointer (x again to leave it; turning it on shows the dot where it last was, at first in the middle of the slide; after 2 s without movement the dot gets a little smaller and fainter but stays; it hides only when the laser is turned off or the pointer leaves the slide) |
@@ -373,6 +375,10 @@ A file can be shown in three layouts (Player P2): **Slides** (the stage alone), 
 ### Captions
 
 `s`, the CC button, or `?captions=1` shows the current step's script (the display text of `narration.md`, readings and `{mark}` removed) in a bar at the bottom of the slide: `--fg` background, `--bg` text (the quality checker keeps their contrast ≥ 4.5:1). The step is split into sentence groups (about two lines; shorter at larger sizes; overlong sentences are split at commas or word boundaries) and one group is shown at a time, at most `--cap-max-lines` (3) lines; if a group still overflows, its last lines are shown. While presenting by hand (and in autoplay without audio) the groups advance at reading speed (ja 7 characters/s, en 15; `--cap-rate` or `DECK.captionRate`), restart at every step change, and the last group stays. During autoplay with audio, and in `?mode=video&captions=1`, each group is shown for a share of the audio proportional to its length (in video without audio the whole step is shown); the size is set with `Shift+s`, `?capsize=` or the theme's `--cap-size`; in video this depends only on `(i, k, t)`. When the toolbar sits over the bottom edge, the captions move up above it while it is shown and back down when it hides. Never printed. `render/render.mjs` opens `?mode=video` without captions; pass the parameter there to burn them in.
+
+### Characters
+
+In a file whose `egatari.json` gives the characters a `form` (format extension `cast`), the player draws the speaking characters in the space the build reserved: a head in the bottom corner of its role's side (`face`) or the heads in a band along the bottom (`band`). The character whose turn is speaking is drawn strong and the other faded; its mouth opens within the open-mouth intervals of the step's timing (written at build from the audio, and used only while it matches the step's audio), or, without them, changes 8 times a second during the turn; eyes blink and a drawn face sways slightly. Motion depends only on `(i, k, t)` (slide time: the lengths of the slide's earlier steps plus `t`; blinking is seeded by the character id and the slide), so video export draws the same frames every time; while presenting, blinking goes on after a step's length. With reduced motion the characters are still images (eyes open, mouth closed, no sway). `k` or the toolbar button shows and hides the characters; `s` the lines (the captions). At first `face` shows the characters without lines and `band` both; both choices are remembered per file on this device, and embedding hosts read and set them as the preferences `characters` and `captions`. In `band` the line sits in the band beside the speaking head, framed in that character's colour; otherwise the captions stay between the heads with the speaker's name first. The progress bar stays at the window's bottom edge; the band leaves its bottom 12 px (`--cast-clear`) free of text and heads. The band's line does not move up when the toolbar shows; the toolbar covers it only while shown. The left head moves right, clear of the small button that brings up the toolbar. Characters are hidden from assistive technology and never shown in print or the book face. A character drawn with `look.kind: "face"` is a temporary simple face (head, two eyes, mouth, in its colour) until the parts library supplies the face; `layers` images are drawn as they are (PNG or WebP only). Each character's credit and license are listed in the file info (`?`). Parts get `ctx.cast` (`{id: {name, colour, look}}`).
 
 ### Listen with read-aloud
 
@@ -638,6 +644,7 @@ Writes `audio/seg_<digest>.wav`, `audio/seg_<digest>.json` and `audio/manifest.j
 | `--force` | ignore `.render-cache.json` |
 | `--music file` | optional background music: one track under the whole video, quieter while the script is spoken, faded out at the end ([video.md](video.md#background-music)). Part of each clip's audio, so it is in the cache key |
 | `--captions` | burn the script captions into the video (`?captions=1`); part of the cache key |
+| `--no-characters` | a file with characters: leave them out of the video (`?characters=0`; their space stays empty). With characters every frame of a step is captured, since they move for the whole step |
 
 Outputs: `clip_NNNN.mp4`, `clip_NNNN.png`, `timeline.out.json` (`source, fps, sampleRate, music, scale, width, height, duration, clipDuration, segments[]` with `index, clip, still, key, slideKey, stepKey, i, k, title, chapter, start, dur, anim, lead, audioDur, audioOffset, frames, clipDur, clipStart, start_ms, end_ms, transcript, text`), `.render-cache.json`. Clips beyond the current number of steps are deleted.
 

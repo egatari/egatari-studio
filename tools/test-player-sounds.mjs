@@ -26,7 +26,7 @@ const deck = { mode: 'talk', view: '', Sounds: { ...Sounds, schedule(ctx, events
   timeline: () => [0, 1, 2].map((k) => ({ i: 0, k, dur: 1 })), stepExtension: () => extension };
 const scope = { DECK: deck, window: { AudioContext, addEventListener: (t, fn) => { listeners[t] = fn; } },
   Q: new URLSearchParams(), printAside: false, ASIDE: 0, raf: 0, liveRun: null, REDUCE: false, started: true,
-  slides: [{ _comps: [part], _max: 2 }], CAP: { on: false }, POS: { i: 0, k: 0, setT() {}, publish() {} }, LINKS: { seen: [] },
+  slides: [{ _comps: [part], _max: 2 }], CAP: { on: false }, CST: { el: null }, POS: { i: 0, k: 0, setT() {}, publish() {} }, LINKS: { seen: [] },
   location: {}, history: { replaceState() {} }, fragmentOf: () => '', jumpTo: -1,
   performance: { now: () => now }, requestAnimationFrame(fn) { frames.set(1, fn); return 1; }, cancelAnimationFrame(id) { frames.delete(id); },
   document: { dispatchEvent() {} }, CustomEvent: class {}, ctxMode: () => deck.mode === 'lecture' ? 'talk' : deck.mode,

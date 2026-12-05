@@ -286,7 +286,7 @@ export async function testAppLive({ page, ctx, BASE, ok, opfs, menuClick, frame,
     for (let i = 0; i < 300 && plain.length < 1000; i++) { await page.waitForTimeout(100); plain = (await opfs.read('plain.play.ega.html')) || ''; }
     await page.evaluate(() => { window.__APP_TEST.saveHandle = null; });
     { const nm = await page.evaluate(() => window.__APP_TEST.lastSaveName); ok(!/ライブ|live/.test(nm) && nm.endsWith(FORMAT.PLAY_EXT), `play-only without Live: no mark in the file name (${nm})`); }
-    ok(plain.length > 1000 && /http-equiv="Content-Security-Policy" content="[^"]*connect-src 'none';/.test(plain) && (plain.match(/http-equiv="Content-Security-Policy"/g) || []).length === 1 && !plain.includes(LIVE_BLOCK_ID) && !plain.includes(cr.key), 'play-only without a room (the lesson has live settings): only the baseline file policy (connect-src \'none\'), no block, no key');
+    ok(plain.length > 1000 && /http-equiv="Content-Security-Policy" content="[^"]*connect-src 'none';/.test(plain) && (plain.match(/http-equiv="Content-Security-Policy"/g) || []).length === 1 && !plain.includes(`id="${LIVE_BLOCK_ID}"`) && !plain.includes(cr.key), 'play-only without a room (the lesson has live settings): only the baseline file policy (connect-src \'none\'), no block, no key');
     // 編集アプリのページの決まりはそのまま（connect-src 'self'）
     const appCsp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]').content);
     const srcCsp = (/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(fs.readFileSync(path.join(ROOT, 'app', 'index.html'), 'utf8')) || [])[1];

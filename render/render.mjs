@@ -34,7 +34,7 @@ const RENDER_VERSION = 6;   // 書き出しの方法を変えたら上げる（�
 const CACHE_FILE = '.render-cache.json';
 
 function parseArgs(argv) {
-  const o = { fps: 30, scale: 1.5, only: null, full: false, force: false, captions: false, music: null, out: null, src: null };
+  const o = { fps: 30, scale: 1.5, only: null, full: false, force: false, captions: false, characters: true, music: null, out: null, src: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--out') o.out = argv[++i];
@@ -44,11 +44,12 @@ function parseArgs(argv) {
     else if (a === '--full') o.full = true;
     else if (a === '--force') o.force = true;
     else if (a === '--captions') o.captions = true;   // 口述原稿の字幕を映像に焼き込む
+    else if (a === '--no-characters') o.characters = false;   // キャラクター（拡張 cast）を描かない。あけた場所は空いたまま（§2.7）
     else if (a === '--music') o.music = argv[++i];   // 背景の音楽（任意）
     else o.src = a;
   }
   if (!o.src || !o.out) {
-    console.error('usage: node render/render.mjs <built.html> --out <dir> [--fps 30] [--scale 1.5] [--only key|id|key:step,...] [--full] [--force] [--music <file>]');
+    console.error('usage: node render/render.mjs <built.html> --out <dir> [--fps 30] [--scale 1.5] [--only key|id|key:step,...] [--full] [--force] [--captions] [--no-characters] [--music <file>]');
     process.exit(1);
   }
   if (!Number.isInteger(o.fps) || o.fps < 1 || o.fps > 120) { console.error(`--fps は 1〜120 の整数 / --fps must be an integer in 1..120（${o.fps}）`); process.exit(1); }
@@ -183,9 +184,13 @@ async function main() {
     page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
     const htmlUrl = pathToFileURL(src).href;
-    await page.goto(htmlUrl + '?mode=video' + (o.captions ? '&captions=1' : ''));
+    await page.goto(htmlUrl + '?mode=video' + (o.captions ? '&captions=1' : '') + (o.characters ? '' : '&characters=0'));
     await page.waitForFunction(() => window.DECK && DECK.ready, null, { timeout: 30000 });
     await page.evaluate(() => document.fonts.ready.then(() => true));
+    // キャラクター（拡張 cast）を描くファイル：瞬き・揺れ・口が段階の全体で動くので、段階の全部のコマを撮る（動きの区間の後を最後の絵で埋めない）。
+    // 重ねた絵が読み込まれるまで待つ
+    const castOn = await page.evaluate(() => !!(DECK.characters && DECK.characters()));
+    if (castOn) await page.evaluate(() => Promise.all([...document.querySelectorAll('#deck-cast img')].map((im) => (im.decode ? im.decode().catch(() => {}) : null))));
     const { tl, narration, ids } = await page.evaluate(() => ({ tl: DECK.timeline(), narration: DECK.NARRATION, ids: DECK.slides.map((x) => x.id || null) }));
     let onlyKeys = null;
     const soundEvents = videoSoundEvents(tl, await page.evaluate(collectVideoEvents), o.fps);
@@ -206,7 +211,7 @@ async function main() {
         if (m && m.src && keyIdx.has(m.src)) deps.push(keyIdx.get(m.src));
         const stepKey = g.key.slice(g.slideKey.length + 1);
         return { deps, data: { audio: DECK.AUDIO[g.key] || null, marks: DECK.MARKS[g.key] || null, timing: DECK.TIMING[g.key] || null,
-          narr: (DECK.NARRATION[g.slideKey] || {})[stepKey] || null } };
+          narr: (DECK.NARRATION[g.slideKey] || {})[stepKey] || null, cast: DECK.castStep ? DECK.castStep(g.key) : null } };
       });
       return { ok, global: ok ? doc.documentElement.outerHTML : html, slideHtml: ok ? slideHtml : [], n: DECK.slides.length, per };
     }, htmlText);
@@ -284,14 +289,14 @@ async function main() {
       clipT += N;
       // 動きの区間：組み込みの効果・部品（anim）と注目の演出（{mark}）の終わりのうち遅いほう
       const motion = s.motion ?? s.anim;
-      const nA = Math.min(Math.ceil(motion * o.fps - 1e-6), N);
+      const nA = castOn ? N : Math.min(Math.ceil(motion * o.fps - 1e-6), N);
       const tmp = fs.mkdtempSync(path.join(tmpRoot, `${clip}-`));
       const a0 = layout.frameSample(starts[n]), a1 = layout.frameSample(starts[n + 1]);
       const audioHash = sliceHash(a0, a1);   // このクリップの音声そのもの（前後の段階の余韻・背景の音楽も入る）
       const per = inputs.per[n];
       const input = sha(globalHash, audioHash, JSON.stringify({
         slides: inputs.ok ? per.deps.map((j) => slideHash[j]) : null, data: per.data, key: s.key, i: s.i, k: s.k,
-        dur: s.dur, lead: s.lead, anim: s.anim, motion, frames: N, nA, fps: o.fps, scale: o.scale, captions: o.captions }));
+        dur: s.dur, lead: s.lead, anim: s.anim, motion, frames: N, nA, fps: o.fps, scale: o.scale, captions: o.captions, castOn }));
       rec.input = input;
       if (onlyKeys && !onlyKeys.has(s.key)) { fs.rmSync(tmp, { recursive: true, force: true }); continue; }
 
