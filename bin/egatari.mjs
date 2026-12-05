@@ -37,7 +37,7 @@ function help() {
 使い方 / usage: egatari <command> [args…]
 
 ${Object.entries(SCRIPTS).map(([k, [, d, u]]) => line(k, d, u)).join('\n')}
-${line('tts', '台本を AI 音声にする（uv が要る）/ make AI voice audio from the script (needs uv)', '<folder> [--dry-run] [--voices expert=bob,novice=alice] …')}
+${line('tts', '台本を AI 音声にする（uv が要る）/ make AI voice audio from the script (needs uv)', '<folder> [--dry-run] [--voices expert=bob,novice=alice] [--format m4a] …')}
 ${line('doctor', 'Node・uv・ffmpeg・ブラウザがあるか、パーツのコピーが正しいか、入れたスキルが古くないか調べる / check Node, uv, ffmpeg, a browser, the parts and the installed skills', '')}
 ${line('skills', 'Claude Code・Codex に入れたスキルを更新する / update the skills installed in Claude Code and Codex', 'update')}
 
