@@ -1,4 +1,4 @@
-<!-- i18n: pair=video.ja.md sha256=758a7b12f987a8e0 -->
+<!-- i18n: pair=video.ja.md sha256=0990ef39adc6aa66 -->
 # Making a video (TTS → render)
 
 English | [日本語](video.ja.md)
@@ -130,6 +130,10 @@ The length of each step is decided by `DECK.timeline()` (the same for autoplay a
 ## Background music
 
 `node tools/video.mjs <working folder|.ega.html> --music <audio file>` (or `render.mjs … --music <file>`) adds one music track under the whole video. It starts with the video and plays once; while the script is spoken it is 12 dB quieter (it goes down 0.25 s before a line and comes back 0.6 s after; gaps shorter than 0.8 s stay down), and it fades out over the last 3 s. Its level is set from the file's loudness (RMS 0.05), so you do not set anything: no seconds, no beat sync. The levels are computed from the known script windows, so the same input always gives the same audio. Use only music you have the right to use. Music is not part of the Egatari file (the Egatari file plays without it); it is only added to the video.
+
+## Characters
+
+A file with characters (format extension `cast`, with a `form`) shows them in the video, moving for the whole step, so every frame of each step is captured. `node tools/video.mjs <working folder|.ega.html> --no-characters` (or `render.mjs … --no-characters`) makes the video without them; their space stays empty. In the Colab notebook, untick `CHARACTERS` in step 3.
 
 ## Make the video in Google Colab
 

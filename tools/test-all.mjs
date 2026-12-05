@@ -360,6 +360,8 @@ steps.push(
   ['test-theme-metrics', ['tools/test-theme-metrics.mjs', path.join(tmp, 'theme-metrics')]],
   // 拡張 cast の場所（handoff #142 の 3）：face の顔の隅・結論の行と縦組みの列を短く、band の帯の上へ、form がなければ変えない、顔の四角の中の本文（castHeadBody）、印刷で空く
   ['test-cast-layout', ['tools/test-cast-layout.mjs', path.join(tmp, 'cast-layout')]],
+  // 拡張 cast のプレーヤー（handoff #142 の 4）：初めの様子と k、ファイルごとに覚える、話している役と口、同じ (i, k, t) は同じ絵、瞬きと動きを減らす設定、印刷・本の形、ctx.cast、動画のキャラクターなし、帯と進み具合の線
+  ['test-cast-player', ['tools/test-cast-player.mjs', path.join(tmp, 'cast-player')]],
   // 印刷でも章の扉（sec）の背景が落ちない（backlog #57）：print の媒体の print-color-adjust・背景色、背景のグラフィックなしの pdf の画素
   ['test-print-backgrounds', ['tools/test-print-backgrounds.mjs', path.join(tmp, 'print-backgrounds')]],
   // 印刷の pdf のページ数がスライド数ちょうど（backlog #162：#deck-live などの sr-only が最後のページの後ろに空白ページを作っていた）
