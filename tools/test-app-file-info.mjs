@@ -416,9 +416,23 @@ try {
     ok(same(await page.$$eval('#info-cast-size option', (xs) => xs.map((x) => [x.value, x.textContent])), [['small', L.opts[0]], ['medium', L.opts[1]], ['large', L.opts[2]]]), `cast size (${lang}): ${L.opts.join(' / ')}`);
     ok((await page.inputValue('#info-cast-size')) === 'small', `cast size (${lang}): small without size`);
     ok(!!(await page.textContent('#info-cast-size-help')), `cast size (${lang}): a hint under the field`);
-    await page.selectOption('#info-cast-size', 'large');
-    await page.click('#info-save');
-    ok(await toastIs(page, L.saved), `cast size (${lang}): saved`);
+    // 選んで保存する。欄を開く押しが 2 度届くと、後から終わった描き直しが選びを戻し、押した「保存」も消えた欄のものになる
+    // （macOS の CI で 1 回：知らせも書き込みもなかった）。設定のファイルに書かれるまで、選び直して押し直す
+    const castSaved = async (want) => {
+      for (let i = 0; i < 3; i++) {
+        if (i > 0) console.log(`cast size (${lang}): select and save again (${i + 1})`);
+        await page.selectOption('#info-cast-size', want);
+        await page.click('#info-save');
+        for (let j = 0; j < 4 * 20; j++) {
+          const c = await readConf(), sz = (c.extensions && c.extensions.cast && c.extensions.cast.size) || 'small';
+          if (sz === want) return true;
+          await page.waitForTimeout(250);
+        }
+      }
+      return false;
+    };
+    ok(await castSaved('large'), `cast size (${lang}): saved`);
+    ok(await toastIs(page, L.saved), `cast size (${lang}): the toast says saved`);
     await page.waitForFunction(() => !window.__APP_TEST.state().building, null, { timeout: scaled(30000) });
     const c1 = await readConf();
     const want = JSON.parse(JSON.stringify(CAST_CONF.extensions.cast)); want.size = 'large';
@@ -432,8 +446,7 @@ try {
     // 小に戻す：size を消す（既定）
     await openInfo(page);
     ok((await page.inputValue('#info-cast-size')) === 'large', `cast size (${lang}): the field shows the saved size`);
-    await page.selectOption('#info-cast-size', 'small');
-    await page.click('#info-save');
+    await castSaved('small');
     // 知らせは 1 度目の保存と同じ言葉なので、書き終わりは設定のファイルで待つ
     let c2 = await readConf();
     for (let i = 0; i < 60 && c2.extensions.cast.size; i++) { await page.waitForTimeout(250); c2 = await readConf(); }
