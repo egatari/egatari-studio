@@ -37,4 +37,13 @@ export function set(doc, slideKey, stepKey, first) {
   else all[doc] = { s: slideKey, k: stepKey, at: Date.now() };
   writeAll(all);
 }
+// an older kept position moves to a new key (the lesson's docId → docId and language, handoff #134), unless the new one has its own
+export function move(from, to) {
+  if (!isStr(from, 200) || !isStr(to, 200) || from === to) return;
+  const all = readAll();
+  if (!(from in all)) return;
+  if (!(to in all)) all[to] = all[from];
+  delete all[from];
+  writeAll(all);
+}
 export function clear() { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } }
