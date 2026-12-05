@@ -15,8 +15,11 @@
 //   stepFaces(turns) → [[turn, bound | null, 表情], …]（§2 の faces の 1 段階分。知らない表情は入れない）
 //   stripImageMetadata(bytes, mime) → Uint8Array | null（PNG の tEXt・zTXt・iTXt・eXIf・tIME など、WebP の EXIF・XMP を外す。読めなければ null）
 //   imageInfo(bytes) → {mime, w, h} | null（PNG か WebP だけ）
-//   CAST_MESSAGES：品質チェックの言葉（kit/check-messages.mjs が読む）
+//   castLayout(data) → {form, sides, attr} | null（§2.4 の場所。form がなければ null。sides：キャラクターのいる側 ['left'?, 'right'?]、
+//       attr：<html data-cast> の値（"face right"・"face left right"・"band"。kit/cast.css が読む。組み立てが書く）
+//   CAST_MESSAGES：品質チェックの言葉（kit/check-messages.mjs が読む）。castHeadBody は体裁の検査（kit/core/layout-scan.mjs）が出す
 import { NOTE, FACE_EXPRESSIONS } from './narration-parse.mjs';
+import { quoteJa } from './quote-ja.mjs';
 
 // 上限（§2.1）：200 KB・8 MB・2 MB は 10 進（厳しいほうに読む。ほかのプレーヤーが 10 進で確かめても通るように）
 export const CAST_LIMITS = Object.freeze({ characters: 8, side: 1024, imageBytes: 200000, totalBytes: 8000000, warnBytes: 2000000 });
@@ -251,6 +254,16 @@ export function castImages(data, ref) {
   }
   return out;
 }
+// 場所（§2.4）：役の側は side（既定 expert 右・novice 左）。1 人の話し手のファイルは expert だけ。form がなければ場所を変えない（null）
+export function castLayout(data) {
+  if (!isObj(data) || !['face', 'band'].includes(data.form)) return null;
+  const roles = isObj(data.roles) ? data.roles : {}, side = isObj(data.side) ? data.side : {};
+  const DEF = { expert: 'right', novice: 'left' };
+  const set = new Set();
+  for (const r of ['expert', 'novice']) if (typeof roles[r] === 'string') set.add(side[r] === 'left' || side[r] === 'right' ? side[r] : DEF[r]);
+  const sides = ['left', 'right'].filter((x) => set.has(x));
+  return { form: data.form, sides, attr: data.form === 'face' ? ['face', ...sides].join(' ') : 'band' };
+}
 // 台本に {face} があるのに、egatari.json に extensions.cast がない（表情は外れるだけ。§2.5）：ファイルに 1 つの情報
 const FACE_ANY = /\{face:[^{}]*\}/g;
 export function faceWithoutCast(segs) {
@@ -289,6 +302,15 @@ const WHY = {
   path: { ja: () => '作業フォルダの中の相対パス（例 "cast/bob/eyes-open.png"）にしてください', en: () => 'use a path relative to the working folder (e.g. "cast/bob/eyes-open.png")' },
 };
 const why = (lang, a) => (WHY[a.why] || WHY.notObject)[lang](a);
+// castHeadBody の中身の言い方：字はそのまま引く。字でないもの（layout-scan が '<名前>' で渡す）は、図形（rect）・画像（img）・要素（div）
+const HEAD_SHAPE = /^(rect|circle|ellipse|line|polyline|polygon|path|use|text)$/, HEAD_IMAGE = /^(img|image|canvas|video|picture|object|embed|iframe)$/;
+function headWhat(t, L) {
+  const m = /^<([a-z][a-z0-9-]*)>$/.exec(String(t || ''));
+  if (!m) return L === 'ja' ? quoteJa(t) : `“${t}”`;
+  const k = HEAD_SHAPE.test(m[1]) ? ['図形', 'a shape'] : HEAD_IMAGE.test(m[1]) ? ['画像', 'an image'] : ['要素', 'an element'];
+  return L === 'ja' ? `の${k[0]}（${m[1]}）` : `${k[1]} (${m[1]})`;
+}
+
 export const CAST_MESSAGES = {
   castInvalid: {
     ja: (a) => `egatari.json の ${a.at} の書き方が正しくありません：${why('ja', a)}。直すまで、キャラクターはファイルに入りません`,
@@ -329,6 +351,12 @@ export const CAST_MESSAGES = {
   narrFaceNoCast: {
     ja: (a) => `台本に表情 {face:…} が ${a.n} か所ありますが、egatari.json にキャラクター（extensions.cast）がないので、表情は使われません。キャラクターを出すときは extensions.cast を書いてください`,
     en: (a) => `the script has ${a.n} ${a.n === 1 ? 'expression' : 'expressions'} {face:…}, but egatari.json has no characters (extensions.cast), so ${a.n === 1 ? 'it is' : 'they are'} not used. Add extensions.cast to show characters.`,
+  },
+  // 顔の四角の中の本文（§2.4。form が face のとき、kit/core/layout-scan.mjs）。a.side：'right' | 'left'、a.head：四角の 1 辺（px）、a.t：入った字（なければ要素の名前）
+  castHeadBody: {
+    rule: 'R-fit',
+    ja: (a) => `${a.side === 'left' ? '左' : '右'}下のキャラクターの顔の場所（${a.head} px 四方）に本文${headWhat(a.t, 'ja')}が入っている。プレーヤーではキャラクターに隠れる：本文を減らすか、内側か上へ動かす`,
+    en: (a) => `body content is inside the character's head square at the bottom ${a.side === 'left' ? 'left' : 'right'} (${a.head} px): ${headWhat(a.t, 'en')}. Players draw the character over it: cut the body or move it inwards or up`,
   },
   narrFaceUnknown: {
     ja: (a) => `表情 "${a.expr}" はありません（narration.md ${a.line} 行目の ${a.t}。使われずに外れます）。使える表情：${FACE_EXPRESSIONS.join('・')}`,
