@@ -256,6 +256,11 @@ try {
   const h0 = await hint();
   await p.waitForTimeout(2000);
   const h1 = await hint();
+  // 消える合図（show が外れる）は 2 s の時刻で見る。0.3 s のフェードの終わりは、遅い runner では 2.4 s を過ぎるので、上限 1.5 s で待つ（handoff #80：op 0.148 で 2 回落ちた）
+  if (h1 && !h1.show && h1.op >= 0.1) {
+    await p.waitForFunction(() => +getComputedStyle(document.getElementById('deck-black-hint')).opacity < 0.1, null, { timeout: 1500 }).catch(() => {});
+    h1.op = (await hint()).op;
+  }
   await p.mouse.move(620, 420); await p.mouse.move(640, 440);
   await p.waitForTimeout(400);
   const h2 = await hint();
