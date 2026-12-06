@@ -8,7 +8,8 @@
 //     annot  小さい注記の印の属性の名前（ANNOT_ATTR）。字の大きさの最小（smallText・smallSvgText）を見ない
 //     overlap 意図した重ね字の印の属性の名前（OVERLAP_ATTR）。値が "ok" のとき SVG の textOverlap だけを見ない
 //     metrics テーマの寸法の宣言（kit/core/theme-metrics.mjs の解決したもの。build の戻り値の theme.metrics）。本文の場所の限りをここから導く。
-//            拡張 cast の場所（<html data-cast>、kit/cast.css）があれば、band は下の限りを cast.band だけ上げ、face は顔の四角（cast.head）の中身を castHeadBody で知らせる。
+//            拡張 cast の場所（<html data-cast>、kit/cast.css）があれば、band は下の限りを cast.band だけ上げ、face は顔の四角（cast.head。
+//            data-cast の語 medium・large ではその 1.5・2 倍：顔の大きさ。kit/core/cast.mjs の CAST_SIZES）の中身を castHeadBody で知らせる。
 //            渡さなければ既定（今の kit/layouts.css。中に書いた既定は DEFAULT_METRICS と同じ：tools/test-theme-metrics.mjs が縛る）。
 //            余裕（結論の行の上 6px・横の 4px）・字の大きさの最小・字数は metrics で変わらない
 //   code と a は kit/check-messages.mjs の知らせ。sev は 'error' | 'warn'
@@ -48,7 +49,7 @@ export const GEO_OPTS = Object.freeze({ bands: TEXT_BANDS, dflt: DEFAULT_BAND, o
 export function layoutScan(s, o) {
   const JA = !!o.JA, CLIP = o.clip, ANNOT = o.annot, OVERLAP = o.overlap, refRe = new RegExp(o.refRe);
   // テーマの寸法（1280×720 の px）。既定は kit/core/theme-metrics.mjs の DEFAULT_METRICS と同じ値
-  const DM = { body: { left: 48, right: 48, top: 122, floor: 680, line: 46 }, concl: { top: 571, height: 72 }, tate: { rule: 1166, conclRight: 120, left: 48, floor: 680 }, cast: { head: 132, band: 112 } };
+  const DM = { body: { left: 48, right: 48, top: 122, floor: 680, line: 46 }, concl: { top: 571, height: 72 }, tate: { rule: 1166, conclRight: 120, left: 48, floor: 680 }, cast: { head: 160, band: 112 } };
   const om = o.metrics || {};
   const M = { body: Object.assign({}, DM.body, om.body), concl: Object.assign({}, DM.concl, om.concl), tate: Object.assign({}, DM.tate, om.tate), cast: Object.assign({}, DM.cast, om.cast) };
   const out = [];
@@ -225,11 +226,12 @@ export function layoutScan(s, o) {
   }
 
   // ---------------------------------------------------------------- 顔の四角（拡張 cast の face。extensions/cast.md §2.4）
-  // キャラクターのいる側の下の隅の、1 辺 M.cast.head の四角に、スライドの中身（見出し・本文・結論の行・表紙のロゴなど。ページ番号は除く）が入れば
+  // キャラクターのいる側の下の隅の、1 辺 H（M.cast.head に顔の大きさの倍を掛けたもの）の四角に、スライドの中身（見出し・本文・結論の行・表紙のロゴなど。ページ番号は除く）が入れば
   // castHeadBody（側ごとに 1 つ）。数えるのは見えるもの：字（Range の箱）・SVG の図形・画像などの置き換えの要素・背景か枠線の見える箱（本文の箱 .body と
   // スライドそのものは除く。空の場所は数えない）。祖先で切られた分は除き（seen）、重なりが縦横どちらも 1px を超えるときだけ
   if (castOn.includes('face')) {
-    const H = M.cast.head;
+    // 顔の大きさ（extensions/cast.md §2 size）：small（語なし）は cast.head、medium は 1.5 倍、large は 2 倍（kit/core/cast.mjs の CAST_SIZES、kit/cast.css の --cast-scale）
+    const H = Math.round(M.cast.head * (castOn.includes('large') ? 2 : castOn.includes('medium') ? 1.5 : 1) * 100) / 100;
     const sides = ['left', 'right'].filter((x) => castOn.includes(x));
     const sq = { left: { l: 0, t: 720 - H, r: H, b: 720 }, right: { l: 1280 - H, t: 720 - H, r: 1280, b: 720 } };
     const hit = {};
@@ -722,7 +724,7 @@ export function layoutScan(s, o) {
 // 比べ方：本文・結論の行・縦組みの列の位置は ±1px で等しい。body.floor は noconcl の本文の下端から .pn の上端の間、tate.floor は縦組みの本文の下端から 720 の間。
 // 進み具合の帯の高さ（--bar-h）は 720 − body.floor 以下
 export function metricsProbe(doc, M0) {
-  const DM = { body: { left: 48, right: 48, top: 122, floor: 680, line: 46 }, concl: { top: 571, height: 72 }, tate: { rule: 1166, conclRight: 120, left: 48, floor: 680 }, cast: { head: 132, band: 112 } };
+  const DM = { body: { left: 48, right: 48, top: 122, floor: 680, line: 46 }, concl: { top: 571, height: 72 }, tate: { rule: 1166, conclRight: 120, left: 48, floor: 680 }, cast: { head: 160, band: 112 } };
   const om = M0 || {};
   const M = { body: Object.assign({}, DM.body, om.body), concl: Object.assign({}, DM.concl, om.concl), tate: Object.assign({}, DM.tate, om.tate), cast: Object.assign({}, DM.cast, om.cast) };
   const stage = doc.getElementById('stage') || doc.body;

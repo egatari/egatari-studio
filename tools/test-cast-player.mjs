@@ -98,7 +98,7 @@ Novice: はい、よろしくお願いします。
 const A0 = joinParts([[tones([[0.3, LOUD], [0.2, 0], [0.3, LOUD]])], [tones([[0.5, LOUD]])]], 44100);
 const A1 = { pcm: tones([[0.6, LOUD]]), dur: 0.6 };
 const B0 = { pcm: tones([[0.8, LOUD]]), dur: 0.8 };
-const DOC = { face: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e01', band: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e02', layers: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e03', none: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e04' };
+const DOC = { face: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e01', band: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e02', layers: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e03', none: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e04', faceLarge: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e05' };
 // c：extensions.cast（null なら書かない）。o.embedAudio：音声を data URI で入れる。edit(ext)：組んだ後に deck-extensions の cast を書き換える
 function make(name, c, o = {}) {
   const dir = path.join(work, name);
@@ -327,7 +327,7 @@ await t('the same (i, k, t) gives the same frame: twice, in a second page, and w
     assert.deepEqual(c, a, `second page (${i}, ${k}, ${tt})`);
     assert.deepEqual(v, a, `video export seek order (${i}, ${k}, ${tt})`);
   }
-  const shot = async (page) => { await page.evaluate(() => { DECK.seek(2, 0, 5.2); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }); return page.screenshot({ clip: { x: 0, y: 720 - 132, width: 1280, height: 132 } }); };
+  const shot = async (page) => { await page.evaluate(() => { DECK.seek(2, 0, 5.2); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }); return page.screenshot({ clip: { x: 0, y: 720 - 160, width: 1280, height: 160 } }); };
   assert.ok((await shot(p)).equals(await shot(q)), 'the same pixels in two pages');
   await p.ctx.close(); await q.ctx.close();
 });
@@ -520,8 +520,16 @@ await t('the file info (?) shows each character\'s credit and license; lines: ba
   await r.evaluate(() => DECK.go(0, 0, false));
   const face = await r.evaluate(() => { const c = document.getElementById('deck-cap').getBoundingClientRect(); return { cap: DECK.caption(), l: c.left, r: c.right }; });
   assert.ok(face.cap.startsWith('ボブ'), 'face: the speaker\'s name first: ' + face.cap);
-  assert.ok(face.l >= 132 && face.r <= 1280 - 132, `face: lines kept between the heads (${face.l}, ${face.r})`);
+  assert.ok(face.l >= 160 && face.r <= 1280 - 160, `face: lines kept between the heads (${face.l}, ${face.r})`);
   await r.ctx.close();
+  // 顔の大きさ large（§2 size）：頭は 320 px、台詞はその間に
+  const L = await open(make('face-large', CAST('face', { size: 'large' }), { docId: DOC.faceLarge }).out);
+  await L.keyboard.press('s');
+  await L.evaluate(() => DECK.go(0, 0, false));
+  const big = await L.evaluate(() => { const c = document.getElementById('deck-cap').getBoundingClientRect(), h = [...document.querySelectorAll('#deck-cast .cast-char')].map((e) => Math.round(e.getBoundingClientRect().width)); return { l: c.left, r: c.right, h }; });
+  assert.deepEqual(big.h, [320, 320], 'large: the heads are 320 px');
+  assert.ok(big.l >= 320 && big.r <= 1280 - 320, `large: lines kept between the heads (${big.l}, ${big.r})`);
+  await L.ctx.close();
 });
 
 // ---------------------------------------------------------------- 8. 顔のパーツ（facePart）

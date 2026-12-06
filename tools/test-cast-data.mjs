@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // test-all: unit
 // 拡張 cast のデータと台本の {face:…}（handoff #142 の 1。format spec の extensions/cast.md §2・§2.5・§3・§9、本体 §8.2）
-//   (a) egatari.json の extensions.cast の形：正しいもの・誤ったもの（castInvalid の why）・layers に credit がなければ castNoCredit
+//   (a) egatari.json の extensions.cast の形：正しいもの・誤ったもの（castInvalid の why）・layers に credit がなければ castNoCredit・顔の大きさ size
 //   (b) {face:…} は表示・ttsParts・inputHash・読み上げ・検索に入らない（足しても inputHash が変わらない）。区切りでもない
 //   (c) faces の位置：発言の初め（bound が null）と、直前の区切り（段階の bounds の番号）
 //   (d) 知らない表情は知らせて外す（narrFaceUnknown）、書き損じは narrFace
@@ -79,6 +79,13 @@ try {
   ok(['size', 'expression', 'state', 'required', 'path', 'part'].every((w) => whys(bad3.findings).includes(w)), `(a) size over 1024, unknown expression variant, unknown state, eyes without open and mouth without closed, path outside the folder, unknown part (${whys(bad3.findings)})`);
   ok(bad3.findings.filter((f) => f.a.why === 'required').map((f) => f.a.state).sort().join() === 'closed,open', '(a) the required states are eyes.open and mouth.closed');
   ok(codes(bad3.findings).includes('warn:castNoCredit'), '(a) a layered character without credit: warning castNoCredit');
+  // 顔の大きさ（§2 size）：small・medium・large だけ。band でも値は確かめる（効かないだけ）。ほかの値はエラー（castInvalid、why headSize）
+  for (const size of ['small', 'medium', 'large']) ok(validateCast({ ...DRAWN, size }).findings.length === 0 && validateCast({ ...DRAWN, form: 'band', size }).findings.length === 0, `(a) size "${size}": valid with face and band`);
+  for (const size of ['huge', 'Large', 2, null, '']) {
+    const f = validateCast({ ...DRAWN, size }).findings;
+    ok(f.length === 1 && f[0].sev === 'error' && f[0].code === 'castInvalid' && f[0].a.at === 'extensions.cast.size' && f[0].a.why === 'headSize', `(a) size ${JSON.stringify(size)}: castInvalid at extensions.cast.size (headSize)`);
+  }
+  ok(/"small"（小）・"medium"（中）・"large"（大）/.test(CAST_MESSAGES.castInvalid.ja({ at: 'extensions.cast.size', why: 'headSize' })) && /use "small", "medium" or "large"/.test(CAST_MESSAGES.castInvalid.en({ at: 'extensions.cast.size', why: 'headSize' })), '(a) headSize says the three values in both languages');
   ok(whys(validateCast(null).findings).join() === 'notObject' && whys(validateCast({ v: 1 }).findings).join() === 'characters', '(a) not an object; no characters');
 
   // ---------------------------------------------------------------- (b)

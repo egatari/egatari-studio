@@ -52,6 +52,7 @@ import { createBuildClient, BUILD_TIMEOUT_MS } from './build-client.js';
 import { FORMAT } from '../kit/core/format.mjs';
 import { colabVideoUrl } from '../kit/core/colab-core.mjs';
 import { updateConfig, merge as configMerge, configObject } from '../kit/core/config-file.mjs';
+import { CAST_SIZES } from '../kit/core/cast.mjs';
 import { exportName, titleOf, asciiPackageName } from '../kit/core/export-name.mjs';
 import { scormPackage, completionRule, SCORM_EXT, CHECKS } from '../kit/core/scorm.mjs';
 import { AUDIO_LIMITS } from '../kit/core/audio-core.mjs';
@@ -2932,8 +2933,19 @@ async function participantExport() {
 // Egatari ファイルはメモリの上の作業場所に書くので「保存していない変更」になり、次の保存でファイルに入る（索引と deck-meta は組み直しで）
 let INFO = null;
 async function readInfo() {
-  let m = null;
-  try { const c = JSON.parse((await S.ws.readText(FORMAT.CONFIG_FILE, { max: READ_LIMITS.json })) || 'null'); if (c && typeof c.metadata === 'object') m = c.metadata; } catch { m = null; }
+  let m = null, castSize = null, castFix = false;
+  try {
+    const c = JSON.parse((await S.ws.readText(FORMAT.CONFIG_FILE, { max: READ_LIMITS.json })) || 'null');
+    if (c && typeof c.metadata === 'object') m = c.metadata;
+    // キャラクターの大きさ（拡張 cast の size、extensions/cast.md §2・§2.4）：設定のファイルの extensions.cast に form: face があるときだけ選べる
+    // （band では効かない。cast のない設定には書かない：size だけの cast は誤りになる）。知らない値は小として見せる（品質チェックが castInvalid で知らせる）
+    const cc = c && c.extensions && typeof c.extensions === 'object' ? c.extensions.cast : null;
+    if (cc && typeof cc === 'object' && !Array.isArray(cc) && cc.form === 'face') {
+      const okSize = Object.prototype.hasOwnProperty.call(CAST_SIZES, cc.size);
+      castSize = okSize ? cc.size : 'small';
+      castFix = !okSize && Object.prototype.hasOwnProperty.call(cc, 'size');   // 知らない値：保存で選んだ値に書き直す
+    }
+  } catch { m = null; }
   if (!m && S.portable) m = S.portable.index.metadata || null;
   const R = rightsOf(m || {});
   // ほかの人のファイルを直している（初めての保存の問いで「いいえ」と答えた。#31）なら、作成者の欄に 1 行を添える
@@ -2942,7 +2954,7 @@ async function readInfo() {
   const ix = S.portable ? S.portable.index : null;
   const v = ix && ix.version && Number.isInteger(ix.version.major) ? ix.version : FORMAT_VERSION;
   const gen = ix && ix.generator && typeof ix.generator.version === 'string' ? ix.generator.version : null;
-  return { ...R, md: m && typeof m === 'object' ? m : {}, deckTitle: S.base ? titleOf(S.base) : '', other: role === 'other', format: T.infoFormat(FORMAT.DISPLAY_NAME, `${v.major}.${Number.isInteger(v.minor) ? v.minor : 0}`, snapshotText(RES.specSnapshot)),
+  return { ...R, md: m && typeof m === 'object' ? m : {}, castSize, castFix, deckTitle: S.base ? titleOf(S.base) : '', other: role === 'other', format: T.infoFormat(FORMAT.DISPLAY_NAME, `${v.major}.${Number.isInteger(v.minor) ? v.minor : 0}`, snapshotText(RES.specSnapshot)),
     studio: S.portable ? (gen ? T.infoMadeWith(gen) : T.infoMadeUnknown) : T.infoThisStudio(RES.version) };
 }
 // 仕様の写しの版：文字列（"WD 2026-10-24"）か {status|stage, date}。なければ null（形式は「Egatari 1.0」だけ）
@@ -2978,6 +2990,13 @@ function infoSection() {
   const lic = licenseSelect('info-license', R.license);
   const attribution = el('input', { type: 'text', id: 'info-attribution', maxlength: '300' });
   attribution.value = R.attribution || '';
+  // キャラクターの大きさ（form: face のファイルだけ）
+  let castSize = null;
+  if (R.castSize) {
+    castSize = el('select', { id: 'info-cast-size', 'aria-describedby': 'info-cast-size-help' },
+      [['small', T.infoCastSmall], ['medium', T.infoCastMedium], ['large', T.infoCastLarge]].map(([v, t]) => el('option', { value: v, text: t })));
+    castSize.value = R.castSize;
+  }
   const error = el('p', { id: 'info-error', cls: 'note bad', role: 'alert' });
   error.hidden = true;
   const form = el('form', { id: 'info-form', cls: 'info-form' }, [
@@ -2988,6 +3007,7 @@ function infoSection() {
     ...field('info-license', T.infoFLicense, lic.sel), lic.other,
     el('p', { id: 'info-license-help', cls: 'hint', text: T.infoLicHelp }),
     ...field('info-attribution', T.infoFAttribution, attribution),
+    ...(castSize ? [...field('info-cast-size', T.infoFCastSize, castSize), el('p', { id: 'info-cast-size-help', cls: 'hint', text: T.infoCastSizeHelp })] : []),
     error,
     el('div', { cls: 'row' }, [
       el('button', { type: 'button', id: 'info-cancel', text: T.cancel, onclick: () => { replaceInfo(); } }),
@@ -2995,7 +3015,7 @@ function infoSection() {
   ]);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    saveInfo({ title: title.value, creators: creators.value, copyright: copyright.value, license: lic.sel.value, other: lic.other.value, attribution: attribution.value }, error);
+    saveInfo({ title: title.value, creators: creators.value, copyright: copyright.value, license: lic.sel.value, other: lic.other.value, attribution: attribution.value, castSize: castSize ? castSize.value : null }, error);
   });
   const panel = el('div', { id: 'info-panel' }, [
     el('p', { cls: 'hint', text: T.infoLead }),
@@ -3028,13 +3048,17 @@ async function saveInfo(form, error) {
   }
   error.hidden = true;
   const patch = changedOnly(R.md, r.patch);
-  if (Object.keys(patch).length) {
+  // キャラクターの大きさ：変えたときだけ extensions.cast.size を書く（小は既定なので項目を消す）。場所が変わるので組み直す（tier B の直し。§2.3 Edits）
+  const castSize = R.castSize && form.castSize && (form.castSize !== R.castSize || R.castFix) && Object.prototype.hasOwnProperty.call(CAST_SIZES, form.castSize) ? form.castSize : null;
+  if (Object.keys(patch).length || castSize) {
     // Egatari ファイルは、ほかの編集と同じに、最初の変更の前に権利の表示を確かめる（改変を認めないライセンスなど。format spec §7.3）
     if (S.portable && !(await ensureRights())) return;
     const ws = S.ws, g = S.gen, live = () => S.ws === ws && S.gen === g;
     const CFG = FORMAT.CONFIG_FILE;
     try {
-      const text = updateConfig(await ws.readText(CFG, { max: READ_LIMITS.json }), { metadata: configMerge(patch) });
+      const text = updateConfig(await ws.readText(CFG, { max: READ_LIMITS.json }), {
+        ...(Object.keys(patch).length ? { metadata: configMerge(patch) } : {}),
+        ...(castSize ? { extensions: configMerge({ cast: configMerge({ size: castSize === 'small' ? undefined : castSize }) }) } : {}) });
       await ws.writeText(CFG, text, { live });
     } catch (e) { toast(String((e && e.message) || e), true); return; }
     if (!live()) return;
@@ -3418,6 +3442,7 @@ window.__APP_TEST = {
   // 持ち運べる 1 ファイルへの書き出し（字の切り出しを含む。保存も作業場所も書かない）→ {html, fontSubset}
   exportPortable: async (opts) => { const r = await engine.exportPortable(S.deckFile, opts || {}); return { html: r.html, fontSubset: !!r.fontSubset }; },
   rebuild: () => rebuild('test'),
+  checkResults: () => checkResults(),   // 試験：品質チェックの結果（板に出すのと同じもの。tools/test-app-file-info.mjs の顔の大きさ）
   slides: () => slidesPanel.state(),
   history: () => hist.state(),
   find: () => find.state(),

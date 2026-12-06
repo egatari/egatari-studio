@@ -22,4 +22,6 @@ npx egatari@0.6.x build <作業フォルダ>/deck.html
 npx egatari@0.6.x build <作業フォルダ> --portable
 ```
 
+音声をリポジトリに置くなら `tts` に `--format m4a` を付ける（WAV の代わりに小さい AAC。ffmpeg が要る）。キャラクター（`egatari.json` の `extensions.cast`）の口の動きの区間も manifest に書くので、AAC でも口が声に合う。
+
 音声のあとに再ビルドして長さと cue を反映する。別のサーバーを使うなら `IRODORI_URL` で指定する。同じ PC の同梱の声を使うので、個人の常駐サービスや参照音声の設定は要らない。音声を聞き、読み間違いは台本の `{表示|読み}` か読み辞書で修正する。

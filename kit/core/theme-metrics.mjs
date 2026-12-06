@@ -25,7 +25,7 @@ export const DEFAULT_METRICS = Object.freeze({
   tate: Object.freeze({ rule: 1166, conclRight: 120, left: 48, floor: 680 }),
   // 拡張 cast の場所（extensions/cast.md §2.4、kit/cast.css の --cast-head・--cast-band）：face の顔の四角の 1 辺と band の帯の高さ。
   // 使うのは form のあるファイルだけ（顔の四角の中の本文 castHeadBody と、帯の上の本文の場所）
-  cast: Object.freeze({ head: 132, band: 112 }),
+  cast: Object.freeze({ head: 160, band: 112 }),
 });
 
 // 項目と、その値の範囲（x：横の座標・距離、y：縦の座標・高さ）
