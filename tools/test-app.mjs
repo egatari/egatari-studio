@@ -820,6 +820,10 @@ try {
         }, [since, 250]);
         const pts = Array.from({ length: 12 }, (_, i) => [x0 + (x1 - x0) * (i + 1) / 12, y0 + (y1 - y0) * (i + 1) / 12]);
         const left = (await page.evaluate((ps) => ps.map(([x, y]) => !document.elementFromPoint(x, y)?.closest('#tools .menu-list .sub')), pts)).some(Boolean);
+        // 道の最後の点 (x1, y1) は .sub の中（入れ子の一覧の項目）を指す：本物のマウスならそこで一覧に届く。動かす前（一覧が開いている間）に見る
+        // （CI の macOS では動きの届き方で一覧がもう閉じていることがあり、その後では一覧の外を指す）
+        const end = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return { inSub: !!e?.closest('#tools .menu-list .sub'), inList: !!e?.closest('#m-export') }; }, [x1, y1]);
+        ok(end.inSub && end.inList, `menu (mouse): the last point of the diagonal way is on the submenu, inside the Export item (${JSON.stringify(end)})`);
         let since = await page.evaluate(() => performance.now());
         for (const [x, y] of pts) { await page.mouse.move(x, y); await page.waitForTimeout(15); }
         await page.waitForTimeout(450);
@@ -827,9 +831,6 @@ try {
         if (j.verdict) ok(await page.isVisible('#m-export') && await page.isVisible('#m-file'), `menu (mouse): moving diagonally from Export to the last item of its submenu keeps the submenu open, though the way passes over the items below Export (away ${j.worst} ms)`);
         else console.log(`  note menu (mouse): diagonal move not judged on this machine (${j.why}${j.log ? ' ' + JSON.stringify(j.log) : ''}); the timer is checked with page events below`);
         ok(left, 'menu (mouse): the diagonal way above does leave the Export item (so the test covers the delay)');
-        // 道の最後の点 (x1, y1) は .sub の中（入れ子の一覧の項目）を指す：本物のマウスならそこで一覧に届く（ページに届き方が遅れても、行き先は正しい）
-        const end = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return { inSub: !!e?.closest('#tools .menu-list .sub'), inList: !!e?.closest('#m-export') }; }, [x1, y1]);
-        ok(end.inSub && end.inList, `menu (mouse): the last point of the diagonal way is on the submenu, inside the Export item (${JSON.stringify(end)})`);
         if (await page.isHidden('#m-export')) await hoverShows(page, '#b-exportmenu', '#m-export');
         const ff = await page.locator('#b-filemenu').boundingBox();
         since = await page.evaluate(() => performance.now());
