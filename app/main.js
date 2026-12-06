@@ -1113,7 +1113,20 @@ const rec = createRecMode({
 const attach = createAttachPanel({
   lang: EN ? 'en' : 'ja', el, ask, toast, ws: () => S.ws, generation: () => S.gen,
   // 「ファイル ▾」の「教材の情報…」：題・ライセンス・作成者の下に、添付の板
-  openPanel: (title, body) => openPanel(T.infoTitle, [infoSection(), el('h3', { cls: 'info-h', text: title }), ...[].concat(body)]), isOpen: () => !$('panel').hidden && !!$('attach-panel'),
+  // 入力の途中（値を変えた・フォーカスがある）の情報の欄は作り直さず、その下の添付の板だけを替える（handoff #151）
+  openPanel: (title, body) => {
+    const keep = $('info-panel');
+    if (keep && !$('panel').hidden && keep.__gen === S.gen && infoEditing(keep)) {
+      infoRuns.kept++;
+      $('panel-title').textContent = T.infoTitle;
+      const b = $('panel-body');
+      for (const n of [...b.childNodes]) if (n !== keep) n.remove();
+      b.append(el('h3', { cls: 'info-h', text: title }), ...[].concat(body));
+      return;
+    }
+    openPanel(T.infoTitle, [infoSection(), el('h3', { cls: 'info-h', text: title }), ...[].concat(body)]);
+  },
+  isOpen: () => !$('panel').hidden && !!$('attach-panel'),
   beforeWrite: async () => {
     if (earlierWhy()) return earlierWhy();
     if (!S.portable) return null;
@@ -2999,6 +3012,7 @@ function infoSection() {
   }
   const error = el('p', { id: 'info-error', cls: 'note bad', role: 'alert' });
   error.hidden = true;
+  let sent = null;   // 保存で送った欄の値（replaceInfo が、保存の途中で直した欄を移すため）
   const form = el('form', { id: 'info-form', cls: 'info-form' }, [
     ...field('info-title', T.infoFTitle, title),
     ...field('info-creators', T.infoFCreators, creators),
@@ -3015,7 +3029,8 @@ function infoSection() {
   ]);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    saveInfo({ title: title.value, creators: creators.value, copyright: copyright.value, license: lic.sel.value, other: lic.other.value, attribution: attribution.value, castSize: castSize ? castSize.value : null }, error);
+    sent = infoValues(panel);
+    saveInfo({ title: title.value, creators: creators.value, copyright: copyright.value, license: lic.sel.value, other: lic.other.value, attribution: attribution.value, castSize: castSize ? castSize.value : null }, error, sent);
   });
   const panel = el('div', { id: 'info-panel' }, [
     el('p', { cls: 'hint', text: T.infoLead }),
@@ -3025,17 +3040,48 @@ function infoSection() {
     el('p', { cls: 'hint', id: 'info-player', text: T.infoPlayer }),
   ]);
   panel.__gen = S.gen;
+  panel.__start = infoValues(panel);   // 作ったときの値（入力の途中かを見る）
   // 試験の手がかり：欄を作った回数と、作らせた所（呼び出しの 2 段上まで）
   infoRuns.built++; infoRuns.by.push(String(new Error().stack || '').split('\n').slice(2, 4).map((x) => x.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\//, '(')).join(' < ').slice(0, 160));
   return panel;
 }
-// 情報の欄を、今の INFO で描き直す（キャンセル・保存の後）
-function replaceInfo() {
+// 欄の値（id → 値）
+function infoValues(panel) {
+  const v = {};
+  for (const x of panel.querySelectorAll('#info-form input, #info-form textarea, #info-form select')) if (x.id) v[x.id] = x.value;
+  return v;
+}
+// 入力の途中か：作ったときから値が変わったか、欄の中にフォーカスがある
+function infoEditing(panel) {
+  if (panel.contains(document.activeElement)) return true;
+  const a = panel.__start || {}, b = infoValues(panel);
+  return Object.keys(b).some((k) => a[k] !== b[k]);
+}
+// 情報の欄を、今の INFO で描き直す（キャンセル・保存の後）。
+// carry：保存で送った値。保存の途中でさらに直した欄は、その値を新しい欄に移す（作り直しで消さない）。フォーカスのあった欄にフォーカスを戻す
+function replaceInfo(carry = null) {
   const old = $('info-panel');
-  if (old) old.replaceWith(infoSection());
+  if (!old) return;
+  const now = infoValues(old), a = document.activeElement, focused = a && old.contains(a) ? a.id : null;
+  const panel = infoSection();
+  if (carry) {
+    for (const [id, v] of Object.entries(now)) {
+      const x = panel.querySelector('#' + CSS.escape(id));
+      if (x && id in carry && carry[id] !== v) { x.value = v; if (x.tagName === 'SELECT') x.dispatchEvent(new Event('change')); }
+    }
+  }
+  old.replaceWith(panel);
+  if (focused) { const f = panel.querySelector('#' + CSS.escape(focused)); if (f) f.focus(); }
+}
+// 情報を読み直す。読むのが重なったら、最後に始めたものだけを INFO にする（後から終わった古い読みで戻さない）
+let infoReads = 0;
+async function loadInfo() {
+  const seq = ++infoReads;
+  const r = await readInfo();
+  if (seq === infoReads) INFO = r;
 }
 // 保存：入力を metadata の値にし（app/file-info.js）、変わった項目だけを egatari.json に書く（ほかの項目はバイトのまま。kit/core/config-file.mjs）
-async function saveInfo(form, error) {
+async function saveInfo(form, error, sent = null) {
   if (!S.ws) return;
   if (earlierWhy()) { toast(earlierWhy(), true); return; }
   if (S.portable && S.portable.readOnly) { toast(T.readOnlyNoEdit, true); return; }
@@ -3065,16 +3111,17 @@ async function saveInfo(form, error) {
     await rebuild('save');
     updateName();
     if (!live()) return;
-    INFO = await readInfo();
+    await loadInfo();
   }
-  replaceInfo();
+  replaceInfo(sent);
   toast(T.infoSaved);
 }
 // 2 度押し（ダブルクリック・遅い端末での押し直し）で開き直さない：開いている途中か、同じファイルの欄が開いていれば、そのままにする。
 // 後から終わった 2 度目の描き直しが、入力の途中の欄を作り直して消していた（CI の遅いランナーで test-app-file-info が 4 度落ちた）
 let infoOpening = false;
 // 試験の手がかり：開いた・止めた回数と、開き直したわけ（__APP_TEST.infoRuns）
-const infoRuns = { ran: 0, busy: 0, open: 0, why: [], built: 0, by: [] };
+// kept：添付の板の描き直しで、入力の途中の欄をそのままにした回数
+const infoRuns = { ran: 0, busy: 0, open: 0, why: [], built: 0, by: [], kept: 0 };
 async function lessonInfo() {
   if (!S.ws) return;
   if (earlierWhy()) { toast(earlierWhy(), true); return; }
@@ -3086,7 +3133,7 @@ async function lessonInfo() {
   n.ran++; n.why.push(open ? (($('panel').hidden ? 'hidden' : '') + (open.__gen !== S.gen ? 'gen ' + open.__gen + '→' + S.gen : '')) : 'none');
   infoOpening = true;
   try {
-    INFO = await readInfo();
+    await loadInfo();
     await attach.open();
   } finally { infoOpening = false; }
 }
@@ -3403,6 +3450,7 @@ drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' '
 // 確かめ方（tools/test-app.mjs）：OPFS などのフォルダのハンドルを渡して開く・状態を読む・書き出し先を渡す
 window.__APP_TEST = {
   infoRuns: () => infoRuns,
+  attachRefresh: () => attach.refresh(),   // 試験：添付の板を描き直す（添付を書いた後・結果を取り込むときと同じ。handoff #151）
   open: (h) => openFolder(h),
   saveHandle: null,
   dirHandle: null,

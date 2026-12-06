@@ -12,6 +12,8 @@
 // 6. キャラクターの大きさ（拡張 cast の size、handoff #150）：egatari.json の extensions.cast が form: face のときだけ欄（小・中・大）が出る。
 //    大にして保存すると extensions.cast.size が "large" になり（cast のほかの項目はそのまま）、組み直したプレビューの頭の四角が 320 px、
 //    小の頭では出ない本文の重なりを編集アプリの品質チェックが castHeadBody で知らせる。小に戻すと size を消す。英語の言葉
+// 7. 描き直しが重なっても（handoff #151）：開き直しと添付の板の描き直しを待たずに重ねても、選んだ大きさと「保存」が残り、保存が届く。
+//    重なった描き直しは新しいものだけが描く。フォーカスのある欄を作り直さない。保存の途中で直した欄は保存の後も残る
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -457,6 +459,82 @@ try {
     let c2 = await readConf();
     for (let i = 0; i < 60 && c2.extensions.cast.size; i++) { await page.waitForTimeout(250); c2 = await readConf(); }
     ok(same(c2.extensions.cast, CAST_CONF.extensions.cast), `cast size (${lang}): back to small removes size ` + JSON.stringify(c2.extensions.cast));
+    await ctx.close();
+  }
+
+  // ---------------------------------------------------------------- 7. 描き直しが重なっても、入力の途中の欄を消さない（handoff #151）
+  // 「ファイルの情報…」の開き直しと、添付の板の描き直し（添付を書いた後・結果を取り込むとき）を待たずに重ねる。
+  // 選んだキャラクターの大きさと「保存」のボタンが残り、保存が egatari.json に届く。古い描き直しは描かない。保存の途中で直した欄は保存の後も残る
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ja-JP' });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errs.push(`rerender: ${e.message}`));
+    await page.goto(`${HOST}?lang=ja`);
+    await page.waitForFunction(() => !!window.__APP_TEST);
+    const ff = {};
+    for (const f of ['deck.html', 'narration.md', CFG]) ff[f] = fs.readFileSync(path.join(CDIR, f)).toString('base64');
+    await page.evaluate(async (files) => {
+      const root = await navigator.storage.getDirectory();
+      await root.removeEntry('rerender', { recursive: true }).catch(() => {});
+      const d = await root.getDirectoryHandle('rerender', { create: true });
+      for (const [rel, b64] of Object.entries(files)) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const w = await (await d.getFileHandle(rel, { create: true })).createWritable(); await w.write(u); await w.close(); }
+      window.__fd = d;
+      window.__APP_TEST.open(d);
+    }, ff);
+    await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return s.kind === 'folder' && !s.building; }, null, { timeout: scaled(30000) });
+    const readConf = async () => {
+      for (let i = 0; ; i++) {
+        try { return JSON.parse(await page.evaluate(async (n) => (await (await window.__fd.getFileHandle(n)).getFile()).text(), CFG)); }
+        catch (e) { if (i >= 20) throw e; await page.waitForTimeout(250); }
+      }
+    };
+    await openInfo(page);
+    // 何も変えていない欄：2 つ重ねた描き直しのうち、新しいものだけが描く
+    const two = await page.evaluate(async () => {
+      if (document.activeElement) document.activeElement.blur();   // 開いた欄にあるフォーカスを外す（フォーカスのある欄は作り直さないので）
+      const r = window.__APP_TEST.infoRuns(), b0 = r.built;
+      await Promise.all([window.__APP_TEST.attachRefresh(), window.__APP_TEST.attachRefresh()]);
+      return window.__APP_TEST.infoRuns().built - b0;
+    });
+    ok(two === 1, `rerender: two overlapping redraws of the attachments draw the form once, the newest (${two})`);
+    // 選んでから、開き直しと描き直しを待たずに重ねる
+    const race = await page.evaluate(async () => {
+      const sel = document.getElementById('info-cast-size'), save = document.getElementById('info-save');
+      sel.value = 'large'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+      const b = document.getElementById('b-info');
+      b.click();
+      const p = [window.__APP_TEST.attachRefresh(), window.__APP_TEST.attachRefresh()];
+      b.click();
+      await Promise.all(p);
+      await new Promise((r) => setTimeout(r, 300));
+      const now = document.getElementById('info-cast-size');
+      return { value: now && now.value, sameSelect: now === sel, saveKept: save.isConnected, forms: document.querySelectorAll('#info-form').length, attach: !!document.getElementById('attach-panel'), kept: window.__APP_TEST.infoRuns().kept };
+    });
+    ok(race.value === 'large' && race.sameSelect && race.saveKept && race.forms === 1 && race.attach, 'rerender: reopening and redrawing while a size is chosen keep the choice and the Save button ' + JSON.stringify(race));
+    await page.click('#info-save');
+    let c = await readConf();
+    for (let i = 0; i < 80 && !(c.extensions.cast.size === 'large'); i++) { await page.waitForTimeout(250); c = await readConf(); }
+    ok(c.extensions.cast.size === 'large', 'rerender: and Save reaches egatari.json ' + JSON.stringify(c.extensions.cast.size));
+    ok(await toastIs(page, 'ファイルの情報を保存しました'), 'rerender: the toast says saved');
+    await page.waitForFunction(() => !window.__APP_TEST.state().building, null, { timeout: scaled(30000) });
+    // フォーカスだけある欄（値は変えていない）：描き直しでフォーカスを失わない
+    await page.focus('#info-title');
+    const foc = await page.evaluate(async () => { await window.__APP_TEST.attachRefresh(); return (document.activeElement || {}).id; });
+    ok(foc === 'info-title', `rerender: a redraw keeps the focus in the field (${foc})`);
+    // 保存の途中で直した欄：保存の後の作り直しで消さない（送った値でなく、今の値を移す）
+    const during = await page.evaluate(() => {
+      document.getElementById('info-cast-size').value = 'medium';
+      document.getElementById('info-form').requestSubmit(document.getElementById('info-save'));
+      document.getElementById('info-attribution').value = '保存の途中で書いた';
+      return true;
+    });
+    let c3 = await readConf();
+    for (let i = 0; i < 80 && c3.extensions.cast.size !== 'medium'; i++) { await page.waitForTimeout(250); c3 = await readConf(); }
+    await page.waitForFunction(() => !window.__APP_TEST.state().building, null, { timeout: scaled(30000) });
+    await page.waitForTimeout(scaled(500));
+    const after = await page.evaluate(() => ({ attribution: document.getElementById('info-attribution').value, size: document.getElementById('info-cast-size').value }));
+    ok(during && c3.extensions.cast.size === 'medium' && c3.metadata.attribution === undefined && after.attribution === '保存の途中で書いた' && after.size === 'medium',
+      'rerender: a field changed while saving keeps its value after the save (not written) ' + JSON.stringify({ size: c3.extensions.cast.size, attribution: c3.metadata.attribution, after }));
     await ctx.close();
   }
 
