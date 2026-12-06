@@ -75,7 +75,7 @@ export function createImageInsert(ctx) {
     const keysNote = el('span', { id: 'img-area-keys', hidden: '', text: T.imgAreaKeys });
     const addBtn = el('button', { type: 'button', id: 'img-hide-add', text: T.imgHideAdd, onclick: () => { addRect({ mode: 'fill', x: 0.3, y: 0.4, w: 0.4, h: 0.2 }); focusBox(S.rects.length - 1); } });
     const list = el('ul', { id: 'img-hide-list', cls: 'img-hide-list' });
-    const hide = el('fieldset', { id: 'img-hide', cls: 'img-hide', hidden: '' }, [el('legend', { text: T.imgHide }), el('p', { cls: 'hint', id: 'img-hide-hint', text: T.imgHideHint }), list, el('div', {}, [addBtn]), keysNote]);
+    const hide = el('fieldset', { id: 'img-hide', cls: 'img-hide', hidden: '' }, [el('legend', { text: T.imgHide }), el('p', { cls: 'hint', id: 'img-hide-hint', text: T.imgHideHint }), list, el('p', { cls: 'hint', id: 'img-hide-blur-note', text: T.imgHideBlurNote }), el('div', {}, [addBtn]), keysNote]);
     const svgNote = el('p', { id: 'img-svg-note', cls: 'hint', hidden: '', text: T.imgSvgNoHide });
     function addRect(r) { S.rects.push(r); drawRects(); }
     function removeRect(k) { S.rects.splice(k, 1); drawRects(); (S.rects.length ? boxes.children[Math.min(k, S.rects.length - 1)] : addBtn).focus(); }

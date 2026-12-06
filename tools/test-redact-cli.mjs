@@ -146,6 +146,8 @@ ok(r.status === 1 && /give at least one area/.test(r.stderr), 'no area is refuse
 r = cli(loose, '--fill', '1,2,3');
 ok(r.status === 1 && /write the area as x,y,w,h/.test(r.stderr), 'a bad area is refused');
 const help = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'egatari.mjs'), '--help'], { encoding: 'utf8' });
+const rh = cli('--help');
+ok(rh.status === 0 && rh.stdout.includes('名前や番号は --fill で隠してください') && rh.stdout.includes('hide names and numbers with --fill'), 'egatari redact --help says to hide names and numbers with --fill');
 ok(/egatari redact <image> --fill x,y,w,h \[--fill …\] \[--blur x,y,w,h …\] \[-o out\] \[--replace\]/.test(help.stdout), 'egatari --help lists redact');
 
 console.log(fails ? `\n${fails} FAILED` : '\nOK');

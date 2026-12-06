@@ -100,6 +100,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!args.length || args.includes('--help') || args.includes('-h')) {
     console.log(USAGE + '\n'
       + '  bake filled (opaque black) or blurred areas into the pixels of a PNG, JPEG or WebP image; areas are x,y,w,h in image pixels\n'
+      + '  名前や番号は --fill で隠してください。--blur は、字が少ないと元の字を推し量れることがあります\n'
+      + '  hide names and numbers with --fill; with only a few characters, blurred text can sometimes be guessed\n'
       + '  default output: <name>-redacted.<ext> next to the image; the original is overwritten only with --replace');
     process.exit(args.length ? 0 : 1);
   }

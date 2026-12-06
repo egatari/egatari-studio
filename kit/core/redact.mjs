@@ -11,7 +11,7 @@
 //   redactPixels(img, boxes)           img = {width, height, data}（ImageData の形。data は RGBA の 8 bit の並び）を書き換えて返す。
 //                                      boxes = [{mode, x, y, w, h}]（画像の画素。順に当てる）。範囲の外の画素は変えない
 //                                      fill：範囲を FILL_RGBA で埋める。
-//                                      blur：戻せないぼかし。範囲を辺 blurBlock 以上の塊に分けて塊ごとに平均し（字は高さ 1 塊ほどにつぶれる）、
+//                                      blur：元の画素は残らないぼかし（ただし字が少ないと、塊の明るさから元の字を推し量れることがある。名前や番号は fill で）。範囲を辺 blurBlock 以上の塊に分けて塊ごとに平均し（字は高さ 1 塊ほどにつぶれる）、
 //                                            見た目のために塊の辺の半分の幅でならす（ならすのは平均した後の値だけ。元の画素に軽いぼかしをかけない）
 //   bakeImage(bytes, mime, boxes, {fractions})   ブラウザだけ：画像を元の大きさで canvas に描き、redactPixels を当てて同じ種類で書き出す
 //                                      （PNG → PNG、JPEG → JPEG 0.92、WebP → WebP 0.92。WebP を書き出せないブラウザでは PNG）→ {bytes, mime, width, height}

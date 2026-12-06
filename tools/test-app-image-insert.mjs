@@ -220,14 +220,15 @@ try {
     await page.setInputFiles('#img-file', { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: SVG });
     await page.waitForFunction(() => !document.getElementById('img-preview').hidden, null, { timeout: scaled(5000) }).catch(() => {});
     const hideState = () => page.evaluate(() => ({ hide: !document.getElementById('img-hide').hidden, svg: document.getElementById('img-svg-note').hidden ? '' : document.getElementById('img-svg-note').textContent,
-      legend: (document.querySelector('#img-hide legend') || {}).textContent, hint: (document.getElementById('img-hide-hint') || {}).textContent, add: (document.getElementById('img-hide-add') || {}).textContent }));
+      legend: (document.querySelector('#img-hide legend') || {}).textContent, hint: (document.getElementById('img-hide-hint') || {}).textContent, blur: (document.getElementById('img-hide-blur-note') || {}).textContent, add: (document.getElementById('img-hide-add') || {}).textContent }));
     let h = await hideState();
     ok(!h.hide && h.svg === 'SVG の画像は一部を隠せません。隠したいときは、PNG に変換してから挿入してください', 'ja: an SVG shows no hiding section, only the hint to convert to PNG ' + JSON.stringify(h));
     await page.setInputFiles('#img-file', { name: 'shot.png', mimeType: 'image/png', buffer: SIG });
     await page.waitForFunction(() => !document.getElementById('img-hide').hidden && document.getElementById('img-preview').naturalWidth === 200, null, { timeout: scaled(5000) }).catch(() => {});
     h = await hideState();
     ok(h.hide && h.svg === '' && h.legend === '画像の一部を隠す' && h.add === '範囲を追加'
-      && h.hint === 'プレビューの上をドラッグして、隠す範囲を選びます。挿入する前に画像そのものを書き換えるので、隠した部分の元の画像はファイルに残りません', 'ja: a PNG shows 「画像の一部を隠す」 ' + JSON.stringify(h));
+      && h.hint === 'プレビューの上をドラッグして、隠す範囲を選びます。挿入する前に画像そのものを書き換えるので、隠した部分の元の画像はファイルに残りません'
+      && h.blur === '名前や番号は「塗りつぶす」で隠してください。「ぼかす」は、字が少ないと元の字を推し量れることがあります', 'ja: a PNG shows 「画像の一部を隠す」 ' + JSON.stringify(h));
     // 範囲 1：プレビューの上を本物のマウスでドラッグ（画像の 10〜60 × 10〜40 px あたり）
     const R = await page.evaluate(() => { const r = document.getElementById('img-preview').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
     const toScreen = (x, y) => [R.x + (x / 200) * R.w, R.y + (y / 100) * R.h];
@@ -315,12 +316,13 @@ try {
       && d.big === 'This image is 1.5 MB. Images over 1 MB make the file heavy; consider making it smaller first',
     'en: the dialog words; the title slide (static) offers only “From the start” ' + JSON.stringify(d));
     await page.click('#img-hide-add');
-    const e = await page.evaluate(() => ({ legend: document.querySelector('#img-hide legend').textContent, hint: document.getElementById('img-hide-hint').textContent, add: document.getElementById('img-hide-add').textContent,
+    const e = await page.evaluate(() => ({ legend: document.querySelector('#img-hide legend').textContent, hint: document.getElementById('img-hide-hint').textContent, blur: document.getElementById('img-hide-blur-note').textContent, add: document.getElementById('img-hide-add').textContent,
       label: document.querySelector('#img-hide-list label').textContent, modes: [...document.querySelectorAll('#img-hide-list option')].map((o) => o.textContent), remove: document.querySelector('#img-hide-list button').textContent,
       aria: document.querySelector('#img-hide-list button').getAttribute('aria-label'), frame: document.activeElement.getAttribute('aria-label'), keys: document.getElementById('img-area-keys').textContent }));
     ok(e.legend === 'Hide part of the image' && e.add === 'Add area' && e.label === 'Area 1' && JSON.stringify(e.modes) === JSON.stringify(['Fill', 'Blur']) && e.remove === 'Remove' && e.aria === 'Remove area 1'
       && e.frame === 'Area 1 (Fill)' && e.keys === 'Arrow keys move it, Shift+arrow keys resize it, and Delete removes it'
-      && e.hint === 'Drag on the preview to select an area to hide. The image itself is changed before it is inserted, so the original pixels of hidden areas are not kept in the file', 'en: the hiding words ' + JSON.stringify(e));
+      && e.hint === 'Drag on the preview to select an area to hide. The image itself is changed before it is inserted, so the original pixels of hidden areas are not kept in the file'
+      && e.blur === 'Hide names and numbers with Fill. With only a few characters, blurred text can sometimes be guessed', 'en: the hiding words ' + JSON.stringify(e));
     await page.setInputFiles('#img-file', { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: SVG });
     await page.waitForFunction(() => !document.getElementById('img-svg-note').hidden, null, { timeout: scaled(5000) }).catch(() => {});
     ok(await page.evaluate(() => document.getElementById('img-svg-note').textContent) === "Parts of an SVG image can't be hidden. To hide part of it, convert it to PNG first, then insert it", 'en: the SVG hint');
