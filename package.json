@@ -43,6 +43,7 @@
     "tools/portable.mjs",
     "tools/sheet.mjs",
     "tools/pdf.mjs",
+    "tools/redact.mjs",
     "tools/join.mjs",
     "tools/comment-shots.mjs",
     "tools/video.mjs",

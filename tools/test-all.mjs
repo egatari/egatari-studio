@@ -182,6 +182,8 @@ const steps = [
   ['test-ink-comments', ['tools/test-ink-comments.mjs', path.join(tmp, 'ink-comments')]],
   ['test-stroke-part', ['tools/test-stroke-part.mjs']],
   ['test-sheet', ['tools/test-sheet.mjs', path.join(tmp, 'sheet')]],
+  // egatari redact（handoff #141）：画像の一部を塗りつぶす・ぼかすを画素に焼き込む CLI（ブラウザの中の kit/core/redact.mjs）。元の画像は --replace のときだけ置き換える
+  ['test-redact-cli', ['tools/test-redact-cli.mjs', path.join(tmp, 'redact-cli')]],
   // 守り：プレビューの決まり（CSP）が、デッキの文書のどの細工よりも先に効くこと（編集アプリと同じ決まりのページで）
   ['test-security', ['tools/test-security.mjs']],
   // 部品庫が取り下げた版（format spec §6）：警告（CLI）・編集アプリのページに eval の許可がないこと・取り下げた版を記録した文書の知らせと「組み直す」・sandbox の枠
@@ -456,7 +458,7 @@ const HINT_S = {
   'test-app-player-change': 27, 'test-app-file-info': 60, 'test-app-double-open': 45, 'test-app-focus': 60, 'test-bar-hint': 26, 'test-page-number': 23, 'test-yanked': 26, 'test-llm': 26, 'test-live-results': 25, 'test-app-earlier': 24, 'test-exported-from': 24,
   'test-controls': 24, 'test-read-aloud': 24, 'test-file-shape': 23, 'test-viewer-input-browser': 21, 'test-extlinks': 21, 'test-shape': 20, 'test-ref-voice': 20,
   'test-colab': 17, 'test-blackout': 17, 'test-ink-comments': 16, 'check tmlr2026': 16, 'test-tools': 16, 'test-preview': 15, 'test-embed': 15, 'check pitch': 15, 'test-favicon': 12,
-  'test-sheet': 12, 'test-presenter-screen': 25, 'test-extension-versions': 10, 'test-mount-hidden': 10,
+  'test-sheet': 12, 'test-redact-cli': 60, 'test-presenter-screen': 25, 'test-extension-versions': 10, 'test-mount-hidden': 10,
 };
 // 先に終わっていなければならない段（needs のほかに）。引数に組んだデッキ（examples/*/out/deck.html）があれば、それを組む段も自動で足す
 const after = {
