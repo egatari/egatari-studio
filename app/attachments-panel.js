@@ -328,11 +328,15 @@ export function createAttachPanel(o) {
     });
   });
 
+  // 描き直しの番号：読み込みの途中で次の描き直しが始まったら、古いほうは描かない（後から終わった古い描き直しが、新しい板を戻さない。handoff #151）
+  let renders = 0;
   async function render() {
     const ws = o.ws();
     if (!ws) return;
+    const seq = ++renders;
     let st;
-    try { st = await state(); } catch (e) { o.openPanel(X.title, [el('p', { text: X.fail + (e.message || e) })]); return; }
+    try { st = await state(); } catch (e) { if (seq === renders) o.openPanel(X.title, [el('p', { text: X.fail + (e.message || e) })]); return; }
+    if (seq !== renders || o.ws() !== ws) return;
     const fileInput = el('input', { type: 'file', id: 'attach-file', multiple: 'multiple', hidden: 'hidden' });
     fileInput.addEventListener('change', () => { const fs = [...(fileInput.files || [])]; fileInput.value = ''; if (fs.length) addFiles(fs); });
     const liveInput = el('input', { type: 'file', id: 'attach-live-file', accept: '.json,application/json', hidden: 'hidden' });

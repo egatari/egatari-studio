@@ -1,0 +1,3 @@
+### Fixed
+
+- Editor: File info no longer throws away what the author is choosing when the pane is drawn again (handoff #151). Redrawing the attachments below the form (after an attachment is written, or when results are imported) rebuilt the whole pane, so a changed field such as Character size went back to its saved value and the Save button that had been pressed belonged to a form that no longer existed. Now a redraw keeps the form while a field has been changed or has focus and replaces only the attachments; when several redraws overlap, only the newest one draws; and after saving, a field changed while the save was running keeps its new value, and the focus goes back to the field or button that had it.
