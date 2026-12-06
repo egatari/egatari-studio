@@ -775,7 +775,9 @@ export function folderConfig(index, text) {
   }
   if (isObj(index.extensions)) {
     const have = isObj(c) && isObj(c.extensions) ? c.extensions : {};
-    const add = Object.fromEntries(Object.entries(index.extensions).filter(([k]) => ['live', 'embed'].includes(k) && !own(have, k)));
+    // 拡張 cast（extensions/cast.md §3）：設定のファイルの形は索引と同じで faces・timing がない（書き出しが台本と音声から書く）。画像のパスは書庫のパスのまま
+    const toConf = (k, v) => (k === 'cast' && isObj(v) ? Object.fromEntries(Object.entries(v).filter(([f]) => f !== 'faces' && f !== 'timing')) : v);
+    const add = Object.fromEntries(Object.entries(index.extensions).filter(([k]) => ['live', 'embed', 'cast'].includes(k) && !own(have, k)).map(([k, v]) => [k, toConf(k, v)]));
     if (Object.keys(add).length) patch.extensions = configMerge(add);
   }
   if (list && list.length && !(isObj(c) && own(c, FORMAT.ATTACH_KEY))) patch[FORMAT.ATTACH_KEY] = list;

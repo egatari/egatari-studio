@@ -17,7 +17,7 @@ import { build, buildPortable } from '../kit/build.mjs';
 import { unpack } from './portable.mjs';
 import { validateCast, buildCast, stepFaces, stripImageMetadata, imageInfo, CAST_MESSAGES, CAST_LIMITS } from '../kit/core/cast.mjs';
 import { parseNarration, faceProblems, presenterParts } from '../kit/core/narration-parse.mjs';
-import { inputHash, playOnly } from '../kit/core/portable.mjs';
+import { inputHash, playOnly, folderConfig } from '../kit/core/portable.mjs';
 import { joinFolders } from '../kit/core/join.mjs';
 import { sourceFindings } from '../kit/core/check-source.mjs';
 import { spokenText } from '../kit/core/read-aloud.mjs';
@@ -162,6 +162,21 @@ try {
   ok(JSON.stringify(JSON.parse(fs.readFileSync(path.join(U, FORMAT.CONFIG_FILE), 'utf8')).extensions) === JSON.stringify({ cast: LAYERS, other: { v: 3, keep: [1, 2] } }), '(e) unpacked: egatari.json extensions unchanged');
   const again = await buildPortable(path.join(U, 'deck.html'), { out: path.join(U, 'out', 'p' + FORMAT.FILE_EXT) });
   ok(again.html === p.html, '(e) pack(unpack(x)) === x with characters');
+  // egatari.json に cast のないファイル（別の作り手など）を開く：設定のファイルへ索引の cast を写す。faces・timing は写さない（§3：書き出しが作る）
+  {
+    const fromNone = JSON.parse(folderConfig({ ...p.index, extensions: { ...p.index.extensions, cast: { ...ic, timing: { 's-aaaaaa:0': { audio: 'x' } } } } }, null));
+    ok(JSON.stringify(fromNone.extensions) === JSON.stringify({ cast: LAYERS }), `(e) opening a file with no egatari.json: the config gets extensions.cast without faces and timing (${JSON.stringify(fromNone.extensions)})`);
+    const fromBare = JSON.parse(folderConfig(p.index, JSON.stringify({ docId: p.index.docId })));
+    ok(JSON.stringify(fromBare.extensions) === JSON.stringify({ cast: LAYERS }), '(e) opening a file whose egatari.json has no cast: the config gets extensions.cast');
+    const keep = folderConfig(p.index, JSON.stringify({ docId: p.index.docId, extensions: { cast: { ...LAYERS, size: 'large' } } }));
+    ok(keep === null || JSON.parse(keep).extensions.cast.size === 'large', '(e) a config that already has cast is not changed');
+    // 写した設定と展開した画像で組み直すと、同じ cast になる
+    const R = path.join(tmp, 'recast');
+    await unpack(path.join(tmp, 'p' + FORMAT.FILE_EXT), R);
+    fs.writeFileSync(path.join(R, FORMAT.CONFIG_FILE), folderConfig(p.index, JSON.stringify({ docId: p.index.docId })));
+    const re = await buildPortable(path.join(R, 'deck.html'), { out: path.join(R, 'out', 'p' + FORMAT.FILE_EXT) });
+    ok(JSON.stringify(re.index.extensions && re.index.extensions.cast) === JSON.stringify(ic), '(e) rebuilt from that config and the unpacked images: the same index.extensions.cast');
+  }
   // 7 MB 近くの画像（8,000,000 バイトより少ない）：索引が大きくなりすぎずに書き出せる
   {
     const B = path.join(tmp, 'big');
