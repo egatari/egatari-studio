@@ -1,0 +1,190 @@
+// 画像に埋め込まれた情報（EXIF・XMP・文字の塊など）を外す（format spec §3.3「Metadata embedded in images (EXIF, XMP) SHOULD be stripped
+// when an image is first added to a file」、handoff #152）。編集アプリの「画像を挿入…」（app/image-insert.js）と拡張 cast（kit/core/cast.mjs）が使う。
+// 書き出し直さない：塊（PNG のチャンク・JPEG のセグメント・WebP のチャンク）を選んで並べ直すだけで、画素のデータ（PNG の IDAT、JPEG のスキャン、
+// WebP の VP8・VP8L・ALPH）は 1 バイトも変えない。同じ入力からはいつも同じバイト。外したものにもう一度かけても同じ（冪等）。
+// Node にもブラウザにも依存しない（純粋な ESM）
+//
+//   stripImageMetadata(bytes, mime) → Uint8Array | null
+//       mime：'image/png' | 'image/jpeg' | 'image/webp'（ほかは null）。形が読めなければ null（呼ぶ側は読めない画像として断る。埋め込み情報が残るかもしれない
+//       バイトをそのまま通さない）
+//       PNG：絵と色に要る塊だけを残す（IHDR・PLTE・IDAT・IEND・tRNS・cHRM・gAMA・iCCP・sBIT・sRGB・cICP・mDCv・cLLI・bKGD・hIST・pHYs・sPLT・
+//            APNG の acTL・fcTL・fdAT、名前が大文字で始まる必須の塊）。tEXt・iTXt・zTXt・eXIf・tIME と知らない補助の塊は外す。IEND の後ろも外す
+//       JPEG：APP0（JFIF）・APP2 の ICC_PROFILE・APP14（Adobe。色に効く）と、フレーム・表・スキャンの塊を残す。APP1（Exif・XMP）・APP13（Photoshop・IPTC）・
+//            ほかの APPn（APP2 の MPF・FlashPix を含む）・COM と、EOI の後ろ（Ultra HDR のゲインマップなど 2 つ目の画像）は外す
+//       WebP：EXIF・XMP の塊を外し、VP8X の印（EXIF 0x08・XMP 0x04）を消して RIFF の大きさを直す
+//       向き：JPEG の Exif と PNG の eXIf の Orientation（2〜8）は、ブラウザが描くときに使う（スマートフォンの写真は 6 が多い）。外すと絵が回るので、
+//            Orientation だけを持つ最小の Exif（TIFF の IFD0 に 1 項目、ビッグエンディアン）を元の塊の場所に置く。GPS・端末・日時は入らない
+//   exifWithOrientation(v) → Uint8Array（Orientation だけを持つ TIFF の部分。向きを残すときに置くもの。試験も使う）
+
+const u32 = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+const le32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
+const ascii = (b, i, n) => String.fromCharCode(...b.subarray(i, i + n));
+const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const isPng = (b) => b.length >= 8 && PNG_SIG.every((x, i) => b[i] === x);
+const isWebp = (b) => b.length >= 12 && ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP';
+const isJpeg = (b) => b.length >= 4 && b[0] === 0xff && b[1] === 0xd8;
+
+function concat(parts) {
+  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+// ---------------------------------------------------------------- 向き（TIFF の IFD0 の 0x0112）
+// TIFF（"II"/"MM" で始まる部分）から Orientation を読む。2〜8 ならその値、なければ・1・読めなければ 1
+function tiffOrientation(t) {
+  if (t.length < 8) return 1;
+  const le = t[0] === 0x49 && t[1] === 0x49;
+  if (!le && !(t[0] === 0x4d && t[1] === 0x4d)) return 1;
+  const r16 = (i) => (le ? t[i] | (t[i + 1] << 8) : (t[i] << 8) | t[i + 1]);
+  const r32 = (i) => (le ? le32(t, i) : u32(t, i));
+  if (r16(2) !== 42) return 1;
+  const ifd = r32(4);
+  if (ifd + 2 > t.length) return 1;
+  const n = r16(ifd);
+  for (let k = 0; k < n; k++) {
+    const e = ifd + 2 + k * 12;
+    if (e + 12 > t.length) return 1;
+    if (r16(e) !== 0x0112) continue;
+    if (r16(e + 2) !== 3 || r32(e + 4) < 1) return 1;
+    const v = r16(e + 8);
+    return v >= 2 && v <= 8 ? v : 1;
+  }
+  return 1;
+}
+// Orientation だけを持つ TIFF（26 バイト）：'MM' 42、IFD0 は 8 から、項目 1 つ（0x0112・SHORT・1 個・値）、次の IFD なし
+export function exifWithOrientation(v) {
+  return Uint8Array.of(0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, v & 255, 0, 0, 0, 0, 0, 0);
+}
+const EXIF_HEAD = [0x45, 0x78, 0x69, 0x66, 0, 0];   // "Exif\0\0"
+
+// ---------------------------------------------------------------- PNG
+const PNG_KEEP = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'cHRM', 'gAMA', 'iCCP', 'sBIT', 'sRGB', 'cICP', 'mDCv', 'cLLI', 'bKGD', 'hIST', 'pHYs', 'sPLT', 'acTL', 'fcTL', 'fdAT']);
+let CRC_TABLE = null;
+function crc32(bytes) {
+  if (!CRC_TABLE) {
+    CRC_TABLE = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC_TABLE[n] = c >>> 0; }
+  }
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function pngChunk(type, data) {
+  const out = new Uint8Array(12 + data.length);
+  const n = data.length;
+  out[0] = n >>> 24; out[1] = (n >>> 16) & 255; out[2] = (n >>> 8) & 255; out[3] = n & 255;
+  for (let k = 0; k < 4; k++) out[4 + k] = type.charCodeAt(k);
+  out.set(data, 8);
+  const c = crc32(out.subarray(4, 8 + n));
+  out[8 + n] = c >>> 24; out[9 + n] = (c >>> 16) & 255; out[10 + n] = (c >>> 8) & 255; out[11 + n] = c & 255;
+  return out;
+}
+function stripPng(b) {
+  if (!isPng(b)) return null;
+  const keep = [b.subarray(0, 8)];
+  let i = 8, end = false, oriented = false;
+  while (i < b.length) {
+    if (i + 12 > b.length) return null;
+    const len = u32(b, i), type = ascii(b, i + 4, 4), next = i + 12 + len;
+    if (next > b.length || !/^[A-Za-z]{4}$/.test(type)) return null;
+    if (PNG_KEEP.has(type) || /^[A-Z]/.test(type)) keep.push(b.subarray(i, next));
+    else if (type === 'eXIf' && !oriented) {
+      // 最初の eXIf だけを見る（PNG では 1 つまで）。向きがあれば向きだけの eXIf にする
+      oriented = true;
+      const v = tiffOrientation(b.subarray(i + 8, i + 8 + len));
+      if (v !== 1) keep.push(pngChunk('eXIf', exifWithOrientation(v)));
+    }
+    i = next;
+    if (type === 'IEND') { end = true; break; }
+  }
+  return end ? concat(keep) : null;
+}
+
+// ---------------------------------------------------------------- JPEG
+function stripJpeg(b) {
+  if (!isJpeg(b)) return null;
+  const out = [b.subarray(0, 2)];
+  let i = 2, oriented = false;
+  for (;;) {
+    if (i >= b.length || b[i] !== 0xff) return null;
+    // 印の前の詰め物（0xFF の続き）は 1 つにする
+    let m = i + 1;
+    while (m < b.length && b[m] === 0xff) m++;
+    if (m >= b.length) return null;
+    const mk = b[m];
+    if (mk === 0xd9) { out.push(Uint8Array.of(0xff, 0xd9)); return concat(out); }    // EOI。後ろは外す
+    if (mk === 0x00 || mk === 0xd8) return null;
+    if ((mk >= 0xd0 && mk <= 0xd7) || mk === 0x01) { out.push(Uint8Array.of(0xff, mk)); i = m + 1; continue; }   // 長さのない印
+    if (m + 3 > b.length) return null;
+    const len = (b[m + 1] << 8) | b[m + 2];
+    if (len < 2) return null;
+    const end = m + 1 + len;
+    if (end > b.length) return null;
+    const seg = b.subarray(m - 1, end);              // 0xFF・印・長さ・中身
+    const body = b.subarray(m + 3, end);
+    const starts = (s) => body.length >= s.length && [...s].every((c, k) => body[k] === (typeof c === 'number' ? c : c.charCodeAt(0)));
+    if (mk === 0xe1) {
+      // APP1：Exif・XMP など。最初の Exif の向きだけを、最小の Exif として同じ場所に残す
+      if (!oriented && starts(EXIF_HEAD)) {
+        oriented = true;
+        const v = tiffOrientation(body.subarray(6));
+        if (v !== 1) {
+          const t = exifWithOrientation(v), n = 2 + EXIF_HEAD.length + t.length;
+          out.push(Uint8Array.of(0xff, 0xe1, n >>> 8, n & 255), Uint8Array.from(EXIF_HEAD), t);
+        }
+      }
+    } else if (mk === 0xe0 || mk === 0xee || (mk === 0xe2 && starts('ICC_PROFILE\0'))) out.push(seg);
+    else if ((mk >= 0xe2 && mk <= 0xef) || mk === 0xfe) { /* ほかの APPn・COM は外す */ }
+    else out.push(seg);
+    i = end;
+    if (mk === 0xda) {
+      // SOS：スキャンのデータは次の印（0xFF の後ろが 0x00 でも RSTn でもないもの）までをそのまま写す
+      let j = end;
+      for (;;) {
+        if (j + 1 >= b.length) return null;
+        if (b[j] === 0xff) {
+          const n = b[j + 1];
+          if (n === 0x00 || (n >= 0xd0 && n <= 0xd7)) { j += 2; continue; }
+          break;
+        }
+        j++;
+      }
+      out.push(b.subarray(end, j));
+      i = j;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- WebP
+function stripWebp(b) {
+  if (!isWebp(b)) return null;
+  const total = Math.min(b.length, le32(b, 4) + 8);
+  const chunks = [];
+  let i = 12;
+  while (i < total) {
+    if (i + 8 > total) return null;
+    const type = ascii(b, i, 4), len = le32(b, i + 4), next = i + 8 + len + (len & 1);
+    if (i + 8 + len > total) return null;
+    // 写しを取る（Node の Buffer の slice は写さないので、入力を書き換えないように new Uint8Array で）
+    if (type !== 'EXIF' && type !== 'XMP ') chunks.push(new Uint8Array(b.subarray(i, Math.min(next, total))));
+    i = next;
+  }
+  // VP8X の印（EXIF 0x08・XMP 0x04）も外す
+  for (const c of chunks) if (ascii(c, 0, 4) === 'VP8X' && c.length > 8) c[8] &= ~0x0c;
+  const body = concat(chunks), out = new Uint8Array(12 + body.length);
+  out.set(b.subarray(0, 12));
+  const n = 4 + body.length;
+  out[4] = n & 255; out[5] = (n >>> 8) & 255; out[6] = (n >>> 16) & 255; out[7] = (n >>> 24) & 255;
+  out.set(body, 12);
+  return out;
+}
+
+export function stripImageMetadata(bytes, mime) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (mime === 'image/png') return stripPng(b);
+  if (mime === 'image/jpeg') return stripJpeg(b);
+  if (mime === 'image/webp') return stripWebp(b);
+  return null;
+}

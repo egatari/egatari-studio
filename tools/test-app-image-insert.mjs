@@ -10,7 +10,10 @@
 // 5. 英語の画面の言葉
 // 6. 画像の一部を隠す（handoff #141）：PNG を選ぶと「画像の一部を隠す」が出る（SVG では出ずに、PNG に変換する旨）。プレビューの上のドラッグで範囲 1（塗りつぶす）、
 //    「範囲を追加」と矢印キーで範囲 2（ぼかす）。挿入した原稿の data: をページで読み、範囲の中に元の一意の色が 1 つもなく（塗りつぶしは黒）、範囲の外は元の色のまま。
-//    元の画像のバイト（base64 の一部）が原稿にない。元の埋め込み情報の塊（tEXt・iTXt・zTXt・tIME・eXIf）が焼き込んだ PNG にない。範囲を足して消せば、今までどおり元のバイトのまま入る
+//    元の画像のバイト（base64 の一部）が原稿にない。元の埋め込み情報の塊（tEXt・iTXt・zTXt・tIME・eXIf）が焼き込んだ PNG にない。範囲を足して消せば、
+//    埋め込み情報だけを外したバイト（kit/core/image-meta.mjs。画素の塊はそのまま）が入る
+// 7. 埋め込み情報を外す（handoff #152）：GPS・名前の入った Exif（Orientation 6）・XMP・COM を持つ JPEG（ページの canvas で作った本物）を範囲なしで挿入すると、
+//    原稿の data: は stripImageMetadata のバイトで、GPS・名前・XMP の字がなく、向きだけの Exif が残る。ページで読むと、元の画像と同じ縦横（40 × 80）で画素も同じ
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,6 +27,7 @@ import { nodeEnv } from '../kit/build.mjs';
 import { exportPortable } from '../kit/core/portable.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { insertImage, dataUrl } from '../kit/core/image-insert.mjs';
+import { stripImageMetadata, exifWithOrientation } from '../kit/core/image-meta.mjs';
 import { clickCommand, clickDlg, clickUntil } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
@@ -61,7 +65,22 @@ function sigPng(w, h) {
 const pngChunks = (buf) => { const out = []; for (let p = 8; p + 8 <= buf.length;) { const len = buf.readUInt32BE(p); out.push(buf.toString('latin1', p + 4, p + 8)); p += 12 + len; } return out; };
 const SIG = sigPng(200, 100);
 const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#08c"/></svg>');
-const BIG = Buffer.concat([PNG, Buffer.alloc(1.5 * 1048576)]);   // 先頭は PNG（種類は中身の頭で決まる）、1.5 MiB
+// 1.5 MiB の本物の PNG（圧縮しない IDAT）。IEND の後ろに詰めたものは、埋め込み情報を外すときに落ちるので使わない
+const BIG = (() => {
+  const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
+  const chunk = (type, data) => { const t = Buffer.from(type), len = Buffer.alloc(4), c = Buffer.alloc(4); len.writeUInt32BE(data.length); c.writeUInt32BE(crc(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, c]); };
+  const w = 1024, h = 512, ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(Buffer.alloc((w * 3 + 1) * h), { level: 0 })), chunk('IEND', Buffer.alloc(0))]);
+})();
+// 本物の JPEG（ページの canvas で作る）の SOI の後ろに、GPS・名前の入った Exif（Orientation 6、ビッグエンディアン）・XMP・COM を足す
+const jseg = (m, body) => Buffer.concat([Buffer.from([0xff, m, (body.length + 2) >> 8, (body.length + 2) & 255]), body]);
+const EXIF6 = Buffer.concat([Buffer.from('Exif\0\0MM\0*\0\0\0\x08', 'latin1'),
+  Buffer.from([0, 3, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0x01, 0x3b, 0, 2, 0, 0, 0, 14, 0, 0, 0, 50, 0x88, 0x25, 0, 4, 0, 0, 0, 1, 0, 0, 0, 64, 0, 0, 0, 0]),
+  Buffer.from('Taro Fakename\0', 'latin1'),
+  Buffer.from([0, 2, 0, 1, 0, 2, 0, 0, 0, 2, 0x4e, 0, 0, 0, 0, 3, 0, 2, 0, 0, 0, 2, 0x45, 0, 0, 0, 0, 0, 0, 0])]);
+const withMeta = (jpg) => Buffer.concat([jpg.subarray(0, 2), jseg(0xe1, EXIF6),
+  jseg(0xe1, Buffer.from('http://ns.adobe.com/xap/1.0/\0<x:xmpmeta><exif:GPSLatitude>37,26N</exif:GPSLatitude><dc:creator>Taro Fakename</dc:creator></x:xmpmeta>', 'latin1')),
+  jseg(0xfe, Buffer.from('Taken by Taro Fakename', 'latin1')), jpg.subarray(2)]);
 
 // ---------------------------------------------------------------- 材料と配る
 const dir = path.join(work, 'pf');
@@ -297,7 +316,53 @@ try {
     const n5 = await loads(page);
     await clickDlg(page, '#dlg-insert');
     await waitLoads(page, n5).catch(() => {});
-    ok(await memFile(page, 'deck.html') === insertImage(deck0, 1, { src: dataUrl(SIG, 'image/png'), alt: '画面の写し', placement: 'half', step: 0 }), 'ja: with no area the original bytes go in unchanged');
+    const SIG0 = stripImageMetadata(SIG, 'image/png');
+    const deck5 = await memFile(page, 'deck.html');
+    ok(SIG0 && deck5 === insertImage(deck0, 1, { src: dataUrl(SIG0, 'image/png'), alt: '画面の写し', placement: 'half', step: 0 }), 'ja: with no area the bytes go in with only the metadata stripped');
+    const src5 = Buffer.from(((/<img src="data:image\/png;base64,([^"]+)" alt="画面の写し"/.exec(deck5 || '') || [])[1]) || '', 'base64');
+    const idat = (buf) => { const out = []; for (let p = 8; p + 8 <= buf.length;) { const len = buf.readUInt32BE(p); if (buf.toString('latin1', p + 4, p + 8) === 'IDAT') out.push(buf.subarray(p, p + 12 + len)); p += 12 + len; } return Buffer.concat(out); };
+    ok(src5.length && pngChunks(src5).every((x) => ['IHDR', 'IDAT', 'IEND'].includes(x)) && !src5.includes(Buffer.from('Yamada')) && idat(src5).equals(idat(SIG)),
+      'ja: with no area: no tEXt/iTXt/zTXt/tIME/eXIf, the IDAT bytes unchanged ' + JSON.stringify(pngChunks(src5)));
+
+    // ---------------------------------------------------------------- 7. 埋め込み情報を外す（JPEG・GPS・向き）
+    const n6 = await loads(page);
+    await page.click('#b-undo');
+    await waitLoads(page, n6);
+    const jpgB64 = await page.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 80; c.height = 40;
+      const g = c.getContext('2d'); g.fillStyle = '#c82020'; g.fillRect(0, 0, 40, 40); g.fillStyle = '#2020c8'; g.fillRect(40, 0, 40, 40);
+      return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+    });
+    const JPG = withMeta(Buffer.from(jpgB64, 'base64'));
+    const JPG0 = stripImageMetadata(JPG, 'image/jpeg');
+    ok(JPG.includes(Buffer.from('Fakename')) && JPG.includes(Buffer.from('GPSLatitude')) && JPG0 && !Buffer.from(JPG0).includes(Buffer.from('Fakename')), 'ja: the JPEG fixture has GPS, a name and XMP; the stripped one has none');
+    await goSlide(page, 1);
+    await openImage(page);
+    await page.setInputFiles('#img-file', { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: JPG });
+    await page.waitForFunction(() => !document.getElementById('img-preview').hidden && document.getElementById('img-preview').naturalWidth > 0, null, { timeout: scaled(5000) }).catch(() => {});
+    await page.fill('#img-alt', '写真');
+    const n7 = await loads(page);
+    await clickDlg(page, '#dlg-insert');
+    await waitLoads(page, n7).catch(() => {});
+    const deck7 = await memFile(page, 'deck.html');
+    ok(deck7 === insertImage(deck0, 1, { src: dataUrl(JPG0, 'image/jpeg'), alt: '写真', placement: 'half', step: 0 }), 'ja: the JPEG goes in as stripImageMetadata\'s bytes');
+    const src7 = ((/<img src="(data:image\/jpeg;base64,[^"]+)" alt="写真"/.exec(deck7 || '') || [])[1]) || '';
+    const bin7 = Buffer.from(src7.slice(src7.indexOf(',') + 1), 'base64');
+    ok(src7 && !['GPS', 'Fakename', 'ns.adobe.com', 'xmpmeta', 'Taken by'].some((x) => bin7.includes(Buffer.from(x))) && bin7.includes(jseg(0xe1, Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), exifWithOrientation(6)])))
+      && !bin7.includes(EXIF6.subarray(0, 40)), 'ja: the data: URL has no GPS, name, XMP or comment; only an orientation Exif is left');
+    // ページで読む：元の画像と同じ向き（Orientation 6 で 40 × 80）・同じ画素
+    const look = src7 ? await page.evaluate(async ([a, b]) => {
+      const read = async (src) => {
+        const img = new Image(); img.src = src; await img.decode();
+        const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+        return { w: img.naturalWidth, h: img.naturalHeight, px: Array.from(g.getImageData(0, 0, c.width, c.height).data) };
+      };
+      const x = await read(a), y = await read(b);
+      return { before: [x.w, x.h], after: [y.w, y.h], samePixels: x.px.length === y.px.length && x.px.every((v, i) => v === y.px[i]), top: y.px.slice(0, 3), bottom: y.px.slice(y.px.length - 4, y.px.length - 1) };
+    }, ['data:image/jpeg;base64,' + JPG.toString('base64'), src7]) : null;
+    ok(look && look.before[0] === 40 && look.before[1] === 80 && look.after[0] === 40 && look.after[1] === 80 && look.samePixels,
+      'ja: in the page the stripped JPEG keeps the rotation (40 × 80, as the original) and the same pixels ' + JSON.stringify(look && { before: look.before, after: look.after, same: look.samePixels, top: look.top, bottom: look.bottom }));
   });
 
   // ---------------------------------------------------------------- 5. 英語

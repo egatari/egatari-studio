@@ -14,7 +14,7 @@
 //   castHasDrawnLook(data) → 描いた顔（look.kind "face"）のキャラクターがいるか。CAST_FACE_PART：それを描くライブラリのパーツの名前（facePart、§2）
 //   faceWithoutCast(segs) → [{sev: 'info', code: 'narrFaceNoCast', a: {n}}] か []（台本に {face} があるのに extensions.cast がないとき、ファイルに 1 つ）
 //   stepFaces(turns) → [[turn, bound | null, 表情], …]（§2 の faces の 1 段階分。知らない表情は入れない）
-//   stripImageMetadata(bytes, mime) → Uint8Array | null（PNG の tEXt・zTXt・iTXt・eXIf・tIME など、WebP の EXIF・XMP を外す。読めなければ null）
+//   stripImageMetadata(bytes, mime) → Uint8Array | null（kit/core/image-meta.mjs から。PNG の tEXt・zTXt・iTXt・eXIf・tIME など、WebP の EXIF・XMP を外す。読めなければ null）
 //   imageInfo(bytes) → {mime, w, h} | null（PNG か WebP だけ）
 //   castLayout(data) → {form, sides, size, scale, attr} | null（§2.4 の場所。form がなければ null。sides：キャラクターのいる側 ['left'?, 'right'?]、
 //       size：顔の大きさ（face だけ。'small' | 'medium' | 'large'、band は null）、scale：頭の四角の 1 辺の --cast-head に対する倍（1・1.5・2）、
@@ -23,6 +23,10 @@
 //   CAST_MESSAGES：品質チェックの言葉（kit/check-messages.mjs が読む）。castHeadBody は体裁の検査（kit/core/layout-scan.mjs）が出す
 import { NOTE, FACE_EXPRESSIONS } from './narration-parse.mjs';
 import { quoteJa } from './quote-ja.mjs';
+import { stripImageMetadata } from './image-meta.mjs';
+
+// 埋め込み情報を外す処理は kit/core/image-meta.mjs（編集アプリの「画像を挿入…」と同じもの）
+export { stripImageMetadata };
 
 // 上限（§2.1）：200 KB・8 MB・2 MB は 10 進（厳しいほうに読む。ほかのプレーヤーが 10 進で確かめても通るように）
 export const CAST_LIMITS = Object.freeze({ characters: 8, side: 1024, imageBytes: 200000, totalBytes: 8000000, warnBytes: 2000000 });
@@ -164,53 +168,6 @@ export function imageInfo(bytes) {
   return null;
 }
 
-// PNG：絵と色に要る塊だけを残す（文字・EXIF・時刻・知らない補助の塊は外す）。必須の塊（名前が大文字で始まる）は知らないものも残す
-const PNG_KEEP = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'cHRM', 'gAMA', 'iCCP', 'sBIT', 'sRGB', 'cICP', 'mDCv', 'cLLI', 'bKGD', 'hIST', 'pHYs', 'sPLT', 'acTL', 'fcTL', 'fdAT']);
-export function stripImageMetadata(bytes, mime) {
-  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
-  if (mime === 'image/png') {
-    if (!isPng(b)) return null;
-    const keep = [b.subarray(0, 8)];
-    let i = 8, end = false;
-    while (i < b.length) {
-      if (i + 12 > b.length) return null;
-      const len = u32(b, i), type = ascii(b, i + 4, 4), next = i + 12 + len;
-      if (next > b.length || !/^[A-Za-z]{4}$/.test(type)) return null;
-      if (PNG_KEEP.has(type) || /^[A-Z]/.test(type)) keep.push(b.subarray(i, next));
-      i = next;
-      if (type === 'IEND') { end = true; break; }
-    }
-    return end ? concat(keep) : null;
-  }
-  if (mime === 'image/webp') {
-    if (!isWebp(b)) return null;
-    const total = Math.min(b.length, le32(b, 4) + 8);
-    const chunks = [];
-    let i = 12;
-    while (i < total) {
-      if (i + 8 > total) return null;
-      const type = ascii(b, i, 4), len = le32(b, i + 4), next = i + 8 + len + (len & 1);
-      if (i + 8 + len > total) return null;
-      if (type !== 'EXIF' && type !== 'XMP ') chunks.push(b.slice(i, Math.min(next, total)));
-      i = next;
-    }
-    // VP8X の印（EXIF 0x08・XMP 0x04）も外す
-    for (const c of chunks) if (ascii(c, 0, 4) === 'VP8X' && c.length > 8) c[8] &= ~0x0c;
-    const body = concat(chunks), out = new Uint8Array(12 + body.length);
-    out.set(b.subarray(0, 12));
-    const n = 4 + body.length;
-    out[4] = n & 255; out[5] = (n >>> 8) & 255; out[6] = (n >>> 16) & 255; out[7] = (n >>> 24) & 255;
-    out.set(body, 12);
-    return out;
-  }
-  return null;
-}
-function concat(parts) {
-  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
-  let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
-}
 function base64(b) {
   let bin = '';
   for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
