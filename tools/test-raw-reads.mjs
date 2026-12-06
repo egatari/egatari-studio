@@ -63,6 +63,8 @@ const ALLOW = [
   ['tools/bun-check.mjs', 'eq(fs.readFileSync(path.join(deck, f)));', 'Bun の確かめ：同じフォルダで Bun が組んだ .ega.html を読んで比べる'],
   ['kit/build.mjs', "fs.readFileSync(path.join(ROOT, 'package.json')", 'リポジトリの package.json（版）を読む'],
   ['bin/egatari.mjs', "JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))", 'egatari コマンド：自分の包みの package.json（版と engines）を読む'],
+  ['tools/redact.mjs', "fs.readFileSync(path.join(ROOT, 'kit', 'core', 'redact.mjs'), 'utf8')", 'egatari redact（handoff #141）：自分の包みの kit/core/redact.mjs の字を読み、ブラウザのページに入れる'],
+  ['kit/core/redact.mjs', 'new Uint8Array(await blob.arrayBuffer())', '画像の一部を隠す（handoff #141）：自分で canvas から書き出した画像の Blob（大きさは元の画像の画素の数で決まる）を読む'],
   ['bin/egatari.mjs', "'instruction-version.json'", 'egatari doctor：自分の包みの kit/instruction-version.json（指示の版）を読む'],
   ['bin/egatari.mjs', "try { t = fs.readFileSync(f, 'utf8'); }", 'egatari doctor：利用者が入れたスキルの SKILL.md を読んで指示の版の行を拾う（読むだけ・先頭の数 KB で足りるが、大きさの上限は SKILL.md の通常の大きさ）'],
   ['kit/font-subset.mjs', "JSON.parse(fs.readFileSync(path.join(path.dirname(HB_WASM), '..', 'package.json'), 'utf8'))", '字の切り出し：node_modules の harfbuzzjs の package.json（版を記録する）を読む'],
