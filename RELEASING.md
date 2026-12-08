@@ -1,4 +1,4 @@
-<!-- i18n: pair=RELEASING.ja.md sha256=aa7ae44fe82ba672 -->
+<!-- i18n: pair=RELEASING.ja.md sha256=8f806618e3e23996 -->
 # Releasing
 
 English | [日本語](RELEASING.ja.md)
@@ -77,6 +77,7 @@ A release is a tag `vX.Y.Z` on `main`. Release candidates are tags `vX.Y.Z-rc.N`
    **One previous release.** The site hosts the current version and only the one release before it (`KEEP_PREVIOUS` in `tools/site-versions.mjs`, owner decision of 2026-11-11); older releases get the stub page below. Nothing to do at release time: the window moves by itself.
    **Hosting floor.** Releases below `HOSTED_FROM` in `tools/site-versions.mjs` (now `0.6.0`, owner decision of 2026-11-06) are not unpacked; their `/vX.Y.Z/` is a short bilingual page linking to the GitHub release and to the latest version, and the log has one line for each. They are not in the version list. If the run warns that the site is over 800 MB (or fails over 1 GB), the message names the oldest hosted versions: raise the floor by setting `HOSTED_FROM` to the version it suggests, in a commit on `main`, and deploy again; leave the release assets as they are. Renaming an asset back to `editor-site-vX.Y.Z.tar.gz` does not re-host a version below the floor ([docs/editor.md](docs/editor.md#versions-frozen-copies)).
    Also check the compressed response, which a browser gets: `curl -s -o /dev/null -w "%{http_code}" -H "Accept-Encoding: gzip, deflate, br, zstd" https://studio.egatari.org/` must print `200` (a cached compressed 404 can survive a domain change).
+9. **Tell the Viewer's maintainer.** After Pages, open a gate issue in the handoff repository for the Viewer's maintainer. The production Viewer (viewer.egatari.org) is deployed only from release tags, and only by the Viewer's maintainer, not by the release itself: they build the production tag and the new tag with `build-play`, compare the version names (the hash), try a difference on the trial worker, and deploy after the owner's OK in that gate issue (handoff #155).
 
 ## @egatari/fonts-extra
 
