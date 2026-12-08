@@ -533,7 +533,7 @@ await t('the file info (?) shows each character\'s credit and license; lines: ba
 });
 
 // ---------------------------------------------------------------- 8. 顔のパーツ（facePart）
-// cast-face はパーツ集 2.26.0 から（components2.lock.json の既定のカタログ。vendor/components の写し）。
+// cast-face はパーツ集 2.26.0 から（2.26.1 で 1.0.1。components2.lock.json の既定のカタログ。vendor/components の写し）。
 // cast-face のないカタログは 2.25.1 を固定して確かめる（componentsCatalogue: "2.25.1"）
 const LOCK2 = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'components2.lock.json'), 'utf8'));
 const FACE_V = LOCK2.catalogues[LOCK2.default].parts['cast-face'];

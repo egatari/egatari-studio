@@ -4060,13 +4060,16 @@
     "cast-face": {
       "default": "1.0.0",
       "versions": [
-        "1.0.0"
+        "1.0.0",
+        "1.0.1"
       ],
       "sha256": {
-        "1.0.0": "50935e453595fcd2203c78ce0213501f5c6f29aed4252da430128ab025f909d9"
+        "1.0.0": "50935e453595fcd2203c78ce0213501f5c6f29aed4252da430128ab025f909d9",
+        "1.0.1": "f91583b8c4e8aaf91632e8f2ff5a7e73bea37631ac2cb57266a7ece6b347001c"
       },
       "content": {
-        "1.0.0": "6fa3c86ad9292df29b5f1cfe73ca9dfd22568c74bc7122b5719236d107c9879c"
+        "1.0.0": "6fa3c86ad9292df29b5f1cfe73ca9dfd22568c74bc7122b5719236d107c9879c",
+        "1.0.1": "18db0c7dc3cfe726a976be61ae12aa14e9f7f8b391b6503c73fa1bcafc2f2cc6"
       },
       "catalogue": "2"
     }

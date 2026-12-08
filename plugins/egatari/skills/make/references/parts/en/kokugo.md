@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # kokugo parts
 
-Instruction version: 4a19fe2a
+Instruction version: f37f780d
 
 | part | what it shows | steps | data shape |
 |---|---|---|---|
