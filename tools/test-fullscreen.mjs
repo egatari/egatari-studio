@@ -272,6 +272,9 @@ async function run(name, browser) {
       const f = await viewerLesson(o);
       const fsIsFrame = () => o.p.evaluate(() => { const e = document.fullscreenElement || document.webkitFullscreenElement; return !!e && e.id === 'lesson'; });
       await pressFull(f);
+      // 直前の 1 つのファイルの節が全画面を出てすぐ閉じるので、ブラウザがまだ全画面を抜けきらず、最初の押しが全画面にならないことがある
+      // （手元で約 21 回に 1 回、lock が []。handoff #80）。その時だけもう一度押す（全画面に入ってからの lock・Esc・f が試す中身）
+      if (!await until(fsIsFrame, scaled(2000))) { console.log(`  note ${name}: the first 全画面 press did not reach fullscreen; pressed again`); await pressFull(f); }
       ok(await until(fsIsFrame) && await until(async () => await last(o.p.mainFrame()) === LOCK), `${name}: Viewer: putting the lesson's frame fullscreen makes the page call lock(["Escape"]) (${await kbLog(o.p.mainFrame())})`);
       ok(['[]', 'null'].includes(await kbLog(f)), `${name}: Viewer: the lesson's frame itself does not call lock (it is not the top window) (${await kbLog(f)})`);
       await f.press('body', 'x');
