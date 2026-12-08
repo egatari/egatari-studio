@@ -124,7 +124,7 @@
   window.addEventListener("message", function (e) {
     var m = e.data;
     if (e.source !== parentWin || !m || m.egaViewer !== "fullscreen-state" || typeof m.on !== "boolean" || typeof m.enabled !== "boolean") return;
-    FS.enabled = m.enabled;
+    if (m.enabled !== FS.enabled) { FS.enabled = m.enabled; fire("deck-fullscreen-available"); }   // the player's bar follows (kit/tools.js)
     if (m.on !== FS.on) {
       FS.on = m.on;
       fire("fullscreenchange"); fire("webkitfullscreenchange");

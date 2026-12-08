@@ -169,7 +169,7 @@ css(
   "html.deck-nocontrols #dt-cb,html.deck-nocontrols #dt-handle,html.deck-nocontrols #dt-hint{display:none}" +
   "#dt-cb button{all:unset;position:relative;box-sizing:border-box;width:32px;height:32px;border-radius:8px;cursor:pointer;color:rgba(255,255,255,.86);" +
   " display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background .12s,color .12s}" +
-  "#dt-cb button:hover{background:rgba(255,255,255,.14);color:#fff}" +
+  "#dt-cb>button[hidden]{display:none}#dt-cb button:hover{background:rgba(255,255,255,.14);color:#fff}" +
   "#dt-cb button.on{background:rgba(255,255,255,.88);color:#151515}" +
   // キーボードで選んだときだけ枠を出す（マウスで押したときは出さない）
   "#dt-cb button:focus-visible{outline:2px solid #fff;outline-offset:1px;box-shadow:0 0 0 4px rgba(0,0,0,.55)}" +
@@ -834,6 +834,14 @@ function pageLabel(n){ var m = pageMain(); return n <= m ? (JA ? "スライド "
 // 押すと入／切が変わるボタン（aria-pressed を付ける）
 var TOGGLES = ["auto", "laser", "pen", "vpen", "lect", "cap", "cast", "read", "mute", "full", "help"];
 function canFull(){ return DECK.canFullscreen ? DECK.canFullscreen() : true; }
+// Egatari Viewer の中では、帯を作った後で Viewer のページが全画面を使えるかを知らせる（play/lesson-shim.js 4）。帯は先頭部分の見込みで
+// 作るので、知らせに合わせて全画面のボタンを隠す・また出す（全画面を許さない枠の中の Viewer で、押しても断られるだけのボタンを残さない）。
+// キーの一覧は開くたびに作るので、そのまま f を載せなくなる。f は deck.js が「全画面にできませんでした」で断る
+document.addEventListener("deck-fullscreen-available", function(){
+  var b = cb && cb.querySelector('[data-b="full"]');
+  if (!b || b.hidden === !canFull()) return;
+  b.hidden = !canFull(); placeBar();
+});
 function kk(k){ return JA ? "（" + k + "）" : " (" + k + ")"; }
 var cb = null, hideT = 0, helpBox = null, OVER_ZONE = 140, SHOW_MS = 2500, touchLast = false;
 // 開いたときは帯を 5 秒見せる。その端末で初めてなら、帯の上に出し方の 1 行（hint）。帯が隠れている間は、左下に薄い取っ手（handle）

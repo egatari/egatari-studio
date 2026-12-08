@@ -128,6 +128,8 @@ async function pressFull(f) {
   await b.hover(); await sleep(450); await b.click();   // last try: let Playwright's own error say what is wrong
   return true;
 }
+// the bar's 全画面 button is there and shown (in the viewer the page's report may hide it after the bar was built: kit/tools.js)
+const fullShown = (f) => f.evaluate(() => { const b = document.querySelector('#dt-cb [data-b="full"]'); return !!b && !b.hidden && getComputedStyle(b).display !== 'none'; });
 const pressed = (f) => f.evaluate(() => { const b = document.querySelector('#dt-cb [data-b="full"]'); return b ? b.getAttribute('aria-pressed') : null; });
 const helpHasF = async (f) => { await f.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }))); await sleep(200);
   const has = await f.evaluate(() => [...document.querySelectorAll('kbd')].some((k) => k.textContent === 'f' && !k.closest('#dt-cb')));
@@ -205,12 +207,31 @@ async function run(name, browser) {
   console.log(`${name}: no element fullscreen (as on iPhone Safari)`);
   { const o = await context(browser, NO_API);
     const f = await viewerLesson(o);
-    ok(await f.$('#dt-cb [data-b="full"]') === null && !(await helpHasF(f)), `${name}: viewer without element fullscreen: no 「全画面」 in the bar, no f in the key list`);
+    // the bar follows the page's report (play/lesson-shim.js 4), which comes when the frame has loaded: wait for it with a cap
+    ok(await until(async () => !(await fullShown(f)), scaled(3000)) && !(await helpHasF(f)), `${name}: viewer without element fullscreen: no 「全画面」 in the bar, no f in the key list`);
     await f.press('body', 'f');
     ok(await toastIs(f, '全画面にできませんでした'), `${name}: f there says 「全画面にできませんでした」`);
     await o.p.goto(site + 'files/lesson.play.ega.html');
     await deckReady(o.p.mainFrame());
     ok(await o.p.$('#dt-cb [data-b="full"]') === null && !(await helpHasF(o.p.mainFrame())), `${name}: the single file without element fullscreen: no 「全画面」, no f in the key list`);
+    await o.ctx.close(); }
+
+  // only the viewer's page lacks fullscreen (as in a frame that does not allow it); the lesson's frame still has the API, so the bar
+  // is first built with 全画面 from the shim's guess, then the page's report hides it (handoff #80: the guess raced on Windows CI)
+  console.log(`${name}: the viewer page cannot go fullscreen, the lesson's frame could`);
+  { const o = await context(browser, 'if (window.top === window) ' + NO_API);
+    const f = await viewerLesson(o);
+    ok(await until(async () => !(await fullShown(f)), scaled(3000)), `${name}: the page reports fullscreen unavailable: the bar hides 「全画面」`);
+    ok(!(await helpHasF(f)), `${name}: and the key list has no f`);
+    await f.press('body', 'f');
+    ok(await toastIs(f, '全画面にできませんでした'), `${name}: f there says 「全画面にできませんでした」`);
+    // the button follows the page's report both ways (a report from the page itself, as play/main.js sends it)
+    const report = (enabled) => o.p.evaluate((en) => document.getElementById('lesson').contentWindow.postMessage({ egaViewer: 'fullscreen-state', on: false, enabled: en }, '*'), enabled);
+    await report(true);
+    ok(await until(() => fullShown(f), scaled(3000)) && await helpHasF(f), `${name}: a later report that fullscreen is available shows 「全画面」 again, and f in the key list`);
+    await report(false);
+    ok(await until(async () => !(await fullShown(f)), scaled(3000)), `${name}: and a report that it is not hides it again`);
+    ok(o.errors.length === 0, `${name}: no page errors (${o.errors.join(' | ')})`);
     await o.ctx.close(); }
 
   console.log(`${name}: the single file (.ega.html) opened as it is`);
