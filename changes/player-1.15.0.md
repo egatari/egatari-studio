@@ -1,0 +1,3 @@
+### Changed
+
+- Egatari Player 1.15.0 (the bundled player that files carry, `player` in the index and `deck-meta`): minor release. It draws the speaking character of the format extension `cast` in the space the build leaves for it, with expressions from the script, the drawn faces of the parts library's `cast-face` part and the face sizes small, medium and large (handoff #142, #148, #150). In fullscreen, Esc only leaves the current tool and keeps the laser dot (handoff #143). The presenter view opens on the current screen and shows the slides fullscreen on a second screen when there is one, and its settings guide points to Edge's or Chrome's own settings (handoff #143, #145)
