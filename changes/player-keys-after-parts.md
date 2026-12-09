@@ -1,0 +1,3 @@
+### Changed
+
+- The player now reads keys after the slide's parts (format spec §8.4 *Keys*, handoff #162). With focus inside a part, keys the part does not use still work: → advances even when a part's button or checkbox has focus (for example a card in m-order that is not being held), and the tool keys (x, d, ? and so on) reach the tools. The player ignores a key the part marked with `preventDefault()`, a key typed in an editable field (a text box, `textarea`, `select`, a range slider or `contenteditable`), and Space or Enter on a focused button, link, checkbox or radio, which presses it. Before, focus anywhere inside an input part (m-predict, m-timer) stopped every key, and a checkbox or radio inside any part was treated as a text field.

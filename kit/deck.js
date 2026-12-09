@@ -3198,13 +3198,34 @@ function blackHint(){
 var BLACK_EXIT = /^(b|Escape|ArrowRight|ArrowLeft|ArrowUp|ArrowDown| |Spacebar|PageUp|PageDown|Home|End)$/;
 
 var buf = "";
-// 入力中か：フォーカスのある要素（影の木の中の欄も composedPath の先頭で見る）が文字を受けるもの。そのキーは送りにも道具にも使わない
-function typingIn(e){
+// キーを受けた要素（影の木の中の欄も composedPath の先頭で見る）
+function keyTarget(e){
   var t = e.composedPath ? e.composedPath()[0] : e.target;
-  if (!t || t.nodeType !== 1) t = e.target;
-  return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) || inputTarget(e);
+  return t && t.nodeType === 1 ? t : e.target;
 }
-DECK.inputTarget = inputTarget;
+// 字を打つ欄：textarea・select・contenteditable と、ボタン・チェックボックス・ラジオ以外の input（range を含む）
+function editableEl(t){
+  if (!t || t.nodeType !== 1) return false;
+  if (t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return true;
+  return t.tagName === "INPUT" && !/^(button|submit|reset|image|checkbox|radio)$/i.test(t.type || "");
+}
+// プレーヤーが使わないキー（format spec §8.4 Keys）：パーツが印を付けた（preventDefault した）キーと、字を打つ欄の中のキー。
+// それ以外は、焦点がパーツの中にあっても送りと道具に使う
+function typingIn(e){
+  return !!e.defaultPrevented || editableEl(keyTarget(e));
+}
+// Space・Enter は、焦点のあるボタン・リンク・チェックボックス・ラジオがそれ自身を押すのに使う（送りに使わない）
+var PRESS_SEL = "button, a[href], [role=button], [role=link], [role=checkbox], [role=radio], input[type=button], input[type=submit], input[type=reset], input[type=image], input[type=checkbox], input[type=radio]";
+function pressKey(e){
+  var t = keyTarget(e);
+  return (e.key === "Enter" || e.key === " ") && !!(t && t.closest && t.closest(PRESS_SEL));
+}
+// キーがパーツの中で起きたか（パーツは文書の bubbling でパーツの後に読む。kit/tools.js の道具のキーも）
+function partKey(e){
+  var path = e.composedPath ? e.composedPath() : [];
+  return path.some(function(n){ return !!(n && n._slide); });
+}
+DECK.inputTarget = inputTarget; DECK.typingIn = typingIn; DECK.partKey = partKey;
 // 編集モード（開発サーバー・編集アプリのプレビュー。server/hints.js が document に deck:edit {on} を送る）：
 // 入るときに自動再生と音声・暗転・全画面・打ちかけのページ番号をやめ、編集している間は a・b・f（編集の画面から送られたキーも）と発表者ビューからの自動再生を受けない。
 // 出るときは何も戻さない。ふつうのデッキ（hints.js のない書き出し・再生専用の 1 ファイル・発表者ビュー）では起きない
@@ -3289,6 +3310,8 @@ function forwardedKey(k){
   else if (k === "b") setBlack(true);
 }
 document.addEventListener("keydown", function(e){
+  // パーツの中のキーは、道具（kit/tools.js）もここで読む（window の capture ではパーツより先になる）
+  if (DECK.toolKey && partKey(e)){ DECK.toolKey(e); if (e.defaultPrevented) return; }
   if (DECK.view || !DECK.ready) return;
   if (vStart || videoViewer()) return;   // 見る人の video：開始のボタンのほかに操作はない（Player P1）
   if (typingIn(e)) return;
@@ -3305,8 +3328,8 @@ document.addEventListener("keydown", function(e){
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   var k = e.key, j = document.getElementById("jump");
-  // フォーカスのあるボタンやリンクは、Enter と Space でそれ自身を押す（送りに使わない）
-  if ((k === "Enter" || k === " ") && !buf && e.target && e.target.closest && e.target.closest("button, a[href], [role=button]")) return;
+  // フォーカスのあるボタン・リンク・チェックボックス・ラジオは、Enter と Space でそれ自身を押す（送りに使わない）
+  if (!buf && pressKey(e)) return;
   if (/^[0-9]$/.test(k)){ buf += k; if (j) j.textContent = buf; return; }
   // 番号＋Enter は跳ぶ：再生中なら再生を続ける（Player P1）
   if (k === "Enter" && buf){ var n = parseInt(buf, 10) - 1; keepPlaying(function(){ go(n, 0, false); }); buf = ""; if (j) j.textContent = ""; return; }

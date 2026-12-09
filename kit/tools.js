@@ -54,11 +54,12 @@ var ICON = {
   cast: SVG('<circle cx="8" cy="8" r="6"/><circle cx="6" cy="7" r=".6" fill="currentColor"/><circle cx="10" cy="7" r=".6" fill="currentColor"/><path d="M5.8 10.2q2.2 1.6 4.4 0"/>'),
   read: SVG('<path d="M2.4 6.2h2.4L8.2 3.4v9.2L4.8 9.8H2.4z"/><path d="M10.6 5.6a3.2 3.2 0 0 1 0 4.8M12.4 3.8a5.8 5.8 0 0 1 0 8.4"/>')
 };
-// 入力中か：キーを受けた要素（影の木の中の欄も composedPath の先頭で見る）が文字を受けるもの。そのキーは道具に使わない
+// 道具に使わないキー：パーツが印を付けたキーと、字を打つ欄の中のキー（kit/deck.js の typingIn。format spec §8.4 Keys）
 function typing(e){
+  if (DECK.typingIn) return DECK.typingIn(e);
   var t = e.composedPath ? e.composedPath()[0] : e.target;
   if (!t || t.nodeType !== 1) t = e.target;
-  return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) || !!(DECK.inputTarget && DECK.inputTarget(e));
+  return !!e.defaultPrevented || !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
 }
 function css(text){ var s = document.createElement("style"); s.className = "deck-tools"; s.textContent = text; document.head.appendChild(s); }
 
@@ -1376,7 +1377,13 @@ function toggleHelp(on){
 }
 
 // ---------------------------------------------------------------- キー（deck.js より先に受け取る）
+// パーツの中のキーは、パーツが読んだ後に deck.js の keydown（文書の bubbling）から DECK.toolKey で受ける（format spec §8.4 Keys）
 window.addEventListener("keydown", function(e){
+  if (DECK.partKey && DECK.partKey(e)) return;
+  toolKey(e);
+}, true);
+DECK.toolKey = toolKey;
+function toolKey(e){
   if (FOLLOW){
     // 「今の画面」にフォーカスがあるときは、キーを発表者ビューに渡す
     if (!typing(e)) window.parent.postMessage({type: "deck-tool-key", key: e.key, shift: e.shiftKey, alt: e.altKey, mod: e.metaKey || e.ctrlKey}, "*");
@@ -1413,7 +1420,7 @@ window.addEventListener("keydown", function(e){
   else if (k === "Backspace" && (mode === "pen" || mode === "vpen")) clear(e.shiftKey);
   else done = false;
   if (done){ e.preventDefault(); e.stopImmediatePropagation(); }
-}, true);
+}
 
 if (DECK.ready) build(); else document.addEventListener("deck:ready", build);
 DECK.tools = {mode: function(){ return mode; }, setMode: setMode, clear: clear, help: function(on){ toggleHelp(on); },

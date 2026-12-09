@@ -13,6 +13,9 @@
 //   #3  未保存の口述原稿でプレビューが止まっている間に押す・キーを押す：わけ（live region）と保存・元に戻すのボタン（A）
 //   #8  口述原稿の欄から離れた後の最初のクリックで、プレビューにフォーカスが入る（A）
 //   #4  発表者ビューの「次」の画面を押しても、キーが止まらない（A・B）
+//   #10 パーツの中に焦点があるときのキー（format spec §8.4 Keys、handoff #162）：パーツのボタン・チェックボックスに焦点があっても → で進み、
+//       Space はそれ自身を押す（送らない）。パーツが preventDefault したキーでは進まない・道具も動かない。パーツの中の範囲の欄では → で進まない。
+//       印のない x（レーザー）はパーツの中でも道具に届く（B）
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -137,6 +140,42 @@ try {
     const s1 = await stB(p);
     const fa = await pv.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.tagName));
     ok(s1 !== s0 && fa !== 'f-next', `#4 B: after a click on the presenter view's next pane, → still advances the main window ${JSON.stringify({ s0, s1, focus: fa })}`);
+    await ctx.close();
+  }
+  {
+    // #10 B：m-sweep（見本の部品）の中にボタン・チェックボックス・範囲の欄を足し、焦点をそこに置いてキーを押す
+    const { ctx, p } = await openB();
+    const si = await p.evaluate(() => {
+      const c = document.querySelector('m-sweep'), s = c.closest('.slide');
+      const box = document.createElement('span');
+      box.innerHTML = '<button id="pbtn" type="button">b</button><input id="pcb" type="checkbox"><input id="prange" type="range">';
+      c.appendChild(box);
+      window.__pressed = 0; document.getElementById('pbtn').addEventListener('click', () => { window.__pressed++; });
+      // パーツが使うキー（札を持っている間の矢印のような）：印を付ける
+      window.__mark = false;
+      c.addEventListener('keydown', (e) => { if (window.__mark && (e.key === 'ArrowRight' || e.key === 'x')) e.preventDefault(); });
+      return [...document.querySelectorAll('.slide')].indexOf(s);
+    });
+    const at = async (sel) => { await p.evaluate((i) => DECK.go(i, 0), si); await wait(p, 300); await p.focus(sel); };
+    const res = {};
+    for (const sel of ['#pbtn', '#pcb']) {
+      await at(sel); const a = await stB(p); await p.keyboard.press('ArrowRight'); await wait(p); res[sel + ' →'] = [a, await stB(p)];
+    }
+    await at('#pbtn'); let a = await stB(p); await p.keyboard.press(' '); await wait(p); res['#pbtn space'] = [a, await stB(p), await p.evaluate(() => window.__pressed)];
+    await at('#pcb'); a = await stB(p); await p.keyboard.press(' '); await wait(p); res['#pcb space'] = [a, await stB(p), await p.evaluate(() => document.getElementById('pcb').checked)];
+    await at('#prange'); a = await stB(p); await p.keyboard.press('ArrowRight'); await wait(p); res['#prange →'] = [a, await stB(p)];
+    await at('#pbtn'); await p.keyboard.press('x'); await wait(p); res['x unmarked'] = await p.evaluate(() => DECK.tools.mode());
+    await p.keyboard.press('Escape'); await p.evaluate(() => DECK.tools.setMode(null));
+    await p.evaluate(() => { window.__mark = true; });
+    await at('#pbtn'); a = await stB(p); await p.keyboard.press('ArrowRight'); await wait(p); res['#pbtn → marked'] = [a, await stB(p)];
+    await p.keyboard.press('x'); await wait(p); res['x marked'] = await p.evaluate(() => DECK.tools.mode());
+    const moved = (k) => res[k][0] !== res[k][1];
+    ok(moved('#pbtn →') && moved('#pcb →'), `#10 B: with focus on a button or checkbox inside a part, → advances ${JSON.stringify({ btn: res['#pbtn →'], cb: res['#pcb →'] })}`);
+    ok(!moved('#pbtn space') && res['#pbtn space'][2] === 1 && !moved('#pcb space') && res['#pcb space'][2] === true,
+      `#10 B: Space on a part's button or checkbox presses it and does not advance ${JSON.stringify({ btn: res['#pbtn space'], cb: res['#pcb space'] })}`);
+    ok(!moved('#prange →'), `#10 B: → in a range field inside a part does not advance ${JSON.stringify(res['#prange →'])}`);
+    ok(res['x unmarked'] === 'laser', `#10 B: an unmarked x inside a part reaches the tools (laser) ${JSON.stringify(res['x unmarked'])}`);
+    ok(!moved('#pbtn → marked') && res['x marked'] !== 'laser', `#10 B: keys the part marks with preventDefault neither advance nor reach the tools ${JSON.stringify({ arrow: res['#pbtn → marked'], x: res['x marked'] })}`);
     await ctx.close();
   }
 
