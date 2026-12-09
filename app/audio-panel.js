@@ -55,7 +55,8 @@ const STR = {
     // A. この教材の音声
     deck: {
       none: (n) => `まだ音声がありません（${n} ステップ）`, some: (n, k) => `${n} ステップのうち ${k} ステップに音声があります`,
-      stale: (k) => `${k} ステップの音声の更新が必要です（台本が変わりました）`, voice: (k) => `声を変えたので、AI 音声の ${k} ステップは前の声のままです`,
+      stale: (k) => `${k} ステップの音声の更新が必要です（台本が変わりました）`,
+      recStale: (k) => `録音した ${k} ステップは、録音の後に台本が変わりました。まとめての更新では録音を置き換えません。録音し直すか、そのステップを選んで作り直してください`, voice: (k) => `声を変えたので、AI 音声の ${k} ステップは前の声のままです`,
       all: (n) => `${n} ステップすべてに音声があります`, unsaved: '保存するまでファイルには入っていません',
       makeRest: (k) => `残りの音声を作る（${k} ステップ）`, update: (k) => `音声を更新（${k} ステップ）`, save: '保存',
       noSegs: 'まだ台本がありません（「台本」のパネルで書きます）',
@@ -99,7 +100,8 @@ const STR = {
     title: 'Audio', close: 'Close',
     deck: {
       none: (n) => `No audio yet (${n} step${n === 1 ? '' : 's'})`, some: (n, k) => `${k} of ${n} steps have audio`,
-      stale: (k) => `${k} step${k === 1 ? '' : 's'}: audio needs updating (the script changed)`, voice: (k) => `You changed the voice; ${k} step${k === 1 ? ' still has' : 's still have'} AI voice in the old voice`,
+      stale: (k) => `${k} step${k === 1 ? '' : 's'}: audio needs updating (the script changed)`,
+      recStale: (k) => `${k} recorded step${k === 1 ? '' : 's'}: the script changed after recording. Updating several steps at once never replaces a recording. Record again, or choose the step and remake it`, voice: (k) => `You changed the voice; ${k} step${k === 1 ? ' still has' : 's still have'} AI voice in the old voice`,
       all: (n) => `All ${n} ${plural(n, 'step')} ${n === 1 ? 'has' : 'have'} audio`, unsaved: 'Not in the file until you save',
       makeRest: (k) => `Make the rest (${k} step${k === 1 ? '' : 's'})`, update: (k) => `Update audio (${k} step${k === 1 ? '' : 's'})`, save: 'Save',
       noSegs: 'No script yet (write it in the Script panel)',
@@ -323,10 +325,12 @@ export function createAudioPanel(o) {
   function summary(v) {
     const keys = (v.segs || []).map(keyOf), E = v.entries || {}, S = v.states || {};
     const missing = keys.filter((k) => !E[k]), stale = keys.filter((k) => S[k] === 'stale');
+    // 録音した音声は、まとめての更新（この PC・Colab）では置き換えない。そのステップを選んで作り直したときだけ（format spec §5.2、handoff #166 の M077）
+    const recStale = stale.filter((k) => E[k] && E[k].kind === 'recorded');
     const voice = keys.filter((k) => E[k] && S[k] !== 'stale' && voiceChanged(v, E[k]));
-    const set = new Set([...missing, ...stale, ...voice]);
+    const set = new Set([...missing, ...stale.filter((k) => !recStale.includes(k)), ...voice]);
     const ws = o.ws();
-    return { n: keys.length, has: keys.length - missing.length, missing, stale, voice, need: keys.filter((k) => set.has(k)), unsaved: !!(ws && ws.kind === 'memory' && ws.dirty) };
+    return { n: keys.length, has: keys.length - missing.length, missing, stale, recStale, voice, need: keys.filter((k) => set.has(k)), unsaved: !!(ws && ws.kind === 'memory' && ws.dirty) };
   }
   // この PC で作れるか（app/tts-client.js の info）：'ok'・'device'（WebGPU はあっても、スマートフォン・タブレット・メモリの少ない端末。出すが選べない）・null（出さない）
   const localInfo = (v) => (o.tts ? o.tts.info(ttsLang(v)) : null);
@@ -431,7 +435,8 @@ export function createAudioPanel(o) {
     else {
       if (!s.has) lines.push([L.deck.none(s.n), 'none']);
       else if (s.missing.length) lines.push([L.deck.some(s.n, s.has), 'some']);
-      if (s.stale.length) lines.push([L.deck.stale(s.stale.length), 'stale', true]);
+      if (s.stale.length > s.recStale.length) lines.push([L.deck.stale(s.stale.length - s.recStale.length), 'stale', true]);
+      if (s.recStale.length) lines.push([L.deck.recStale(s.recStale.length), 'rec-stale', true]);
       if (s.voice.length) lines.push([L.deck.voice(s.voice.length), 'voice', true]);
       if (s.has && !s.need.length) lines.push([L.deck.all(s.n), 'all']);
     }
@@ -915,12 +920,15 @@ export function createAudioPanel(o) {
       const plan = await planImport({ zip, segs, docId: await o.colab.docId(), yomi: o.yomi || null });
       if (!live()) return;
       if (plan.reject) { lines.push({ text: plan.reject.code === 'doc-id' ? C.wrong + (plan.reject.title ? C.wrongOf(plan.reject.title) : '') : C.rejectRecords(plan.reject.why), bad: true }); return; }
-      let applied = 0;
+      let applied = 0, keptRec = 0;
       const no = o.beforeWrite ? await o.beforeWrite('audio') : null;
       if (no && plan.applied.length) lines.push({ text: no, bad: true });
       else {
         for (const it of plan.applied) {
           if (!live()) return;
+          // 録音したステップは取り込みでも置き換えない（format spec §5.2。前の版で書き出した ZIP に入っていても）
+          const cur = view && view.entries && view.entries[it.key];
+          if (cur && cur.kind === 'recorded') { keptRec++; continue; }
           try {
             const d = decodeStepAudio(zip.files.get(it.file), it.rec);
             const take = await addTake(it.key, { kind: 'tts', pcm: d.pcm, sr: d.sr, dur: d.dur, cues: d.cues, recipe: it.rec.recipe, inputHash: it.rec.inputHash, gainDb: 0, at: Date.now() });
@@ -937,6 +945,7 @@ export function createAudioPanel(o) {
       const skipped = plan.skipped.filter((x) => x.key !== undefined);
       lines.unshift({ text: update.length ? C.partial(applied, update.length) : C.done(applied) });
       for (const x of skipped) lines.push({ text: C.skipped(x.key ? placeOf(x.key) : '?', C.skipWhy[x.why] || x.why), bad: true });
+      if (keptRec) lines.push({ text: C.keptRec(keptRec) });
       if (plan.warnings.includes('dictionary')) lines.push({ text: C.warnDict, bad: true });
       if (plan.warnings.includes('processing')) lines.push({ text: C.warnProc, bad: true });
       if (applied) { ticks.c2 = ticks.c3 = true; }
@@ -1112,7 +1121,7 @@ export function createAudioPanel(o) {
     state: () => ({ open, key: view ? view.key : null, busy: busyMsg, loading: !!(view && view.loading), state: view ? view.state || null : null, entry: view && view.entry ? { ...view.entry } : null,
       history: Object.fromEntries([...history].map(([k, l]) => [k, l.map((e) => (e ? e.file : null))])), voices: view && view.voice !== undefined ? { expert: voiceOf(view, 'expert').name, novice: voiceOf(view, 'novice').name } : null,
       sample: sample ? sample.dataset.name : null,
-      deck: view && view.segs ? (({ n, has, missing, stale, voice, need, unsaved }) => ({ n, has, missing, stale, voice, need, unsaved }))(summary(view)) : null, how: view && view.segs ? howOf(view) : null, method: view ? methodOf(view) : null, ticks: { ...ticks },
+      deck: view && view.segs ? (({ n, has, missing, stale, recStale, voice, need, unsaved }) => ({ n, has, missing, stale, recStale, voice, need, unsaved }))(summary(view)) : null, how: view && view.segs ? howOf(view) : null, method: view ? methodOf(view) : null, ticks: { ...ticks },
       takes: Object.fromEntries([...takes].map(([k, l]) => [k, l.map((t) => ({ id: t.id, kind: t.kind, dur: t.dur, cues: t.cues, recipe: t.recipe, inputHash: t.inputHash, gainDb: t.gainDb }))])) }),
   };
 }

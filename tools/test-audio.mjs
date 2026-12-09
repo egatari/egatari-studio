@@ -538,9 +538,10 @@ try {
     let A = (await audioState()).deck;
     const N = allKeys.length;
     const lines = await page.$$eval('#dev-audio-deck .dv-line', (e) => e.map((x) => [x.dataset.kind, x.textContent]));
-    ok(JSON.stringify(lines) === JSON.stringify([['some', `${N} ステップのうち 2 ステップに音声があります`], ['stale', '1 ステップの音声の更新が必要です（台本が変わりました）'], ['voice', '声を変えたので、AI 音声の 1 ステップは前の声のままです']]), 'A: the status line counts steps with audio, stale steps and voice-changed steps ' + JSON.stringify(lines));
-    ok(A.stale.join() === k1 && A.voice.join() === k0 && A.need.length === N, 'A: stale = the changed script, voice changed = recipe.voice alice ≠ bob, the action covers all ' + N);
-    ok((await page.$$('#dev-audio-deck button')).length === 1 && (await page.textContent('#dev-audio-action')) === `残りの音声を作る（${N} ステップ）`, 'A: exactly one action, 残りの音声を作る (n)');
+    // 台本が変わった録音（k1）は、まとめての更新に入れない（format spec §5.2、handoff #166 の M077）
+    ok(JSON.stringify(lines) === JSON.stringify([['some', `${N} ステップのうち 2 ステップに音声があります`], ['rec-stale', '録音した 1 ステップは、録音の後に台本が変わりました。まとめての更新では録音を置き換えません。録音し直すか、そのステップを選んで作り直してください'], ['voice', '声を変えたので、AI 音声の 1 ステップは前の声のままです']]), 'A: the status line counts steps with audio, recorded steps whose script changed (kept) and voice-changed steps ' + JSON.stringify(lines));
+    ok(A.stale.join() === k1 && A.recStale.join() === k1 && A.voice.join() === k0 && A.need.length === N - 1 && !A.need.includes(k1), 'A: stale = the changed script (a recording, so not in the action), voice changed = recipe.voice alice ≠ bob, the action covers the other ' + (N - 1));
+    ok((await page.$$('#dev-audio-deck button')).length === 1 && (await page.textContent('#dev-audio-action')) === `残りの音声を作る（${N - 1} ステップ）`, 'A: exactly one action, 残りの音声を作る (n), without the recording');
     // B：答えは 3 つ、録音 → クラウド → この PC の順。開いたときは、いちばん新しい音声（台本の順で最後の、やり方の分かる記録 = k1 の録音）のやり方。録音では声の欄を出さない
     const how = await page.evaluate(() => ({ legend: document.querySelector('#dev-audio-how summary').textContent, opts: [...document.querySelectorAll('#dev-audio-how .dv-opt')].map((e) => e.textContent), checked: document.querySelector('#dev-audio-how input:checked').value,
       voices: !!document.getElementById('dev-audio-voices') || !!document.querySelector('#dev-audio .dv-sample') }));
@@ -566,14 +567,16 @@ try {
     await page.click('#dev-audio-local');
     await page.waitForFunction(() => { const s = window.__APP_TEST.audio(); return !s.busy && !s.loading && s.deck && s.deck.need.length === 0; }, null, { timeout: scaled(120000) });
     A = (await audioState()).deck;
-    ok(A.has === N && (await page.textContent('#dev-audio-deck .dv-line')) === `${N} ステップすべてに音声があります` && !(await page.$('#dev-audio-action')), 'A: after making them on this PC, all steps have audio and there is no action');
+    ok(A.has === N && (await page.textContent('#dev-audio-deck .dv-line[data-kind="all"]')) === `${N} ステップすべてに音声があります` && !(await page.$('#dev-audio-action')), 'A: after making them on this PC, all steps have audio and there is no action');
+    const manK1 = JSON.parse(await opfsRead('audio/manifest.json')).segments[k1];
+    ok(manK1 && manK1.kind === 'recorded' && manK1.file === mp3s[1] && A.recStale.join() === k1, 'A: making all steps on this PC kept the recording whose script changed (M077) ' + JSON.stringify(manK1 && { kind: manK1.kind, file: manK1.file }));
     ok((await opfsRead('egatari.json')) === cfg0 && (await audioState()).method === 'local', 'method: after making AI voice on this PC the newest audio is local (still nothing written to egatari.json)');
     // 台本を直す → 「音声を更新（1 ステップ）」が前のやり方（この PC）で続ける
     const kx = allKeys[3];
     const nrX = await page.evaluate((k) => window.__APP_TEST.api('GET', '/__dev/narration?key=' + encodeURIComponent(k)), kx);
     await page.evaluate(([k, nr]) => window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, k.lastIndexOf(':')), stepKey: k.slice(k.lastIndexOf(':') + 1), rev: nr.rev, turns: nr.turns.map((t, i) => (i ? t : { ...t, text: t.text + '（もう一度）' })) }), [kx, nrX]);
     await page.evaluate(() => window.__APP_TEST.audioPanel.reload());
-    await page.waitForFunction(() => { const s = window.__APP_TEST.audio(); return !s.loading && s.deck && s.deck.stale.length === 1; }, null, { timeout: scaled(15000) });
+    await page.waitForFunction(() => { const s = window.__APP_TEST.audio(); return !s.loading && s.deck && s.deck.need.length === 1; }, null, { timeout: scaled(15000) });
     ok((await page.textContent('#dev-audio-action')) === '音声を更新（1 ステップ）' && (await page.getAttribute('#dev-audio-action', 'data-action')) === 'update', 'A: a changed script gives 音声を更新（1 ステップ）');
     const calls1 = (await page.evaluate(() => window.__ttsCalls)).length;
     await page.click('#dev-audio-action');
