@@ -201,6 +201,10 @@ const riff = (...chunks) => { const body = Buffer.concat(chunks), h = Buffer.all
     && out.includes('xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"') && out.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), '(h) SVG: the drawing, title, desc, other namespaces and the XML declaration stay');
   ok(out && out.includes('<style><![CDATA[/* <!-- kept --> */ .a{fill:red}]]></style>') && out.includes('<script><!-- kept --></script>'), '(h) SVG: text inside CDATA, <style> and <script> is not touched');
   ok(out && svgOf(out) === out, '(h) SVG: stripping twice gives the same bytes');
+  ok(svgOf('<svg><style/><!-- c --><metadata>m</metadata><rect/><style>.a{}</style></svg>') === '<svg><style/><rect/><style>.a{}</style></svg>',
+    '(h) SVG: a self-closed <style/> does not make what follows it raw (comment and <metadata> after it go)');
+  const bom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('<svg><rect/></svg>')]);
+  ok(Buffer.compare(Buffer.from(stripImageMetadata(bom, 'image/svg+xml')), bom) === 0, '(h) SVG: a UTF-8 BOM stays');
   const plain = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#08c"/></svg>';
   ok(svgOf(plain) === plain, '(h) SVG: an SVG with nothing to strip comes back byte for byte');
   ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"><inkscape:clipboard style="x"/><inkscape:page>p</inkscape:page><rect/></svg>')

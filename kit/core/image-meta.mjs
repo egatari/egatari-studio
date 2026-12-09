@@ -192,7 +192,7 @@ const SVG_TAG = /<[A-Za-z_][^"'>]*(?:(?:"[^"]*"|'[^']*')[^"'>]*)*>/g;
 const TOOL_ATTR = /\s+(?:sodipodi|inkscape):[A-Za-z_][\w.-]*\s*=\s*(?:"[^"]*"|'[^']*')/g;
 // 字の部分（CDATA・<style>・<script> の外）だけに fn をかける
 function outsideRaw(text, fn) {
-  const RAW = /<!\[CDATA\[[\s\S]*?\]\]>|<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+  const RAW = /<!\[CDATA\[[\s\S]*?\]\]>|<(style|script)\b[^>]*(?<!\/)>[\s\S]*?<\/\1\s*>/gi;   // 自分で閉じる <style/> は中身がないので外す対象のまま
   let out = '', last = 0, m;
   while ((m = RAW.exec(text))) { out += fn(text.slice(last, m.index)) + m[0]; last = m.index + m[0].length; }
   return out + fn(text.slice(last));
@@ -212,7 +212,7 @@ function stripSvgText(t) {
 }
 function stripSvg(b) {
   let t;
-  try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return null; }
+  try { t = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(b); } catch { return null; }   // BOM も残す（バイトを変えない）
   if (!/<svg[\s>/]/.test(t)) return null;
   return new TextEncoder().encode(stripSvgText(t));
 }
