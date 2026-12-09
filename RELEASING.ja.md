@@ -1,4 +1,4 @@
-<!-- i18n: pair=RELEASING.md sha256=f3c1e1a795d5e232 -->
+<!-- i18n: pair=RELEASING.md sha256=e9403f50dffd55bf -->
 # リリースの仕方
 
 [English](RELEASING.md) | 日本語
@@ -77,6 +77,7 @@
    **前のリリースは 1 つだけ。** サイトに置くのは今のバージョンと、その 1 つ前のリリースだけ（`tools/site-versions.mjs` の `KEEP_PREVIOUS`。2026-11-11 の作者の決定）。それより前は下の短いページになる。リリースのときにすることはない（自動で入れ替わる）
    **置くバージョンの下限。** `tools/site-versions.mjs` の `HOSTED_FROM`（いまは `0.6.0`。2026-11-06 の作者の決定）より前のリリースは広げない。その `/vX.Y.Z/` は、GitHub のリリースと最新版へのリンクを出す日本語と英語の短いページになり、記録にはバージョンごとに 1 行が出る。バージョンの一覧には出ない。サイトが 800 MB を超えた知らせ（1 GB を超えると失敗）が出たら、その知らせが置いている最も古いバージョンを挙げるので、`HOSTED_FROM` を知らせの勧めるバージョンにするコミットを `main` に入れ、もう一度置く。リリースに添えたファイルはそのままでよい。ファイルの名前を `editor-site-vX.Y.Z.tar.gz` に戻しても、下限より前のバージョンはまた置かれない（[docs/editor.ja.md](docs/editor.ja.md#バージョンごとの-url凍結したコピー)）
    ブラウザが受け取る圧縮した応答も確かめる：`curl -s -o /dev/null -w "%{http_code}" -H "Accept-Encoding: gzip, deflate, br, zstd" https://studio.egatari.org/` が `200` を出すこと（圧縮した 404 がキャッシュに残り、ドメインを替えても消えないことがある）
+9. **Viewer の担当に知らせる。** Pages の後で、handoff のリポジトリに Viewer の担当あての関門の Issue を立てる。本番の Viewer（viewer.egatari.org）はリリースのタグからだけ、Viewer の担当が出す（リリースでは出さない）。担当は本番のタグと新しいタグを `build-play` で組んでバージョンの名前（hash）を比べ、違いがあれば試用の worker で確かめ、その関門の Issue で作者の OK をもらってから出す（handoff #155）。
 
 ## @egatari/fonts-extra
 

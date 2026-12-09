@@ -1,3 +1,0 @@
-### Added
-
-- `egatari tts --format m4a` (handoff #149): writes AAC (`seg_<digest>.m4a`, 64 kbps mono, the same encoding as `--embed-audio`) instead of WAV, for audio kept in a repository. The build cannot measure the characters' open mouth (format extension `cast` §2.3 `mouth`) from AAC, so `tts` measures it from the WAV before encoding (`kit/core/cast-timing.mjs`, the build's own rule) and writes it to the step's `timing` in `audio/manifest.json` with the m4a's SHA-256; the WAV is then removed. A second run reuses the m4a unchanged (same bytes). Without ffmpeg it stops with a message instead of writing WAV.

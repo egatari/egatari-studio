@@ -781,10 +781,16 @@ for (const [code, what] of [
   ok(Object.keys(v2250.parts).every((n) => n in v2251.parts) && ch2251 === 'fieldmap@2.0.1 focus@2.0.1', `2.25.1: nothing removed since 2.25.0; new or changed: ${ch2251}`);
   // 2.26.0：cast-face 1.0.0 を足す（土台パーツ。拡張 cast の描いた顔）。m-hist 2.0.8（棒の位置を整数の画素に）。既定
   const v2260 = lock2.catalogues['2.26.0'];
-  ok(lock2.default === '2.26.0' && v2260 && v2260.tag === 'v2.26.0' && v2260.tarballSha256 === 'd1979bf52bd2fead4bf5f3dc1a7b260cd95dacdeabe1bc66cdfd572d984d0b59' && v2260.manifestSha256 === '977399e913001561941f4aabef325e59ffb7e93ffd72487558ea959d29ce1f48',
-    '2.26.0: the default; pinned to the released tarball and manifest (v2.26.0)');
+  ok(v2260 && v2260.tag === 'v2.26.0' && v2260.tarballSha256 === 'd1979bf52bd2fead4bf5f3dc1a7b260cd95dacdeabe1bc66cdfd572d984d0b59' && v2260.manifestSha256 === '977399e913001561941f4aabef325e59ffb7e93ffd72487558ea959d29ce1f48',
+    '2.26.0: pinned to the released tarball and manifest (v2.26.0)');
   const ch2260 = Object.keys(v2260.parts).filter((n) => v2251.parts[n] !== v2260.parts[n]).map((n) => `${n}@${v2260.parts[n]}`).sort().join(' ');
   ok(Object.keys(v2251.parts).every((n) => n in v2260.parts) && ch2260 === 'cast-face@1.0.0 hist@2.0.8', `2.26.0: nothing removed since 2.25.1; new or changed: ${ch2260}`);
+  // 2.26.1：cast-face 1.0.1（3 つの並びを凍らせた。描く顔は 1.0.0 と同じ）。既定
+  const v2261 = lock2.catalogues['2.26.1'];
+  ok(lock2.default === '2.26.1' && v2261 && v2261.tag === 'v2.26.1' && v2261.tarballSha256 === 'cd1f891da68bbd16c0e90d1afe2f0b6d8e59eb6c15c10d55bc2929ef43cb3302' && v2261.manifestSha256 === 'efdfc1876fd635d173ce1ce30eefd90944d19fc28f28c30ad953a4912c27cdc9',
+    '2.26.1: the default; pinned to the released tarball and manifest (v2.26.1)');
+  const ch2261 = Object.keys(v2261.parts).filter((n) => v2260.parts[n] !== v2261.parts[n]).map((n) => `${n}@${v2261.parts[n]}`).sort().join(' ');
+  ok(Object.keys(v2260.parts).every((n) => n in v2261.parts) && ch2261 === 'cast-face@1.0.1', `2.26.1: nothing removed since 2.26.0; new or changed: ${ch2261}`);
   // 2.0 のパーツは再生器のグローバル（DECK）を使わない（注釈の外）
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'\\])\/\/.*$/gm, '$1');
   const uses = Object.entries(rc.parts).filter(([n, v]) => /\bDECK\s*\./.test(strip(fs.readFileSync(partFile(n, v), 'utf8')))).map(([n]) => n);
