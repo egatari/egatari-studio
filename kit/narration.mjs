@@ -3,9 +3,9 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { readRegular, READ_LIMITS } from './bounded-read.mjs';
-import { parseNarration } from './core/narration-core.mjs';
+import { parseNarration, segDigestInput } from './core/narration-core.mjs';
 
-export { NOTE, FACE, FACE_EXPRESSIONS, stripNotes, noteProblems, faceProblems, presenterParts, normalizeKey, MARK_EFFECTS, parseBound, renderText, joinLines, parseNarration, narrationMap, marksMap,
+export { NOTE, FACE, FACE_EXPRESSIONS, stripNotes, noteProblems, faceProblems, LANG_SPAN, hasLangSpan, isLangTag, langSpanProblems, inputCanonical, segDigestInput, spanLangs, presenterParts, normalizeKey, MARK_EFFECTS, parseBound, renderText, joinLines, parseNarration, narrationMap, marksMap,
   rewriteNarration, narrationRev, rawTurns, splitKey, SLIDE_ID, isSlideId, newSlideId, STEP_KEY, isStepKey, parseHeading,
   headingText, headingLine, EXT_LINE, parseExtLine } from './core/narration-core.mjs';
 
@@ -18,6 +18,6 @@ export function readNarration(path, { max = READ_LIMITS.narration } = {}) {
 // 音声キャッシュの鍵：話者・TTS 用の文字列・声の設定から作る（marp2mp4 の turns_digest と同じ考え方）
 export function segDigest(seg, voice = {}) {
   const h = crypto.createHash('sha256');
-  h.update(JSON.stringify({ turns: seg.turns.map((t) => [t.role, t.ttsParts]), voice }));
+  h.update(segDigestInput(seg, voice));
   return h.digest('hex').slice(0, 12);
 }

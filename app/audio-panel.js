@@ -191,7 +191,7 @@ const CSS = [
   '#dev-audio .dev-lock{display:none}#dev-side.dv-locked #dev-audio .dev-lock{display:block}',
 ].join('\n');
 
-const plain = (s) => String(s || '').replace(/\{([^{}|]*)\|[^{}]*\}/g, '$1').replace(/\{[^{}]*\}/g, '');
+const plain = (s) => String(s || '').replace(/\{lang:[^{}|]*\|([^{}]*)\}/g, '$1').replace(/\{([^{}|]*)\|[^{}]*\}/g, '$1').replace(/\{[^{}]*\}/g, '');
 const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // manifest の file：audio/ の下の相対パスだけ（.. や先頭の / は使わない）
@@ -236,7 +236,7 @@ export function createAudioPanel(o) {
     let text = sel && sel.rangeCount && box && box.contains(sel.anchorNode) && box.contains(sel.focusNode) ? String(sel).trim() : '';
     if (!text) { readMsg = { key: v.key, text: L.readNoSel }; draw(v); return null; }
     const pairs = [];
-    for (const t of v.seg.turns) for (const m of String(t.raw).matchAll(/\{([^{}|]+)\|([^{}]+)\}/g)) pairs.push([m[1], m[2]]);
+    for (const t of v.seg.turns) for (const m of String(t.raw).matchAll(/\{(?!lang:)([^{}|]+)\|([^{}]+)\}/g)) pairs.push([m[1], m[2]]);
     pairs.sort((a, b) => b[0].length - a[0].length);
     text = text.replace(/[{}|]/g, ' ');
     if (pairs.length) {

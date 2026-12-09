@@ -37,6 +37,7 @@ export const PROCESSING = 'trim-45-loud-20-cap-v1';
 export const AUDIO_LIMITS = Object.freeze({ maxSeconds: 600, fileBytes: 64 * 1048576 });
 
 import { inputHash, sha256Hex } from './portable.mjs';
+import { segDigestInput } from './narration-parse.mjs';
 import { toMono, resample, encodeWav, decodeWav } from './wav-core.mjs';
 export { toMono, resample, encodeWav, decodeWav };   // 置き場は wav-core.mjs（portable.mjs → parse5 の鎖を引かずに使えるように。colab/irodori_node.mjs）
 
@@ -250,7 +251,7 @@ export function setManifestEntry(text, key, entry, order = []) {
 export const takeFileName = (kind, sha256, ext = 'mp3') => `${kind === 'tts' ? 'tts' : kind === 'imported' ? 'imp' : 'rec'}_${String(sha256).slice(0, 16)}.${ext}`;
 
 // tts/synth.py の音声の digest（kit/narration.mjs の segDigest と同じ値。ブラウザでも作れるように Web Crypto で）
-export const segDigest = async (seg, voice = {}) => (await sha256Hex(JSON.stringify({ turns: seg.turns.map((t) => [t.role, t.ttsParts]), voice }))).slice(0, 12);
+export const segDigest = async (seg, voice = {}) => (await sha256Hex(segDigestInput(seg, voice))).slice(0, 12);
 // 音声が今の口述原稿に合っているか（§5.4）。entry：manifest の段階の記録、seg：今の口述原稿のその段階（parseNarration。なければ古い）、
 // segJson：audio/seg_<digest>.json（任意。tts/synth.py の控え）
 //   inputHash がある → 合えば 'fresh'、違えば 'stale'。null → 'stale'（分からない）。無い（tts/synth.py の manifest）→ 控えの声で digest を

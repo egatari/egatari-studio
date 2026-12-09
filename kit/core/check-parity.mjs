@@ -21,7 +21,7 @@ export const IN_EDITOR = Object.freeze([
   'scriptUnclosed',
   // 組み立てた文書の埋め込み画像から（kit/core/image-size.mjs）
   'imgTooLarge', 'imgTotal',
-  'narrNote', 'narrFormula', 'turnLong', 'narrLang', 'predictAnswerWithCount', 'predictAnswerNeverShown',
+  'narrNote', 'narrLangSpan', 'narrLangSpanSame', 'narrFormula', 'turnLong', 'narrLang', 'predictAnswerWithCount', 'predictAnswerNeverShown',
   // app/main.js・app/llm.js（作業場所の原稿と台本から）
   'refVoice', 'audioStale', 'narrPlaceholder', 'templateText', 'readingExpr', 'readingSeveral', 'readingGap',
   // 体裁の検査（kit/core/layout-scan.mjs。bodyBottom・bodyRight は EDITOR_ALIAS）

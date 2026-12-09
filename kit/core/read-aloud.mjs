@@ -6,19 +6,25 @@
 // - import なし・DOM と node: に触れない：再生器では build（kit/core/build-core.mjs の classicNamespace）が DECK.ReadAloud にし、
 //   編集アプリ（app/read-aloud.js）は ES モジュールとして読む。実際の speechSynthesis と SpeechSynthesisUtterance は呼ぶ側が渡す
 //
-//   spokenTurns(turns, {lang, terms, applyYomi, normalize}) → [{role, text}]（読む文のある発言だけ）
-//     turns：parseNarration の発言（ttsParts）、書いたままの発言（{role, raw}）、deck-narration の発言（{role, text, ttsParts?}。ttsParts があればそれを、なければ表示の文を読む）、または文字列
+//   spokenTurns(turns, {lang, terms, applyYomi, normalize}) → [{role, text, segs?}]（読む文のある発言だけ）
+//     turns：parseNarration の発言（ttsParts）、書いたままの発言（{role, raw}）、deck-narration の発言（{role, text, ttsParts?, ttsSegments?}。ttsParts があればそれを、なければ表示の文を読む）、または文字列
+//     言語の区切り（format spec §8.2。ttsSegments か書いたままの {lang:…|…}）のある発言だけ segs：[{lang, text}]（lang は区切りのタグ、台本の言語なら ''）。
+//     読み辞書と前処理は台本の言語の文にだけ当てる。text は segs の文をつないだもの
 //   spokenText(raw, opts) → 文字列（1 つの語や選んだ文。上と同じ処理）
 //   localVoices(voices, lang) → 端末の中の声のうち、言語の合うもの（地域まで合う声・既定の声・自然な声が先、機械らしい声・遊びの声は後）
 //   pickVoices(voices, lang) → {expert, novice}（声がなければ null。2 つあれば話す人ごとに別の声、1 つなら同じ声。機械らしい声は Novice にも選ばない）
 //   createReader({synth, Utterance}) → {speak(turns, lang, {onend}) → {ok, reason?, voices}, cancel(), speaking()}
+//     segs のある発言は、区切りの言語の端末の中の声があればその声で、なければ台本の言語の声で読む（§5.6）
 //   whenVoices(synth, ms) → Promise<voices>（Chrome は声の一覧を後から読み込む。voiceschanged か ms ミリ秒まで待つ）
 
 // 段階の中の区切りと読み（kit/core/narration-core.mjs の BOUND・READING と同じ式）、拡張の行（同 EXT_LINE）
 const NOTE_RE = /\{note:[^{}]*\}/g;
 const FACE_RE = /\{face:[^{}]*\}/g;   // 表情（format spec §8.2）：読まない
 const BOUND_RE = /\{(cue|mark:[^{}]*)\}/g;
-const READING_RE = /\{([^{}|]+)\|([^{}]+)\}/g;
+const READING_RE = /\{(?!lang:)([^{}|]+)\|([^{}]+)\}/g;
+// 言語の区切り {lang:<タグ>|<文>}（format spec §8.2。narration-parse.mjs の LANG_SPAN と同じ式）：中の文をその言語の端末の声で読む
+const LANG_RE = /\{lang:([^{}|]*)\|([^{}]*)\}/g;
+const HAS_LANG_RE = /\{lang:[^{}|]*\|[^{}]*\}/;
 const EXT_RE = /^\s*@x-[a-z][a-z0-9]{0,31}-[a-z][a-z0-9-]{0,31}(?:[ \t].*)?$/;
 const ROLE_RE = /^(Expert|Novice|E|N)\s*[:：]\s*/;
 // 境目の両側が CJK 以外なら空白 1 つで、どちらかが CJK なら詰めてつなぐ（narration-core.mjs の joinLines と同じ字の範囲）
@@ -40,6 +46,52 @@ function rawParts(raw) {
   return text.replace(NOTE_RE, '').replace(FACE_RE, '').split(BOUND_RE).filter((_, j) => j % 2 === 0).map((p) => p.replace(READING_RE, '$2').trim());
 }
 
+// 書いたままの文 → 片ごとの [{lang, text}]（区切りのない文は lang ''。読みは区切りの外にだけ当てる）
+function rawSegParts(raw) {
+  const lines = String(raw).split(/\r?\n/).filter((ln) => !EXT_RE.test(ln));
+  const text = lines.map((ln) => ln.trim()).filter(Boolean).reduce((a, b) => join(a, b), '');
+  return text.replace(NOTE_RE, '').replace(FACE_RE, '').split(BOUND_RE).filter((_, j) => j % 2 === 0).map((p) => {
+    const out = [];
+    let at = 0;
+    for (const m of p.matchAll(LANG_RE)) {
+      if (m.index > at) out.push({ lang: '', text: p.slice(at, m.index).replace(READING_RE, '$2') });
+      out.push({ lang: m[1].toLowerCase(), text: m[2] });
+      at = m.index + m[0].length;
+    }
+    if (at < p.length) out.push({ lang: '', text: p.slice(at).replace(READING_RE, '$2') });
+    return out;
+  });
+}
+// 片ごとの文の並び → 発言の文の並び（片は finish と同じくつなぐ）。読み辞書と前処理は台本の言語の文にだけ。隣り合う同じ言語の文はまとめる
+function finishSegs(pieces, o) {
+  const segs = [];
+  for (const piece of pieces) {
+    const ps = (Array.isArray(piece) ? piece : []).map((x) => ({ lang: x && typeof x.lang === 'string' ? x.lang.toLowerCase() : '', text: String((x && x.text) || '') }));
+    const whole = ps.map((x) => x.text).join('').trim();
+    if (!whole) continue;
+    while (ps.length && !ps[0].text.trim()) ps.shift();
+    while (ps.length && !ps[ps.length - 1].text.trim()) ps.pop();
+    ps[0].text = ps[0].text.trimStart(); ps[ps.length - 1].text = ps[ps.length - 1].text.trimEnd();
+    if (segs.length) { const last = segs[segs.length - 1]; if (join(last.text, ps[0].text) !== last.text + ps[0].text) last.text += ' '; }
+    for (const x of ps) {
+      const last = segs[segs.length - 1];
+      if (last && last.lang === x.lang) last.text += x.text; else segs.push({ lang: x.lang, text: x.text });
+    }
+  }
+  const out = [];
+  for (const x of segs) {
+    let text = x.text;
+    if (!x.lang) {
+      if (isJa(o.lang) && typeof o.applyYomi === 'function') text = o.applyYomi(text, o.terms || []).text;
+      if (typeof o.normalize === 'function') text = o.normalize(text);
+    }
+    text = text.replace(/\s{2,}/g, ' ');
+    if (text.trim()) out.push({ lang: x.lang, text });
+  }
+  if (out.length) { out[0].text = out[0].text.trimStart(); out[out.length - 1].text = out[out.length - 1].text.trimEnd(); }
+  return out;
+}
+
 function finish(parts, o) {
   let text = parts.map((p) => String(p).trim()).filter(Boolean).reduce((a, b) => join(a, b), '');
   if (isJa(o.lang) && typeof o.applyYomi === 'function') text = o.applyYomi(text, o.terms || []).text;
@@ -59,14 +111,22 @@ export function spokenTurns(turns, o = {}) {
     if (typeof t === 'string') {
       const m = t.match(ROLE_RE);
       if (m && m[1][0] === 'N') role = 'novice';
-      parts = rawParts(m ? t.slice(m[0].length) : t);
+      const body = m ? t.slice(m[0].length) : t;
+      parts = HAS_LANG_RE.test(body) ? { segs: rawSegParts(body) } : rawParts(body);
     } else if (t && typeof t === 'object') {
       role = t.role === 'novice' ? 'novice' : 'expert';
-      if (Array.isArray(t.ttsParts)) parts = t.ttsParts;
-      else if (typeof t.raw === 'string') parts = rawParts(t.raw);
+      if (Array.isArray(t.ttsParts) && Array.isArray(t.ttsSegments) && t.ttsSegments.length === t.ttsParts.length) parts = { segs: t.ttsSegments };
+      else if (Array.isArray(t.ttsParts)) parts = t.ttsParts;
+      else if (typeof t.raw === 'string') parts = HAS_LANG_RE.test(t.raw) ? { segs: rawSegParts(t.raw) } : rawParts(t.raw);
       else if (typeof t.text === 'string') parts = rawParts(t.text);
       else continue;
     } else continue;
+    if (parts.segs) {
+      const segs = finishSegs(parts.segs, o);
+      const text = segs.map((x) => x.text).join('');
+      if (text) out.push(segs.some((x) => x.lang) ? { role, text, segs } : { role, text });
+      continue;
+    }
     const text = finish(parts, o);
     if (text) out.push({ role, text });
   }
@@ -150,12 +210,31 @@ export function createReader(env) {
     if (!vs.expert) return { ok: false, reason: 'no-voice' };
     const my = gen;
     active = true;
-    list.forEach((t, j) => {
+    // 言語の区切り（segs）：その言語の端末の中の声があればそれで、なければ台本の言語の声で。同じ声の続きは 1 つの発話にまとめる
+    const main = tag(lang || 'ja').split('-')[0];
+    const spanVoice = new Map();
+    const voiceFor = (l, v) => {
+      if (!l || tag(l).split('-')[0] === main) return v;
+      if (!spanVoice.has(l)) spanVoice.set(l, localVoices(all, l)[0] || null);
+      return spanVoice.get(l) || v;
+    };
+    const runs = [];
+    list.forEach((t) => {
       const v = t.role === 'novice' ? vs.novice : vs.expert;
-      const u = new Utterance(t.text);
-      u.voice = v;
-      u.lang = v.lang || lang;
-      if (j === list.length - 1) {
+      const segs = Array.isArray(t.segs) && t.segs.length ? t.segs : [{ lang: '', text: t.text }];
+      const start = runs.length;
+      for (const x of segs) {
+        const voice = voiceFor(x.lang, v);
+        const last = runs.length > start ? runs[runs.length - 1] : null;
+        if (last && last.voice === voice) last.text += x.text;
+        else runs.push({ voice, text: x.text, lang: voice === v ? (v.lang || lang) : (voice.lang || x.lang) });
+      }
+    });
+    runs.forEach((r, j) => {
+      const u = new Utterance(r.text);
+      u.voice = r.voice;
+      u.lang = r.lang;
+      if (j === runs.length - 1) {
         const end = (ev) => { if (my !== gen) return; active = false; if (cb.onend) cb.onend(ev && ev.type === 'error' ? 'error' : 'end'); };
         u.onend = end; u.onerror = end;
       }

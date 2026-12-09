@@ -27,7 +27,8 @@ import { readFileBounded } from './bounded-read.js';
 const TAIL_MS = 150;   // 機器の遅れを受け取ってから止める（操作音は停止の押下時刻を基準に後で除く）
 const KEEP_RECORDING_KEY = 'egatari-rec-keep-recording';
 const BOUND = /(\{(?:cue|mark:[^{}]*)\})/;
-const READING = /\{([^{}|]+)\|([^{}]+)\}/g;
+const READING = /\{(?!lang:)([^{}|]+)\|([^{}]+)\}/g;
+const LANG_SPAN = /\{lang:[^{}|]*\|([^{}]*)\}/g;   // 言語の区切り（format spec §8.2）：中の文をそのまま見せる
 const chipMark = (n) => (n < 20 ? String.fromCodePoint(0x2460 + n) : String(n + 1));
 
 // 読み込みに失敗したときも待つ。今の台本に合う音声を、続けて録って上書きしない。
@@ -163,7 +164,7 @@ export function createRecMode(o) {
           const b = seg.bounds[n] || { type: 'cue' };
           p.appendChild(mkEl('span', { cls: 'rm-chip', 'data-n': String(n), role: 'img', 'aria-label': L.chipLabel(n + 1, total, b) , text: chipMark(n) }));
           n++;
-        } else p.appendChild(doc.createTextNode(piece.replace(READING, '$1')));
+        } else p.appendChild(doc.createTextNode(piece.replace(LANG_SPAN, '\u0000$1\u0000').split('\u0000').map((x, j) => (j % 2 ? x : x.replace(READING, '$1'))).join('')));
       }
       box.appendChild(p);
     }

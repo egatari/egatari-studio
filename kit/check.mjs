@@ -48,7 +48,7 @@ import { referenceVoices, matchReference } from './core/ref-voice.mjs';
 import { excludedReason } from './core/portable.mjs';
 import { FORMAT } from './core/format.mjs';
 import { planAttachments, inspectAttachment, ATTACH_LIMITS } from './core/attachments.mjs';
-import { normalizeKey, noteProblems, faceProblems } from './narration.mjs';
+import { normalizeKey, noteProblems, faceProblems, langSpanProblems } from './narration.mjs';
 import { readingProblems, readingGaps, orphanSteps, orphanDetail, formulaLike, formulaText, narrationLang, textLang } from './core/narration-lint.mjs';
 import { cleanErrorText, componentError } from './core/error-text.mjs';
 import { partReportFinding, message, where, ruleOf, renderNoiseMessage } from './check-messages.mjs';
@@ -661,6 +661,10 @@ for (const seg of built.segs) {
   // 表情 {face:…}（format spec §8.2。kit/core/check-source.mjs と同じ）
   for (const t of seg.turns) for (const p of faceProblems(t.raw)) {
     report(i, p.kind === 'form' ? 'error' : 'warn', p.kind === 'form' ? 'narrFace' : 'narrFaceUnknown', { t: p.text, line: seg.line, ...(p.kind === 'form' ? {} : { expr: p.expr }) }, seg.stepKey);
+  }
+  // 言語の区切り {lang:…|…}（format spec §8.2。kit/core/check-source.mjs と同じ）
+  for (const t of seg.turns) for (const p of langSpanProblems(t.raw, NL.lang)) {
+    report(i, p.kind === 'same' ? 'info' : 'error', p.kind === 'same' ? 'narrLangSpanSame' : 'narrLangSpan', { t: p.text, line: seg.line, tag: p.tag, ...(p.kind === 'same' ? { lang: NL.lang } : { why: p.kind }) }, seg.stepKey);
   }
   for (const t of seg.turns) for (const p of readingProblems(t.raw)) {
     report(i, 'warn', p.why === 'operator' ? 'readingExpr' : 'readingSeveral', { t: p.text, line: seg.line }, seg.stepKey);

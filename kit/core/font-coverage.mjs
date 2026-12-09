@@ -11,7 +11,7 @@ const visible = (h) => decodeEntities(String(h).replace(/<(script|style|template
 const strings = (v, out = []) => {
   if (typeof v === 'string') out.push(v);
   else if (Array.isArray(v)) v.forEach((x) => strings(x, out));
-  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'ttsParts') strings(x, out);
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'ttsParts' && k !== 'ttsSegments') strings(x, out);
   return out;
 };
 export function uncoveredGlyphs(html) {
