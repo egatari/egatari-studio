@@ -145,18 +145,26 @@ try {
   {
     // #10 B：m-sweep（見本の部品）の中にボタン・チェックボックス・範囲の欄を足し、焦点をそこに置いてキーを押す
     const { ctx, p } = await openB();
+    // スライドに入ると部品が描き直して足した子が消えることがあるので、入るたびに足し直す（無ければ足す）。焦点を置く待ちにも期限を付ける
     const si = await p.evaluate(() => {
-      const c = document.querySelector('m-sweep'), s = c.closest('.slide');
-      const box = document.createElement('span');
-      box.innerHTML = '<button id="pbtn" type="button">b</button><input id="pcb" type="checkbox"><input id="prange" type="range">';
-      c.appendChild(box);
-      window.__pressed = 0; document.getElementById('pbtn').addEventListener('click', () => { window.__pressed++; });
+      const c = document.querySelector('m-sweep');
+      window.__pressed = 0; window.__mark = false;
+      c.addEventListener('click', (e) => { if (e.target && e.target.id === 'pbtn') window.__pressed++; });
       // パーツが使うキー（札を持っている間の矢印のような）：印を付ける
-      window.__mark = false;
       c.addEventListener('keydown', (e) => { if (window.__mark && (e.key === 'ArrowRight' || e.key === 'x')) e.preventDefault(); });
-      return [...document.querySelectorAll('.slide')].indexOf(s);
+      return [...document.querySelectorAll('.slide')].indexOf(c.closest('.slide'));
     });
-    const at = async (sel) => { await p.evaluate((i) => DECK.go(i, 0), si); await wait(p, 300); await p.focus(sel); };
+    const at = async (sel) => {
+      await p.evaluate((i) => DECK.go(i, 0), si); await wait(p, 300);
+      await p.evaluate(() => {
+        const c = document.querySelector('m-sweep');
+        if (c.querySelector('#pbtn')) return;
+        const box = document.createElement('span');
+        box.innerHTML = '<button id="pbtn" type="button">b</button><input id="pcb" type="checkbox"><input id="prange" type="range">';
+        c.appendChild(box);
+      });
+      await p.focus(sel, { timeout: scaled(5000) });
+    };
     const res = {};
     for (const sel of ['#pbtn', '#pcb']) {
       await at(sel); const a = await stB(p); await p.keyboard.press('ArrowRight'); await wait(p); res[sel + ' →'] = [a, await stB(p)];
