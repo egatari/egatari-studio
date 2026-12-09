@@ -1,4 +1,0 @@
-### Changed
-
-- Player: in fullscreen on Chrome and Edge, Esc now only leaves the laser pointer or pen (or closes the overview and other panels) and fullscreen stays; before, the same Esc also left fullscreen during a talk. The player holds Esc with the Keyboard Lock API (`navigator.keyboard.lock`) while fullscreen, in a file opened as it is and inside Egatari Viewer, and releases it when fullscreen ends. Leave fullscreen with f, by holding Esc, or with the browser's own controls. Safari and Firefox are unchanged (Esc leaves both). The tool's label now says “x to exit” (d for the pen, v for the fading pen) instead of Esc (handoff #143).
-- Player: the laser dot no longer disappears after 2 s without movement; it gets a little smaller and fainter and stays where it is. It hides only when the laser is turned off or the pointer leaves the slide. Turning the laser on with x shows the dot where it last was, at first in the middle of the slide (handoff #143).

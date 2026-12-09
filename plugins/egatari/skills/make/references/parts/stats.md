@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # stats のパーツ
 
-指示のバージョン：4a19fe2a
+指示のバージョン：f37f780d
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|

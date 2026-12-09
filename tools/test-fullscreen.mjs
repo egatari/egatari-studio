@@ -111,9 +111,30 @@ async function viewerLesson(o) {
 // The bar hides when the pointer rests: on a loaded runner it could hide again before the hover, which then waited for a visible
 // button until the timeout (macOS CI). Move the real pointer over the lesson to reveal the bar, wait until the button is visible, then
 // hover and click; try again (up to 3 times) if the bar hid in between.
-async function pressFull(f) {
-  const b = await f.$('#dt-cb [data-b="full"]');
-  if (!b) return false;
+// After the click, the press is followed to where it stopped (handoff #80, the reviewer's form): (a) did the click reach the button,
+// (b) did the page call requestFullscreen / exitFullscreen (in the Viewer the page puts the frame element in fullscreen; a single
+// file asks for its own root), (c) did that promise reject (its name). Only when (b) happened but the browser changed nothing within
+// 2 s (scaled) is the button pressed once more, with a line "note fullscreen-retry:" that CI logs can count; two of them in one run
+// fail the test. When the click never arrived, or arrived but nothing was asked of the browser, there is no second press: that is a
+// fault of the bar (a learner pressing as it hides would get nothing), and the check after the press fails as before.
+let fsRetries = 0;
+const FS_REC = () => {
+  if (window.__fsRec) { window.__fsRec.calls = 0; window.__fsRec.rejects = []; return; }
+  const rec = window.__fsRec = { calls: 0, rejects: [] };
+  const wrap = (proto, name) => { const orig = proto[name]; if (typeof orig !== 'function') return;
+    proto[name] = function (...a) { rec.calls++; let r; try { r = orig.apply(this, a); } catch (e) { rec.rejects.push(e && e.name || 'throw'); throw e; }
+      if (r && typeof r.catch === 'function') r.catch((e) => rec.rejects.push(e && e.name || 'reject')); return r; }; };
+  for (const n of ['requestFullscreen', 'webkitRequestFullscreen']) wrap(Element.prototype, n);
+  for (const n of ['exitFullscreen', 'webkitExitFullscreen']) wrap(Document.prototype, n);
+};
+const BTN_REC = () => { const b = document.querySelector('#dt-cb [data-b="full"]'); window.__fsClicks = 0; window.__fsLanded = [];
+  if (b && !b.__fsRec) { b.__fsRec = true; b.addEventListener('click', () => { window.__fsClicks++; }, true); }
+  // where clicks in this document land, and whether the bar was showing then (to tell a hidden bar from a click elsewhere)
+  if (!window.__fsLandRec) { window.__fsLandRec = true; window.addEventListener('click', (e) => { const t = e.target, cb = document.getElementById('dt-cb');
+    window.__fsLanded.push((t && t.nodeType === 1 ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') + (t.dataset && t.dataset.b ? '[' + t.dataset.b + ']' : '') : String(t)) + (cb ? (cb.classList.contains('show') ? ' bar:shown' : ' bar:hidden') : ' bar:none')); }, true); } };
+const TOP_REC = () => { window.__fsTopLanded = []; if (!window.__fsTopRec) { window.__fsTopRec = true;
+  window.addEventListener('click', (e) => { const t = e.target; window.__fsTopLanded.push(t && t.nodeType === 1 ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') : String(t)); }, true); } };
+async function clickFull(f, b) {
   const page = f.page();
   let box = null;   // the lesson's frame in the Viewer; the whole viewport when the file itself is the page
   if (f.parentFrame()) box = await (await f.frameElement()).boundingBox();
@@ -123,9 +144,26 @@ async function pressFull(f) {
     if (!await until(() => b.isVisible(), scaled(3000))) continue;
     try { await b.hover({ timeout: scaled(3000) }); } catch { continue; }
     await sleep(450);
-    try { await b.click({ timeout: scaled(3000) }); return true; } catch { /* the bar hid; reveal it again */ }
+    try { await b.click({ timeout: scaled(3000) }); return; } catch { /* the bar hid; reveal it again */ }
   }
   await b.hover(); await sleep(450); await b.click();   // last try: let Playwright's own error say what is wrong
+}
+async function pressFull(f) {
+  const b = await f.$('#dt-cb [data-b="full"]');
+  if (!b) return false;
+  const page = f.page();
+  const fsNow = () => page.evaluate(() => !!(document.fullscreenElement || document.webkitFullscreenElement));
+  const before = await fsNow();
+  await page.evaluate(FS_REC); await f.evaluate(BTN_REC); if (f.parentFrame()) await page.evaluate(TOP_REC);
+  await clickFull(f, b);
+  if (await until(async () => (await fsNow()) !== before, scaled(2000))) return true;
+  const clicks = await f.evaluate(() => window.__fsClicks || 0), rec = await page.evaluate(() => ({ calls: window.__fsRec.calls, rejects: window.__fsRec.rejects }));
+  const landed = await f.evaluate(() => window.__fsLanded || []), top = f.parentFrame() ? await page.evaluate(() => window.__fsTopLanded || []) : [];
+  const where = `click ${clicks ? 'reached the button' : 'did not reach the button'}; landed in the file [${landed.join(', ')}]` + (f.parentFrame() ? `, in the viewer page [${top.join(', ')}]` : '') + `; requests ${rec.calls}; rejects [${rec.rejects.join(', ')}]`;
+  if (!clicks || !rec.calls) { console.log(`  note fullscreen-press: ${before ? 'leaving' : 'entering'} did not change fullscreen (${where}); not pressed again`); return true; }
+  fsRetries++;
+  console.log(`  note fullscreen-retry: ${before ? 'leaving' : 'entering'} did not change fullscreen within 2 s (${where}); pressed again`);
+  await page.evaluate(FS_REC); await clickFull(f, b);
   return true;
 }
 // the bar's 全画面 button is there and shown (in the viewer the page's report may hide it after the bar was built: kit/tools.js)
@@ -346,6 +384,7 @@ let wk = null;
 try { wk = await webkit.launch(); } catch (e) { console.log(`skip WebKit: not installed (npx playwright-core install webkit): ${String(e.message || e).split('\n')[0]}`); }
 if (wk) { await run('WebKit', wk); await wk.close(); }
 
+ok(fsRetries < 2, `the 全画面 button needed a second press at most once in this run (${fsRetries}; "note fullscreen-retry:" lines above)`);
 await new Promise((r) => { srv.closeAllConnections(); srv.close(r); });
 console.log(fails ? `\n${fails} FAILED` : '\nall ok');
 process.exit(fails ? 1 : 0);

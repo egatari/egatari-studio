@@ -1,3 +1,0 @@
-### Added
-
-- Viewer: when recent files hold the open lesson in another language (the same docId, another deck-meta `lang`, as a working folder copied and translated has), the bar shows a button to it, written in that language (「View in English」, 「日本語で見る」). It opens on the head of the slide with the same slide id (or its first slide when it has none); the Viewer's words follow. Nothing shows when there is no such file. Notes, handwriting and the kept position are now kept per docId and language; what was kept before moves to the language opened next. A notes backup records the file's language, and one made on another language is not read in (the Viewer says which language it is for). The file format is unchanged (handoff #134).
