@@ -118,6 +118,7 @@ async function viewerLesson(o) {
 // fail the test. When the click never arrived, or arrived but nothing was asked of the browser, there is no second press: that is a
 // fault of the bar (a learner pressing as it hides would get nothing), and the check after the press fails as before.
 let fsRetries = 0;
+let inputWaits = 0;   // presses where the lesson's frame took more than one try to receive the pointer ("note fullscreen-input:")
 const FS_REC = () => {
   if (window.__fsRec) { window.__fsRec.calls = 0; window.__fsRec.rejects = []; return; }
   const rec = window.__fsRec = { calls: 0, rejects: [] };
@@ -130,10 +131,60 @@ const FS_REC = () => {
 const BTN_REC = () => { const b = document.querySelector('#dt-cb [data-b="full"]'); window.__fsClicks = 0; window.__fsLanded = [];
   if (b && !b.__fsRec) { b.__fsRec = true; b.addEventListener('click', () => { window.__fsClicks++; }, true); }
   // where clicks in this document land, and whether the bar was showing then (to tell a hidden bar from a click elsewhere)
+  // whether pointer input reaches this document at all (a frame Chromium cannot hit-test yet gets none; the page then gets the click on the <iframe>)
+  if (!window.__fsMoveRec) { window.__fsMoveRec = true; window.__fsMoved = 0; window.addEventListener('mousemove', () => { window.__fsMoved++; }, true); }
   if (!window.__fsLandRec) { window.__fsLandRec = true; window.addEventListener('click', (e) => { const t = e.target, cb = document.getElementById('dt-cb');
     window.__fsLanded.push((t && t.nodeType === 1 ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') + (t.dataset && t.dataset.b ? '[' + t.dataset.b + ']' : '') : String(t)) + (cb ? (cb.classList.contains('show') ? ' bar:shown' : ' bar:hidden') : ' bar:none')); }, true); } };
-const TOP_REC = () => { window.__fsTopLanded = []; if (!window.__fsTopRec) { window.__fsTopRec = true;
+const TOP_REC = () => { window.__fsTopLanded = []; window.__fsTopMoved = 0; if (!window.__fsTopRec) { window.__fsTopRec = true;
+  window.addEventListener('mousemove', () => { window.__fsTopMoved++; }, true);
   window.addEventListener('click', (e) => { const t = e.target; window.__fsTopLanded.push(t && t.nodeType === 1 ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') : String(t)); }, true); } };
+// After the third try without input: how bad it is for a learner (handoff #80; the frame's bottom strip not receiving the pointer is handoff #164). (b) is the frame drawing, (c) do keys reach it,
+// (a) does pointer input come back within 20 s, (d) does putting the same srcdoc in again bring it back. Information only.
+async function inputProbe(f, box) {
+  const page = f.page(), out = [];
+  // (f) what the frame's own hit test finds at the press point (none, or pointer-events:none everywhere, sends the input to the page's <iframe>)
+  const hit = await f.evaluate(([x, y]) => { const pe = (e) => (e ? getComputedStyle(e).pointerEvents : '-'); const e = document.elementFromPoint(x, y);
+    const name = (n) => (n ? n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (n.classList && n.classList.length ? '.' + [...n.classList].slice(0, 3).join('.') : '') : 'null');
+    return `elementFromPoint(${x},${y}) ${name(e)}; pointer-events html ${pe(document.documentElement)}, body ${pe(document.body)}, there ${pe(e)}`; }, [Math.round(box.width / 2), Math.round(box.height - 30)]).catch((e) => 'err ' + e.message.slice(0, 40));
+  out.push(`(f) ${hit}`);
+  // (g) the page's own hit test at the same point, and whether a move there (not elsewhere) reaches the file now
+  const px = Math.round(box.x + box.width / 2), py = Math.round(box.y + box.height - 30);
+  out.push('(g) the page at ' + px + ',' + py + ': ' + await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 5).map((n) => { const c = getComputedStyle(n);
+    return n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (n.classList.length ? '.' + [...n.classList].slice(0, 3).join('.') : '') + ` (pe ${c.pointerEvents}, z ${c.zIndex}, pos ${c.position}, op ${c.opacity}, vis ${c.visibility})`; }).join(' > '), [px, py]));
+  await f.evaluate(() => { window.__fsMoved = 0; });
+  for (let k = 0; k < 5; k++) { await page.mouse.move(px + (k % 2), py); await sleep(50); }
+  const atPoint = await f.evaluate(() => window.__fsMoved);
+  for (let k = 0; k < 5; k++) { await page.mouse.move(px + (k % 2), Math.round(box.y + box.height / 2)); await sleep(50); }
+  const atMiddle = (await f.evaluate(() => window.__fsMoved)) - atPoint;
+  // (i) where pointer input stops reaching the file, going down the frame's middle (a hit-test region left from an earlier layout would end early)
+  { let last = null; for (let y = Math.round(box.y + 10); y < box.y + box.height; y += 8) { await f.evaluate(() => { window.__fsMoved = 0; }); await page.mouse.move(px + 3, y); await page.mouse.move(px, y); await sleep(30);
+      const r = (await f.evaluate(() => window.__fsMoved)) > 0; if (last !== null && r !== last) out.push(`(i) input ${r ? 'starts' : 'stops'} at page y ${y} (frame y ${Math.round(y - box.y)})`); last = r; }
+    out.push(`(i) at the frame's bottom: ${last ? 'reaches' : 'does not reach'}`); }
+  // (j) the frame's ancestors' CSS that can send Chromium to the slow hit-test path
+  out.push('(j) ' + await page.evaluate(() => { const r = []; for (let n = document.getElementById('lesson'); n && n.nodeType === 1; n = n.parentElement) { const c = getComputedStyle(n);
+    const v = { transform: c.transform, clip: c.clipPath, overflow: c.overflow, radius: c.borderRadius, willChange: c.willChange, filter: c.filter, contain: c.contain };
+    const odd = Object.entries(v).filter(([k, x]) => !['none', 'visible', '0px', 'auto', 'normal'].includes(x)).map(([k, x]) => `${k} ${x}`);
+    r.push(n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (odd.length ? ' {' + odd.join(', ') + '}' : '')); } return r.join(' < '); }));
+  out.push(`(h) moves reaching the file: at the press point ${atPoint}/5, then at the frame's middle ${atMiddle}/5`);
+  const raf = await f.evaluate(() => new Promise((ok) => { let n = 0; const t0 = performance.now(); const tick = () => { n++; if (performance.now() - t0 < 500) requestAnimationFrame(tick); else ok(n); }; requestAnimationFrame(tick); })).catch((e) => 'err ' + e.message.slice(0, 40));
+  out.push(`(b) animation frames in 0.5 s: ${raf}`);
+  await f.evaluate(() => { window.__fsKeys = 0; addEventListener('keydown', () => { window.__fsKeys++; }, true); });
+  await page.keyboard.press('Shift'); await sleep(300);
+  out.push(`(c) keys reaching the file: ${await f.evaluate(() => window.__fsKeys)}`);
+  let back = -1; const t0 = Date.now();
+  while (Date.now() - t0 < 20000) { await page.mouse.move(box.x + 200 + (Date.now() % 97), box.y + 300); if ((await f.evaluate(() => window.__fsMoved || 0)) > 0) { back = Date.now() - t0; break; } await sleep(100); }
+  out.push(`(a) pointer back after ${back < 0 ? 'no, not within 20 s' : back + ' ms'}`);
+  if (back < 0) {
+    await page.evaluate(() => { const l = document.getElementById('lesson'); l.srcdoc = l.srcdoc; });
+    let g = null; const t1 = Date.now();
+    while (Date.now() - t1 < 20000 && !g) { const c = await (await page.$('#lesson')).contentFrame(); if (c && c !== f && await c.evaluate(() => !!(window.DECK && DECK.ready)).catch(() => false)) g = c; else await sleep(100); }
+    if (!g) out.push('(d) the frame did not get ready again');
+    else { await g.evaluate(() => { window.__fsMoved = 0; addEventListener('mousemove', () => { window.__fsMoved++; }, true); });
+      let ok = false; const t2 = Date.now(); while (Date.now() - t2 < 3000 && !ok) { await page.mouse.move(box.x + 300 + (Date.now() % 97), box.y + 300); ok = (await g.evaluate(() => window.__fsMoved)) > 0; }
+      out.push(`(d) after putting the srcdoc in again: pointer ${ok ? 'reaches the file' : 'still does not reach it'}`); }
+  }
+  console.log(`  note fullscreen-probe (handoff #164): ${out.join('; ')}`);
+}
 async function clickFull(f, b) {
   const page = f.page();
   let box = null;   // the lesson's frame in the Viewer; the whole viewport when the file itself is the page
@@ -141,6 +192,16 @@ async function clickFull(f, b) {
   else { const v = page.viewportSize(); if (v) box = { x: 0, y: 0, width: v.width, height: v.height }; }
   for (let i = 0; i < 3; i++) {
     if (box) { await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.move(box.x + box.width / 2, box.y + box.height - 30, { steps: 4 }); }
+    // in the Viewer, press only once the lesson's document receives the pointer (not a longer wait: a move must arrive in the frame)
+    if (f.parentFrame()) { await f.evaluate(() => { window.__fsMoved = 0; });
+      if (!await until(async () => { await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height - 31); await page.mouse.move(box.x + box.width / 2, box.y + box.height - 30);
+        return (await f.evaluate(() => window.__fsMoved || 0)) > 0; }, scaled(3000))) {
+        inputWaits++;
+        const st = async (fr) => fr.evaluate(() => `${innerWidth}x${innerHeight} ${document.visibilityState} focus:${document.hasFocus()} fs:${!!document.fullscreenElement}`).catch((e) => 'err ' + e.message.slice(0, 60));
+        const topMoves = await page.evaluate(() => window.__fsTopMoved || 0), fb = await (await f.frameElement()).boundingBox();
+        console.log(`  note fullscreen-input: the lesson's frame received no pointer move within ${scaled(3000)} ms (try ${i + 1}; page ${await st(page.mainFrame())}, page moves ${topMoves}; frame ${await st(f)} at ${JSON.stringify(fb)}); moving again`);
+        if (i === 2) await inputProbe(f, box);
+        continue; } }
     if (!await until(() => b.isVisible(), scaled(3000))) continue;
     try { await b.hover({ timeout: scaled(3000) }); } catch { continue; }
     await sleep(450);
@@ -166,6 +227,8 @@ async function pressFull(f) {
   await page.evaluate(FS_REC); await clickFull(f, b);
   return true;
 }
+// the bar's 全画面 button is there and shown (in the viewer the page's report may hide it after the bar was built: kit/tools.js)
+const fullShown = (f) => f.evaluate(() => { const b = document.querySelector('#dt-cb [data-b="full"]'); return !!b && !b.hidden && getComputedStyle(b).display !== 'none'; });
 const pressed = (f) => f.evaluate(() => { const b = document.querySelector('#dt-cb [data-b="full"]'); return b ? b.getAttribute('aria-pressed') : null; });
 const helpHasF = async (f) => { await f.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true }))); await sleep(200);
   const has = await f.evaluate(() => [...document.querySelectorAll('kbd')].some((k) => k.textContent === 'f' && !k.closest('#dt-cb')));
@@ -243,12 +306,31 @@ async function run(name, browser) {
   console.log(`${name}: no element fullscreen (as on iPhone Safari)`);
   { const o = await context(browser, NO_API);
     const f = await viewerLesson(o);
-    ok(await f.$('#dt-cb [data-b="full"]') === null && !(await helpHasF(f)), `${name}: viewer without element fullscreen: no 「全画面」 in the bar, no f in the key list`);
+    // the bar follows the page's report (play/lesson-shim.js 4), which comes when the frame has loaded: wait for it with a cap
+    ok(await until(async () => !(await fullShown(f)), scaled(3000)) && !(await helpHasF(f)), `${name}: viewer without element fullscreen: no 「全画面」 in the bar, no f in the key list`);
     await f.press('body', 'f');
     ok(await toastIs(f, '全画面にできませんでした'), `${name}: f there says 「全画面にできませんでした」`);
     await o.p.goto(site + 'files/lesson.play.ega.html');
     await deckReady(o.p.mainFrame());
     ok(await o.p.$('#dt-cb [data-b="full"]') === null && !(await helpHasF(o.p.mainFrame())), `${name}: the single file without element fullscreen: no 「全画面」, no f in the key list`);
+    await o.ctx.close(); }
+
+  // only the viewer's page lacks fullscreen (as in a frame that does not allow it); the lesson's frame still has the API, so the bar
+  // is first built with 全画面 from the shim's guess, then the page's report hides it (handoff #80: the guess raced on Windows CI)
+  console.log(`${name}: the viewer page cannot go fullscreen, the lesson's frame could`);
+  { const o = await context(browser, 'if (window.top === window) ' + NO_API);
+    const f = await viewerLesson(o);
+    ok(await until(async () => !(await fullShown(f)), scaled(3000)), `${name}: the page reports fullscreen unavailable: the bar hides 「全画面」`);
+    ok(!(await helpHasF(f)), `${name}: and the key list has no f`);
+    await f.press('body', 'f');
+    ok(await toastIs(f, '全画面にできませんでした'), `${name}: f there says 「全画面にできませんでした」`);
+    // the button follows the page's report both ways (a report from the page itself, as play/main.js sends it)
+    const report = (enabled) => o.p.evaluate((en) => document.getElementById('lesson').contentWindow.postMessage({ egaViewer: 'fullscreen-state', on: false, enabled: en }, '*'), enabled);
+    await report(true);
+    ok(await until(() => fullShown(f), scaled(3000)) && await helpHasF(f), `${name}: a later report that fullscreen is available shows 「全画面」 again, and f in the key list`);
+    await report(false);
+    ok(await until(async () => !(await fullShown(f)), scaled(3000)), `${name}: and a report that it is not hides it again`);
+    ok(o.errors.length === 0, `${name}: no page errors (${o.errors.join(' | ')})`);
     await o.ctx.close(); }
 
   console.log(`${name}: the single file (.ega.html) opened as it is`);
@@ -363,6 +445,7 @@ let wk = null;
 try { wk = await webkit.launch(); } catch (e) { console.log(`skip WebKit: not installed (npx playwright-core install webkit): ${String(e.message || e).split('\n')[0]}`); }
 if (wk) { await run('WebKit', wk); await wk.close(); }
 
+console.log(`  info: presses that waited again for the lesson's frame to receive the pointer: ${inputWaits}`);
 ok(fsRetries < 2, `the 全画面 button needed a second press at most once in this run (${fsRetries}; "note fullscreen-retry:" lines above)`);
 await new Promise((r) => { srv.closeAllConnections(); srv.close(r); });
 console.log(fails ? `\n${fails} FAILED` : '\nall ok');
