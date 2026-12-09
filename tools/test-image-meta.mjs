@@ -177,10 +177,36 @@ const riff = (...chunks) => { const body = Buffer.concat(chunks), h = Buffer.all
     ['JPEG bytes called PNG', full, 'image/png'],
     ['plain text', Buffer.from('not an image'), 'image/webp'],
     ['an unknown type', full, 'image/gif'],
-    ['SVG', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/svg+xml'],
+    ['SVG that is not UTF-8', Buffer.from([0x3c, 0x73, 0x76, 0x67, 0x20, 0xff, 0xfe, 0x2f, 0x3e]), 'image/svg+xml'],
+    ['text called SVG with no <svg', Buffer.from('<html></html>'), 'image/svg+xml'],
     ['nothing', Buffer.alloc(0), 'image/jpeg'],
   ];
   for (const [why, b, mime] of bad) ok(stripImageMetadata(b, mime) === null, `(f) ${why}: null`);
+}
+
+// ---------------------------------------------------------------- (h) SVG（handoff #153）
+{
+  const svgOf = (t) => { const r = stripImageMetadata(Buffer.from(t), 'image/svg+xml'); return r && new TextDecoder().decode(r); };
+  const IN = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Created with Inkscape (http://www.inkscape.org/) -->\n'
+    + '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"'
+    + ' xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" width="10" height="10" sodipodi:docname="logo.svg" inkscape:export-filename="D:\\Fakename\\logo.png">'
+    + '<sodipodi:namedview id="nv" pagecolor="#ffffff"><inkscape:grid type="xygrid"/></sodipodi:namedview>'
+    + '<metadata><rdf:RDF><dc:creator>Fakename</dc:creator></rdf:RDF></metadata><svg:metadata xmlns:svg="http://www.w3.org/2000/svg"/>'
+    + '<title>Logo</title><desc>A square</desc>'
+    + '<style><![CDATA[/* <!-- kept --> */ .a{fill:red}]]></style><script><!-- kept --></script>'
+    + '<g inkscape:label="Layer 1" inkscape:groupmode="layer"><path class="a" d="M0 0h10v10z" data-note="1 > 0"/></g></svg>';
+  const out = svgOf(IN);
+  ok(out && !/akename|Inkscape \(|sodipodi|inkscape|<metadata|svg:metadata|rdf:RDF/.test(out), `(h) SVG: comments, <metadata>, sodipodi:namedview, sodipodi:*/inkscape:* attributes and their xmlns go (${out})`);
+  ok(out && out.includes('<title>Logo</title><desc>A square</desc>') && out.includes('<path class="a" d="M0 0h10v10z" data-note="1 > 0"/>') && out.includes('<g>')
+    && out.includes('xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"') && out.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), '(h) SVG: the drawing, title, desc, other namespaces and the XML declaration stay');
+  ok(out && out.includes('<style><![CDATA[/* <!-- kept --> */ .a{fill:red}]]></style>') && out.includes('<script><!-- kept --></script>'), '(h) SVG: text inside CDATA, <style> and <script> is not touched');
+  ok(out && svgOf(out) === out, '(h) SVG: stripping twice gives the same bytes');
+  const plain = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#08c"/></svg>';
+  ok(svgOf(plain) === plain, '(h) SVG: an SVG with nothing to strip comes back byte for byte');
+  ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"><inkscape:clipboard style="x"/><inkscape:page>p</inkscape:page><rect/></svg>')
+    === '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>', '(h) SVG: other inkscape:* elements (not drawn) go too');
+  ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"><text>inkscape:label="x" is text</text></svg>')
+    === '<svg xmlns="http://www.w3.org/2000/svg"><text>inkscape:label="x" is text</text></svg>', '(h) SVG: words in text that look like an attribute stay (only the unused xmlns goes)');
 }
 
 // ---------------------------------------------------------------- (g) 拡張 cast

@@ -5,13 +5,18 @@
 // Node にもブラウザにも依存しない（純粋な ESM）
 //
 //   stripImageMetadata(bytes, mime) → Uint8Array | null
-//       mime：'image/png' | 'image/jpeg' | 'image/webp'（ほかは null）。形が読めなければ null（呼ぶ側は読めない画像として断る。埋め込み情報が残るかもしれない
+//       mime：'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml'（ほかは null）。形が読めなければ null（呼ぶ側は読めない画像として断る。埋め込み情報が残るかもしれない
 //       バイトをそのまま通さない）
 //       PNG：絵と色に要る塊だけを残す（IHDR・PLTE・IDAT・IEND・tRNS・cHRM・gAMA・iCCP・sBIT・sRGB・cICP・mDCv・cLLI・bKGD・hIST・pHYs・sPLT・
 //            APNG の acTL・fcTL・fdAT、名前が大文字で始まる必須の塊）。tEXt・iTXt・zTXt・eXIf・tIME と知らない補助の塊は外す。IEND の後ろも外す
 //       JPEG：APP0（JFIF）・APP2 の ICC_PROFILE・APP14（Adobe。色に効く）と、フレーム・表・スキャンの塊を残す。APP1（Exif・XMP）・APP13（Photoshop・IPTC）・
 //            ほかの APPn（APP2 の MPF・FlashPix を含む）・COM と、EOI の後ろ（Ultra HDR のゲインマップなど 2 つ目の画像）は外す
-//       WebP：EXIF・XMP の塊を外し、VP8X の印（EXIF 0x08・XMP 0x04）を消して RIFF の大きさを直す
+//       WebP：EXIF・XMP の塊を外し、VP8X の印（EXIF 0x08・XMP 0x04）を消して RIFF の大きさを直す。向きも外す：Chromium は WebP の EXIF の
+//            Orientation を当てず、WebKit は当てる（handoff #153 で確かめた）。編集アプリ（Chrome・Edge）で作成者が見るのは回らない絵なので、
+//            外せばどのブラウザの学習者にも作成者が見た向きで出る
+//       SVG（'image/svg+xml'、handoff #153）：<metadata>（XMP・RDF）、描いた道具の書き込み（Inkscape の sodipodi:*・inkscape:* の要素
+//            （sodipodi:namedview など。描かれない）と属性。書き出したパスや利用者名が入ることがある）、コメントを外す。描き方を変えるものには触らない（CDATA・<style>・<script> の
+//            中はそのまま）。外した後に使われなくなった xmlns:sodipodi・xmlns:inkscape の宣言も外す。UTF-8 として読めない・<svg が無ければ null
 //       向き：JPEG の Exif と PNG の eXIf の Orientation（2〜8）は、ブラウザが描くときに使う（スマートフォンの写真は 6 が多い）。外すと絵が回るので、
 //            Orientation だけを持つ最小の Exif（TIFF の IFD0 に 1 項目、ビッグエンディアン）を元の塊の場所に置く。GPS・端末・日時は入らない
 //   exifWithOrientation(v) → Uint8Array（Orientation だけを持つ TIFF の部分。向きを残すときに置くもの。試験も使う）
@@ -181,8 +186,40 @@ function stripWebp(b) {
   return out;
 }
 
+// ---------------------------------------------------------------- SVG
+// 開きタグ（属性の値の中の > を越える）
+const SVG_TAG = /<[A-Za-z_][^"'>]*(?:(?:"[^"]*"|'[^']*')[^"'>]*)*>/g;
+const TOOL_ATTR = /\s+(?:sodipodi|inkscape):[A-Za-z_][\w.-]*\s*=\s*(?:"[^"]*"|'[^']*')/g;
+// 字の部分（CDATA・<style>・<script> の外）だけに fn をかける
+function outsideRaw(text, fn) {
+  const RAW = /<!\[CDATA\[[\s\S]*?\]\]>|<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+  let out = '', last = 0, m;
+  while ((m = RAW.exec(text))) { out += fn(text.slice(last, m.index)) + m[0]; last = m.index + m[0].length; }
+  return out + fn(text.slice(last));
+}
+function stripSvgText(t) {
+  let s = outsideRaw(t, (x) => x
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<((?:[\w-]+:)?metadata)\b[^>]*\/>|<((?:[\w-]+:)?metadata)\b[^>]*>[\s\S]*?<\/\2\s*>/g, '')
+    .replace(/<((?:sodipodi|inkscape):[\w.-]+)\b[^>]*\/>|<((?:sodipodi|inkscape):[\w.-]+)\b[^>]*>[\s\S]*?<\/\2\s*>/g, '')
+    .replace(SVG_TAG, (tag) => tag.replace(TOOL_ATTR, '')));
+  for (const ns of ['sodipodi', 'inkscape']) {
+    if (!new RegExp('<' + ns + ':|\\s' + ns + ':[\\w.-]+\\s*=').test(s.replace(new RegExp('\\sxmlns:' + ns + '\\s*=\\s*(?:"[^"]*"|\'[^\']*\')', 'g'), ''))) {
+      s = s.replace(SVG_TAG, (tag) => tag.replace(new RegExp('\\s+xmlns:' + ns + '\\s*=\\s*(?:"[^"]*"|\'[^\']*\')', 'g'), ''));
+    }
+  }
+  return s;
+}
+function stripSvg(b) {
+  let t;
+  try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return null; }
+  if (!/<svg[\s>/]/.test(t)) return null;
+  return new TextEncoder().encode(stripSvgText(t));
+}
+
 export function stripImageMetadata(bytes, mime) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  if (mime === 'image/svg+xml') return stripSvg(b);
   if (mime === 'image/png') return stripPng(b);
   if (mime === 'image/jpeg') return stripJpeg(b);
   if (mime === 'image/webp') return stripWebp(b);

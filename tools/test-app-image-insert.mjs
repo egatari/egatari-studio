@@ -12,7 +12,7 @@
 //    「範囲を追加」と矢印キーで範囲 2（ぼかす）。挿入した原稿の data: をページで読み、範囲の中に元の一意の色が 1 つもなく（塗りつぶしは黒）、範囲の外は元の色のまま。
 //    元の画像のバイト（base64 の一部）が原稿にない。元の埋め込み情報の塊（tEXt・iTXt・zTXt・tIME・eXIf）が焼き込んだ PNG にない。範囲を足して消せば、
 //    埋め込み情報だけを外したバイト（kit/core/image-meta.mjs。画素の塊はそのまま）が入る
-// 7. 埋め込み情報を外す（handoff #152）：GPS・名前の入った Exif（Orientation 6）・XMP・COM を持つ JPEG（ページの canvas で作った本物）を範囲なしで挿入すると、
+// 7. 埋め込み情報を外す（handoff #152。SVG のコメント・metadata・描いた道具の書き込みは #153）：GPS・名前の入った Exif（Orientation 6）・XMP・COM を持つ JPEG（ページの canvas で作った本物）を範囲なしで挿入すると、
 //    原稿の data: は stripImageMetadata のバイトで、GPS・名前・XMP の字がなく、向きだけの Exif が残る。ページで読むと、元の画像と同じ縦横（40 × 80）で画素も同じ
 import fs from 'node:fs';
 import os from 'node:os';
@@ -64,7 +64,8 @@ function sigPng(w, h) {
 }
 const pngChunks = (buf) => { const out = []; for (let p = 8; p + 8 <= buf.length;) { const len = buf.readUInt32BE(p); out.push(buf.toString('latin1', p + 4, p + 8)); p += 12 + len; } return out; };
 const SIG = sigPng(200, 100);
-const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#08c"/></svg>');
+// 描いた道具の書き込み（コメント・metadata・Inkscape の属性）を持つ SVG（handoff #153）：プレビューの data: からは外れている
+const SVG = Buffer.from('<!-- Fakename drew this -->\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:export-filename="D:\\Fakename\\logo.png" width="40" height="20"><metadata><dc:creator>Fakename</dc:creator></metadata><rect width="40" height="20" fill="#08c"/></svg>');
 // 1.5 MiB の本物の PNG（圧縮しない IDAT）。IEND の後ろに詰めたものは、埋め込み情報を外すときに落ちるので使わない
 const BIG = (() => {
   const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
@@ -242,6 +243,10 @@ try {
       legend: (document.querySelector('#img-hide legend') || {}).textContent, hint: (document.getElementById('img-hide-hint') || {}).textContent, blur: (document.getElementById('img-hide-blur-note') || {}).textContent, add: (document.getElementById('img-hide-add') || {}).textContent }));
     let h = await hideState();
     ok(!h.hide && h.svg === 'SVG の画像は一部を隠せません。隠したいときは、PNG に変換してから挿入してください', 'ja: an SVG shows no hiding section, only the hint to convert to PNG ' + JSON.stringify(h));
+    const svgSrc = await page.evaluate(() => document.getElementById('img-preview').src);
+    const svgBytes = Buffer.from(svgSrc.slice(svgSrc.indexOf(',') + 1), 'base64');
+    ok(svgSrc.startsWith('data:image/svg+xml;base64,') && Buffer.compare(svgBytes, Buffer.from(stripImageMetadata(SVG, 'image/svg+xml'))) === 0 && !svgBytes.includes(Buffer.from('akename')) && svgBytes.includes(Buffer.from('<rect')),
+      'ja: an SVG goes in as stripImageMetadata\'s bytes: no comment, metadata or Inkscape attributes, the drawing kept (handoff #153)');
     await page.setInputFiles('#img-file', { name: 'shot.png', mimeType: 'image/png', buffer: SIG });
     await page.waitForFunction(() => !document.getElementById('img-hide').hidden && document.getElementById('img-preview').naturalWidth === 200, null, { timeout: scaled(5000) }).catch(() => {});
     h = await hideState();
