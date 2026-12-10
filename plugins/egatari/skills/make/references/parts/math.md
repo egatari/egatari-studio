@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # math のパーツ
 
-指示のバージョン：1e96c5d1
+指示のバージョン：ded6edce
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|

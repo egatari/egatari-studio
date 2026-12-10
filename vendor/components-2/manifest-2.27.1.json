@@ -1,0 +1,3420 @@
+{
+  "name": "egatari-components",
+  "version": "2.27.1",
+  "tag": "v2.27.1",
+  "repository": "https://github.com/egatari/components",
+  "license": "MIT",
+  "tarball": {
+    "file": "egatari-components-v2.27.1.tar.gz",
+    "sha256": "4470d64c50ccf3d0d527c30a25dd862f61819c30513006b5f7d9e8a0b59d356a",
+    "bytes": 1399205
+  },
+  "purposes": [
+    {
+      "id": "compare",
+      "ja": "比べる（量・特徴）",
+      "en": "Compare (amounts or features)",
+      "steps": {
+        "ja": "一方を出し、それから違い",
+        "en": "One side, then the difference"
+      },
+      "tile": "own",
+      "icon": "compare",
+      "label": {
+        "ja": "比べる（量・特徴）",
+        "en": "Compare (amounts, features)"
+      },
+      "examples": {
+        "ja": "棒・並べた棒・比べる図",
+        "en": "bars, sorted bars, comparison"
+      }
+    },
+    {
+      "id": "ranking",
+      "ja": "順位",
+      "en": "Ranking",
+      "steps": {
+        "ja": "並べ替えた棒を 1 本ずつ",
+        "en": "Sorted bars one at a time"
+      },
+      "tile": {
+        "into": "compare"
+      },
+      "icon": "bars"
+    },
+    {
+      "id": "change",
+      "ja": "時間での変化",
+      "en": "Change over time",
+      "steps": {
+        "ja": "線を 1 本ずつ",
+        "en": "One line at a time"
+      },
+      "tile": "own",
+      "icon": "line",
+      "label": {
+        "ja": "変化",
+        "en": "Change"
+      },
+      "examples": {
+        "ja": "折れ線・縦棒",
+        "en": "line, columns"
+      }
+    },
+    {
+      "id": "part-whole",
+      "ja": "全体と内訳",
+      "en": "Part of a whole",
+      "steps": {
+        "ja": "一度に全部",
+        "en": "Whole at once"
+      },
+      "tile": "own",
+      "icon": "part",
+      "label": {
+        "ja": "内訳",
+        "en": "Part of a whole"
+      },
+      "examples": {
+        "ja": "積み上げ棒・円・入れ子の円",
+        "en": "stacked bars, pie, nested circles"
+      }
+    },
+    {
+      "id": "key-number",
+      "ja": "1 つの大事な数字",
+      "en": "One key number",
+      "steps": {
+        "ja": "一度に全部",
+        "en": "Whole at once"
+      },
+      "tile": "own",
+      "icon": "kpi",
+      "label": {
+        "ja": "数字を見せる",
+        "en": "Key number"
+      },
+      "examples": {
+        "ja": "大きな数字",
+        "en": "big number"
+      }
+    },
+    {
+      "id": "process",
+      "ja": "手順・工程",
+      "en": "Steps of a process",
+      "steps": {
+        "ja": "1 つの手順ずつ",
+        "en": "One step at a time"
+      },
+      "tile": "own",
+      "icon": "flow",
+      "label": {
+        "ja": "手順",
+        "en": "Steps"
+      },
+      "examples": {
+        "ja": "流れ図",
+        "en": "flow chart"
+      }
+    },
+    {
+      "id": "timeline",
+      "ja": "年表・予定",
+      "en": "Timeline, schedule",
+      "steps": {
+        "ja": "1 つの出来事ずつ",
+        "en": "One event at a time"
+      },
+      "tile": "own",
+      "icon": "timeline",
+      "label": {
+        "ja": "年表・予定",
+        "en": "Timeline"
+      },
+      "examples": {
+        "ja": "年表",
+        "en": "timeline"
+      }
+    },
+    {
+      "id": "cause-effect",
+      "ja": "原因と結果",
+      "en": "Cause and effect",
+      "steps": {
+        "ja": "原因、それから結果",
+        "en": "Causes, then the effect"
+      },
+      "tile": "own",
+      "icon": "cause",
+      "label": {
+        "ja": "原因と結果",
+        "en": "Cause and effect"
+      },
+      "examples": {
+        "ja": "特性要因図",
+        "en": "fishbone"
+      }
+    },
+    {
+      "id": "cycle",
+      "ja": "循環",
+      "en": "Cycle",
+      "steps": {
+        "ja": "順を追って 1 つずつ",
+        "en": "One stage at a time"
+      },
+      "tile": "own",
+      "icon": "cycle",
+      "label": {
+        "ja": "循環",
+        "en": "Cycle"
+      },
+      "examples": {
+        "ja": "サイクル",
+        "en": "cycle"
+      }
+    },
+    {
+      "id": "hierarchy",
+      "ja": "階層・分類",
+      "en": "Hierarchy, classification",
+      "steps": {
+        "ja": "上から",
+        "en": "Top down"
+      },
+      "tile": "own",
+      "icon": "tree",
+      "label": {
+        "ja": "階層・分類",
+        "en": "Hierarchy"
+      },
+      "examples": {
+        "ja": "木",
+        "en": "tree"
+      }
+    },
+    {
+      "id": "position",
+      "ja": "位置づけ（2 軸）",
+      "en": "Position on 2 axes",
+      "steps": {
+        "ja": "軸、それから項目",
+        "en": "Axes, then items"
+      },
+      "tile": "own",
+      "icon": "matrix",
+      "label": {
+        "ja": "位置づけ",
+        "en": "Position"
+      },
+      "examples": {
+        "ja": "4 象限・2 軸の地図",
+        "en": "4 quadrants, 2-axis map"
+      }
+    },
+    {
+      "id": "overlap",
+      "ja": "重なり",
+      "en": "Overlap",
+      "steps": {
+        "ja": "集合、それから重なり",
+        "en": "Sets, then the overlap"
+      },
+      "tile": "own",
+      "icon": "venn",
+      "label": {
+        "ja": "重なり",
+        "en": "Overlap"
+      },
+      "examples": {
+        "ja": "ベン図",
+        "en": "Venn diagram"
+      }
+    },
+    {
+      "id": "correlation",
+      "ja": "2 つの量の関係",
+      "en": "Two quantities",
+      "steps": {
+        "ja": "点、それから傾向",
+        "en": "Points, then the trend"
+      },
+      "tile": "own",
+      "icon": "scatter",
+      "label": {
+        "ja": "2 つの量の関係",
+        "en": "Two quantities"
+      },
+      "examples": {
+        "ja": "散布図",
+        "en": "scatter plot"
+      }
+    },
+    {
+      "id": "spread",
+      "ja": "ばらつき",
+      "en": "Spread",
+      "steps": {
+        "ja": "一度に全部",
+        "en": "Whole at once"
+      },
+      "tile": "own",
+      "icon": "dist",
+      "label": {
+        "ja": "ばらつき",
+        "en": "Spread"
+      },
+      "examples": {
+        "ja": "ヒストグラム・箱ひげ図・ドットプロット",
+        "en": "histogram, box plot, dot plot"
+      }
+    },
+    {
+      "id": "grouping",
+      "ja": "まとめる・分ける",
+      "en": "Grouping",
+      "steps": {
+        "ja": "まとまる動き",
+        "en": "The grouping motion"
+      },
+      "tile": "none",
+      "icon": "collect"
+    },
+    {
+      "id": "text-structure",
+      "ja": "文章の構造",
+      "en": "Structure of a text",
+      "steps": {
+        "ja": "読む順",
+        "en": "Reading order"
+      },
+      "tile": "none",
+      "icon": "gendai"
+    },
+    {
+      "id": "contents",
+      "ja": "目次",
+      "en": "Contents",
+      "steps": {
+        "ja": "一度に全部",
+        "en": "Whole at once"
+      },
+      "tile": "own",
+      "icon": "menu",
+      "label": {
+        "ja": "目次",
+        "en": "Contents"
+      },
+      "examples": {
+        "ja": "札の格子",
+        "en": "grid of cards"
+      }
+    },
+    {
+      "id": "parameter",
+      "ja": "パラメータを動かす",
+      "en": "Varying a parameter",
+      "steps": {
+        "ja": "値を 1 つずつ",
+        "en": "One value at a time"
+      },
+      "tile": "none",
+      "icon": "sweep"
+    },
+    {
+      "id": "predict",
+      "ja": "予想してから確かめる",
+      "en": "Predict, then check",
+      "steps": {
+        "ja": "問いと選択肢、それから答え",
+        "en": "The question and choices, then the answer"
+      },
+      "tile": "own",
+      "icon": "predict",
+      "label": {
+        "ja": "予想して確かめる",
+        "en": "Predict, then check"
+      },
+      "examples": {
+        "ja": "手を挙げて数える・答えを開く",
+        "en": "show of hands, then the answer"
+      }
+    },
+    {
+      "id": "timebox",
+      "ja": "時間を区切る",
+      "en": "Time-boxing",
+      "steps": {
+        "ja": "区切りを 1 つずつ（残り時間）",
+        "en": "One phase at a time (time remaining)"
+      },
+      "tile": "none",
+      "icon": "timer"
+    },
+    {
+      "id": "spatial",
+      "ja": "場所・地図",
+      "en": "Place / map",
+      "steps": {
+        "ja": "地図、それから地域・点・矢印を 1 つずつ",
+        "en": "The map, then regions, points and arrows one at a time"
+      },
+      "tile": "own",
+      "icon": "map",
+      "label": {
+        "ja": "場所・地図",
+        "en": "Place / map"
+      },
+      "examples": {
+        "ja": "日本地図・塗り分け・地点と矢印",
+        "en": "map of Japan, choropleth, points and arrows"
+      }
+    },
+    {
+      "id": "music",
+      "ja": "音楽（音の高さ・和音・リズム）",
+      "en": "Music (pitch, chords, rhythm)",
+      "steps": {
+        "ja": "音・和音を 1 つずつ",
+        "en": "One note or chord at a time"
+      },
+      "tile": "none",
+      "icon": "music"
+    },
+    {
+      "id": "model",
+      "ja": "仕組みをモデルで見る",
+      "en": "How it works (a model)",
+      "steps": {
+        "ja": "全体、それから動きを 1 つずつ",
+        "en": "The whole, then the motion one stage at a time"
+      },
+      "tile": "none",
+      "icon": "cycle"
+    },
+    {
+      "id": "deviation",
+      "ja": "差・増減",
+      "en": "Deviation, increase and decrease",
+      "steps": {
+        "ja": "基準、それから差",
+        "en": "The baseline, then the differences"
+      },
+      "tile": "own",
+      "icon": "waterfall",
+      "label": {
+        "ja": "差・増減",
+        "en": "Increase / decrease"
+      },
+      "examples": {
+        "ja": "ウォーターフォール",
+        "en": "waterfall"
+      }
+    },
+    {
+      "id": "concept-links",
+      "ja": "概念のつながり",
+      "en": "Concept links",
+      "steps": {
+        "ja": "中心から外へ",
+        "en": "From the centre outwards"
+      },
+      "reserved": true
+    }
+  ],
+  "subjects": [
+    {
+      "id": "statistics",
+      "ja": "統計",
+      "en": "Statistics",
+      "keywords": {
+        "ja": [
+          "分布",
+          "統計",
+          "データ",
+          "ヒストグラム",
+          "箱ひげ",
+          "相関",
+          "ベイズ",
+          "推定",
+          "検定",
+          "交差検証",
+          "信頼区間",
+          "標本抽出",
+          "確率変数",
+          "期待値",
+          "グラフィカルモデル",
+          "パス図",
+          "構造方程式",
+          "ベイジアンネットワーク",
+          "隠れマルコフ",
+          "マルコフ連鎖",
+          "因果ダイアグラム"
+        ],
+        "en": [
+          "distribution",
+          "distributions",
+          "statistics",
+          "statistical",
+          "data",
+          "histogram",
+          "histograms",
+          "box plot",
+          "box plots",
+          "correlation",
+          "Bayes",
+          "Bayesian",
+          "estimation",
+          "hypothesis test",
+          "hypothesis testing",
+          "cross-validation",
+          "confidence interval",
+          "confidence intervals",
+          "sampling",
+          "random variable",
+          "random variables",
+          "expected value",
+          "graphical model",
+          "path diagram",
+          "structural equation",
+          "Bayesian network",
+          "hidden Markov",
+          "Markov chain",
+          "causal diagram"
+        ]
+      }
+    },
+    {
+      "id": "mathematics",
+      "ja": "数学",
+      "en": "Mathematics",
+      "keywords": {
+        "ja": [
+          "数学",
+          "算数",
+          "筆算",
+          "わり算",
+          "割り算",
+          "かけ算",
+          "掛け算",
+          "分数",
+          "割合",
+          "数直線",
+          "テープ図",
+          "関数",
+          "ベクトル",
+          "行列"
+        ],
+        "en": [
+          "mathematics",
+          "math",
+          "maths",
+          "arithmetic",
+          "long division",
+          "column addition",
+          "multiplication",
+          "division",
+          "fraction",
+          "fractions",
+          "ratio",
+          "ratios",
+          "percentage",
+          "percentages",
+          "number line",
+          "tape diagram",
+          "function",
+          "functions",
+          "vector",
+          "vectors",
+          "matrix",
+          "matrices"
+        ]
+      }
+    },
+    {
+      "id": "informatics",
+      "ja": "情報",
+      "en": "Informatics",
+      "keywords": {
+        "ja": [
+          "情報I",
+          "情報Ⅰ",
+          "プログラミング",
+          "アルゴリズム",
+          "最短経路",
+          "巡回セールスマン",
+          "グラフ理論",
+          "グラフの探索",
+          "幅優先",
+          "ダイクストラ",
+          "機械学習",
+          "ニューラルネット",
+          "パーセプトロン",
+          "深層学習",
+          "ディープラーニング",
+          "活性化関数",
+          "勾配降下",
+          "ロジスティック回帰",
+          "サポートベクター",
+          "SVM",
+          "決定木",
+          "k 平均",
+          "k平均",
+          "k-means",
+          "近傍法",
+          "損失関数",
+          "分類器",
+          "scikit-learn"
+        ],
+        "en": [
+          "programming",
+          "computer science",
+          "algorithm",
+          "algorithms",
+          "graph search",
+          "graph theory",
+          "breadth-first search",
+          "BFS",
+          "shortest path",
+          "traveling salesman",
+          "TSP",
+          "Dijkstra",
+          "machine learning",
+          "neural network",
+          "neural networks",
+          "perceptron",
+          "deep learning",
+          "activation function",
+          "gradient descent",
+          "logistic regression",
+          "support vector",
+          "SVM",
+          "decision tree",
+          "decision trees",
+          "k-means",
+          "nearest neighbor",
+          "nearest neighbors",
+          "loss function",
+          "classifier",
+          "classifiers",
+          "scikit-learn"
+        ]
+      }
+    },
+    {
+      "id": "science",
+      "ja": "理科",
+      "en": "Science",
+      "keywords": {
+        "ja": [
+          "理科",
+          "月の満ち欠け",
+          "天体",
+          "惑星",
+          "粒子",
+          "物理",
+          "化学"
+        ],
+        "en": [
+          "science",
+          "physics",
+          "chemistry",
+          "phases of the moon",
+          "moon phases",
+          "planet",
+          "planets",
+          "particle",
+          "particles"
+        ]
+      }
+    },
+    {
+      "id": "social-studies",
+      "ja": "社会",
+      "en": "Social studies",
+      "keywords": {
+        "ja": [
+          "地図",
+          "都道府県",
+          "地方",
+          "世界",
+          {
+            "w": "国",
+            "not": [
+              "国語"
+            ]
+          },
+          "人口",
+          "地域",
+          "地理",
+          "歴史"
+        ],
+        "en": [
+          "map",
+          "maps",
+          "prefecture",
+          "prefectures",
+          "region",
+          "regions",
+          "world",
+          "country",
+          "countries",
+          "population",
+          "geography",
+          "history"
+        ]
+      }
+    },
+    {
+      "id": "japanese",
+      "ja": "国語",
+      "en": "Japanese",
+      "keywords": {
+        "ja": [
+          "国語",
+          "漢文",
+          "漢詩",
+          "古文",
+          "現代文",
+          "評論",
+          "小説",
+          "書き順",
+          "ひらがな"
+        ],
+        "en": [
+          "kanbun",
+          "kobun",
+          "kanshi",
+          "classical Japanese",
+          "classical Chinese",
+          "stroke order",
+          "hiragana",
+          "katakana",
+          "kanji"
+        ]
+      }
+    },
+    {
+      "id": "english",
+      "ja": "英語",
+      "en": "English",
+      "keywords": {
+        "ja": [
+          "英文",
+          "文型",
+          "英語",
+          {
+            "w": "句",
+            "not": [
+              "俳句",
+              "語句",
+              "文句",
+              "句読点"
+            ]
+          },
+          {
+            "w": "節",
+            "not": [
+              "季節",
+              "関節",
+              "節約",
+              "節分",
+              "調節"
+            ]
+          },
+          "関係詞"
+        ],
+        "en": [
+          "English grammar",
+          "sentence structure",
+          "sentence pattern",
+          "sentence patterns",
+          "phrase",
+          "phrases",
+          "clause",
+          "clauses",
+          "relative pronoun",
+          "relative pronouns"
+        ]
+      }
+    },
+    {
+      "id": "music",
+      "ja": "音楽",
+      "en": "Music",
+      "keywords": {
+        "ja": [
+          "音楽",
+          "音階",
+          "和音",
+          {
+            "w": "コード",
+            "not": [
+              "ソースコード",
+              "バーコード",
+              "QRコード",
+              "コーディング"
+            ]
+          },
+          "鍵盤",
+          "楽譜"
+        ],
+        "en": [
+          "music",
+          "musical scale",
+          "major scale",
+          "minor scale",
+          "chord",
+          "chords",
+          "keyboard",
+          "piano",
+          "sheet music",
+          "musical score"
+        ]
+      }
+    },
+    {
+      "id": "business",
+      "ja": "経営",
+      "en": "Business",
+      "keywords": {
+        "ja": [
+          "市場",
+          "KPI",
+          "売上",
+          "事業",
+          "ピッチ",
+          "経営"
+        ],
+        "en": [
+          "market",
+          "markets",
+          "KPI",
+          "KPIs",
+          "sales",
+          "revenue",
+          "business",
+          "pitch"
+        ]
+      }
+    },
+    {
+      "id": "medicine",
+      "ja": "医療",
+      "en": "Medicine",
+      "reserved": true
+    },
+    {
+      "id": "disaster",
+      "ja": "防災",
+      "en": "Disaster preparedness",
+      "reserved": true
+    }
+  ],
+  "audiences": [
+    {
+      "id": "primary-junior",
+      "ja": "小中",
+      "en": "Primary and junior high"
+    },
+    {
+      "id": "high-school",
+      "ja": "高校",
+      "en": "High school"
+    },
+    {
+      "id": "university",
+      "ja": "大学",
+      "en": "University"
+    },
+    {
+      "id": "working-adult",
+      "ja": "社会人",
+      "en": "Working adults"
+    },
+    {
+      "id": "general",
+      "ja": "一般",
+      "en": "General public"
+    }
+  ],
+  "components": {
+    "balance": {
+      "kind": "element",
+      "tag": "m-balance",
+      "version": "2.0.3",
+      "tier": "specialized",
+      "set": "data",
+      "display": "期待値はつり合いの位置 / Expectation as a balance point",
+      "requires": {
+        "base": "1.3.1",
+        "plot": "1.1.4"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "model"
+      ],
+      "subjects": [
+        "statistics",
+        "mathematics"
+      ],
+      "audiences": [
+        "high-school",
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "d27c280bc76458adb1efb4132cac7eab5fa026fe09ce59c07696b80afde6e00b",
+      "files": {
+        "CHANGELOG.md": "24b8b5eae82cbe12ec121ce704370101f0b8c5bdd875e7af58a3207a16f9a0bd",
+        "README.en.md": "b0aa8cc57b3a15a2a0adfca65d3ac87442f02364200a4e3b7d07ece33859ce00",
+        "README.md": "3fa8bcec4a3ac578edc8db70c164f441627c331d0b91dd22c398a8fcd07a6291",
+        "demo.html": "5a8f53b540ee781d765f1232e6a2674c4f850eb68a1cdc81e019f876de2b77c4",
+        "index.js": "d27c280bc76458adb1efb4132cac7eab5fa026fe09ce59c07696b80afde6e00b"
+      }
+    },
+    "bars": {
+      "kind": "element",
+      "tag": "m-bars",
+      "version": "2.1.2",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "compare",
+        "ranking",
+        "change",
+        "part-whole"
+      ],
+      "variants": [],
+      "sha256": "c4298578678762eb9902f0b3dac8fda0bcbe21cae076c66ad6b77ab5beba9fef",
+      "files": {
+        "CHANGELOG.md": "bafd1d1b6831edc4e6ba3ce46c72b51b314a0ba81dd1b5a32081f779db116cf2",
+        "README.en.md": "5357552342c94e303f2d03c4daae8361352191049cff3245cda8d4b55100c411",
+        "README.md": "236e59e3c1fae61c7c2f01f9f6400724e83fdbc93a1229866454b1e8d1f699cf",
+        "demo.html": "4ee2a7051f4ddbff4564ff60e5d1a9615db8fdf65b548db07aac0d24b66bd114",
+        "index.js": "c4298578678762eb9902f0b3dac8fda0bcbe21cae076c66ad6b77ab5beba9fef"
+      }
+    },
+    "base": {
+      "kind": "library",
+      "version": "1.3.1",
+      "requires": {
+        "shape": "1.0.1"
+      },
+      "license": "MIT",
+      "sha256": "4a52d7c04ac3f427e386ac5cccd6f22f3b9380209b9167e52676c1f5dabe2b9d",
+      "files": {
+        "README.md": "25dc3ee41de5978b31031c5a82af775ccc3a0414b8d8e639e29afc4dcd8a2ae1",
+        "index.js": "4a52d7c04ac3f427e386ac5cccd6f22f3b9380209b9167e52676c1f5dabe2b9d"
+      }
+    },
+    "boxplot": {
+      "kind": "element",
+      "tag": "m-boxplot",
+      "version": "2.0.8",
+      "tier": "specialized",
+      "set": "stats",
+      "requires": {
+        "base": "1.3.1",
+        "boxplot-core": "1.0.0",
+        "plot": "1.1.4"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "spread",
+        "compare"
+      ],
+      "subjects": [
+        "statistics",
+        "mathematics"
+      ],
+      "audiences": [
+        "primary-junior",
+        "high-school"
+      ],
+      "variants": [
+        "fade",
+        "draw"
+      ],
+      "sha256": "4fe30e19c60c1a6cda36520d55ec402b003d370406c39b4f074226347f3332c6",
+      "files": {
+        "CHANGELOG.md": "f5fdb071b926b941997403e4ee559c1435201fb2f79ed3964869cad56fc0ee9c",
+        "README.md": "2c30619e4274120226f026c109142302397197795f94e7b27257b898680c0e9a",
+        "demo.html": "fc1a454800a4f83752c0308237a4f07f9d5e11005f691d25081d5982da401bea",
+        "index.js": "4fe30e19c60c1a6cda36520d55ec402b003d370406c39b4f074226347f3332c6"
+      }
+    },
+    "boxplot-core": {
+      "kind": "library",
+      "version": "1.0.0",
+      "requires": {},
+      "license": "MIT",
+      "sha256": "998759cbe88393082f20060d54265d87b86523f6800f7db5fa6a9670c9566b7a",
+      "files": {
+        "README.md": "5761713af28d621f732458a1c8831b55fa74870eb04d1fb14b393776a86c9a18",
+        "index.js": "998759cbe88393082f20060d54265d87b86523f6800f7db5fa6a9670c9566b7a"
+      }
+    },
+    "callout": {
+      "kind": "element",
+      "tag": "m-callout",
+      "version": "2.2.1",
+      "tier": "specialized",
+      "set": "tools",
+      "display": "画面の手順 / Screen steps",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "process"
+      ],
+      "audiences": [
+        "working-adult",
+        "general"
+      ],
+      "variants": [],
+      "sha256": "07898a56ac3ff1c6334f735b7c80a3466c5a6aea87f9aadf10352ce7704d99ef",
+      "files": {
+        "CHANGELOG.md": "1dcfe3c93153dcd9b9383d42d05d1b7edba1aed6feb96530598e838510242458",
+        "README.en.md": "810fd363df45e827d18eb38b8981f4fe9ef95f150f3710d852e2e4a933f78d90",
+        "README.md": "53426f997321050384e67fffefd74f3be698a73cd3d207261cae771b3779f3c5",
+        "demo.html": "106e7fc5c4602e5e21f1610d17ae481dc5ac0e1476e9182541b71b175bfc104b",
+        "index.js": "07898a56ac3ff1c6334f735b7c80a3466c5a6aea87f9aadf10352ce7704d99ef"
+      }
+    },
+    "cards": {
+      "kind": "element",
+      "tag": "m-cards",
+      "version": "2.1.1",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1",
+        "icons": "1.0.0"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "process",
+        "grouping"
+      ],
+      "variants": [
+        "rise",
+        "fade",
+        "draw"
+      ],
+      "sha256": "cc00b457b933de30c1ada3bf7c2b6c1688e5cbf16be8e66f1f2f704b14dfdfa4",
+      "files": {
+        "CHANGELOG.md": "a0eea7c924f8aaf98360d938da4bcdb502d2b5ca938513728f4032c4e0d419f7",
+        "README.en.md": "5a5409a2370b8435421c93c3cc7f8a55f657cc4217c0811ce9c5d4c969774cad",
+        "README.md": "ca0b621f99f80c726aa340dcfc5d852f382acd73d24f54d54a20552e9de248f8",
+        "demo.html": "0b4439c806dc96230314d5f4bfa50922d53a185aeefd21f81b20d681ed04a4a3",
+        "index.js": "cc00b457b933de30c1ada3bf7c2b6c1688e5cbf16be8e66f1f2f704b14dfdfa4"
+      }
+    },
+    "cast-face": {
+      "kind": "library",
+      "version": "1.0.1",
+      "requires": {},
+      "license": "MIT",
+      "sha256": "f91583b8c4e8aaf91632e8f2ff5a7e73bea37631ac2cb57266a7ece6b347001c",
+      "files": {
+        "CHANGELOG.md": "1aa1db4cfd8bfb46e28521afc0e57ec5e018ccc264f339bc58e33761d0bee12d",
+        "README.md": "ebaec3ab1f14066dd0670b4bd6c485100ad0569cf7c4f7552c60aad7a054947a",
+        "index.js": "f91583b8c4e8aaf91632e8f2ff5a7e73bea37631ac2cb57266a7ece6b347001c"
+      }
+    },
+    "checklist": {
+      "kind": "element",
+      "tag": "m-checklist",
+      "version": "2.0.2",
+      "tier": "specialized",
+      "set": "tools",
+      "display": "確かめる一覧 / Checklist",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "process"
+      ],
+      "audiences": [
+        "working-adult",
+        "general"
+      ],
+      "variants": [],
+      "sha256": "d7c6e577a32c8002a94ff917a4b943ad576179987d51478dd523e717157524e9",
+      "files": {
+        "CHANGELOG.md": "9846dbc6598764ab8702ffe62943f2828fcb7f46513349c070f00a5a3d7bf10b",
+        "README.en.md": "24d081c0389c46ad373f65dec5c38e598c9fbf21421340feeb8c7ad1e7934627",
+        "README.md": "045424653e1e476c39acb7763c2acd387f12e915eee818c53c2b31bf3ebf0cf4",
+        "demo.html": "d1b488c4d90fafdc00b680fabfabc9991a48fd78b38a4e11deee23985b02850d",
+        "index.js": "d7c6e577a32c8002a94ff917a4b943ad576179987d51478dd523e717157524e9"
+      }
+    },
+    "ci": {
+      "kind": "element",
+      "tag": "m-ci",
+      "version": "2.0.4",
+      "tier": "specialized",
+      "set": "data",
+      "display": "信頼区間の意味 / Confidence intervals",
+      "requires": {
+        "base": "1.3.1",
+        "plot": "1.1.4"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "model",
+        "spread"
+      ],
+      "subjects": [
+        "statistics"
+      ],
+      "audiences": [
+        "high-school",
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "40f3e7f14896b6db23f36a5ce95f75bcca1340b032dbf05e53242b585f9b4966",
+      "files": {
+        "CHANGELOG.md": "8611aa61ff62360c374d3f2859cf2c50d301eecf187879869ea10261bd7fa468",
+        "README.en.md": "6e2ae8fbf7876698fa4b9b8c48633a5431223ca7eefa200c7313eec72ba2edf2",
+        "README.md": "d5e15248f326a2931fb8d5bc641c04b9bff15f28df8ce6057b5f70d8122bc703",
+        "demo.html": "fa5be1bdaf231de31b04b8a929f722722c88c56df04b01708bc8302dfc9b82fd",
+        "index.js": "40f3e7f14896b6db23f36a5ce95f75bcca1340b032dbf05e53242b585f9b4966"
+      }
+    },
+    "classify2d": {
+      "kind": "element",
+      "tag": "m-classify2d",
+      "version": "2.0.2",
+      "tier": "specialized",
+      "set": "ml",
+      "display": "2 次元の分類 / 2-D classification",
+      "requires": {
+        "base": "1.3.1",
+        "contour-core": "1.0.0"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "grouping",
+        "model"
+      ],
+      "subjects": [
+        "informatics",
+        "statistics"
+      ],
+      "audiences": [
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "c38c57e8a4c0d9b8ad66fec0c6fd338fc9e165204a32e7300e950d0ecf4fae11",
+      "files": {
+        "CHANGELOG.md": "ba07aada04c9086dbabd34d6ded76e3ddc1c164e0c7cab2695d2cd960f1c352f",
+        "README.en.md": "ca81d76d6eae1ce114e949c100380063d6b664bddad834496783d75e39a1c3e0",
+        "README.md": "872143d49b55714e2a4e6d6111a82fe086a0a1e24f2e6f4932e66c2641e37d62",
+        "demo.html": "370a2ce8108505bdd01bfa669c6067a026335b2859f7fc12246478fe17e9ab26",
+        "index.js": "c38c57e8a4c0d9b8ad66fec0c6fd338fc9e165204a32e7300e950d0ecf4fae11"
+      }
+    },
+    "code": {
+      "kind": "element",
+      "tag": "m-code",
+      "version": "2.2.2",
+      "tier": "specialized",
+      "set": "data",
+      "display": "コードの解説 / Code walkthrough",
+      "requires": {
+        "base": "1.3.1",
+        "code-core": "1.0.2"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "process",
+        "model"
+      ],
+      "subjects": [
+        "informatics"
+      ],
+      "audiences": [
+        "high-school",
+        "university"
+      ],
+      "variants": [],
+      "sha256": "13d98f23e10ecaf2c790fb17cddffb574a5b8c56879dcd1b4924945da09734bd",
+      "files": {
+        "CHANGELOG.md": "cfe4895604358f91de19c24e2bc6dfaaaabd5665d27bde3eac8cc89c86869708",
+        "README.en.md": "abec3c21b272e2130b651fb37321c610b6f51150cd331f98860f6205b0265855",
+        "README.md": "e57834419d95c63a668cc21657d14082b17c069939c303632ecf0f331b2ad570",
+        "demo.html": "98156cb82f77e653d3cc4f777019ab05454de4ac0274d02f6c27f97091d34b7e",
+        "index.js": "13d98f23e10ecaf2c790fb17cddffb574a5b8c56879dcd1b4924945da09734bd"
+      }
+    },
+    "code-core": {
+      "kind": "library",
+      "version": "1.0.2",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "license": "MIT",
+      "sha256": "e6ef12cd4822a6d2d9a4aceae516f49ef647757c5331799822d2b1bd70425a7a",
+      "files": {
+        "README.md": "78a1e5a7b6a0885e6d2d4e6962a00aa2ec593e5b403e492b16b4aa32453aabd6",
+        "index.js": "e6ef12cd4822a6d2d9a4aceae516f49ef647757c5331799822d2b1bd70425a7a"
+      }
+    },
+    "codetree": {
+      "kind": "element",
+      "tag": "m-codetree",
+      "version": "2.1.1",
+      "tier": "extra",
+      "display": "ハフマン木 / Huffman tree",
+      "requires": {
+        "base": "1.3.1",
+        "codetree-core": "1.0.0"
+      },
+      "series": "info",
+      "license": "MIT",
+      "purposes": [
+        "hierarchy",
+        "process"
+      ],
+      "subjects": [
+        "informatics"
+      ],
+      "audiences": [
+        "high-school"
+      ],
+      "variants": [],
+      "sha256": "7128f44457f3dc59484d2f1ef6d54c865171687ad655cb3265874c80fd16dd47",
+      "files": {
+        "CHANGELOG.md": "9415e62706d4eb943ec016a1f7360b73547d40eda4c2fcb698330679386dab0e",
+        "README.md": "850e4510a278f1acc9dcda9acc2ba796e4c7d5cf9cd2db352e0f288e81754f80",
+        "demo.html": "094b81bdc9e088fb2ddffb552818e4c370bff138497a492767d0b71377ee8be6",
+        "index.js": "7128f44457f3dc59484d2f1ef6d54c865171687ad655cb3265874c80fd16dd47"
+      }
+    },
+    "codetree-core": {
+      "kind": "library",
+      "version": "1.0.0",
+      "requires": {},
+      "license": "MIT",
+      "sha256": "197cb2e38c220765188a94ee1915662273720d7a3c4aeb00b224fd5303ff964d",
+      "files": {
+        "README.md": "9e6185fd5006cbf55d781498003a29507821130ab8823e1939b545b9bb614a56",
+        "index.js": "197cb2e38c220765188a94ee1915662273720d7a3c4aeb00b224fd5303ff964d"
+      }
+    },
+    "collect": {
+      "kind": "element",
+      "tag": "m-collect",
+      "version": "2.1.1",
+      "tier": "extra",
+      "build": {
+        "fields": {
+          "targets[].tex": "katex"
+        },
+        "options": {
+          "katex": {
+            "output": "html"
+          }
+        }
+      },
+      "requires": {
+        "base": "1.3.1",
+        "markup-reader": "1.0.4"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "grouping"
+      ],
+      "variants": [],
+      "sha256": "9f48d6acbbfb8f48a055fa6997f9f1c2cb6c825f6702cfad31595cf1c2b4562c",
+      "files": {
+        "CHANGELOG.md": "40ceb2dd5bfc86ac29903caaf99e14b734a4d5424fc3ca277d44b3f1be09cb36",
+        "README.md": "1d8abbb05fd287e1ac4e99ad11959c1cd108e0a24fe060290b56ae49344e8e65",
+        "demo.html": "bc503695034d43678c2c30ded24e90f43056b0fdcb5eefc51b688ac504313685",
+        "index.js": "9f48d6acbbfb8f48a055fa6997f9f1c2cb6c825f6702cfad31595cf1c2b4562c"
+      }
+    },
+    "compare": {
+      "kind": "element",
+      "tag": "m-compare",
+      "version": "2.0.6",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "compare"
+      ],
+      "variants": [
+        "fade",
+        "slide",
+        "reveal"
+      ],
+      "sha256": "47998de670378af3c78681f63245d752606c3d8b41360b2985caf698426fc0dc",
+      "files": {
+        "CHANGELOG.md": "5c1fe8969a790cb0a92ae778b10383fa0856cb0ff7c053cd72baf72494e5b253",
+        "README.en.md": "ead637f39d223b0ae38bb9d393fe0b0f2f521f2e01b7933bfe4c2ea89a2b3b2c",
+        "README.md": "56d28fd77e252cdedea0ffdc1223e708c198a7bcfde4445115d18e5597a75a5b",
+        "demo.html": "68c949de4cc6e6209c0b0eadfb3f11a5dbd512fe034320d031539e08264197ef",
+        "index.js": "47998de670378af3c78681f63245d752606c3d8b41360b2985caf698426fc0dc"
+      }
+    },
+    "construct": {
+      "kind": "element",
+      "tag": "m-construct",
+      "version": "2.0.1",
+      "tier": "specialized",
+      "set": "math",
+      "display": "作図と図形 / Constructions",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "process",
+        "model"
+      ],
+      "subjects": [
+        "mathematics"
+      ],
+      "audiences": [
+        "primary-junior",
+        "high-school"
+      ],
+      "variants": [],
+      "sha256": "7764ee76d37573549efd4bd7e0f7502ad599429e193d81a76dc775f84ffaa3d9",
+      "files": {
+        "CHANGELOG.md": "a31d15aaaeffd97bdc05cb7eb13c865b9cf69d728ade0b31d0c63f58d0007a14",
+        "README.en.md": "93c4cd1e808cfabf0253c701534e9b9ec2b1f6da70accffa63edf161461dfea8",
+        "README.md": "eeb8488fea7f64bf75b77256f4da04139aa42c3d8e87d2f9f47b52b928448513",
+        "demo.html": "3adbcceda13fa93afd9bcfc0153fa66635ef4b8277350712c1d1f7ce3da6638b",
+        "index.js": "7764ee76d37573549efd4bd7e0f7502ad599429e193d81a76dc775f84ffaa3d9"
+      }
+    },
+    "contour": {
+      "kind": "element",
+      "tag": "m-contour",
+      "version": "2.0.2",
+      "tier": "specialized",
+      "set": "ml",
+      "display": "等高線 / Contour plot",
+      "requires": {
+        "base": "1.3.1",
+        "expr": "1.0.0",
+        "contour-core": "1.0.0"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "model",
+        "change"
+      ],
+      "subjects": [
+        "mathematics",
+        "informatics"
+      ],
+      "audiences": [
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "5f06cc499ed9d263d5f5d6e8268a34c0c032d9ac0f2d45f801f31ad9e1989e9b",
+      "files": {
+        "CHANGELOG.md": "1fd44f18bc3569df37e0e81ca8a74649d325fd71ac7b534e0f7384d8aa42b7cc",
+        "README.en.md": "cd821920081d04694dced56da8ffc4c36c28b768559c8779d7045cec8eb48572",
+        "README.md": "6622edcd6402ff0448eb9ba32416884ef90c5054e2c3e195ccdbfe875131a0bc",
+        "demo.html": "e534b19859fc5ceb89250fb7cc1431e6818512d8d19466e3e0c38b994a03b3c9",
+        "index.js": "5f06cc499ed9d263d5f5d6e8268a34c0c032d9ac0f2d45f801f31ad9e1989e9b"
+      }
+    },
+    "contour-core": {
+      "kind": "library",
+      "version": "1.0.0",
+      "requires": {},
+      "license": "MIT",
+      "sha256": "0935abe547ca44523e5c56f0c568270ffc424da43a315fd2de193a01d9bd4a60",
+      "files": {
+        "README.md": "5d99efafe668a598e53a518f637defb6b94f00730043688dff09cd4d8939da92",
+        "index.js": "0935abe547ca44523e5c56f0c568270ffc424da43a315fd2de193a01d9bd4a60"
+      }
+    },
+    "contrast": {
+      "kind": "element",
+      "tag": "m-contrast",
+      "version": "2.0.1",
+      "tier": "specialized",
+      "set": "univ",
+      "display": "対比の図 / Contrast figure",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "compare",
+        "position"
+      ],
+      "audiences": [
+        "university",
+        "working-adult"
+      ],
+      "variants": [],
+      "sha256": "604f548a497bdb91acbd6c5f909a8ecf1f9d7c79165d2b0a57ccf389664a288e",
+      "files": {
+        "CHANGELOG.md": "ae17ce20d7e1798a8b0b1161fff54678e18d579f01a70a9362c52dc365720462",
+        "README.en.md": "067588ac5996d36c16db46761f359703207b07bcb85e374683f7df0c85708fd0",
+        "README.md": "422cfc52641dd445100714ddf55a9abf1f8325b8f926c9639dcd9509df4dac94",
+        "demo.html": "a2918459cc55ebe1d3f4e7576e6672c5fa42ccb855ad31a6c01fe2b62665c0d8",
+        "index.js": "604f548a497bdb91acbd6c5f909a8ecf1f9d7c79165d2b0a57ccf389664a288e"
+      }
+    },
+    "ctable": {
+      "kind": "element",
+      "tag": "m-ctable",
+      "version": "2.0.2",
+      "tier": "specialized",
+      "set": "univ",
+      "display": "計算して埋まる表 / Computed table",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "part-whole",
+        "cause-effect"
+      ],
+      "subjects": [
+        "statistics"
+      ],
+      "audiences": [
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "84f3175dafc1d89d985f7083468c72eeaa6d4b5218eb961de819775bfeea0d9b",
+      "files": {
+        "CHANGELOG.md": "84506a0460a4857f724b9116d1d8067bac49a2071121ee942ee4d6ea014d5662",
+        "README.en.md": "261111420e1e924001b7d2f41e88dccb311c2be9bb9ff6e0856106193294bd21",
+        "README.md": "cefe4543dbc3b2008e374b8c5632556c8220cf4e9974da7439ea529086fdddb6",
+        "demo.html": "7d64d326d2334f2715995f5830573e0158e9db693b76058598fd0dc960634dd3",
+        "index.js": "84f3175dafc1d89d985f7083468c72eeaa6d4b5218eb961de819775bfeea0d9b"
+      }
+    },
+    "curves": {
+      "kind": "element",
+      "tag": "m-curves",
+      "version": "2.4.1",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1",
+        "expr": "1.0.0",
+        "plot": "1.1.4"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "change"
+      ],
+      "variants": [],
+      "sha256": "c91b53581390b7271fedd71a6d32fec6345c378dab5653455b018f82f8c661bc",
+      "files": {
+        "CHANGELOG.md": "926e368404b0e41a9ba403f1afca26d5a305b456239003a69d8eeab4a312db84",
+        "README.en.md": "165c17b8a29ac2377d81a1d4305d1bf876eef81f3e35464b098d6e8a66aa0098",
+        "README.md": "b5d5941bd2de02f588b007019f69e2edecaaa763711ab045a3dad6c543942bb3",
+        "demo.html": "9429882817c21d1257bc58151a674013c5c92b0d0d380fed9b361461d800edee",
+        "index.js": "c91b53581390b7271fedd71a6d32fec6345c378dab5653455b018f82f8c661bc"
+      }
+    },
+    "cycle": {
+      "kind": "element",
+      "tag": "m-cycle",
+      "version": "2.1.1",
+      "tier": "standard",
+      "build": {
+        "fields": {
+          "nodes[].tex": "katex",
+          "center.tex": "katex"
+        },
+        "options": {
+          "katex": {
+            "output": "html"
+          }
+        }
+      },
+      "requires": {
+        "base": "1.3.1",
+        "markup-reader": "1.0.4"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "cycle"
+      ],
+      "variants": [
+        "fade",
+        "draw",
+        "grow"
+      ],
+      "sha256": "142cb8ec0bdd3eabbcc4806a92055bcad4eb8a5df5289c4883f27cd2704979c5",
+      "files": {
+        "CHANGELOG.md": "51dc4daed6aba6d41fc5c5bca7298ccb99649aa83beba6ef2663b2170a66531d",
+        "README.en.md": "e961433014cef832fef533dcd9c4edde389d994dbcf2367109d5afd64edc44f0",
+        "README.md": "db75d4a38858e1a7d4f5775527848c9a23c1a5c5cef2e20f48ba6fe5d51da9ed",
+        "demo.html": "ddfdae4f0c90217f04acdb18f32132254483a23ebaabd946cb9274125352a707",
+        "index.js": "142cb8ec0bdd3eabbcc4806a92055bcad4eb8a5df5289c4883f27cd2704979c5"
+      }
+    },
+    "diverge": {
+      "kind": "element",
+      "tag": "m-diverge",
+      "version": "2.0.2",
+      "tier": "specialized",
+      "set": "business",
+      "display": "ウォーターフォール / Waterfall",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "business",
+      "license": "MIT",
+      "purposes": [
+        "deviation",
+        "compare"
+      ],
+      "subjects": [
+        "business",
+        "social-studies"
+      ],
+      "variants": [],
+      "sha256": "bf21c619aa60ed09ad8b67ee5762b046faad6edf646e274a3348b61c65a6f8a1",
+      "files": {
+        "CHANGELOG.md": "94cd51bcc812b883884e85701fa5c342228c680bb931d58c374275fb2e9af0d3",
+        "README.en.md": "9d4b174cc423b8822b57a3de9a81d4368dfdddf6965c3b0398590e6ce1baf101",
+        "README.md": "9ce22d954dc7ab3546b863965676438041ee4458e03cde95d7b17e1b16920e03",
+        "demo.html": "24c65008cf0c7d5c6c4f353794cf1c25770861b6f70349ffae0f683973fef11a",
+        "index.js": "bf21c619aa60ed09ad8b67ee5762b046faad6edf646e274a3348b61c65a6f8a1"
+      }
+    },
+    "expr": {
+      "kind": "library",
+      "version": "1.0.0",
+      "requires": {},
+      "license": "MIT",
+      "sha256": "93d6f8f2ea262ff6272fd04c9f894b22c03eac0e5905aee4e4ce7cab36ed7b90",
+      "files": {
+        "README.md": "4b62ce33eb2026d6f7b6788364242333397470ecbbfc421d9755cb6a0c0e07eb",
+        "index.js": "93d6f8f2ea262ff6272fd04c9f894b22c03eac0e5905aee4e4ce7cab36ed7b90"
+      }
+    },
+    "fieldmap": {
+      "kind": "element",
+      "tag": "m-fieldmap",
+      "version": "2.0.2",
+      "tier": "specialized",
+      "set": "tools",
+      "display": "欄の対応 / Field mapping",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "process"
+      ],
+      "audiences": [
+        "working-adult",
+        "general"
+      ],
+      "variants": [],
+      "sha256": "f52d413b864b9ecf845555aa23f64d801ef77e79cac9c31307a355bcda112fa9",
+      "files": {
+        "CHANGELOG.md": "2ebe37656a8390ed63f29038564c1929a14376c87cba0612d3dfb2dbafaa5222",
+        "README.en.md": "16379b4241c9360536d6cb77fa58178d7d1c455ccadd5a085fcd22fc6c73c26a",
+        "README.md": "c5c9c1fad8740b7717aaafca32beeb3cffb917b0fd63930740c4031cd31eeda6",
+        "demo.html": "7442e0d716a8339a09c50787f3df9d314e2ac5c0ccf693905a68bc166786c722",
+        "index.js": "f52d413b864b9ecf845555aa23f64d801ef77e79cac9c31307a355bcda112fa9"
+      }
+    },
+    "fishbone": {
+      "kind": "element",
+      "tag": "m-fishbone",
+      "version": "2.1.3",
+      "tier": "standard",
+      "build": {
+        "fields": {
+          "effect.tex": "katex",
+          "nodes[].tex": "katex"
+        },
+        "options": {
+          "katex": {
+            "output": "html"
+          }
+        }
+      },
+      "requires": {
+        "base": "1.3.1",
+        "markup-reader": "1.0.4"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "cause-effect"
+      ],
+      "variants": [
+        "fade",
+        "draw",
+        "grow"
+      ],
+      "sha256": "692725aa21c3e839fcb8cd6e44e471669e48d78b11ac6b65c994b3cff03d7512",
+      "files": {
+        "CHANGELOG.md": "f23cb3bc642c4503c3f11c24489560157fca12096810acf560a4108ea8d4acc7",
+        "README.en.md": "4e73dafab970d7a460ddd5f00f1a30e15627aefff4e7cc087408ad2f541d14a0",
+        "README.md": "8eda5729e57e58ad54f3a8d831dcb333010e6737eda77182612484c8f60e870e",
+        "demo.html": "fab2a7daecb65f5e1d7d356a3e89f9704cb5154e9698ab8e4a37ffb8b8833dad",
+        "index.js": "692725aa21c3e839fcb8cd6e44e471669e48d78b11ac6b65c994b3cff03d7512"
+      }
+    },
+    "flow": {
+      "kind": "element",
+      "tag": "m-flow",
+      "version": "2.2.1",
+      "tier": "standard",
+      "build": {
+        "fields": {
+          "nodes[].tex": "katex"
+        },
+        "options": {
+          "katex": {
+            "output": "html"
+          }
+        }
+      },
+      "requires": {
+        "base": "1.3.1",
+        "markup-reader": "1.0.4"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "process"
+      ],
+      "variants": [],
+      "sha256": "e4329a1dbf4a959a0e43a493dc290e3235c780b0b16309def2084f788efa835e",
+      "files": {
+        "CHANGELOG.md": "931d1722f0891c7a92a728516ce1d6df75aa34dd28edc48ea49e0a1d4f48f997",
+        "README.en.md": "5f27d82b8710dd5dab57c3d090f4f7d1df1c6ca91ba70a41571d70bbc88d4a2c",
+        "README.md": "c4fe9143819a99e1ff85faffab06abb5e957ec78cb67e6958df80c6496f34fc3",
+        "demo.html": "628fa9644c292f36b437cffb14fa79b448af976ac9e9c96e0de390bfa17561c6",
+        "index.js": "e4329a1dbf4a959a0e43a493dc290e3235c780b0b16309def2084f788efa835e"
+      }
+    },
+    "focus": {
+      "kind": "element",
+      "tag": "m-focus",
+      "version": "2.0.2",
+      "tier": "specialized",
+      "set": "tools",
+      "display": "一部に寄る / Close-ups",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "process"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "22f6b248572dd6bfac40b77113c81996893cdac3178f6db00e408c09916bb5b9",
+      "files": {
+        "CHANGELOG.md": "ff257c675f55a9e175aa52fc68e1ad4f4efec5eea40f0d779129db4f8f62324c",
+        "README.en.md": "55b0ffe0bea76ad1995a7890f5270100a7ca3347b8a73fa229491634ed0099c9",
+        "README.md": "cede5629f8dfd6e4e27b01be4af9b33b6aeae525e91483a6bc5bb3d3fee2ea61",
+        "demo.html": "3a93fd8bdb09f0d25f24042b8a8a98f25199c2843fc00406c3add07af341429e",
+        "index.js": "22f6b248572dd6bfac40b77113c81996893cdac3178f6db00e408c09916bb5b9"
+      }
+    },
+    "folds": {
+      "kind": "element",
+      "tag": "m-folds",
+      "version": "2.1.3",
+      "tier": "specialized",
+      "set": "data",
+      "display": "交差検証 / Cross-validation",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "model",
+        "compare"
+      ],
+      "subjects": [
+        "informatics",
+        "statistics"
+      ],
+      "audiences": [
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "070eae81616f2fb67d6e9276b9dcb8713e01058455fd6f8ac4e30ede77bc0fca",
+      "files": {
+        "CHANGELOG.md": "c1c649f20a0aafac40f20246bab37ba3f3bf74a2350341fe575fcb608c615c87",
+        "README.en.md": "f7090d9d0535555328d98844772f0551081c7e609aece4800db11508b12ff402",
+        "README.md": "169cdec15627c9116e013be1269414bf2049baf70167196b928bb0f2917cc6b1",
+        "demo.html": "058a98f824e1e8c7a4bac12ebe87a4f2862c15c3c5a53fd7cf7318d9f1a6bd9f",
+        "index.js": "070eae81616f2fb67d6e9276b9dcb8713e01058455fd6f8ac4e30ede77bc0fca"
+      }
+    },
+    "gendai": {
+      "kind": "element",
+      "tag": "m-gendai",
+      "version": "2.0.5",
+      "tier": "specialized",
+      "set": "kokugo",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "kokugo",
+      "license": "MIT",
+      "purposes": [
+        "text-structure"
+      ],
+      "subjects": [
+        "japanese"
+      ],
+      "audiences": [
+        "primary-junior",
+        "high-school"
+      ],
+      "variants": [],
+      "sha256": "98f8a6d149f4b07170a0a95e3097cf8c6dd49f8e1e70d4b773fe27fe128144ef",
+      "files": {
+        "CHANGELOG.md": "0b1c3876ba3a3e120e85cdc7863cfebea6eed26f776e1e2496693624777f5550",
+        "README.md": "ba6fc2f18ecd9a010cc0c06555f64f743d2dcad6bdde9a2d15cb6dd671e4eb02",
+        "demo.html": "4d2241a9ce545f0be374f8ca4f65c36fbdda6890fb9125de1ff0679b34c96a78",
+        "index.js": "98f8a6d149f4b07170a0a95e3097cf8c6dd49f8e1e70d4b773fe27fe128144ef"
+      }
+    },
+    "heatmap": {
+      "kind": "element",
+      "tag": "m-heatmap",
+      "version": "2.1.4",
+      "tier": "specialized",
+      "set": "stats",
+      "requires": {
+        "base": "1.3.1",
+        "heatmap-core": "1.0.0"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "compare",
+        "correlation"
+      ],
+      "subjects": [
+        "statistics",
+        "informatics"
+      ],
+      "audiences": [
+        "high-school",
+        "university"
+      ],
+      "variants": [
+        "fade",
+        "sweep"
+      ],
+      "sha256": "b15998a28101d41efd991bb193ee0c817bc38485eda96952be4a7596b77e7e69",
+      "files": {
+        "CHANGELOG.md": "db78607cb144c955a5c0bc2c10cded90d1f50968aa07375ace36ffbb2f54e2dc",
+        "README.md": "04b5944af6c9c4643f864014792ad3d1973d9d86e0da000e5c0da38cb92f6279",
+        "demo.html": "a9a1d4b9d8f596a9789766b70f69587336074328678d6bb3fad1528465483eb3",
+        "index.js": "b15998a28101d41efd991bb193ee0c817bc38485eda96952be4a7596b77e7e69"
+      }
+    },
+    "heatmap-core": {
+      "kind": "library",
+      "version": "1.0.0",
+      "requires": {},
+      "license": "MIT",
+      "sha256": "fb2662b77e9c6e74443f8f4168400c72a9d0f55349e5cb5bd06bad487cd9311e",
+      "files": {
+        "README.md": "d80c75d4ec1bb0485529727f980ea292bdcf0048aef99490f2ee7f77b520cd41",
+        "index.js": "fb2662b77e9c6e74443f8f4168400c72a9d0f55349e5cb5bd06bad487cd9311e"
+      }
+    },
+    "hissan": {
+      "kind": "element",
+      "tag": "m-hissan",
+      "version": "2.0.5",
+      "tier": "specialized",
+      "set": "math",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "process"
+      ],
+      "subjects": [
+        "mathematics"
+      ],
+      "audiences": [
+        "primary-junior"
+      ],
+      "variants": [
+        "fade",
+        "draw"
+      ],
+      "preview": "none",
+      "sha256": "da4ed29fe6ed36b32aa5b8ebf07561f4349c3eb41df75cc15432b12e208c28cf",
+      "files": {
+        "CHANGELOG.md": "0771705fe9f307d65020074b62ec2bc0de66d68a5df95d2ac0851d434b068e0a",
+        "README.md": "527f9454cbf25a9301e1590e64c43837aa862da99c3b520e0ea9f9eb2dee96f3",
+        "demo.html": "ab454fe6c3f781f852c203652ddb243bc1e453c3de1bf78795aa684840ffb63b",
+        "index.js": "da4ed29fe6ed36b32aa5b8ebf07561f4349c3eb41df75cc15432b12e208c28cf"
+      }
+    },
+    "hist": {
+      "kind": "element",
+      "tag": "m-hist",
+      "version": "2.0.9",
+      "tier": "specialized",
+      "set": "stats",
+      "requires": {
+        "base": "1.3.1",
+        "hist-core": "1.0.0",
+        "plot": "1.1.4"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "spread"
+      ],
+      "subjects": [
+        "statistics",
+        "mathematics"
+      ],
+      "audiences": [
+        "primary-junior",
+        "high-school"
+      ],
+      "variants": [
+        "fade",
+        "grow"
+      ],
+      "sha256": "976494f1761761a599f988753104605b1a2be5f5b95fbd1264518c0eb3f478c5",
+      "files": {
+        "CHANGELOG.md": "c6fc34dbffd6c0ca23e665a4607f77a58a892dac7e93ed337c2ddb067c27c9f9",
+        "README.md": "70211d12df7f9ddb960d9025c43a42932305af412a848a5b5c8d1efe710efe5d",
+        "demo.html": "7c404351983e5fac261f34f348b72af9a64ad81e59c90eda6adb2099b57fdd05",
+        "index.js": "976494f1761761a599f988753104605b1a2be5f5b95fbd1264518c0eb3f478c5"
+      }
+    },
+    "hist-core": {
+      "kind": "library",
+      "version": "1.0.0",
+      "requires": {},
+      "license": "MIT",
+      "sha256": "a7ab089d563b6f3e8c632aff2aaa6b709984ffd045656aa6d463d3fc62be4315",
+      "files": {
+        "README.md": "eae0e43710ca30690e06bde96be77665839656c87a0c40b06ec89748eb362369",
+        "index.js": "a7ab089d563b6f3e8c632aff2aaa6b709984ffd045656aa6d463d3fc62be4315"
+      }
+    },
+    "icons": {
+      "kind": "library",
+      "version": "1.0.0",
+      "requires": {},
+      "build": {
+        "subset": [
+          {
+            "data": "block:icons",
+            "key": "name",
+            "match": "name"
+          }
+        ]
+      },
+      "license": "MIT",
+      "sha256": "af56a1b77a4ff995906e56b7f6ec91dd9e7b3fb2ef792050f388b300c14fcc72",
+      "files": {
+        "LICENSE-tabler.txt": "b740a1d46122672da62833e97f7e7c8a13fa85cbc7445b584b297cc00dde93db",
+        "README.md": "2ba6d9ef2cd17770104b85d7999726eea89718dfbd7f1e764851c67f762907b7",
+        "en.json": "14b6877493192776ce4f6718e9d15901255017a8f745de95a6d4157ab4389429",
+        "index.js": "af56a1b77a4ff995906e56b7f6ec91dd9e7b3fb2ef792050f388b300c14fcc72",
+        "ja.json": "f22a9d72a879389aa7f585ec25f15d5697ab68be636a48854cbf5a84925875bc",
+        "names.txt": "9b2833c8fcf085f4b77c7c8e2dd81f388746ed49d20c2b85bf5f044c1ec2fb7c"
+      }
+    },
+    "kakijun": {
+      "kind": "element",
+      "tag": "m-kakijun",
+      "version": "2.1.1",
+      "tier": "extra",
+      "build": {
+        "subset": [
+          {
+            "data": "block:strokes",
+            "key": "char"
+          },
+          {
+            "data": "block:stroke-meta",
+            "key": "char"
+          }
+        ]
+      },
+      "glyphs": "0123456789とめはねらい",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "kokugo",
+      "license": "MIT AND OFL-1.1",
+      "purposes": [
+        "process"
+      ],
+      "subjects": [
+        "japanese"
+      ],
+      "audiences": [
+        "primary-junior"
+      ],
+      "variants": [
+        "draw",
+        "pen"
+      ],
+      "sha256": "9f38702f1cb4a646adf8b614160567115ff663b0171407f2acb62f5d74db621b",
+      "files": {
+        "CHANGELOG.md": "73118f8b9bd5ec3232e5322d22d9933ef4c0fa69fbce338a1d9b2eb748e8efcd",
+        "LICENSE-strokesvg.txt": "034fbffd797849ae2717ae2f167315a59b0fc65b5c8339771e100341223fb881",
+        "OFL.txt": "f5f4f05e005b6495a0d1f5bd49d37f5ac3e369883e2b7e3e48cd5aefded912f4",
+        "README.md": "8c49fd1e65052a49356d53f3e22844c509499a378537a9109f2a5f42f6544647",
+        "demo.html": "ba581e1293b5fcd6cb34a85cf594c3b393e2a18d7d4ef4f74b86568e163a76a0",
+        "index.js": "9f38702f1cb4a646adf8b614160567115ff663b0171407f2acb62f5d74db621b",
+        "strokes-CHANGES.md": "cbe49676be0e2cf340153650e09951ec378b49ce110019ebd4c78a6ec122107c"
+      }
+    },
+    "kanbun": {
+      "kind": "element",
+      "tag": "m-kanbun",
+      "version": "2.0.5",
+      "tier": "specialized",
+      "set": "kokugo",
+      "requires": {
+        "base": "1.3.1",
+        "kanbun-core": "1.0.0"
+      },
+      "series": "kokugo",
+      "license": "MIT",
+      "purposes": [
+        "text-structure"
+      ],
+      "subjects": [
+        "japanese"
+      ],
+      "audiences": [
+        "high-school"
+      ],
+      "variants": [],
+      "sha256": "9cba90946f36fd26c2521aca1c982a16d3e88c6bd3b0503b7f2e84078566fc8a",
+      "files": {
+        "CHANGELOG.md": "f7ae26972a89cb90a00f6ccfb26ca6d7b7b2c45848383956d3fbfa7f474fad68",
+        "README.md": "b3023982c0fc4335049faef7618a44f7707e1a3ab363ebb03cd98838bd9f1b21",
+        "demo.html": "bff03dd7c814041cd5cd31fea63989fa85dc738723c4df4129468e920bf68422",
+        "index.js": "9cba90946f36fd26c2521aca1c982a16d3e88c6bd3b0503b7f2e84078566fc8a"
+      }
+    },
+    "kanbun-core": {
+      "kind": "library",
+      "version": "1.0.0",
+      "requires": {},
+      "license": "MIT",
+      "sha256": "1bc1a2136b8c480d2d3ed2c685d3f1f7cee568d1bee5191a3a13682ce87f2a31",
+      "files": {
+        "README.md": "d023f02ab41f017394582bb3a873e2cb4af53d7238bc7f60e0038b42564d371b",
+        "index.js": "1bc1a2136b8c480d2d3ed2c685d3f1f7cee568d1bee5191a3a13682ce87f2a31"
+      }
+    },
+    "keyboard": {
+      "kind": "element",
+      "tag": "m-keyboard",
+      "version": "2.0.7",
+      "tier": "specialized",
+      "set": "music",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "music",
+      "license": "MIT",
+      "purposes": [
+        "music"
+      ],
+      "subjects": [
+        "music"
+      ],
+      "audiences": [
+        "primary-junior"
+      ],
+      "variants": [
+        "light",
+        "press",
+        "rise"
+      ],
+      "sha256": "447307e48ce594a14faf8d2466bed944c161482e3a4bbbe22943f183c26d6170",
+      "files": {
+        "CHANGELOG.md": "5f1ab054eb0151e882d4384c130eef9b357b190da341b45051dcac90bd7b204e",
+        "README.md": "e970b4ce98b12b609d02629cc11dbdd209f3f70f8cb11def25c2bec5fcd6b1e0",
+        "demo.html": "b6baa3e89ad4a3d2177d2b8ac3ae7cbae210e667ea2e2b3c04ca9f565c12ff6f",
+        "index.js": "447307e48ce594a14faf8d2466bed944c161482e3a4bbbe22943f183c26d6170"
+      }
+    },
+    "kobun": {
+      "kind": "element",
+      "tag": "m-kobun",
+      "version": "2.0.5",
+      "tier": "specialized",
+      "set": "kokugo",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "kokugo",
+      "license": "MIT",
+      "purposes": [
+        "text-structure"
+      ],
+      "subjects": [
+        "japanese"
+      ],
+      "audiences": [
+        "high-school"
+      ],
+      "variants": [],
+      "interactive": true,
+      "sha256": "6faa434d89b3b52f2334cf2a9c7ef08c37c36781ae1366b5ed0877600d0cdfb0",
+      "files": {
+        "CHANGELOG.md": "21822ec31da89f2e75fdac05c3a2a6c5466c0e4eb040729bf75b4168198ffa43",
+        "README.md": "9f2a57fd7a3d92d0435008f8514baeabc09ab1dc06df20fd9879c6f3a9df9ac9",
+        "demo.html": "cf8c3de9694bc9ee1a1d979c25168a2573d67bb775c31f8a0d32b42a1ba2cffa",
+        "index.js": "6faa434d89b3b52f2334cf2a9c7ef08c37c36781ae1366b5ed0877600d0cdfb0"
+      }
+    },
+    "kpi": {
+      "kind": "element",
+      "tag": "m-kpi",
+      "version": "2.0.8",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "key-number"
+      ],
+      "variants": [
+        "count",
+        "rise",
+        "flip",
+        "underline"
+      ],
+      "sha256": "536afc9f4f7d6fb1853a7794d2dcf3929e0a2451c6ed3ac2d3e5601b5dc74c97",
+      "files": {
+        "CHANGELOG.md": "cc0a7e9ab044a06dfee726dec74eea034f76bfa841d09f2442dfb96df37c0c76",
+        "README.en.md": "f0095c8b2a4fb12b19dec9725b75bf87008f08b13d46026f823a138d54b58bfa",
+        "README.md": "3e435bfca9d9f8d9e518d24c430261cb133682fc7b659b7342dadbb415a15d60",
+        "demo.html": "ca18debecd55627a0c0e3b409f4f4e8503453427bbb42ac6e4f1c7acb38af749",
+        "index.js": "536afc9f4f7d6fb1853a7794d2dcf3929e0a2451c6ed3ac2d3e5601b5dc74c97"
+      }
+    },
+    "map-japan": {
+      "kind": "element",
+      "tag": "m-map-japan",
+      "version": "2.3.1",
+      "tier": "specialized",
+      "set": "maps",
+      "glyphs": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789()-.,×–−、。〜あいかがきくけさしすただつてでとなにのはばべまもりるれろをェオクジトノブ・三上下中丹九井京人以位佐例値児入八兵凡出分前動北区千南単原取口可号名和四図国土地城域埼塗大奈媛定宮富小尖尺山岐岡岩島崎川州広府度庫当形後徳愛手択捉描数新方既日書木未本東枠栃根桁梨森歌歯沖海満滋潟熊父玉田番異畿目県知石硫神福秋秒竹笠級経緯縄縮置群舞良色茨葉西見諸賀足近道部都重野釣長関閣阜阪限階青静項領香馬高魚鳥鹿黄（）：；",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "social",
+      "license": "MIT",
+      "purposes": [
+        "spatial"
+      ],
+      "subjects": [
+        "social-studies"
+      ],
+      "audiences": [
+        "primary-junior",
+        "high-school"
+      ],
+      "variants": [
+        "fade",
+        "sweep",
+        "draw"
+      ],
+      "sha256": "15e9e8e2c207c41da6b2d97edd26652d92e6202498eaf47874e9b9f4b48e0700",
+      "files": {
+        "CHANGELOG.md": "094454873d1981d6a3473c3ef59b02c705159cca0e1edd0799821e8ce3d1c434",
+        "README.md": "7094c2e2cf65c1535f3f210866faedcf612d105a5462a9d12b3f2e837b0705d4",
+        "demo.html": "34523a8606c9171772fb389f77ffd867eefb618d8d34514533892cc67c48e2ac",
+        "index.js": "15e9e8e2c207c41da6b2d97edd26652d92e6202498eaf47874e9b9f4b48e0700"
+      }
+    },
+    "map-world": {
+      "kind": "element",
+      "tag": "m-map-world",
+      "version": "2.3.1",
+      "tier": "specialized",
+      "set": "maps",
+      "glyphs": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789()-.,°×−、。〜あいかがきくけごしすただつてでとにのはばべまらりるれろをァアィイウェエォオカガキギクグケコゴサザシジスズセゼソタダチッツテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモャュユョヨラリルレロワン・ー上下世中丹主京人以位例値入六共凡出分列前動北千南単口台号合名和図国土地域基塗大太央字定小尖属島州帰度後択捉数文方既日書有朝未本東桁極樺歯民沖洋湾満界目礁秒竹符米級経線緯群舞色衆西見語諸赤足軍連道邦長閣限陸階離韓項領首鮮鳥（）：；",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "social",
+      "license": "MIT",
+      "purposes": [
+        "spatial"
+      ],
+      "subjects": [
+        "social-studies"
+      ],
+      "audiences": [
+        "primary-junior",
+        "high-school"
+      ],
+      "variants": [
+        "fade",
+        "sweep",
+        "draw"
+      ],
+      "sha256": "0a8ab4237c5cc84415cd362fbe4d284e36db49940299a2ed3ac5ca75f96d714e",
+      "files": {
+        "CHANGELOG.md": "17b69cbb1a4a06e0d386cf99a9d567ba0d544e31d46eb909f03d0939b0a66323",
+        "README.md": "e08b28f3001c303332ef6c32726178964aaca1c7a70e85f5603f6515c6e2cdcf",
+        "demo.html": "24a3975aff3fdd0895ff3240e0b6eaa0a110243514bf9115cd35b3a5788069cc",
+        "index.js": "0a8ab4237c5cc84415cd362fbe4d284e36db49940299a2ed3ac5ca75f96d714e"
+      }
+    },
+    "mapping": {
+      "kind": "element",
+      "tag": "m-mapping",
+      "version": "2.1.1",
+      "tier": "specialized",
+      "set": "data",
+      "display": "確率変数の対応 / Random variable mapping",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "model",
+        "grouping"
+      ],
+      "subjects": [
+        "statistics",
+        "mathematics"
+      ],
+      "audiences": [
+        "high-school",
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "427b2e16407f73d4264b34be05a5978a7aabacaee0081d880431a77091df6fe4",
+      "files": {
+        "CHANGELOG.md": "5728619d8719804205d662c9eba5f384363b463fd013c237f0cb63ed45ec058d",
+        "README.en.md": "4b90bcd1573f4be63a7d6896833f462c0096a6013551e04ce7b28e657376fb05",
+        "README.md": "094877ac40f7e6d13db860ac2955e9fd3b80f60a7389f79bb29b344a93336e2e",
+        "demo.html": "8cdc0670d29959d7c9d3c200d7c65325f3d67b4fd262c106ee8888ba62e776f4",
+        "index.js": "427b2e16407f73d4264b34be05a5978a7aabacaee0081d880431a77091df6fe4"
+      }
+    },
+    "market": {
+      "kind": "element",
+      "tag": "m-market",
+      "version": "2.1.1",
+      "tier": "specialized",
+      "set": "business",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "business",
+      "license": "MIT",
+      "purposes": [
+        "part-whole"
+      ],
+      "subjects": [
+        "business"
+      ],
+      "audiences": [
+        "working-adult"
+      ],
+      "variants": [],
+      "sha256": "50f17626b418e1b8effa615cbe3a0fc1d1ff06e8842366815ad55ae619506487",
+      "files": {
+        "CHANGELOG.md": "2bf0f2d74e4433679bf7f70d2d385400b5ea1290b776ed1d73aa6391259e3990",
+        "README.md": "29610bed01b666465284da7d4c066b4484cb55df7e9a2b08734eb023577051be",
+        "demo.html": "cd65cf4072a089eb182a5a5b7b02dbc1b59a5cc90b80bc828a70da6796032012",
+        "index.js": "50f17626b418e1b8effa615cbe3a0fc1d1ff06e8842366815ad55ae619506487"
+      }
+    },
+    "markup-reader": {
+      "kind": "library",
+      "version": "1.0.4",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "license": "MIT",
+      "sha256": "fba3da4c0b55e81c041ae699f3f42a5e5e913ad280a7eff19c8ca0783697dd76",
+      "files": {
+        "README.md": "4b39e62ba4dd0af2376e781ae33bd345fc9dffac265ce310d86644292fb78801",
+        "index.js": "fba3da4c0b55e81c041ae699f3f42a5e5e913ad280a7eff19c8ca0783697dd76"
+      }
+    },
+    "matrix": {
+      "kind": "element",
+      "tag": "m-matrix",
+      "version": "2.1.1",
+      "tier": "specialized",
+      "set": "univ",
+      "display": "比較の行列 / Comparison matrix",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "compare",
+        "position"
+      ],
+      "audiences": [
+        "university",
+        "working-adult"
+      ],
+      "variants": [],
+      "sha256": "d139089452e567cfe91733dc0f53c950f6e4b0ee36b797d2b226edd95a581d06",
+      "files": {
+        "CHANGELOG.md": "2d41dc0ed0f0237f26509ac810403f39b84a12ec19d61012de42dac2e61fb7f6",
+        "README.en.md": "d12918c9ec2ff39031ce593b0e4fe3e6cf29e327b914370467a0588d85185c44",
+        "README.md": "902db10e38ab567abeb9e6dd22f517d88964bb65d18ce1e497b74fdb50f19cc6",
+        "demo.html": "334602131bf1dd754cb0019e7bc750770771233ea22c9e91a95e2c83615e6954",
+        "index.js": "d139089452e567cfe91733dc0f53c950f6e4b0ee36b797d2b226edd95a581d06"
+      }
+    },
+    "menu": {
+      "kind": "element",
+      "tag": "m-menu",
+      "version": "2.1.1",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "contents",
+        "process"
+      ],
+      "variants": [],
+      "interactive": true,
+      "sha256": "0a5335e29df9c56937c4270e71e66cc8663b15a0ac9ae3961a61a0ed8972b485",
+      "files": {
+        "CHANGELOG.md": "b4391baabd925f2d70a7d46973cabeb5b3b6877b51593fc7026d7ae464e851cb",
+        "README.en.md": "b39d13eaafda47996c68308e71dcb0d8e2dd1946f2f310e08b0d3e0715065828",
+        "README.md": "ec5452ad770a763b6a3fc46c7f61b76c9968564a96295db637b77541ec3e6a2c",
+        "demo.html": "4129462d5c12d1d86d5699c14918953b20f9df1014de723d5eace17a4418aa5e",
+        "index.js": "0a5335e29df9c56937c4270e71e66cc8663b15a0ac9ae3961a61a0ed8972b485"
+      }
+    },
+    "network": {
+      "kind": "element",
+      "tag": "m-network",
+      "version": "2.2.1",
+      "tier": "specialized",
+      "set": "algo",
+      "display": "グラフの探索 / Graph search",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "info",
+      "license": "MIT",
+      "purposes": [
+        "process",
+        "model"
+      ],
+      "subjects": [
+        "informatics",
+        "statistics"
+      ],
+      "audiences": [
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "dfb0e93e5a2eee28163500bdf3aa43a7827e0cc23187d40e7dc6fccd262dde2a",
+      "files": {
+        "CHANGELOG.md": "40bfcdc6658ddab69215ad1209df18c2b10419a8cc20468c1c128968056e8f87",
+        "README.en.md": "ef18507e15ba42ad5ed197ec5f2592dd0f85ba0c5cf037ab48c27d15b1b07909",
+        "README.md": "1ab2a2f22dd453290315e4459d4ad75fe894d78a4c84381e0a4c257dbdfc7a79",
+        "demo.html": "5e9d18edd1a3a4db101018fc42a5141fe5333a9b8745c86b86c06df85e73b024",
+        "index.js": "dfb0e93e5a2eee28163500bdf3aa43a7827e0cc23187d40e7dc6fccd262dde2a"
+      }
+    },
+    "nnet": {
+      "kind": "element",
+      "tag": "m-nnet",
+      "version": "2.1.1",
+      "tier": "specialized",
+      "set": "ml",
+      "display": "ニューラルネット / Neural network",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "info",
+      "license": "MIT",
+      "purposes": [
+        "model",
+        "process"
+      ],
+      "subjects": [
+        "informatics"
+      ],
+      "audiences": [
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "efe619f311ae10a0ad3ac4886c22b4e6f5b4994859af2435763db288288ff47d",
+      "files": {
+        "CHANGELOG.md": "920df32b2d8702b1e342b33691faa8ed8907ea3111b935b5b247f5ded39d196d",
+        "README.en.md": "500fd98f7e21f2887a92aeda17cf9a3a6988bb77ea6023257d25540efd1a1dd1",
+        "README.md": "752cb687fc34c5532981ac8c3c5e35692784e6e79ff61df150479183f92002f1",
+        "demo.html": "d3af3768dac613d244882fcd3248dccf4d126446b8ba4d1291fe61503647ca0b",
+        "index.js": "efe619f311ae10a0ad3ac4886c22b4e6f5b4994859af2435763db288288ff47d"
+      }
+    },
+    "numberline": {
+      "kind": "element",
+      "tag": "m-numberline",
+      "version": "2.1.1",
+      "tier": "specialized",
+      "set": "math",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "compare"
+      ],
+      "subjects": [
+        "mathematics"
+      ],
+      "audiences": [
+        "primary-junior"
+      ],
+      "variants": [
+        "fade",
+        "draw"
+      ],
+      "sha256": "af7d49b0cb42677796cf29a9cec23525cec85457cec5d87318569093353fab04",
+      "files": {
+        "CHANGELOG.md": "6de31ca0a061ba44ac62580c5bce01a6e698e7e80d9865ad131cbedfb5eb2546",
+        "README.md": "78bf5ac08d62560c032b96ef7bb29601159db40ae3fe9e4ce9e18ce52b41da84",
+        "demo.html": "c816a713662f13e5f9bda5dfc10ee807290ce4c1030b999f0934812a6c1e5721",
+        "index.js": "af7d49b0cb42677796cf29a9cec23525cec85457cec5d87318569093353fab04"
+      }
+    },
+    "numeric": {
+      "kind": "element",
+      "tag": "m-numeric",
+      "version": "2.0.1",
+      "tier": "specialized",
+      "set": "tools",
+      "display": "数で答える問い / Numeric question",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "predict"
+      ],
+      "variants": [],
+      "interactive": true,
+      "viewerInput": true,
+      "preview": "none",
+      "questions": [
+        "q"
+      ],
+      "sha256": "41f81097c4059b17046cb2ce9588eb2b5838dd86d1ee2a9e6b19ea318345a714",
+      "files": {
+        "CHANGELOG.md": "3f7122a7e7422c8c80e65051b51bc82d3c3b70cd671300e9a7a8371a1985185e",
+        "README.en.md": "29a8c54d735570e4ce0fb21b8cc2f616bfcdcf036f4e6a05fb62d40bce5df04c",
+        "README.md": "69e503ac857f876c7980661a33a7a18330cb9061456aeae087e59e53f398bed2",
+        "demo.html": "fc3dcc9ba786aaf05cc8c9e48a608c37c198fd0c234215cabed69c441648d4ef",
+        "index.js": "41f81097c4059b17046cb2ce9588eb2b5838dd86d1ee2a9e6b19ea318345a714"
+      }
+    },
+    "orbit": {
+      "kind": "element",
+      "tag": "m-orbit",
+      "version": "2.0.8",
+      "tier": "specialized",
+      "set": "science",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "model",
+        "cycle"
+      ],
+      "subjects": [
+        "science"
+      ],
+      "audiences": [
+        "primary-junior",
+        "high-school"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "f7e2428439ea1f5a633c5b4c3d076634c232a3f166addabc0e9d8f62bfe6563a",
+      "files": {
+        "CHANGELOG.md": "91fdf271260b25bd0915c36129a63dc7345998bff5f6d76b026cf7db2ea5be3c",
+        "README.md": "4442afbb9385168cfca782326ad8fd291f432f2b2a916ff46345f75107abe0ee",
+        "demo.html": "3ea0c774a5eeb23cd91dd76ca54ba7849a08cf168278bb9c5e2c1007f95c71e8",
+        "index.js": "f7e2428439ea1f5a633c5b4c3d076634c232a3f166addabc0e9d8f62bfe6563a"
+      }
+    },
+    "order": {
+      "kind": "element",
+      "tag": "m-order",
+      "version": "2.0.1",
+      "tier": "specialized",
+      "set": "tools",
+      "display": "並べ替えの問い / Ordering question",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "predict",
+        "process"
+      ],
+      "variants": [],
+      "interactive": true,
+      "viewerInput": true,
+      "preview": "none",
+      "questions": [
+        "q"
+      ],
+      "sha256": "f37f19df5c68db24765f44e426352e589e1fc825da4234ee93fe88fc4d91d348",
+      "files": {
+        "CHANGELOG.md": "a77a654552cfa0f0b6ec89aabe08a419c93600942fd6855eedcb36b50381a123",
+        "README.en.md": "4faf54e46560112563aa76d013de3dd76641d8d483622849ea044670c872a4bd",
+        "README.md": "95a8b5d1866648bc7637ed52b924fe63ff02020f556348484b68324235d26491",
+        "demo.html": "fe39dfd36e6a4f73c5c4f7474ecf6b9b88475fb6765136687797eabe74ef3227",
+        "index.js": "f37f19df5c68db24765f44e426352e589e1fc825da4234ee93fe88fc4d91d348"
+      }
+    },
+    "particles": {
+      "kind": "element",
+      "tag": "m-particles",
+      "version": "2.0.4",
+      "tier": "specialized",
+      "set": "science",
+      "display": "粒子のモデル / Particle model",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "model",
+        "process",
+        "compare"
+      ],
+      "subjects": [
+        "science"
+      ],
+      "audiences": [
+        "primary-junior",
+        "high-school"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "e0c057e760699fbe7ea1730a6d86200ef3cd555db86d69eab60939bd040aae90",
+      "files": {
+        "CHANGELOG.md": "103debae4b4fcb98146ef5e15dc28ea5f615c1bc108e20d76db9ad3571439472",
+        "README.md": "9de0b9598fbc508ece75f82a2bfb030f8eaa7ee9d7af412581f3078b6e54fc97",
+        "demo.html": "f79442e0b8cc5de16d131f4146079bc0c8095049459bb41800c46a27efe24cd7",
+        "index.js": "e0c057e760699fbe7ea1730a6d86200ef3cd555db86d69eab60939bd040aae90"
+      }
+    },
+    "pie": {
+      "kind": "element",
+      "tag": "m-pie",
+      "version": "2.1.1",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "part-whole"
+      ],
+      "variants": [
+        "fade",
+        "sweep",
+        "grow"
+      ],
+      "sha256": "5bad86efe8371bb3cb9e102c0ebcbd2e0da891795f537d8e5af450f729c30564",
+      "files": {
+        "CHANGELOG.md": "f89bd9de375c7eb1aa11ba3b8c3cf822abc91203fa6aab5839f1ef0aad462206",
+        "README.en.md": "0cb174043d57fee4ad87b3f2c05573e65869351f70633085d4860c906925211e",
+        "README.md": "aaa6a118c1711784859eba60d4261916252839ec62550437d87eee067e1a031e",
+        "demo.html": "588bbd527edb01fe91268554ba4ad35cd946b5e8e65b492a65717cb16b42468f",
+        "index.js": "5bad86efe8371bb3cb9e102c0ebcbd2e0da891795f537d8e5af450f729c30564"
+      }
+    },
+    "plot": {
+      "kind": "library",
+      "version": "1.1.4",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "license": "MIT",
+      "sha256": "0692ea1a55c50651bd3f5f260ca27ce9170d27d9d30d7bdfc2aa917bd45bd898",
+      "files": {
+        "README.md": "167803afb0c186765e7e38f685384d38ba42f04b44873498d8a1c96f51206b52",
+        "index.js": "0692ea1a55c50651bd3f5f260ca27ce9170d27d9d30d7bdfc2aa917bd45bd898"
+      }
+    },
+    "predict": {
+      "kind": "element",
+      "tag": "m-predict",
+      "version": "2.3.1",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "predict"
+      ],
+      "variants": [
+        "fade",
+        "draw"
+      ],
+      "interactive": true,
+      "viewerInput": true,
+      "preview": "none",
+      "questions": [
+        "q"
+      ],
+      "sha256": "629df5d7f96c0aacb4db6fa85c51bb1931d44be40d0271cfd3c677dd44cf1fde",
+      "files": {
+        "CHANGELOG.md": "11c172d65f27dffcb6253a296013cc9a0024f15f68771d84ee5d75c658a3b781",
+        "README.en.md": "a0b23cf2f52832bb0358227de8f94e2a1c860b47aa2ce6ea05bfc953930f62ab",
+        "README.md": "dc10112e2ff74c4ad3efdf16068cbca4f7ba42da1233ba282aaf1360467a7d86",
+        "demo.html": "da7285e578b52aed890f4be16cbed038480c0e81e209f0fa253078b5341fe619",
+        "index.js": "629df5d7f96c0aacb4db6fa85c51bb1931d44be40d0271cfd3c677dd44cf1fde"
+      }
+    },
+    "quad": {
+      "kind": "element",
+      "tag": "m-quad",
+      "version": "2.1.3",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "position"
+      ],
+      "variants": [],
+      "sha256": "57bd7a1ace6c2ad124a2ae553b08a9c3ae6d21900636e58a9d2f672be85015ae",
+      "files": {
+        "CHANGELOG.md": "3f3ea4a06c6e7bcd99472a0db9b0214dcf8a28e0487e7bb188c4c377c3ba8ad8",
+        "README.en.md": "fc710f99554c38b6fa32464fb2ffe80f6ebfd5c18200487cc470922c23ffaca7",
+        "README.md": "624563dfb85701e8a3318fa8ec38cf03d125396065243e0d99774556aebdfd30",
+        "demo.html": "31b379a52d5faad418c47784905cb3e6fc63582ccf49f93ddf6c48363ecb6022",
+        "index.js": "57bd7a1ace6c2ad124a2ae553b08a9c3ae6d21900636e58a9d2f672be85015ae"
+      }
+    },
+    "sampling": {
+      "kind": "element",
+      "tag": "m-sampling",
+      "version": "2.0.3",
+      "tier": "specialized",
+      "set": "data",
+      "display": "標本抽出 / Sampling",
+      "requires": {
+        "base": "1.3.1",
+        "plot": "1.1.4"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "model",
+        "spread"
+      ],
+      "subjects": [
+        "statistics",
+        "mathematics"
+      ],
+      "audiences": [
+        "high-school",
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "55c4147e003e15614447bd5ab9ae3366c9ff29fe41cda5bb11e7e504ae20a2c6",
+      "files": {
+        "CHANGELOG.md": "35bcd444598a71dfe628364b73c23511c684140a63a9fb5b08321e8b1cc67889",
+        "README.en.md": "2a1b3771adacd538be05e7df000dd6e3523d65a1db02a32e5e641b6b20480de0",
+        "README.md": "bbee91ec23f754a516dcc853c78f2e9045f24451b804becacd425a32e15999ae",
+        "demo.html": "fc4e2d92ed4489ae17cfebdaba5a9a85ff03731f4f51cfc167de13e468a93d85",
+        "index.js": "55c4147e003e15614447bd5ab9ae3366c9ff29fe41cda5bb11e7e504ae20a2c6"
+      }
+    },
+    "scatter": {
+      "kind": "element",
+      "tag": "m-scatter",
+      "version": "2.1.1",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1",
+        "plot": "1.1.4"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "correlation"
+      ],
+      "variants": [
+        "fade",
+        "sweep",
+        "grow"
+      ],
+      "sha256": "266be61829a56a6fe201540f931add05747a123e7d2d5036d553735f1aa72c25",
+      "files": {
+        "CHANGELOG.md": "db58dcf56f15fe931ae43822cbedf1226dc8eb38162a3373071a7f78cf1b5194",
+        "README.en.md": "4ec425216c86e5ea41dc307067e7c907cf1a362c7f380168eea08d5320ea9a15",
+        "README.md": "2113e980930ada23e8adfd0fa591f9e0293615472854189e0718a26944551705",
+        "demo.html": "7c8be709a8134919cf8af631a1fa92a99884ff1f97b9cf5cc32fe6353d645944",
+        "index.js": "266be61829a56a6fe201540f931add05747a123e7d2d5036d553735f1aa72c25"
+      }
+    },
+    "score": {
+      "kind": "element",
+      "tag": "m-score",
+      "version": "2.1.4",
+      "tier": "specialized",
+      "set": "music",
+      "build": {
+        "fields": {
+          "abc": "abcjs"
+        }
+      },
+      "requires": {
+        "base": "1.3.1",
+        "markup-reader": "1.0.4"
+      },
+      "series": "music",
+      "license": "MIT",
+      "purposes": [
+        "music"
+      ],
+      "subjects": [
+        "music"
+      ],
+      "audiences": [
+        "primary-junior"
+      ],
+      "variants": [
+        "light"
+      ],
+      "sha256": "7382ba05db6e3733db21d5a73ffd77712870b984800ab4a30ed82e4d68230d64",
+      "files": {
+        "CHANGELOG.md": "00d3fed38a0f7bc9b5c758aa4c40266eea7dae7337124f70f17346b81e6b65be",
+        "README.md": "6ff82732e50a1ccfc06162835e20003df3ce102dc3bb410f804cd7b6e1be906b",
+        "demo.html": "c37683a05d361a811b8d5de0e8a2f169fb3a296a801a59abf1d765f0d229371f",
+        "fixtures/ABCJS-ADAPTER.md": "fb34bf0c7dc1836151f7758c4c17566460a438262991a3bf03cd54795a3e62db",
+        "fixtures/LICENSE-abcjs.txt": "d7bdcd152b978adee22a2f9b92a4d72c4ec2c20a86512766c7c210b462b54702",
+        "fixtures/chords.json": "544fe9fb432ae5e4ec6f3443a83f2632e0fcad33f829f200933e389b58b69e6e",
+        "fixtures/doremi.json": "cfad521f15342198055a4512884af0eab046a69923feedbf1e405cb86fe1b528",
+        "fixtures/extras.json": "08dae18aa14cd5bea1550a03496cbc221a81e42c5363ef1d47effb929a9ce234",
+        "fixtures/kaeru.json": "05927268b954747701763448d22c0a7505a046077596ed1602e3db701df08dbd",
+        "fixtures/rhythm.json": "a7a4ec18ba80a180646a9186bae30633332a5e7c98fe1b375944b54f22fecef7",
+        "fixtures/ties.json": "20fdec4beef0c137ada57b98248db48f58aa20820e2c17a66b066e921de99f16",
+        "index.js": "7382ba05db6e3733db21d5a73ffd77712870b984800ab4a30ed82e4d68230d64"
+      }
+    },
+    "scroll": {
+      "kind": "element",
+      "tag": "m-scroll",
+      "version": "2.0.1",
+      "tier": "specialized",
+      "set": "tools",
+      "display": "縦に送る図 / Scrolling figure",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "process",
+        "timeline"
+      ],
+      "variants": [],
+      "interactive": true,
+      "viewerInput": true,
+      "preview": "none",
+      "sha256": "c2d6a1a3abdeb3e149e5ff9f4cd01bc9028ba4f5385890b3af76a55ba5f3dfe7",
+      "files": {
+        "CHANGELOG.md": "8b554117801ed597db431d1f59c1abf5cce0f0e60a1c8cd2f791d1567236fc33",
+        "README.en.md": "802a04ff712aefdeb563337b93049547717fe5114a9e4561edbf5b0419d013aa",
+        "README.md": "7b5a79888a88a71e3dcc3fbe7826baac98cb8467d5a72873606b9259a432c3d0",
+        "demo.html": "428ac062cbbdd8f06c81bfa60902debd4bcacac0676420099f04003244d6c799",
+        "index.js": "c2d6a1a3abdeb3e149e5ff9f4cd01bc9028ba4f5385890b3af76a55ba5f3dfe7"
+      }
+    },
+    "seq": {
+      "kind": "element",
+      "tag": "m-seq",
+      "version": "2.2.1",
+      "tier": "specialized",
+      "set": "stats",
+      "requires": {
+        "base": "1.3.1",
+        "plot": "1.1.4"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "spread"
+      ],
+      "subjects": [
+        "statistics"
+      ],
+      "audiences": [
+        "university"
+      ],
+      "variants": [],
+      "sha256": "8860ef613bc764bd3b53c999fc6b73353b9dd32dabbe27dbf5aed4ef5b6fc8eb",
+      "files": {
+        "CHANGELOG.md": "f4f55775a060e15b6ea566dc67281018fd5a2945d0e00c7c79a9c2de796d2081",
+        "README.md": "103cbc237f6d92ca7509d5e30dbf3e7509c52b33c1ff04fa29d2020ad14cc0fb",
+        "demo.html": "7ac4d72c5277a9892277841b18ce4e8ee9a3c04b70eb4522f3ffcbdccdc508db",
+        "index.js": "8860ef613bc764bd3b53c999fc6b73353b9dd32dabbe27dbf5aed4ef5b6fc8eb"
+      }
+    },
+    "shape": {
+      "kind": "library",
+      "version": "1.0.1",
+      "requires": {},
+      "license": "MIT",
+      "sha256": "d45e08bdbb0b31a4ed5be79a8e98446efe4b7bc56bf7bc8d22af66e8499148c0",
+      "files": {
+        "README.md": "6719b9a190da3590c0b7febab56d24c9a57fc5edbe2edef526876a43f39eb459",
+        "index.js": "d45e08bdbb0b31a4ed5be79a8e98446efe4b7bc56bf7bc8d22af66e8499148c0"
+      }
+    },
+    "sweep": {
+      "kind": "element",
+      "tag": "m-sweep",
+      "version": "2.2.1",
+      "tier": "specialized",
+      "set": "math",
+      "requires": {
+        "base": "1.3.1",
+        "expr": "1.0.0",
+        "plot": "1.1.4"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "parameter"
+      ],
+      "subjects": [
+        "mathematics"
+      ],
+      "variants": [],
+      "sha256": "104a2863b09ae5c4fa6d860ad8c7b55bb5e6442ad8399c550dc04dffb715002f",
+      "files": {
+        "CHANGELOG.md": "0b45a94fb7db6dd2a54ca01e195a6420fc0a201a2465fe2eaeb7b947a837f0cd",
+        "README.md": "203ae8114cb9e918c813970abe94304b18a876a08286059aa87c312c63932ee5",
+        "demo.html": "19d6152d6a78b550b9e18b090fd57a6f0f8a3fd4bd05e4857181a85584ea130b",
+        "index.js": "104a2863b09ae5c4fa6d860ad8c7b55bb5e6442ad8399c550dc04dffb715002f"
+      }
+    },
+    "syntax": {
+      "kind": "element",
+      "tag": "m-syntax",
+      "version": "2.0.5",
+      "tier": "specialized",
+      "set": "english",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "english",
+      "license": "MIT",
+      "purposes": [
+        "text-structure"
+      ],
+      "subjects": [
+        "english"
+      ],
+      "audiences": [
+        "primary-junior",
+        "high-school"
+      ],
+      "variants": [
+        "fade",
+        "draw"
+      ],
+      "sha256": "016fe46919071e798e8257effeb05719d38b15093f236987faec6f7a9ffe95d3",
+      "files": {
+        "CHANGELOG.md": "c67eafc6c1315de7e023f61de05d6abeb4ea717b6434dcf77fcead09bd151505",
+        "README.md": "d1a94c2b56dcdd599e6e430d15e1bd97655df6b23386cb855112d552f034e5d1",
+        "demo.html": "4a874677d10d216306ee35789b777fdbc0630fea1c23a137cf80b743e7d8ea0d",
+        "index.js": "016fe46919071e798e8257effeb05719d38b15093f236987faec6f7a9ffe95d3"
+      }
+    },
+    "tape": {
+      "kind": "element",
+      "tag": "m-tape",
+      "version": "2.1.1",
+      "tier": "specialized",
+      "set": "math",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "part-whole",
+        "compare"
+      ],
+      "subjects": [
+        "mathematics"
+      ],
+      "audiences": [
+        "primary-junior"
+      ],
+      "variants": [
+        "fade",
+        "grow"
+      ],
+      "sha256": "248b6236628562c8bbcbb31141cf821cb727ce4595a2e3118ce1dde732c9436c",
+      "files": {
+        "CHANGELOG.md": "c9e03574f95dd811ae2b40cd3691a3b9cacdfde9bead3241eeb56d10e43c9c3a",
+        "README.md": "2ea83fa03318f7faa82f7101c648bf47c13112fe6af256222aad019de53785c2",
+        "demo.html": "3352a6c17b7020c1e79b4c163c39f22fb2a353a1d47e52b4e7d4f6c0a5385863",
+        "index.js": "248b6236628562c8bbcbb31141cf821cb727ce4595a2e3118ce1dde732c9436c"
+      }
+    },
+    "timeline": {
+      "kind": "element",
+      "tag": "m-timeline",
+      "version": "2.2.1",
+      "tier": "standard",
+      "build": {
+        "fields": {
+          "nodes[].tex": "katex"
+        },
+        "options": {
+          "katex": {
+            "output": "html"
+          }
+        }
+      },
+      "requires": {
+        "base": "1.3.1",
+        "markup-reader": "1.0.4"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "timeline"
+      ],
+      "variants": [
+        "fade",
+        "draw",
+        "grow"
+      ],
+      "sha256": "c2124d91284894732cfb768689985f4a894a6b6bc56d97255a8e52b6d61d2ac7",
+      "files": {
+        "CHANGELOG.md": "9769f2102dbb348938f8da390298a341c331e2437f2627c9519efdc9de44f1f6",
+        "README.en.md": "94c6b7356931856c9708e1874411779693932a9d4d4b92be4b463eafcbc1a687",
+        "README.md": "8df4a9fab6821c86a316feefcf54fd6b201a4f84fda88af293b15a565a2605d6",
+        "demo.html": "24d23d1f046d7099f1c1099994e5f3cb3354cbe3debd316bae96560ed0ec05a2",
+        "index.js": "c2124d91284894732cfb768689985f4a894a6b6bc56d97255a8e52b6d61d2ac7"
+      }
+    },
+    "timer": {
+      "kind": "element",
+      "tag": "m-timer",
+      "version": "2.0.8",
+      "tier": "specialized",
+      "set": "tools",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "timebox"
+      ],
+      "variants": [
+        "fade"
+      ],
+      "interactive": true,
+      "viewerInput": true,
+      "clock": true,
+      "group": "tool",
+      "preview": "none",
+      "tile": {
+        "label": {
+          "ja": "タイマー",
+          "en": "Timer"
+        },
+        "examples": {
+          "ja": "グループワークの時間・残り時間・ベル",
+          "en": "Group-work time, time left, bells"
+        },
+        "icon": "timer"
+      },
+      "sha256": "2cdf2643ef2a90d34e7ad0d7d0664e79a7d811fa7b36fe01ccbd958ccc46fbec",
+      "files": {
+        "CHANGELOG.md": "dcb76dec08a2759e6d0daecea895c612cea15b730a477a691ca1b9689ddd8b06",
+        "README.md": "504b9b50ca6769452dc8c24bd0d13180a6fbc4382faa101b2bda55c70e1b0823",
+        "demo.html": "ffd147940c9f6a22566df70b4daf51a18f9fe24fdaf7af8117af1cca9892fb35",
+        "index.js": "2cdf2643ef2a90d34e7ad0d7d0664e79a7d811fa7b36fe01ccbd958ccc46fbec"
+      }
+    },
+    "trace": {
+      "kind": "element",
+      "tag": "m-trace",
+      "version": "2.0.2",
+      "tier": "local",
+      "display": "コードの実行を追う / Code trace",
+      "requires": {
+        "base": "1.3.1",
+        "code-core": "1.0.2"
+      },
+      "series": "info",
+      "license": "MIT",
+      "purposes": [
+        "process",
+        "model"
+      ],
+      "subjects": [
+        "informatics"
+      ],
+      "audiences": [
+        "high-school",
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "ad93388be7b4618fa78ea11129ec1924e3a4f0ed010ed7cf3976f76151b1417c",
+      "files": {
+        "CHANGELOG.md": "9cd187042b376b0caf7ce0594c8fcc65b77b5269bc4f05066b42ae6c9afeba1b",
+        "README.en.md": "a1e210636cd95da4b44245e64d99fb1ccff0df59b0e53962e75388cc703657a9",
+        "README.md": "7368357ba2d6d163dfc86e4ebd135a0766b60da7d89948b3ade83f9813aa9aec",
+        "demo.html": "5d19d4eeafc5cc5a9d76887fa8cc2f2d6f2dae05355abd219bc43aeaf4236798",
+        "index.js": "ad93388be7b4618fa78ea11129ec1924e3a4f0ed010ed7cf3976f76151b1417c"
+      }
+    },
+    "tree": {
+      "kind": "element",
+      "tag": "m-tree",
+      "version": "2.2.1",
+      "tier": "standard",
+      "build": {
+        "fields": {
+          "nodes[].tex": "katex"
+        },
+        "options": {
+          "katex": {
+            "output": "html"
+          }
+        }
+      },
+      "requires": {
+        "base": "1.3.1",
+        "markup-reader": "1.0.4"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "hierarchy"
+      ],
+      "variants": [
+        "fade",
+        "draw",
+        "grow"
+      ],
+      "sha256": "dcab50938fddfd123f3bb8afc821d05212645608c7eb6de497c018ad1953fd3f",
+      "files": {
+        "CHANGELOG.md": "7e51eaf8fefce060b8f1dfe38fafcde47a9b3abfb431b0a3fcef6b5957b49387",
+        "README.en.md": "b8c07b14f6a5ed20c3ee43a425b473ba8275844ff93b6447d33e52b1f06c7af9",
+        "README.md": "0810ac946df169a4ace5bc0bc8a4a5641c4d872634ff0f62fe943f046b36ef82",
+        "demo.html": "3b53037642ede739874f1b7215b61321033700161a79f57339eeeecfcd5b9f17",
+        "index.js": "dcab50938fddfd123f3bb8afc821d05212645608c7eb6de497c018ad1953fd3f"
+      }
+    },
+    "vector": {
+      "kind": "element",
+      "tag": "m-vector",
+      "version": "2.1.1",
+      "tier": "specialized",
+      "set": "univ",
+      "display": "ベクトルと行列 / Vectors and matrices",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "academic",
+      "license": "MIT",
+      "purposes": [
+        "model"
+      ],
+      "subjects": [
+        "mathematics"
+      ],
+      "audiences": [
+        "university"
+      ],
+      "variants": [],
+      "preview": "none",
+      "sha256": "ea33eb0ca983e21eb15ca0ededcf130a558faef021afc597b2587d9c7ee98811",
+      "files": {
+        "CHANGELOG.md": "1a06020a05b20a3de84e0073bca431f7857843ec5a99cabfe7843514d1440421",
+        "README.en.md": "9ff72255b93e857518c1d999b80288cc867ddc71948dc78752faff7320375aeb",
+        "README.md": "9947b3f90be812b5ed15ca15f226fab2744dd80b3b69caf32c39ceef9ce48164",
+        "demo.html": "9ea7c064ecf6f6dd8c820c472e61ce9ac883b44f008e685356f0c0167113267c",
+        "index.js": "ea33eb0ca983e21eb15ca0ededcf130a558faef021afc597b2587d9c7ee98811"
+      }
+    },
+    "venn": {
+      "kind": "element",
+      "tag": "m-venn",
+      "version": "2.1.1",
+      "tier": "standard",
+      "requires": {
+        "base": "1.3.1"
+      },
+      "series": "common",
+      "license": "MIT",
+      "purposes": [
+        "overlap"
+      ],
+      "variants": [
+        "fade",
+        "draw"
+      ],
+      "sha256": "acb98a7e566244bf211302136c6c749b28eb3e0fb8d2981fb089b1eaa4373c61",
+      "files": {
+        "CHANGELOG.md": "49b3e233ef90353585a49a17992820eea6dd6376cb86b85466be273959d432a5",
+        "README.en.md": "b23cf6d3af6cdd7fb65fe04d414823e66f28b543a278c5f75d49c87550ef04ec",
+        "README.md": "ce77dec7de717ce1d54db0c9402b26d98096dc8cc4b62ee1e91373bc56dc1832",
+        "demo.html": "59a70cbdc8ae898d9d3f37072b4779f9b5b488b118a1a6b7bbf8b30f6efe0603",
+        "index.js": "acb98a7e566244bf211302136c6c749b28eb3e0fb8d2981fb089b1eaa4373c61"
+      }
+    }
+  },
+  "yanked": {
+    "1.0.0": {
+      "replacement": "1.0.2",
+      "reason": "m-sweep and m-curves ran expressions from the lesson as JavaScript (new Function); see SECURITY.md",
+      "date": "2026-10-20"
+    },
+    "1.0.1": {
+      "replacement": "1.0.2",
+      "reason": "m-sweep and m-curves ran expressions from the lesson as JavaScript (new Function); see SECURITY.md",
+      "date": "2026-10-20"
+    }
+  },
+  "files": {
+    "LICENSE": "f1717a356695a824284d59d104d414008be27e4706b15eb217c1452be37b79c5",
+    "balance/CHANGELOG.md": "24b8b5eae82cbe12ec121ce704370101f0b8c5bdd875e7af58a3207a16f9a0bd",
+    "balance/README.en.md": "b0aa8cc57b3a15a2a0adfca65d3ac87442f02364200a4e3b7d07ece33859ce00",
+    "balance/README.md": "3fa8bcec4a3ac578edc8db70c164f441627c331d0b91dd22c398a8fcd07a6291",
+    "balance/demo.html": "5a8f53b540ee781d765f1232e6a2674c4f850eb68a1cdc81e019f876de2b77c4",
+    "balance/index.js": "d27c280bc76458adb1efb4132cac7eab5fa026fe09ce59c07696b80afde6e00b",
+    "bars/CHANGELOG.md": "bafd1d1b6831edc4e6ba3ce46c72b51b314a0ba81dd1b5a32081f779db116cf2",
+    "bars/README.en.md": "5357552342c94e303f2d03c4daae8361352191049cff3245cda8d4b55100c411",
+    "bars/README.md": "236e59e3c1fae61c7c2f01f9f6400724e83fdbc93a1229866454b1e8d1f699cf",
+    "bars/demo.html": "4ee2a7051f4ddbff4564ff60e5d1a9615db8fdf65b548db07aac0d24b66bd114",
+    "bars/index.js": "c4298578678762eb9902f0b3dac8fda0bcbe21cae076c66ad6b77ab5beba9fef",
+    "base/README.md": "25dc3ee41de5978b31031c5a82af775ccc3a0414b8d8e639e29afc4dcd8a2ae1",
+    "base/index.js": "4a52d7c04ac3f427e386ac5cccd6f22f3b9380209b9167e52676c1f5dabe2b9d",
+    "boxplot-core/README.md": "5761713af28d621f732458a1c8831b55fa74870eb04d1fb14b393776a86c9a18",
+    "boxplot-core/index.js": "998759cbe88393082f20060d54265d87b86523f6800f7db5fa6a9670c9566b7a",
+    "boxplot/CHANGELOG.md": "f5fdb071b926b941997403e4ee559c1435201fb2f79ed3964869cad56fc0ee9c",
+    "boxplot/README.md": "2c30619e4274120226f026c109142302397197795f94e7b27257b898680c0e9a",
+    "boxplot/demo.html": "fc1a454800a4f83752c0308237a4f07f9d5e11005f691d25081d5982da401bea",
+    "boxplot/index.js": "4fe30e19c60c1a6cda36520d55ec402b003d370406c39b4f074226347f3332c6",
+    "callout/CHANGELOG.md": "1dcfe3c93153dcd9b9383d42d05d1b7edba1aed6feb96530598e838510242458",
+    "callout/README.en.md": "810fd363df45e827d18eb38b8981f4fe9ef95f150f3710d852e2e4a933f78d90",
+    "callout/README.md": "53426f997321050384e67fffefd74f3be698a73cd3d207261cae771b3779f3c5",
+    "callout/demo.html": "106e7fc5c4602e5e21f1610d17ae481dc5ac0e1476e9182541b71b175bfc104b",
+    "callout/index.js": "07898a56ac3ff1c6334f735b7c80a3466c5a6aea87f9aadf10352ce7704d99ef",
+    "cards/CHANGELOG.md": "a0eea7c924f8aaf98360d938da4bcdb502d2b5ca938513728f4032c4e0d419f7",
+    "cards/README.en.md": "5a5409a2370b8435421c93c3cc7f8a55f657cc4217c0811ce9c5d4c969774cad",
+    "cards/README.md": "ca0b621f99f80c726aa340dcfc5d852f382acd73d24f54d54a20552e9de248f8",
+    "cards/demo.html": "0b4439c806dc96230314d5f4bfa50922d53a185aeefd21f81b20d681ed04a4a3",
+    "cards/index.js": "cc00b457b933de30c1ada3bf7c2b6c1688e5cbf16be8e66f1f2f704b14dfdfa4",
+    "cast-face/CHANGELOG.md": "1aa1db4cfd8bfb46e28521afc0e57ec5e018ccc264f339bc58e33761d0bee12d",
+    "cast-face/README.md": "ebaec3ab1f14066dd0670b4bd6c485100ad0569cf7c4f7552c60aad7a054947a",
+    "cast-face/index.js": "f91583b8c4e8aaf91632e8f2ff5a7e73bea37631ac2cb57266a7ece6b347001c",
+    "checklist/CHANGELOG.md": "9846dbc6598764ab8702ffe62943f2828fcb7f46513349c070f00a5a3d7bf10b",
+    "checklist/README.en.md": "24d081c0389c46ad373f65dec5c38e598c9fbf21421340feeb8c7ad1e7934627",
+    "checklist/README.md": "045424653e1e476c39acb7763c2acd387f12e915eee818c53c2b31bf3ebf0cf4",
+    "checklist/demo.html": "d1b488c4d90fafdc00b680fabfabc9991a48fd78b38a4e11deee23985b02850d",
+    "checklist/index.js": "d7c6e577a32c8002a94ff917a4b943ad576179987d51478dd523e717157524e9",
+    "ci/CHANGELOG.md": "8611aa61ff62360c374d3f2859cf2c50d301eecf187879869ea10261bd7fa468",
+    "ci/README.en.md": "6e2ae8fbf7876698fa4b9b8c48633a5431223ca7eefa200c7313eec72ba2edf2",
+    "ci/README.md": "d5e15248f326a2931fb8d5bc641c04b9bff15f28df8ce6057b5f70d8122bc703",
+    "ci/demo.html": "fa5be1bdaf231de31b04b8a929f722722c88c56df04b01708bc8302dfc9b82fd",
+    "ci/index.js": "40f3e7f14896b6db23f36a5ce95f75bcca1340b032dbf05e53242b585f9b4966",
+    "classify2d/CHANGELOG.md": "ba07aada04c9086dbabd34d6ded76e3ddc1c164e0c7cab2695d2cd960f1c352f",
+    "classify2d/README.en.md": "ca81d76d6eae1ce114e949c100380063d6b664bddad834496783d75e39a1c3e0",
+    "classify2d/README.md": "872143d49b55714e2a4e6d6111a82fe086a0a1e24f2e6f4932e66c2641e37d62",
+    "classify2d/demo.html": "370a2ce8108505bdd01bfa669c6067a026335b2859f7fc12246478fe17e9ab26",
+    "classify2d/index.js": "c38c57e8a4c0d9b8ad66fec0c6fd338fc9e165204a32e7300e950d0ecf4fae11",
+    "code-core/README.md": "78a1e5a7b6a0885e6d2d4e6962a00aa2ec593e5b403e492b16b4aa32453aabd6",
+    "code-core/index.js": "e6ef12cd4822a6d2d9a4aceae516f49ef647757c5331799822d2b1bd70425a7a",
+    "code/CHANGELOG.md": "cfe4895604358f91de19c24e2bc6dfaaaabd5665d27bde3eac8cc89c86869708",
+    "code/README.en.md": "abec3c21b272e2130b651fb37321c610b6f51150cd331f98860f6205b0265855",
+    "code/README.md": "e57834419d95c63a668cc21657d14082b17c069939c303632ecf0f331b2ad570",
+    "code/demo.html": "98156cb82f77e653d3cc4f777019ab05454de4ac0274d02f6c27f97091d34b7e",
+    "code/index.js": "13d98f23e10ecaf2c790fb17cddffb574a5b8c56879dcd1b4924945da09734bd",
+    "codetree-core/README.md": "9e6185fd5006cbf55d781498003a29507821130ab8823e1939b545b9bb614a56",
+    "codetree-core/index.js": "197cb2e38c220765188a94ee1915662273720d7a3c4aeb00b224fd5303ff964d",
+    "codetree/CHANGELOG.md": "9415e62706d4eb943ec016a1f7360b73547d40eda4c2fcb698330679386dab0e",
+    "codetree/README.md": "850e4510a278f1acc9dcda9acc2ba796e4c7d5cf9cd2db352e0f288e81754f80",
+    "codetree/demo.html": "094b81bdc9e088fb2ddffb552818e4c370bff138497a492767d0b71377ee8be6",
+    "codetree/index.js": "7128f44457f3dc59484d2f1ef6d54c865171687ad655cb3265874c80fd16dd47",
+    "collect/CHANGELOG.md": "40ceb2dd5bfc86ac29903caaf99e14b734a4d5424fc3ca277d44b3f1be09cb36",
+    "collect/README.md": "1d8abbb05fd287e1ac4e99ad11959c1cd108e0a24fe060290b56ae49344e8e65",
+    "collect/demo.html": "bc503695034d43678c2c30ded24e90f43056b0fdcb5eefc51b688ac504313685",
+    "collect/index.js": "9f48d6acbbfb8f48a055fa6997f9f1c2cb6c825f6702cfad31595cf1c2b4562c",
+    "compare/CHANGELOG.md": "5c1fe8969a790cb0a92ae778b10383fa0856cb0ff7c053cd72baf72494e5b253",
+    "compare/README.en.md": "ead637f39d223b0ae38bb9d393fe0b0f2f521f2e01b7933bfe4c2ea89a2b3b2c",
+    "compare/README.md": "56d28fd77e252cdedea0ffdc1223e708c198a7bcfde4445115d18e5597a75a5b",
+    "compare/demo.html": "68c949de4cc6e6209c0b0eadfb3f11a5dbd512fe034320d031539e08264197ef",
+    "compare/index.js": "47998de670378af3c78681f63245d752606c3d8b41360b2985caf698426fc0dc",
+    "construct/CHANGELOG.md": "a31d15aaaeffd97bdc05cb7eb13c865b9cf69d728ade0b31d0c63f58d0007a14",
+    "construct/README.en.md": "93c4cd1e808cfabf0253c701534e9b9ec2b1f6da70accffa63edf161461dfea8",
+    "construct/README.md": "eeb8488fea7f64bf75b77256f4da04139aa42c3d8e87d2f9f47b52b928448513",
+    "construct/demo.html": "3adbcceda13fa93afd9bcfc0153fa66635ef4b8277350712c1d1f7ce3da6638b",
+    "construct/index.js": "7764ee76d37573549efd4bd7e0f7502ad599429e193d81a76dc775f84ffaa3d9",
+    "contour-core/README.md": "5d99efafe668a598e53a518f637defb6b94f00730043688dff09cd4d8939da92",
+    "contour-core/index.js": "0935abe547ca44523e5c56f0c568270ffc424da43a315fd2de193a01d9bd4a60",
+    "contour/CHANGELOG.md": "1fd44f18bc3569df37e0e81ca8a74649d325fd71ac7b534e0f7384d8aa42b7cc",
+    "contour/README.en.md": "cd821920081d04694dced56da8ffc4c36c28b768559c8779d7045cec8eb48572",
+    "contour/README.md": "6622edcd6402ff0448eb9ba32416884ef90c5054e2c3e195ccdbfe875131a0bc",
+    "contour/demo.html": "e534b19859fc5ceb89250fb7cc1431e6818512d8d19466e3e0c38b994a03b3c9",
+    "contour/index.js": "5f06cc499ed9d263d5f5d6e8268a34c0c032d9ac0f2d45f801f31ad9e1989e9b",
+    "contrast/CHANGELOG.md": "ae17ce20d7e1798a8b0b1161fff54678e18d579f01a70a9362c52dc365720462",
+    "contrast/README.en.md": "067588ac5996d36c16db46761f359703207b07bcb85e374683f7df0c85708fd0",
+    "contrast/README.md": "422cfc52641dd445100714ddf55a9abf1f8325b8f926c9639dcd9509df4dac94",
+    "contrast/demo.html": "a2918459cc55ebe1d3f4e7576e6672c5fa42ccb855ad31a6c01fe2b62665c0d8",
+    "contrast/index.js": "604f548a497bdb91acbd6c5f909a8ecf1f9d7c79165d2b0a57ccf389664a288e",
+    "ctable/CHANGELOG.md": "84506a0460a4857f724b9116d1d8067bac49a2071121ee942ee4d6ea014d5662",
+    "ctable/README.en.md": "261111420e1e924001b7d2f41e88dccb311c2be9bb9ff6e0856106193294bd21",
+    "ctable/README.md": "cefe4543dbc3b2008e374b8c5632556c8220cf4e9974da7439ea529086fdddb6",
+    "ctable/demo.html": "7d64d326d2334f2715995f5830573e0158e9db693b76058598fd0dc960634dd3",
+    "ctable/index.js": "84f3175dafc1d89d985f7083468c72eeaa6d4b5218eb961de819775bfeea0d9b",
+    "curves/CHANGELOG.md": "926e368404b0e41a9ba403f1afca26d5a305b456239003a69d8eeab4a312db84",
+    "curves/README.en.md": "165c17b8a29ac2377d81a1d4305d1bf876eef81f3e35464b098d6e8a66aa0098",
+    "curves/README.md": "b5d5941bd2de02f588b007019f69e2edecaaa763711ab045a3dad6c543942bb3",
+    "curves/demo.html": "9429882817c21d1257bc58151a674013c5c92b0d0d380fed9b361461d800edee",
+    "curves/index.js": "c91b53581390b7271fedd71a6d32fec6345c378dab5653455b018f82f8c661bc",
+    "cycle/CHANGELOG.md": "51dc4daed6aba6d41fc5c5bca7298ccb99649aa83beba6ef2663b2170a66531d",
+    "cycle/README.en.md": "e961433014cef832fef533dcd9c4edde389d994dbcf2367109d5afd64edc44f0",
+    "cycle/README.md": "db75d4a38858e1a7d4f5775527848c9a23c1a5c5cef2e20f48ba6fe5d51da9ed",
+    "cycle/demo.html": "ddfdae4f0c90217f04acdb18f32132254483a23ebaabd946cb9274125352a707",
+    "cycle/index.js": "142cb8ec0bdd3eabbcc4806a92055bcad4eb8a5df5289c4883f27cd2704979c5",
+    "diverge/CHANGELOG.md": "94cd51bcc812b883884e85701fa5c342228c680bb931d58c374275fb2e9af0d3",
+    "diverge/README.en.md": "9d4b174cc423b8822b57a3de9a81d4368dfdddf6965c3b0398590e6ce1baf101",
+    "diverge/README.md": "9ce22d954dc7ab3546b863965676438041ee4458e03cde95d7b17e1b16920e03",
+    "diverge/demo.html": "24c65008cf0c7d5c6c4f353794cf1c25770861b6f70349ffae0f683973fef11a",
+    "diverge/index.js": "bf21c619aa60ed09ad8b67ee5762b046faad6edf646e274a3348b61c65a6f8a1",
+    "expr/README.md": "4b62ce33eb2026d6f7b6788364242333397470ecbbfc421d9755cb6a0c0e07eb",
+    "expr/index.js": "93d6f8f2ea262ff6272fd04c9f894b22c03eac0e5905aee4e4ce7cab36ed7b90",
+    "fieldmap/CHANGELOG.md": "2ebe37656a8390ed63f29038564c1929a14376c87cba0612d3dfb2dbafaa5222",
+    "fieldmap/README.en.md": "16379b4241c9360536d6cb77fa58178d7d1c455ccadd5a085fcd22fc6c73c26a",
+    "fieldmap/README.md": "c5c9c1fad8740b7717aaafca32beeb3cffb917b0fd63930740c4031cd31eeda6",
+    "fieldmap/demo.html": "7442e0d716a8339a09c50787f3df9d314e2ac5c0ccf693905a68bc166786c722",
+    "fieldmap/index.js": "f52d413b864b9ecf845555aa23f64d801ef77e79cac9c31307a355bcda112fa9",
+    "fishbone/CHANGELOG.md": "f23cb3bc642c4503c3f11c24489560157fca12096810acf560a4108ea8d4acc7",
+    "fishbone/README.en.md": "4e73dafab970d7a460ddd5f00f1a30e15627aefff4e7cc087408ad2f541d14a0",
+    "fishbone/README.md": "8eda5729e57e58ad54f3a8d831dcb333010e6737eda77182612484c8f60e870e",
+    "fishbone/demo.html": "fab2a7daecb65f5e1d7d356a3e89f9704cb5154e9698ab8e4a37ffb8b8833dad",
+    "fishbone/index.js": "692725aa21c3e839fcb8cd6e44e471669e48d78b11ac6b65c994b3cff03d7512",
+    "flow/CHANGELOG.md": "931d1722f0891c7a92a728516ce1d6df75aa34dd28edc48ea49e0a1d4f48f997",
+    "flow/README.en.md": "5f27d82b8710dd5dab57c3d090f4f7d1df1c6ca91ba70a41571d70bbc88d4a2c",
+    "flow/README.md": "c4fe9143819a99e1ff85faffab06abb5e957ec78cb67e6958df80c6496f34fc3",
+    "flow/demo.html": "628fa9644c292f36b437cffb14fa79b448af976ac9e9c96e0de390bfa17561c6",
+    "flow/index.js": "e4329a1dbf4a959a0e43a493dc290e3235c780b0b16309def2084f788efa835e",
+    "focus/CHANGELOG.md": "ff257c675f55a9e175aa52fc68e1ad4f4efec5eea40f0d779129db4f8f62324c",
+    "focus/README.en.md": "55b0ffe0bea76ad1995a7890f5270100a7ca3347b8a73fa229491634ed0099c9",
+    "focus/README.md": "cede5629f8dfd6e4e27b01be4af9b33b6aeae525e91483a6bc5bb3d3fee2ea61",
+    "focus/demo.html": "3a93fd8bdb09f0d25f24042b8a8a98f25199c2843fc00406c3add07af341429e",
+    "focus/index.js": "22f6b248572dd6bfac40b77113c81996893cdac3178f6db00e408c09916bb5b9",
+    "folds/CHANGELOG.md": "c1c649f20a0aafac40f20246bab37ba3f3bf74a2350341fe575fcb608c615c87",
+    "folds/README.en.md": "f7090d9d0535555328d98844772f0551081c7e609aece4800db11508b12ff402",
+    "folds/README.md": "169cdec15627c9116e013be1269414bf2049baf70167196b928bb0f2917cc6b1",
+    "folds/demo.html": "058a98f824e1e8c7a4bac12ebe87a4f2862c15c3c5a53fd7cf7318d9f1a6bd9f",
+    "folds/index.js": "070eae81616f2fb67d6e9276b9dcb8713e01058455fd6f8ac4e30ede77bc0fca",
+    "gendai/CHANGELOG.md": "0b1c3876ba3a3e120e85cdc7863cfebea6eed26f776e1e2496693624777f5550",
+    "gendai/README.md": "ba6fc2f18ecd9a010cc0c06555f64f743d2dcad6bdde9a2d15cb6dd671e4eb02",
+    "gendai/demo.html": "4d2241a9ce545f0be374f8ca4f65c36fbdda6890fb9125de1ff0679b34c96a78",
+    "gendai/index.js": "98f8a6d149f4b07170a0a95e3097cf8c6dd49f8e1e70d4b773fe27fe128144ef",
+    "heatmap-core/README.md": "d80c75d4ec1bb0485529727f980ea292bdcf0048aef99490f2ee7f77b520cd41",
+    "heatmap-core/index.js": "fb2662b77e9c6e74443f8f4168400c72a9d0f55349e5cb5bd06bad487cd9311e",
+    "heatmap/CHANGELOG.md": "db78607cb144c955a5c0bc2c10cded90d1f50968aa07375ace36ffbb2f54e2dc",
+    "heatmap/README.md": "04b5944af6c9c4643f864014792ad3d1973d9d86e0da000e5c0da38cb92f6279",
+    "heatmap/demo.html": "a9a1d4b9d8f596a9789766b70f69587336074328678d6bb3fad1528465483eb3",
+    "heatmap/index.js": "b15998a28101d41efd991bb193ee0c817bc38485eda96952be4a7596b77e7e69",
+    "hissan/CHANGELOG.md": "0771705fe9f307d65020074b62ec2bc0de66d68a5df95d2ac0851d434b068e0a",
+    "hissan/README.md": "527f9454cbf25a9301e1590e64c43837aa862da99c3b520e0ea9f9eb2dee96f3",
+    "hissan/demo.html": "ab454fe6c3f781f852c203652ddb243bc1e453c3de1bf78795aa684840ffb63b",
+    "hissan/index.js": "da4ed29fe6ed36b32aa5b8ebf07561f4349c3eb41df75cc15432b12e208c28cf",
+    "hist-core/README.md": "eae0e43710ca30690e06bde96be77665839656c87a0c40b06ec89748eb362369",
+    "hist-core/index.js": "a7ab089d563b6f3e8c632aff2aaa6b709984ffd045656aa6d463d3fc62be4315",
+    "hist/CHANGELOG.md": "c6fc34dbffd6c0ca23e665a4607f77a58a892dac7e93ed337c2ddb067c27c9f9",
+    "hist/README.md": "70211d12df7f9ddb960d9025c43a42932305af412a848a5b5c8d1efe710efe5d",
+    "hist/demo.html": "7c404351983e5fac261f34f348b72af9a64ad81e59c90eda6adb2099b57fdd05",
+    "hist/index.js": "976494f1761761a599f988753104605b1a2be5f5b95fbd1264518c0eb3f478c5",
+    "icons/LICENSE-tabler.txt": "b740a1d46122672da62833e97f7e7c8a13fa85cbc7445b584b297cc00dde93db",
+    "icons/README.md": "2ba6d9ef2cd17770104b85d7999726eea89718dfbd7f1e764851c67f762907b7",
+    "icons/en.json": "14b6877493192776ce4f6718e9d15901255017a8f745de95a6d4157ab4389429",
+    "icons/index.js": "af56a1b77a4ff995906e56b7f6ec91dd9e7b3fb2ef792050f388b300c14fcc72",
+    "icons/ja.json": "f22a9d72a879389aa7f585ec25f15d5697ab68be636a48854cbf5a84925875bc",
+    "icons/names.txt": "9b2833c8fcf085f4b77c7c8e2dd81f388746ed49d20c2b85bf5f044c1ec2fb7c",
+    "kakijun/CHANGELOG.md": "73118f8b9bd5ec3232e5322d22d9933ef4c0fa69fbce338a1d9b2eb748e8efcd",
+    "kakijun/LICENSE-strokesvg.txt": "034fbffd797849ae2717ae2f167315a59b0fc65b5c8339771e100341223fb881",
+    "kakijun/OFL.txt": "f5f4f05e005b6495a0d1f5bd49d37f5ac3e369883e2b7e3e48cd5aefded912f4",
+    "kakijun/README.md": "8c49fd1e65052a49356d53f3e22844c509499a378537a9109f2a5f42f6544647",
+    "kakijun/demo.html": "ba581e1293b5fcd6cb34a85cf594c3b393e2a18d7d4ef4f74b86568e163a76a0",
+    "kakijun/index.js": "9f38702f1cb4a646adf8b614160567115ff663b0171407f2acb62f5d74db621b",
+    "kakijun/strokes-CHANGES.md": "cbe49676be0e2cf340153650e09951ec378b49ce110019ebd4c78a6ec122107c",
+    "kanbun-core/README.md": "d023f02ab41f017394582bb3a873e2cb4af53d7238bc7f60e0038b42564d371b",
+    "kanbun-core/index.js": "1bc1a2136b8c480d2d3ed2c685d3f1f7cee568d1bee5191a3a13682ce87f2a31",
+    "kanbun/CHANGELOG.md": "f7ae26972a89cb90a00f6ccfb26ca6d7b7b2c45848383956d3fbfa7f474fad68",
+    "kanbun/README.md": "b3023982c0fc4335049faef7618a44f7707e1a3ab363ebb03cd98838bd9f1b21",
+    "kanbun/demo.html": "bff03dd7c814041cd5cd31fea63989fa85dc738723c4df4129468e920bf68422",
+    "kanbun/index.js": "9cba90946f36fd26c2521aca1c982a16d3e88c6bd3b0503b7f2e84078566fc8a",
+    "keyboard/CHANGELOG.md": "5f1ab054eb0151e882d4384c130eef9b357b190da341b45051dcac90bd7b204e",
+    "keyboard/README.md": "e970b4ce98b12b609d02629cc11dbdd209f3f70f8cb11def25c2bec5fcd6b1e0",
+    "keyboard/demo.html": "b6baa3e89ad4a3d2177d2b8ac3ae7cbae210e667ea2e2b3c04ca9f565c12ff6f",
+    "keyboard/index.js": "447307e48ce594a14faf8d2466bed944c161482e3a4bbbe22943f183c26d6170",
+    "kobun/CHANGELOG.md": "21822ec31da89f2e75fdac05c3a2a6c5466c0e4eb040729bf75b4168198ffa43",
+    "kobun/README.md": "9f2a57fd7a3d92d0435008f8514baeabc09ab1dc06df20fd9879c6f3a9df9ac9",
+    "kobun/demo.html": "cf8c3de9694bc9ee1a1d979c25168a2573d67bb775c31f8a0d32b42a1ba2cffa",
+    "kobun/index.js": "6faa434d89b3b52f2334cf2a9c7ef08c37c36781ae1366b5ed0877600d0cdfb0",
+    "kpi/CHANGELOG.md": "cc0a7e9ab044a06dfee726dec74eea034f76bfa841d09f2442dfb96df37c0c76",
+    "kpi/README.en.md": "f0095c8b2a4fb12b19dec9725b75bf87008f08b13d46026f823a138d54b58bfa",
+    "kpi/README.md": "3e435bfca9d9f8d9e518d24c430261cb133682fc7b659b7342dadbb415a15d60",
+    "kpi/demo.html": "ca18debecd55627a0c0e3b409f4f4e8503453427bbb42ac6e4f1c7acb38af749",
+    "kpi/index.js": "536afc9f4f7d6fb1853a7794d2dcf3929e0a2451c6ed3ac2d3e5601b5dc74c97",
+    "map-japan/CHANGELOG.md": "094454873d1981d6a3473c3ef59b02c705159cca0e1edd0799821e8ce3d1c434",
+    "map-japan/README.md": "7094c2e2cf65c1535f3f210866faedcf612d105a5462a9d12b3f2e837b0705d4",
+    "map-japan/demo.html": "34523a8606c9171772fb389f77ffd867eefb618d8d34514533892cc67c48e2ac",
+    "map-japan/index.js": "15e9e8e2c207c41da6b2d97edd26652d92e6202498eaf47874e9b9f4b48e0700",
+    "map-world/CHANGELOG.md": "17b69cbb1a4a06e0d386cf99a9d567ba0d544e31d46eb909f03d0939b0a66323",
+    "map-world/README.md": "e08b28f3001c303332ef6c32726178964aaca1c7a70e85f5603f6515c6e2cdcf",
+    "map-world/demo.html": "24a3975aff3fdd0895ff3240e0b6eaa0a110243514bf9115cd35b3a5788069cc",
+    "map-world/index.js": "0a8ab4237c5cc84415cd362fbe4d284e36db49940299a2ed3ac5ca75f96d714e",
+    "mapping/CHANGELOG.md": "5728619d8719804205d662c9eba5f384363b463fd013c237f0cb63ed45ec058d",
+    "mapping/README.en.md": "4b90bcd1573f4be63a7d6896833f462c0096a6013551e04ce7b28e657376fb05",
+    "mapping/README.md": "094877ac40f7e6d13db860ac2955e9fd3b80f60a7389f79bb29b344a93336e2e",
+    "mapping/demo.html": "8cdc0670d29959d7c9d3c200d7c65325f3d67b4fd262c106ee8888ba62e776f4",
+    "mapping/index.js": "427b2e16407f73d4264b34be05a5978a7aabacaee0081d880431a77091df6fe4",
+    "market/CHANGELOG.md": "2bf0f2d74e4433679bf7f70d2d385400b5ea1290b776ed1d73aa6391259e3990",
+    "market/README.md": "29610bed01b666465284da7d4c066b4484cb55df7e9a2b08734eb023577051be",
+    "market/demo.html": "cd65cf4072a089eb182a5a5b7b02dbc1b59a5cc90b80bc828a70da6796032012",
+    "market/index.js": "50f17626b418e1b8effa615cbe3a0fc1d1ff06e8842366815ad55ae619506487",
+    "markup-reader/README.md": "4b39e62ba4dd0af2376e781ae33bd345fc9dffac265ce310d86644292fb78801",
+    "markup-reader/index.js": "fba3da4c0b55e81c041ae699f3f42a5e5e913ad280a7eff19c8ca0783697dd76",
+    "matrix/CHANGELOG.md": "2d41dc0ed0f0237f26509ac810403f39b84a12ec19d61012de42dac2e61fb7f6",
+    "matrix/README.en.md": "d12918c9ec2ff39031ce593b0e4fe3e6cf29e327b914370467a0588d85185c44",
+    "matrix/README.md": "902db10e38ab567abeb9e6dd22f517d88964bb65d18ce1e497b74fdb50f19cc6",
+    "matrix/demo.html": "334602131bf1dd754cb0019e7bc750770771233ea22c9e91a95e2c83615e6954",
+    "matrix/index.js": "d139089452e567cfe91733dc0f53c950f6e4b0ee36b797d2b226edd95a581d06",
+    "menu/CHANGELOG.md": "b4391baabd925f2d70a7d46973cabeb5b3b6877b51593fc7026d7ae464e851cb",
+    "menu/README.en.md": "b39d13eaafda47996c68308e71dcb0d8e2dd1946f2f310e08b0d3e0715065828",
+    "menu/README.md": "ec5452ad770a763b6a3fc46c7f61b76c9968564a96295db637b77541ec3e6a2c",
+    "menu/demo.html": "4129462d5c12d1d86d5699c14918953b20f9df1014de723d5eace17a4418aa5e",
+    "menu/index.js": "0a5335e29df9c56937c4270e71e66cc8663b15a0ac9ae3961a61a0ed8972b485",
+    "network/CHANGELOG.md": "40bfcdc6658ddab69215ad1209df18c2b10419a8cc20468c1c128968056e8f87",
+    "network/README.en.md": "ef18507e15ba42ad5ed197ec5f2592dd0f85ba0c5cf037ab48c27d15b1b07909",
+    "network/README.md": "1ab2a2f22dd453290315e4459d4ad75fe894d78a4c84381e0a4c257dbdfc7a79",
+    "network/demo.html": "5e9d18edd1a3a4db101018fc42a5141fe5333a9b8745c86b86c06df85e73b024",
+    "network/index.js": "dfb0e93e5a2eee28163500bdf3aa43a7827e0cc23187d40e7dc6fccd262dde2a",
+    "nnet/CHANGELOG.md": "920df32b2d8702b1e342b33691faa8ed8907ea3111b935b5b247f5ded39d196d",
+    "nnet/README.en.md": "500fd98f7e21f2887a92aeda17cf9a3a6988bb77ea6023257d25540efd1a1dd1",
+    "nnet/README.md": "752cb687fc34c5532981ac8c3c5e35692784e6e79ff61df150479183f92002f1",
+    "nnet/demo.html": "d3af3768dac613d244882fcd3248dccf4d126446b8ba4d1291fe61503647ca0b",
+    "nnet/index.js": "efe619f311ae10a0ad3ac4886c22b4e6f5b4994859af2435763db288288ff47d",
+    "numberline/CHANGELOG.md": "6de31ca0a061ba44ac62580c5bce01a6e698e7e80d9865ad131cbedfb5eb2546",
+    "numberline/README.md": "78bf5ac08d62560c032b96ef7bb29601159db40ae3fe9e4ce9e18ce52b41da84",
+    "numberline/demo.html": "c816a713662f13e5f9bda5dfc10ee807290ce4c1030b999f0934812a6c1e5721",
+    "numberline/index.js": "af7d49b0cb42677796cf29a9cec23525cec85457cec5d87318569093353fab04",
+    "numeric/CHANGELOG.md": "3f7122a7e7422c8c80e65051b51bc82d3c3b70cd671300e9a7a8371a1985185e",
+    "numeric/README.en.md": "29a8c54d735570e4ce0fb21b8cc2f616bfcdcf036f4e6a05fb62d40bce5df04c",
+    "numeric/README.md": "69e503ac857f876c7980661a33a7a18330cb9061456aeae087e59e53f398bed2",
+    "numeric/demo.html": "fc3dcc9ba786aaf05cc8c9e48a608c37c198fd0c234215cabed69c441648d4ef",
+    "numeric/index.js": "41f81097c4059b17046cb2ce9588eb2b5838dd86d1ee2a9e6b19ea318345a714",
+    "orbit/CHANGELOG.md": "91fdf271260b25bd0915c36129a63dc7345998bff5f6d76b026cf7db2ea5be3c",
+    "orbit/README.md": "4442afbb9385168cfca782326ad8fd291f432f2b2a916ff46345f75107abe0ee",
+    "orbit/demo.html": "3ea0c774a5eeb23cd91dd76ca54ba7849a08cf168278bb9c5e2c1007f95c71e8",
+    "orbit/index.js": "f7e2428439ea1f5a633c5b4c3d076634c232a3f166addabc0e9d8f62bfe6563a",
+    "order/CHANGELOG.md": "a77a654552cfa0f0b6ec89aabe08a419c93600942fd6855eedcb36b50381a123",
+    "order/README.en.md": "4faf54e46560112563aa76d013de3dd76641d8d483622849ea044670c872a4bd",
+    "order/README.md": "95a8b5d1866648bc7637ed52b924fe63ff02020f556348484b68324235d26491",
+    "order/demo.html": "fe39dfd36e6a4f73c5c4f7474ecf6b9b88475fb6765136687797eabe74ef3227",
+    "order/index.js": "f37f19df5c68db24765f44e426352e589e1fc825da4234ee93fe88fc4d91d348",
+    "particles/CHANGELOG.md": "103debae4b4fcb98146ef5e15dc28ea5f615c1bc108e20d76db9ad3571439472",
+    "particles/README.md": "9de0b9598fbc508ece75f82a2bfb030f8eaa7ee9d7af412581f3078b6e54fc97",
+    "particles/demo.html": "f79442e0b8cc5de16d131f4146079bc0c8095049459bb41800c46a27efe24cd7",
+    "particles/index.js": "e0c057e760699fbe7ea1730a6d86200ef3cd555db86d69eab60939bd040aae90",
+    "pie/CHANGELOG.md": "f89bd9de375c7eb1aa11ba3b8c3cf822abc91203fa6aab5839f1ef0aad462206",
+    "pie/README.en.md": "0cb174043d57fee4ad87b3f2c05573e65869351f70633085d4860c906925211e",
+    "pie/README.md": "aaa6a118c1711784859eba60d4261916252839ec62550437d87eee067e1a031e",
+    "pie/demo.html": "588bbd527edb01fe91268554ba4ad35cd946b5e8e65b492a65717cb16b42468f",
+    "pie/index.js": "5bad86efe8371bb3cb9e102c0ebcbd2e0da891795f537d8e5af450f729c30564",
+    "plot/README.md": "167803afb0c186765e7e38f685384d38ba42f04b44873498d8a1c96f51206b52",
+    "plot/index.js": "0692ea1a55c50651bd3f5f260ca27ce9170d27d9d30d7bdfc2aa917bd45bd898",
+    "predict/CHANGELOG.md": "11c172d65f27dffcb6253a296013cc9a0024f15f68771d84ee5d75c658a3b781",
+    "predict/README.en.md": "a0b23cf2f52832bb0358227de8f94e2a1c860b47aa2ce6ea05bfc953930f62ab",
+    "predict/README.md": "dc10112e2ff74c4ad3efdf16068cbca4f7ba42da1233ba282aaf1360467a7d86",
+    "predict/demo.html": "da7285e578b52aed890f4be16cbed038480c0e81e209f0fa253078b5341fe619",
+    "predict/index.js": "629df5d7f96c0aacb4db6fa85c51bb1931d44be40d0271cfd3c677dd44cf1fde",
+    "quad/CHANGELOG.md": "3f3ea4a06c6e7bcd99472a0db9b0214dcf8a28e0487e7bb188c4c377c3ba8ad8",
+    "quad/README.en.md": "fc710f99554c38b6fa32464fb2ffe80f6ebfd5c18200487cc470922c23ffaca7",
+    "quad/README.md": "624563dfb85701e8a3318fa8ec38cf03d125396065243e0d99774556aebdfd30",
+    "quad/demo.html": "31b379a52d5faad418c47784905cb3e6fc63582ccf49f93ddf6c48363ecb6022",
+    "quad/index.js": "57bd7a1ace6c2ad124a2ae553b08a9c3ae6d21900636e58a9d2f672be85015ae",
+    "sampling/CHANGELOG.md": "35bcd444598a71dfe628364b73c23511c684140a63a9fb5b08321e8b1cc67889",
+    "sampling/README.en.md": "2a1b3771adacd538be05e7df000dd6e3523d65a1db02a32e5e641b6b20480de0",
+    "sampling/README.md": "bbee91ec23f754a516dcc853c78f2e9045f24451b804becacd425a32e15999ae",
+    "sampling/demo.html": "fc4e2d92ed4489ae17cfebdaba5a9a85ff03731f4f51cfc167de13e468a93d85",
+    "sampling/index.js": "55c4147e003e15614447bd5ab9ae3366c9ff29fe41cda5bb11e7e504ae20a2c6",
+    "scatter/CHANGELOG.md": "db58dcf56f15fe931ae43822cbedf1226dc8eb38162a3373071a7f78cf1b5194",
+    "scatter/README.en.md": "4ec425216c86e5ea41dc307067e7c907cf1a362c7f380168eea08d5320ea9a15",
+    "scatter/README.md": "2113e980930ada23e8adfd0fa591f9e0293615472854189e0718a26944551705",
+    "scatter/demo.html": "7c8be709a8134919cf8af631a1fa92a99884ff1f97b9cf5cc32fe6353d645944",
+    "scatter/index.js": "266be61829a56a6fe201540f931add05747a123e7d2d5036d553735f1aa72c25",
+    "score/CHANGELOG.md": "00d3fed38a0f7bc9b5c758aa4c40266eea7dae7337124f70f17346b81e6b65be",
+    "score/README.md": "6ff82732e50a1ccfc06162835e20003df3ce102dc3bb410f804cd7b6e1be906b",
+    "score/demo.html": "c37683a05d361a811b8d5de0e8a2f169fb3a296a801a59abf1d765f0d229371f",
+    "score/fixtures/ABCJS-ADAPTER.md": "fb34bf0c7dc1836151f7758c4c17566460a438262991a3bf03cd54795a3e62db",
+    "score/fixtures/LICENSE-abcjs.txt": "d7bdcd152b978adee22a2f9b92a4d72c4ec2c20a86512766c7c210b462b54702",
+    "score/fixtures/chords.json": "544fe9fb432ae5e4ec6f3443a83f2632e0fcad33f829f200933e389b58b69e6e",
+    "score/fixtures/doremi.json": "cfad521f15342198055a4512884af0eab046a69923feedbf1e405cb86fe1b528",
+    "score/fixtures/extras.json": "08dae18aa14cd5bea1550a03496cbc221a81e42c5363ef1d47effb929a9ce234",
+    "score/fixtures/kaeru.json": "05927268b954747701763448d22c0a7505a046077596ed1602e3db701df08dbd",
+    "score/fixtures/rhythm.json": "a7a4ec18ba80a180646a9186bae30633332a5e7c98fe1b375944b54f22fecef7",
+    "score/fixtures/ties.json": "20fdec4beef0c137ada57b98248db48f58aa20820e2c17a66b066e921de99f16",
+    "score/index.js": "7382ba05db6e3733db21d5a73ffd77712870b984800ab4a30ed82e4d68230d64",
+    "scroll/CHANGELOG.md": "8b554117801ed597db431d1f59c1abf5cce0f0e60a1c8cd2f791d1567236fc33",
+    "scroll/README.en.md": "802a04ff712aefdeb563337b93049547717fe5114a9e4561edbf5b0419d013aa",
+    "scroll/README.md": "7b5a79888a88a71e3dcc3fbe7826baac98cb8467d5a72873606b9259a432c3d0",
+    "scroll/demo.html": "428ac062cbbdd8f06c81bfa60902debd4bcacac0676420099f04003244d6c799",
+    "scroll/index.js": "c2d6a1a3abdeb3e149e5ff9f4cd01bc9028ba4f5385890b3af76a55ba5f3dfe7",
+    "seq/CHANGELOG.md": "f4f55775a060e15b6ea566dc67281018fd5a2945d0e00c7c79a9c2de796d2081",
+    "seq/README.md": "103cbc237f6d92ca7509d5e30dbf3e7509c52b33c1ff04fa29d2020ad14cc0fb",
+    "seq/demo.html": "7ac4d72c5277a9892277841b18ce4e8ee9a3c04b70eb4522f3ffcbdccdc508db",
+    "seq/index.js": "8860ef613bc764bd3b53c999fc6b73353b9dd32dabbe27dbf5aed4ef5b6fc8eb",
+    "shape/README.md": "6719b9a190da3590c0b7febab56d24c9a57fc5edbe2edef526876a43f39eb459",
+    "shape/index.js": "d45e08bdbb0b31a4ed5be79a8e98446efe4b7bc56bf7bc8d22af66e8499148c0",
+    "sweep/CHANGELOG.md": "0b45a94fb7db6dd2a54ca01e195a6420fc0a201a2465fe2eaeb7b947a837f0cd",
+    "sweep/README.md": "203ae8114cb9e918c813970abe94304b18a876a08286059aa87c312c63932ee5",
+    "sweep/demo.html": "19d6152d6a78b550b9e18b090fd57a6f0f8a3fd4bd05e4857181a85584ea130b",
+    "sweep/index.js": "104a2863b09ae5c4fa6d860ad8c7b55bb5e6442ad8399c550dc04dffb715002f",
+    "syntax/CHANGELOG.md": "c67eafc6c1315de7e023f61de05d6abeb4ea717b6434dcf77fcead09bd151505",
+    "syntax/README.md": "d1a94c2b56dcdd599e6e430d15e1bd97655df6b23386cb855112d552f034e5d1",
+    "syntax/demo.html": "4a874677d10d216306ee35789b777fdbc0630fea1c23a137cf80b743e7d8ea0d",
+    "syntax/index.js": "016fe46919071e798e8257effeb05719d38b15093f236987faec6f7a9ffe95d3",
+    "tape/CHANGELOG.md": "c9e03574f95dd811ae2b40cd3691a3b9cacdfde9bead3241eeb56d10e43c9c3a",
+    "tape/README.md": "2ea83fa03318f7faa82f7101c648bf47c13112fe6af256222aad019de53785c2",
+    "tape/demo.html": "3352a6c17b7020c1e79b4c163c39f22fb2a353a1d47e52b4e7d4f6c0a5385863",
+    "tape/index.js": "248b6236628562c8bbcbb31141cf821cb727ce4595a2e3118ce1dde732c9436c",
+    "timeline/CHANGELOG.md": "9769f2102dbb348938f8da390298a341c331e2437f2627c9519efdc9de44f1f6",
+    "timeline/README.en.md": "94c6b7356931856c9708e1874411779693932a9d4d4b92be4b463eafcbc1a687",
+    "timeline/README.md": "8df4a9fab6821c86a316feefcf54fd6b201a4f84fda88af293b15a565a2605d6",
+    "timeline/demo.html": "24d23d1f046d7099f1c1099994e5f3cb3354cbe3debd316bae96560ed0ec05a2",
+    "timeline/index.js": "c2124d91284894732cfb768689985f4a894a6b6bc56d97255a8e52b6d61d2ac7",
+    "timer/CHANGELOG.md": "dcb76dec08a2759e6d0daecea895c612cea15b730a477a691ca1b9689ddd8b06",
+    "timer/README.md": "504b9b50ca6769452dc8c24bd0d13180a6fbc4382faa101b2bda55c70e1b0823",
+    "timer/demo.html": "ffd147940c9f6a22566df70b4daf51a18f9fe24fdaf7af8117af1cca9892fb35",
+    "timer/index.js": "2cdf2643ef2a90d34e7ad0d7d0664e79a7d811fa7b36fe01ccbd958ccc46fbec",
+    "trace/CHANGELOG.md": "9cd187042b376b0caf7ce0594c8fcc65b77b5269bc4f05066b42ae6c9afeba1b",
+    "trace/README.en.md": "a1e210636cd95da4b44245e64d99fb1ccff0df59b0e53962e75388cc703657a9",
+    "trace/README.md": "7368357ba2d6d163dfc86e4ebd135a0766b60da7d89948b3ade83f9813aa9aec",
+    "trace/demo.html": "5d19d4eeafc5cc5a9d76887fa8cc2f2d6f2dae05355abd219bc43aeaf4236798",
+    "trace/index.js": "ad93388be7b4618fa78ea11129ec1924e3a4f0ed010ed7cf3976f76151b1417c",
+    "tree/CHANGELOG.md": "7e51eaf8fefce060b8f1dfe38fafcde47a9b3abfb431b0a3fcef6b5957b49387",
+    "tree/README.en.md": "b8c07b14f6a5ed20c3ee43a425b473ba8275844ff93b6447d33e52b1f06c7af9",
+    "tree/README.md": "0810ac946df169a4ace5bc0bc8a4a5641c4d872634ff0f62fe943f046b36ef82",
+    "tree/demo.html": "3b53037642ede739874f1b7215b61321033700161a79f57339eeeecfcd5b9f17",
+    "tree/index.js": "dcab50938fddfd123f3bb8afc821d05212645608c7eb6de497c018ad1953fd3f",
+    "vector/CHANGELOG.md": "1a06020a05b20a3de84e0073bca431f7857843ec5a99cabfe7843514d1440421",
+    "vector/README.en.md": "9ff72255b93e857518c1d999b80288cc867ddc71948dc78752faff7320375aeb",
+    "vector/README.md": "9947b3f90be812b5ed15ca15f226fab2744dd80b3b69caf32c39ceef9ce48164",
+    "vector/demo.html": "9ea7c064ecf6f6dd8c820c472e61ce9ac883b44f008e685356f0c0167113267c",
+    "vector/index.js": "ea33eb0ca983e21eb15ca0ededcf130a558faef021afc597b2587d9c7ee98811",
+    "venn/CHANGELOG.md": "49b3e233ef90353585a49a17992820eea6dd6376cb86b85466be273959d432a5",
+    "venn/README.en.md": "b23cf6d3af6cdd7fb65fe04d414823e66f28b543a278c5f75d49c87550ef04ec",
+    "venn/README.md": "ce77dec7de717ce1d54db0c9402b26d98096dc8cc4b62ee1e91373bc56dc1832",
+    "venn/demo.html": "59a70cbdc8ae898d9d3f37072b4779f9b5b488b118a1a6b7bbf8b30f6efe0603",
+    "venn/index.js": "acb98a7e566244bf211302136c6c749b28eb3e0fb8d2981fb089b1eaa4373c61"
+  },
+  "changedWithoutBump": {
+    "since": "2.27.0",
+    "parts": {
+      "flow": [
+        "README.md"
+      ]
+    }
+  }
+}
