@@ -47,7 +47,7 @@ const html = fs.readFileSync(deck, 'utf8');
 const order = [...html.matchAll(/<script data-egatari-part="([a-z][a-z0-9-]*@[0-9][^"]*)">/g)].map((m) => m[1]);
 // §6.1 Placement：登録簿は <script data-egatari-registry>、パーツは 1 つずつ <script data-egatari-part="name@version">、どれも同梱のプレーヤーの script より前
 const regAt = html.indexOf('<script data-egatari-registry>'), playerAt = html.indexOf('window.DECK = window.DECK || {}');
-ok(regAt >= 0 && regAt < html.indexOf('<script data-egatari-part="shape@1.0.0">') && html.lastIndexOf('<script data-egatari-part=') < playerAt, 'the registry is written before every part, and every part before the bundled player (§6.1 Placement)');
+ok(regAt >= 0 && regAt < html.indexOf('<script data-egatari-part="shape@') && html.lastIndexOf('<script data-egatari-part=') < playerAt, 'the registry is written before every part, and every part before the bundled player (§6.1 Placement)');
 {
   // 要素の中身は E(code) だけ：逆にすると、記録の sha256（逃がす前のコード）に合う
   const { placementUnescape } = await import('../kit/core/parts2.mjs');

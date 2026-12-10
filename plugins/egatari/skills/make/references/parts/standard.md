@@ -1,28 +1,28 @@
 <!-- generated; do not edit by hand -->
 # standard のパーツ
 
-指示のバージョン：f37f780d
+指示のバージョン：1e96c5d1
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|
 | `<m-bars>` | 棒をステップごとに 0 から伸ばす（縦棒・横棒・組の棒・積み上げ棒）。値の軸の上限をステップで広げて「軸を突き抜ける伸び」も見せられる | 組の step と scale の step の最大（既定は組 1 つ = 1 ステップ。per-step で n 組ずつ） | `{groups:[{label?,value?:num,values?:num[],err?:num\|any[],step?,at?,tone?} (value or values),…],sig?:{from:int,to:int,group?:int,label?,step?}[],series?:{label?,tone?}[],scale?:{step,max?:num,at?}[],max?:num}` |
 | `<m-cards>` | カード（番号の丸・アイコン・見出し・説明）を横一列か 2 段に並べ、ステップごとに出す。矢印で順を、枠の色で強調を見せる | カードの step の最大（既定はカード 1 枚 = 1 ステップ。per-step で n 枚ずつ） | `{cards:{n?:str,icon?:str,title:str,text?:str,step?,tone?}[]}` |
 | `<m-compare>` | 2 つ（3 つまで）を横に並べて比べる表。一方の列、もう一方の列、それから行ごとの違い | 列の数 + 1（違いのステップ。diff も better もなければ列の数だけ） | `{sides:{label,tone?,step?}[],rows:{label?,values:(str\|num)[],diff?:str,better?:int}[]}` |
-| `<m-contrast>` | 研究の位置づけの図。問いごとに従来の答え（不明は破線）と本研究の答えを並べるか、近い研究の仮定の札と本研究の札（外した・加えた）を並べ、ステップで出す | answers は 問い → 従来の答え → 矢印と本研究の答え（order="row" で行ごと）。assumptions は 近い研究 → 本研究の行（残した・外した）→ 加えた → 得られること。order="whole" で 1 | `{kind?:"answers"\|"assumptions",heads?:[str,str,str],selfLabel?:str,rows?:{q:str,after:str,basis?:str,before:{text?:str,by?:str,unknown?:bool,near?:str}}[],studies?:{label,chips:str[],result:str}[],self?:{dropped?:str[],kept?:str[],added?:str[],result:str}}` — answers：rows は [{"q", "before": {"text", "by"} か {"unknown": true, "near"}, "after", "basis"?}]。assumptions：studies は [{"label", "chips", "result"}]、self は {"kept", "dropped", "added", "result"} |
+| `<m-contrast>` | 研究の位置づけの図。問いごとに従来の答え（不明は破線）と本研究の答えを並べるか、近い研究の仮定のカードと本研究のカード（外した・加えた）を並べ、ステップで出す | answers は 問い → 従来の答え → 矢印と本研究の答え（order="row" で行ごと）。assumptions は 近い研究 → 本研究の行（残した・外した）→ 加えた → 得られること。order="whole" で 1 | `{kind?:"answers"\|"assumptions",heads?:[str,str,str],selfLabel?:str,rows?:{q:str,after:str,basis?:str,before:{text?:str,by?:str,unknown?:bool,near?:str}}[],studies?:{label,chips:str[],result:str}[],self?:{dropped?:str[],kept?:str[],added?:str[],result:str}}` — answers：rows は [{"q", "before": {"text", "by"} か {"unknown": true, "near"}, "after", "basis"?}]。assumptions：studies は [{"label", "chips", "result"}]、self は {"kept", "dropped", "added", "result"} |
 | `<m-ctable>` | 分散分析表・分割表・潜在結果の表を、ステップごとに埋める。使ったセルと埋めたセルを示し、表の下に式。計算を確かめる | 埋めるステップの数（anova は値の列の数、contingency は計・期待度数・χ²・オッズ比、po は 3） | `{kind:"anova"\|"contingency"\|"po"\|"table",rows?:(object\|str\|any[])[],cols?:str[],n?:num[][],margins?:bool,expected?:num[][],chi2?:num,or?:num,units?:{id?:str,t:0\|1,y0:num,y1:num}[],ate?:num,naive?:num,header?:str[],note?}` |
 | `<m-curves>` | 同じ座標軸に線を 1 本ずつ引く（線の名前は凡例でなく線の端に直接書く） | step の最大（既定は系列の数） | `[{label?,f?:str,pts?:[num,num][],tone?,step?,labelAt?:num,color?:str,dash?:bool,xr?:[num,num],area?:any[],areaLabel?:str\|any[],at?,anchor?:"right"\|"left"\|"above"\|"below"\|"top"\|"bottom"\|"start"\|"middle"\|"end",dx?:num,dy?:num,ly?:num} (f or pts),…]` — データは配列そのもの（{"series": […]} ではない）。軸は属性に書く（xr="[0,10]" xl="…"）。式の欄は f で、変数は x（fn・u ではない） |
 | `<m-cycle>` | 循環の図。項目の箱を円の上に 12 時から時計回りに並べ、円に沿った矢印でつなぐ（最後から最初へ戻る矢印も） | ステップの数（既定は 1 つ = 1 ステップ。per-step で n 個ずつ、`node` の step が優先） | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,step?,at?}[],center?:{label?,tex?,note?,tone?,step?,at?},edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` |
-| `<m-fishbone>` | 原因と結果の図（特性要因図・フィッシュボーン図）を、大骨 1 本ずつ組み立て、最後に結果（頭）を出す。座標は書かず、配置はパーツが決める | 大骨の数 + 1（頭）。節と edges の step があればその最大 | `{effect:{label?,tex?,note?,tone?,step?,at?},nodes:{id:str\|int,label?,tex?,note?,tone?,parent?:str\|int,step?,at?}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — parent のない節が大骨（分類）、その子が原因、孫が細かい原因（3 段まで） |
-| `<m-flow>` | 流れ図の箱と矢印をステップごとに出して、図を組み立てる | nodes と edges の step の最大 | `{nodes:{id:str\|int,label?,tex?,x?:num,y?:num,w?:num,h?:num,step?,tone?,at?,shape?:str}[],edges?:{from:str\|int,to:str\|int,step?,label?,tone?,dash?:bool,kind?:"money"\|"service"\|"data",amount?:str\|num,shift?:num,pulse?:bool\|any[],pulseAt?:num,offset?:num,at?,loop?:bool\|str}[]}` |
+| `<m-fishbone>` | 原因と結果の図（特性要因図・フィッシュボーン図）を、大骨を 1 本ずつ足していき、最後に結果（頭）を出す。座標は書かず、配置はパーツが決める | 大骨の数 + 1（頭）。節と edges の step があればその最大 | `{effect:{label?,tex?,note?,tone?,step?,at?},nodes:{id:str\|int,label?,tex?,note?,tone?,parent?:str\|int,step?,at?}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — parent のない節が大骨（分類）、その子が原因、孫が細かい原因（3 段まで） |
+| `<m-flow>` | 流れ図の箱と矢印をステップごとに出して、図を作り上げる | nodes と edges の step の最大 | `{nodes:{id:str\|int,label?,tex?,x?:num,y?:num,w?:num,h?:num,step?,tone?,at?,shape?:str}[],edges?:{from:str\|int,to:str\|int,step?,label?,tone?,dash?:bool,kind?:"money"\|"service"\|"data",amount?:str\|num,shift?:num,pulse?:bool\|any[],pulseAt?:num,offset?:num,at?,loop?:bool\|str}[]}` |
 | `<m-kpi>` | 大きな数字のカード（KPI）をステップごとに出す。数字は数え上げ、下に増減の矢印と一言 | カードの step の最大（既定はカード 1 枚 = 1 ステップ。per-step で n 枚ずつ） | `{cards:{label?,value:num,digits?:int,unit?:str,prefix?:str,from?:num,tone?,delta?:{dir?:"up"\|"down",text?:str,good?:bool},note?,step?,at?}[]}` |
 | `<m-matrix>` | 研究の位置づけの表。2 本の軸の交差の表（マスに研究の名前、本研究のマスを枠で結論の 1 文と、空きマスは — と注、下に設計の行）か、研究 × 要素の表（✓ △ × や短い字、列の上に要件の出どころ）を、ステップで埋める | cross は 軸と空の表（0）→ 従来（1）→ 本研究（2）→ 注（3、none のマスがあるときだけ）、order="whole" で 1。attributes は whole で 1、col・row で 列・行の数 + 1（枠） | `{kind?:"cross"\|"attributes",rows?:object\|any[],cols?:object\|any[],cells?:(any[]\|object)[][],marks?:{mark:str,text:str}[],design?:{cols:str[],rows:{label?,self?:bool,cells:str[]}[]},self?:str}` — cross：rows・cols は {"axis", "values"}、cells[r][c] は研究の名前の並び・{"self": true か "結論"}・{"none": "理由"}、design は {"cols", "rows"}。attributes：cols は名前か {"name", "source"}、rows は {"label", "cells", "self"?} |
-| `<m-menu>` | スライドへのリンクのカードを格子か 1 列に並べる（目次・単元の選び方・困ったとき（症状の札から対処のスライドへ））。カードは <a href="#<スライドの id>">、行ったスライドに「見た」の印 | ceil(カードの数 / per-step)（既定の per-step="0" なら 0：初めから全部） | 子の `<a href>`（JSON ではない） |
+| `<m-menu>` | スライドへのリンクのカードを格子か 1 列に並べる（目次・単元の選び方・困ったとき（症状のカードから対処のスライドへ））。カードは <a href="#<スライドの id>">、行ったスライドに「見た」の印 | ceil(カードの数 / per-step)（既定の per-step="0" なら 0：初めから全部） | 子の `<a href>`（JSON ではない） |
 | `<m-pie>` | 円グラフとドーナツグラフ。切れの名前と値・割合は、大きい切れなら中に、小さい切れなら外に引き出し線で書く | 既定は 1（全部を一度に）。per-step で n 切れずつ、切れの step で直接 | `{slices:{label?,value:num,tone?,step?,place?:"auto"\|"in"\|"out"}[],center?:str}` — 切れは "slices" に書く（"data" や "groups" ではない）。value は数（"26%" のような字ではない）。12 時の位置から時計回りに、書いた順に並ぶ |
 | `<m-predict>` | 予想してから答えを開く。選択肢ごとの人数を棒で見せ、答えのステップで正解に枠 | 0 問いと選択肢、1 人数の棒、answer-step（既定 2）で答え | `{question?:str,choices:{label,tone?}[],answer:int,counts?:int[],note?,labels?:{correct?:str}}` — choices は {"label": …} の並び（字の並びではない）。answer は正しい選択肢の番号（0 から数える）。counts（省略可）は選択肢ごとに 0 以上の整数を 1 つずつ |
 | `<m-quad>` | 2 軸の位置づけ（ポジショニングマップ・SWOT 風の 4 象限）に、点をステップごとに 1 つずつ置く | 点の step と to.step の最大（既定は点 1 つ = 1 ステップ） | `{x?:{lo?:str,hi?:str},y?:{lo?:str,hi?:str},quads?:{tr?:str,tl?:str,bl?:str,br?:str,fill?:str},items:{label?,x:num,y:num,step?,at?,tone?,anchor?:"right"\|"left"\|"above"\|"below",r?:num,self?:bool,to?:{x:num,y:num,label?,step?,at?}}[]}` |
 | `<m-scatter>` | 散布図。点の組（系列）をステップごとに出し、そのあと傾向の線（最小二乗の直線か、書いた 2 点）を引く | 系列の数 ＋ 傾向の線（既定は系列 1 つ = 1 ステップ、そのあと線をまとめて 1 ステップ。系列・線の step で直接） | `{series:{label?,tone?,step?,at?,points:([num,num]\|{x:num,y:num,label?,anchor?:"right"\|"left"\|"above"\|"below"\|"top"\|"bottom",tone?})[]}[],trend?:str\|{fit?:"linear",pts?:[[num,num],[num,num]],series?:int\|any[],label?,tone?,dash?:bool,step?,at?,digits?:int}\|[the same {…},…]}` — 点は [x, y] か {"x", "y", "label"}。軸は属性に書く（xr="[0,10]" xl="…"）。trend は "linear" か {"fit": "linear", "label": "…"} か {"pts": [[x0, y0], [x1, y1]]} |
 | `<m-timeline>` | 年表。出来事を時間の軸の上に 1 つずつ出す。期間は軸に沿って長さのとおりに描き、重なれば段を分ける。end は含まない（"1912" は 1912 年の初め） | 出来事の数（既定は時刻の順に 1 つ = 1 ステップ。per-step で n 個ずつ、`node` の step が優先） | `{nodes:{id?:str\|int,label?,tex?,note?,tone?,when:num\|str,whenLabel?:str,end?:num\|str,lane?:str,step?,at?,after?:(str\|int)[],progress?:num}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[]}` — when / end: a number or "YYYY", "YYYY-MM", "YYYY-MM-DD", or a time of day "HH:MM" (a day's schedule; do not mix with dates); end is exclusive ("1912" is the start of 1912). whenLabel: the date text shown instead of the computed one (when still sets the position). A `node` with end is a period (a band); lane groups bands into named lanes |
-| `<m-tree>` | 階層・分類の木（組織図、生物の分類など）を、根から 1 段ずつ組み立てる。座標は書かず、配置はパーツが決める | 節の深さの数（by="level"、既定）か節の数（by="node"）。節と edges の step があればその最大 | `{nodes:{id:str\|int,label?,tex?,note?,tone?,dash?:bool,parent?:str\|int,branch?:str,step?,at?}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[],path?:(str\|int)[],pathStep?:int,pathNote?:str}` — parent のない節（根）はちょうど 1 つ |
+| `<m-tree>` | 階層・分類の木（組織図、生物の分類など）を、根から 1 段ずつ広げていく。座標は書かず、配置はパーツが決める | 節の深さの数（by="level"、既定）か節の数（by="node"）。節と edges の step があればその最大 | `{nodes:{id:str\|int,label?,tex?,note?,tone?,dash?:bool,parent?:str\|int,branch?:str,step?,at?}[],edges?:{from:str\|int,to:str\|int,label?,tone?,dash?:bool,step?,at?}[],path?:(str\|int)[],pathStep?:int,pathNote?:str}` — parent のない節（根）はちょうど 1 つ |
 | `<m-vector>` | 平面のベクトルの和・差・スカラー倍・正射影・内積と、2 × 2 の行列の 1 次変換・固有ベクトル・基底の取り替えを 1 ステップずつ。右に式 | ベクトル → ops を 1 つずつ → 行列の変換（matrix があれば）→ 新しい基底（basis があれば） | `{range?:[num,num,num,num],vectors:{id:str,v:[num,num],label?,from?:[num,num]}[],ops?:[{sum?:[str,str],diff?:[str,str],scale?:[str\|num,str\|num],proj?:[str,str],dot?:[str,str],as?:str,label?,value?:num\|num[],note?} (sum or diff or scale or proj or dot),…],matrix?:[[num,num],[num,num]],basis?:[[num,num],[num,num]],basisLabels?:[str,str],show?:("grid"\|"unit"\|"eigen"\|"det")[]}` |
 | `<m-venn>` | 2 つか 3 つの集合の円（ベン図）。集合を 1 つずつ出し、最後に重なりを強めてその中の項目を出す | 集合の数 + 1（overlaps="each" なら 集合の数 + 項目のある重なりの数。項目のある重なりがなければ重なりすべての数：2 集合で 1、3 集合で 4） | `{sets:{label,tone?}[],regions?:{A?:str[]\|str,B?:str[]\|str,C?:str[]\|str,AB?:str[]\|str,AC?:str[]\|str,BC?:str[]\|str,ABC?:str[]\|str}}` |
 
@@ -51,7 +51,7 @@
 - `err`：± 数か `[下, 上]`（区間の端）。`values` の組では系列ごと。何の区間かは見出しか図の下の文に書く（スライドに脚注はない）
 - `mark="dot"`：棒の代わりに点（平均と誤差棒）
 - `sig`：`[{"from": 0, "to": 2, "label": "**"}]` で組 0 と組 2 を括弧でつなぐ（`group` で組の中の系列どうし）。縦棒の、積み上げでない棒だけ
-- 横棒（`orient="h"`）は組の名前を左に、値を棒の右に書く。順位を見せるなら `ticks="false"` で目盛りを消してよい
+- 横棒（`orient="h"`）は組の名前を左に、値を棒の右に書く。順位を見せるなら `ticks="false"` で目盛りを出さなくてよい
 - 積み上げ棒（`stack="true"`、`"percent"` なら各組 100 %）：組の `values` を横に並べず 1 本に積み上げる（全体と内訳を組ごとに見せるとき）。合計を棒の端に、それぞれの値を区切りの中に書く。軸の上限は合計から決まる。組の `tone` は合計の数字の色。値は 0 以上にする（負の値は 0 として描く）
 
 注意
@@ -130,7 +130,7 @@
 新しさが答えの値や見方にあるとき（m-matrix の表にならないとき）の図。`kind` を子の JSON に書く。
 
 - `answers`（既定、問いと答え）：`rows` は 1〜3 個の `{"q": "問い", "before": {"text": "従来の答え", "by": "[1]"}, "after": "本研究の答え", "basis": "根拠"}`。従来の答えがないときは `"before": {"unknown": true, "near": "近い条件で分かっていること [2]"}`（破線の箱に「不明」）
-- `assumptions`（仮定の差分）：`studies` は 1〜3 個の `{"label": "[2]", "chips": ["仮定", …], "result": "得られること"}`、`self` は `{"kept": [...], "dropped": [...], "added": [...], "result": "新しく得たこと"}`。外した札は「外した」と書いて取り消し線、加えた札は「加えた」と書いて `--emph`
+- `assumptions`（仮定の差分）：`studies` は 1〜3 個の `{"label": "[2]", "chips": ["仮定", …], "result": "得られること"}`、`self` は `{"kept": [...], "dropped": [...], "added": [...], "result": "新しく得たこと"}`。外したカードは「外した」と書いて取り消し線、加えたカードは「加えた」と書いて `--emph`
 - 本研究は字で書いて `--emph` の枠で囲む。`selfLabel` で名前を替え（既定「本研究」）、`heads` で 3 つの列の見出しを替える（answers は 問い・従来・本研究、assumptions は 研究・仮定・得られること）
 - 最も近い従来研究を `by` か `label` で名指しする。前提ごとの対比は m-tree（`dash: true`）
 
@@ -253,7 +253,8 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
 | `label-gap` | number | `12` | 辺の名前・金額と箱との最小の間（px）。近ければ線から離す |
 | `orient` | string | `"right"` | 座標がないときの向き：right か down |
 
-証明や手法の各ステップに合わせて箱と矢印を出し、文と図の対応を見せるときに使う。
+証明や手法の各ステップに合わせて箱と矢印を出し、文と図の対応を見せるときに使う
+（motion-slides スキル §6）。
 
 座標を書かなければ、パーツが箱を置く（向きは `orient`）。前の箱へ戻る辺と、箱にかかる辺は外側を回る。
 
@@ -332,7 +333,7 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
 
 - 子の `<a href>` 1 つがカード 1 枚。`href` は `#<スライドの id>`（そのステップ 0）か `#<id>:<ステップのキー>`（`0`・`1`・… か `concl`）。id は取り込みのときに付く。中身（文字・`<b>` など）がカードの題になる
 - `data-icon`：題の左の丸に入れる短い字（`一`・`1`・`A` など。色は `--term`）。`data-sub`：題の下の副題（`--muted`）
-- 困ったとき：`layout="list"`（1 列の横に長い札）で症状ごとに札を並べ、`data-msg` に画面に出る文をそのまま書く（札の中に枠で出る）。対処のスライドの最後に一覧へ戻るリンク `<a href="#<一覧の id>">困ったときの一覧へ</a>`
+- 困ったとき：`layout="list"`（1 列の横に長いカード）で症状ごとにカードを並べ、`data-msg` に画面に出る文をそのまま書く（カードの中に枠で出る）。対処のスライドの最後に一覧へ戻るリンク `<a href="#<一覧の id>">困ったときの一覧へ</a>`
 - ステップ：`per-step="n"` ならカードが n 枚ずつステップごとに出る（`data-from` から。同じステップの中は `stagger` 秒ずつずれる）。
   `per-step="0"`（既定）なら初めから全部（ステップを使わない）。ステップは (k, t) だけで決まる
 - 並び：`cols`（既定はカードの数から：3 枚までは 1 行、4 枚は 2 列、それより多ければ 3 列）。カードの高さの下限は CSS の `--mm-h`（既定 104px）、間は `--mm-gap`（18px）。

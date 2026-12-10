@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # music のパーツ
 
-指示のバージョン：f37f780d
+指示のバージョン：1e96c5d1
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|

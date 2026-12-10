@@ -78,7 +78,7 @@ try {
   assert.deepEqual(registryProblems(read.index, rebuilt.index), []);
   const wrong = structuredClone(rebuilt.index);
   wrong.components.find((p) => p.name === 'shape').sha256 = '0'.repeat(64);
-  assert.ok(registryProblems(read.index, wrong).some((p) => p.includes('shape@1.0.0')));
+  assert.ok(registryProblems(read.index, wrong).some((p) => p.startsWith('shape@') || p.includes(' shape@')));
   const edited = { ...read.files, 'narration.md': new TextEncoder().encode(new TextDecoder().decode(read.files['narration.md'] || new Uint8Array()) + '\n') };
   const a = await tierA(r.html, edited);
   assert.ok(a.ok, a.reason);

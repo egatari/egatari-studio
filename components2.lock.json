@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/egatari/components",
-  "default": "2.26.1",
+  "default": "2.27.0",
   "catalogues": {
     "2.0.0": {
       "tag": "v2.0.0",
@@ -3201,6 +3201,169 @@
         "venn": "337c793d32360f59fedcfe8018dedd454d1872dbfde51da4903a6c3885debeb7"
       }
     },
+    "2.27.0": {
+      "tag": "v2.27.0",
+      "tarballSha256": "3b628ba3c9b7d71c4f3c30e9e37e5a60acf5b74f79dddd2ceaf9881d2e563594",
+      "manifestSha256": "9d5683d36c1dcd622d0b7a1ceb4b0f9dd1ac15c67aebe411d263a7d2a5fab969",
+      "parts": {
+        "balance": "2.0.3",
+        "bars": "2.1.2",
+        "base": "1.3.1",
+        "boxplot": "2.0.8",
+        "boxplot-core": "1.0.0",
+        "callout": "2.2.1",
+        "cards": "2.1.1",
+        "cast-face": "1.0.1",
+        "checklist": "2.0.2",
+        "ci": "2.0.4",
+        "classify2d": "2.0.2",
+        "code": "2.2.2",
+        "code-core": "1.0.2",
+        "codetree": "2.1.1",
+        "codetree-core": "1.0.0",
+        "collect": "2.1.1",
+        "compare": "2.0.6",
+        "construct": "2.0.1",
+        "contour": "2.0.2",
+        "contour-core": "1.0.0",
+        "contrast": "2.0.1",
+        "ctable": "2.0.2",
+        "curves": "2.4.1",
+        "cycle": "2.1.1",
+        "diverge": "2.0.2",
+        "expr": "1.0.0",
+        "fieldmap": "2.0.2",
+        "fishbone": "2.1.3",
+        "flow": "2.2.1",
+        "focus": "2.0.2",
+        "folds": "2.1.3",
+        "gendai": "2.0.5",
+        "heatmap": "2.1.4",
+        "heatmap-core": "1.0.0",
+        "hissan": "2.0.5",
+        "hist": "2.0.9",
+        "hist-core": "1.0.0",
+        "icons": "1.0.0",
+        "kakijun": "2.1.1",
+        "kanbun": "2.0.5",
+        "kanbun-core": "1.0.0",
+        "keyboard": "2.0.7",
+        "kobun": "2.0.5",
+        "kpi": "2.0.8",
+        "map-japan": "2.3.1",
+        "map-world": "2.3.1",
+        "mapping": "2.1.1",
+        "market": "2.1.1",
+        "markup-reader": "1.0.4",
+        "matrix": "2.1.1",
+        "menu": "2.1.1",
+        "network": "2.2.1",
+        "nnet": "2.1.1",
+        "numberline": "2.1.1",
+        "numeric": "2.0.1",
+        "orbit": "2.0.8",
+        "order": "2.0.1",
+        "particles": "2.0.4",
+        "pie": "2.1.1",
+        "plot": "1.1.4",
+        "predict": "2.3.1",
+        "quad": "2.1.3",
+        "sampling": "2.0.3",
+        "scatter": "2.1.1",
+        "score": "2.1.4",
+        "scroll": "2.0.1",
+        "seq": "2.2.1",
+        "shape": "1.0.1",
+        "sweep": "2.2.1",
+        "syntax": "2.0.5",
+        "tape": "2.1.1",
+        "timeline": "2.2.1",
+        "timer": "2.0.8",
+        "trace": "2.0.2",
+        "tree": "2.2.1",
+        "vector": "2.1.1",
+        "venn": "2.1.1"
+      },
+      "content": {
+        "balance": "2faccb3e58124bd4921e5e66b1a70c7184ff9ad13812d4ac96de5e9022056270",
+        "bars": "c6d7fba8a4a49448680aa9eafb7ed6061e4f75e47abaa3abbe9cd64b62e80c3c",
+        "base": "bd3862d60fe04eef5237927717f94f53a1db03bb686385bc05b70de3e8a0af4f",
+        "boxplot": "036febf14fab09fbd3927135cc63dfcf9aab7fe9554eaccb38c8e942a54b5c22",
+        "boxplot-core": "728576c57a5ccb39531ad4cb8074fce95480f01603a77dbf57dca0e52199f7c4",
+        "callout": "c3c91cb049a8aaafde0e702faf6839d330a152a7cbc8c4dc0e0de26467a7934a",
+        "cards": "a80da3dae7692d6b2c275e07540f4d582918b80528cad22209cabc41bc2b2d9e",
+        "cast-face": "18db0c7dc3cfe726a976be61ae12aa14e9f7f8b391b6503c73fa1bcafc2f2cc6",
+        "checklist": "f18930eecc5c346f6266dc7398a3f626ee6b5fdcb4031549c0795cf65ba56348",
+        "ci": "c8e1164a6b87d886d207a9fc2ea007879fde2cbac1189a5563d93af52ab467e3",
+        "classify2d": "086d614d4fe0e7a536e308ba34f90e4956c9a90d2e6845bcfee3a1d456b39e5f",
+        "code": "203aef6d4c6fe75a15752c15c2e4ced4df0942eeec8bfe90a0883ab7ff3f4a46",
+        "code-core": "5b79a52d74cc95bd4f8db65f8ca269234f850804d26339ab23723931b77e194b",
+        "codetree": "4564f41b47347b381fdcf6bcdd4d285ef2ed5c14def4fa416da8aa921fbbcbb2",
+        "codetree-core": "da267bc65fde0a9279127d5a82f6c253ad74984da6fb11391f00604ad9ffe80d",
+        "collect": "54b0eee780211a530128973381abb93aa2e17bb7bfbf68e3ac46f831297b281e",
+        "compare": "8180cd148fb9b2415dcf495d67467cffa3efea9e6cf625c08839a37ae6984e1c",
+        "construct": "fbbbebbf457dc14308c037d8a0dafe6084b09c5a30892ea0b212827f230c1766",
+        "contour": "46a509807bba4410b1d5be28e8359575a8f817bf29a5b5e8461d680fb26e9d81",
+        "contour-core": "a1c2b2fa06e4229815ab82a9202c266ec887a67632a175854c7d136a92389ca3",
+        "contrast": "d1e9491046e2667efe95c423d98bce8b52841a27dc4770b60287708ee3c53614",
+        "ctable": "646ab3707a97cea04794288551421b117028dff07cad18379ec4b7a082ba9675",
+        "curves": "efd7b3aaf7b8800d520de7735650d0896bf3fdcb6f9467af7062dcdfc774bfb8",
+        "cycle": "825bec89159dc17329beb8f210ae0e06114b5fb9278582bc31da8b4d70301c2c",
+        "diverge": "3c0321e8e6ef77b8aa65143c2601f54468063edcd66130caea8a69b10e1a2060",
+        "expr": "c5fd7713e55e96d75824a21146c0251896d7d9dd028b4d169191433135a97981",
+        "fieldmap": "b1d738640a33a40f115895375a0ee8ba278a7c96cb42051ad977a02aaa76b213",
+        "fishbone": "040aa3ae2236b7d4078b1aca6f702fe8f5178f006e761fa4babb7ec6cdc806ed",
+        "flow": "ca35cb3abaf9529cea3c220bc89edd06f395bc8601379d91906248b7e6c8d098",
+        "focus": "2c015708d9c61d8016319bc9f398e7d108a3c7c1e38137c00d77f68a006ef41e",
+        "folds": "dfb4b2c65655f841239c5e52bd23a0e6e0c8185509375baf75eb71f6520291ad",
+        "gendai": "a4ad5d789dacc9254532e7c8e4636f2b492570409a709fbeafb5f369ceb82a9e",
+        "heatmap": "b6c5d0106d5dcc44affe95eb76261033f362a83eb346f45eea8f4299e6655d08",
+        "heatmap-core": "711cf58fa946c9c0abc953b2f695d02bf5a5a7f73851b09f834e894baf88be38",
+        "hissan": "d6d8bd4f4eac548d1553b4eb6cb14f2b694f368718c2c0448383beb8d1ca363a",
+        "hist": "63be55e9762ca941a12ee2aa519ee706a41b2c48e36492b5ef1ecdbace1ea11f",
+        "hist-core": "8a4b6dce84d7a69aaafeb75c1c572fe7904fd49e3169c1c85851ccaeae2a7b11",
+        "icons": "a36740b1b8a1429fe2ce3af57367bee9a005dbf3ea74533fe81ed870995139a7",
+        "kakijun": "9d070c86191061616f1470c4c3bbf4ae7885aea5ec59ee7abf379ff3b0e64a0a",
+        "kanbun": "a39f749c4e99fcbced7cf60f2a0c3dbb680fe97f6c8dc1da17feb5a662343c5a",
+        "kanbun-core": "df3fdb2aed487d4f6e60a8abab1fe0d1e9fa2a4193fd162edf3c384ea8db5a1b",
+        "keyboard": "363838938a1e8fdd5aab95543abb43dae02fdd7afb2e027cbadb6302f52ef673",
+        "kobun": "a149aec0735dee1ecbf05645b0984c79508bce7ef164cca9d00d3776404648f2",
+        "kpi": "c710abe25ebdea4c20da79643df0510bdebff44674e5802a90fa14be7e94434a",
+        "map-japan": "e1b39bea306b832b5c5bad5ccfebe5a7f8dea27b4fe692b01f36bf2e72b24411",
+        "map-world": "0a33f2b8c71edb6c23f2fa1da6b86a907a46cac8477d295c46c5e340ae4eaf77",
+        "mapping": "f34511f87387f1563dfcf21630cc949403755fe28da5eca8414d5d31f82e33e3",
+        "market": "91c3b3f6683da65accd9e2e040f1252dad9f87990ed25720793cb2c263917dcd",
+        "markup-reader": "2ff305017403a2a39567d417cfd485117d3cc373ac81cb24e474fd86b3f7a123",
+        "matrix": "f50ede468a97211a6a5cb6dfd4699ec1ef9d040633cfbd3a14ea2836e6c24683",
+        "menu": "fc1e9019c19a8dbab30fbbf0c00de3331276a2df26dd860acfb268445983ac8b",
+        "network": "4381cac21c5cfc418fb99e8b38623d68ce3bf8cf0752dcc541437aa462750539",
+        "nnet": "1bc3f47e89cb7013a082bc6d082121bca15842fcab3849c8664b4652c6aa88de",
+        "numberline": "3fb381105031da27c4353d8a63bfe2a2a91904cfdfc77146213ba8ac5dda9867",
+        "numeric": "40ae46ae74018e6cf47183300d5ac087aba7f86c48c1da0cd0060dbe8c6428b1",
+        "orbit": "6d49c15744e951368d8d5cfcc51ee3cdae12d3d5f5331dd2e48edea3f2fc217a",
+        "order": "119a3511739f9977b6fb02f6ec765d5eacf1a51193504e95811f13dfb97d3826",
+        "particles": "ef28c7abba4bf1e733665cacf99102d3bdc5f0c86990d451f6f284747a4f17e7",
+        "pie": "add44c555d9aeb7d09664ea6349fa6675235544c5a685155e454db9bc356cc1b",
+        "plot": "af7b4c221840325650303985ae4f8ac27d8ebe87a566d7411d8f62f87dbae41f",
+        "predict": "d180f8261153449ecd064a714aa4d96561762dc242657382c9160be8c8d855a6",
+        "quad": "2bd6056995661d1862359bfa74bcc99daadf4a23d90fbace6a38bddedde4d72c",
+        "sampling": "6f930b4a81355512a977683681aba309f70997cdca3c693d77b5f04e2b594639",
+        "scatter": "0a113b9acd3d32d672fb57d90564dc01e7de50127474c49346d0b64a57c3ebf1",
+        "score": "eeb7e11353e5c123032207cafd3ab61721801c51ad5339045ceb071ae037e4a0",
+        "scroll": "f5615d3b567981cf13348bc4f606bc6546249336060d4afe0378945031e5f46b",
+        "seq": "6e504dd6dee857c920e1f9ee13f74bc05d8bbbdba73fb8b08c90b963cd5a6323",
+        "shape": "aa991b544a54a48112b380d3989a485113df07b0f337f0f32c41eac333247d26",
+        "sweep": "0f1822f487a40cedaff4148e6dc3d3ce05429086ce07ecac5f6eec301f383176",
+        "syntax": "34373e7b89f8161f603571a800523751077e4dc6f260882b277e683d72676139",
+        "tape": "5c10f2d93b079cd1e84eda615607d14b5018332c4f56a960b4c3606df50ef57e",
+        "timeline": "8e5f4a4d0c397fd4639055e2968f7f02789c7ff34700f86f3e275de31022bcd8",
+        "timer": "20e5c7585f27e4404d3ff468ac562be78c045848221ca1ad83da4a169b43abca",
+        "trace": "4f21453fa72a04ed0bd1d545dc37a2ac2b8f392fb55af81f6ca78c4e323c6555",
+        "tree": "f117d35feb09e39d4bfe2b0196556de17f6cb73fe620134c58243395a13d4fba",
+        "vector": "c15b47b9856b0aa52de711af829adb35496a59d690ac837df4de8be1e25e1f17",
+        "venn": "ca78de967947002fad55eff85f1d23c7eaecb54cd727fd33739df995ba3dbd39"
+      }
+    },
     "2.3.0": {
       "tag": "v2.3.0",
       "tarballSha256": "46480ea715b73ef01bed807501316df96f5aacb63a96fa01af5cf14ede7f0f39",
@@ -4841,6 +5004,16 @@
           "plot": "1.1.3"
         },
         "license": "MIT"
+      },
+      "2.0.3": {
+        "sha256": "d27c280bc76458adb1efb4132cac7eab5fa026fe09ce59c07696b80afde6e00b",
+        "kind": "element",
+        "tag": "m-balance",
+        "requires": {
+          "base": "1.3.1",
+          "plot": "1.1.4"
+        },
+        "license": "MIT"
       }
     },
     "bars": {
@@ -4897,6 +5070,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.1.2": {
+        "sha256": "c4298578678762eb9902f0b3dac8fda0bcbe21cae076c66ad6b77ab5beba9fef",
+        "kind": "element",
+        "tag": "m-bars",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "base": {
@@ -4929,6 +5111,14 @@
         "kind": "library",
         "requires": {
           "shape": "1.0.0"
+        },
+        "license": "MIT"
+      },
+      "1.3.1": {
+        "sha256": "4a52d7c04ac3f427e386ac5cccd6f22f3b9380209b9167e52676c1f5dabe2b9d",
+        "kind": "library",
+        "requires": {
+          "shape": "1.0.1"
         },
         "license": "MIT"
       }
@@ -5021,6 +5211,17 @@
           "plot": "1.1.3"
         },
         "license": "MIT"
+      },
+      "2.0.8": {
+        "sha256": "4fe30e19c60c1a6cda36520d55ec402b003d370406c39b4f074226347f3332c6",
+        "kind": "element",
+        "tag": "m-boxplot",
+        "requires": {
+          "base": "1.3.1",
+          "boxplot-core": "1.0.0",
+          "plot": "1.1.4"
+        },
+        "license": "MIT"
       }
     },
     "boxplot-core": {
@@ -5065,6 +5266,15 @@
         "tag": "m-callout",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.2.1": {
+        "sha256": "07898a56ac3ff1c6334f735b7c80a3466c5a6aea87f9aadf10352ce7704d99ef",
+        "kind": "element",
+        "tag": "m-callout",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -5139,6 +5349,16 @@
           "icons": "1.0.0"
         },
         "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "cc00b457b933de30c1ada3bf7c2b6c1688e5cbf16be8e66f1f2f704b14dfdfa4",
+        "kind": "element",
+        "tag": "m-cards",
+        "requires": {
+          "base": "1.3.1",
+          "icons": "1.0.0"
+        },
+        "license": "MIT"
       }
     },
     "cast-face": {
@@ -5171,6 +5391,15 @@
         "tag": "m-checklist",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.2": {
+        "sha256": "d7c6e577a32c8002a94ff917a4b943ad576179987d51478dd523e717157524e9",
+        "kind": "element",
+        "tag": "m-checklist",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -5215,6 +5444,16 @@
           "plot": "1.1.3"
         },
         "license": "MIT"
+      },
+      "2.0.4": {
+        "sha256": "40f3e7f14896b6db23f36a5ce95f75bcca1340b032dbf05e53242b585f9b4966",
+        "kind": "element",
+        "tag": "m-ci",
+        "requires": {
+          "base": "1.3.1",
+          "plot": "1.1.4"
+        },
+        "license": "MIT"
       }
     },
     "classify2d": {
@@ -5234,6 +5473,16 @@
         "tag": "m-classify2d",
         "requires": {
           "base": "1.3.0",
+          "contour-core": "1.0.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.2": {
+        "sha256": "c38c57e8a4c0d9b8ad66fec0c6fd338fc9e165204a32e7300e950d0ecf4fae11",
+        "kind": "element",
+        "tag": "m-classify2d",
+        "requires": {
+          "base": "1.3.1",
           "contour-core": "1.0.0"
         },
         "license": "MIT"
@@ -5277,6 +5526,16 @@
           "code-core": "1.0.1"
         },
         "license": "MIT"
+      },
+      "2.2.2": {
+        "sha256": "13d98f23e10ecaf2c790fb17cddffb574a5b8c56879dcd1b4924945da09734bd",
+        "kind": "element",
+        "tag": "m-code",
+        "requires": {
+          "base": "1.3.1",
+          "code-core": "1.0.2"
+        },
+        "license": "MIT"
       }
     },
     "code-core": {
@@ -5293,6 +5552,14 @@
         "kind": "library",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "1.0.2": {
+        "sha256": "e6ef12cd4822a6d2d9a4aceae516f49ef647757c5331799822d2b1bd70425a7a",
+        "kind": "library",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -5384,6 +5651,16 @@
         "tag": "m-codetree",
         "requires": {
           "base": "1.3.0",
+          "codetree-core": "1.0.0"
+        },
+        "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "7128f44457f3dc59484d2f1ef6d54c865171687ad655cb3265874c80fd16dd47",
+        "kind": "element",
+        "tag": "m-codetree",
+        "requires": {
+          "base": "1.3.1",
           "codetree-core": "1.0.0"
         },
         "license": "MIT"
@@ -5537,6 +5814,26 @@
           }
         },
         "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "9f48d6acbbfb8f48a055fa6997f9f1c2cb6c825f6702cfad31595cf1c2b4562c",
+        "kind": "element",
+        "tag": "m-collect",
+        "requires": {
+          "base": "1.3.1",
+          "markup-reader": "1.0.4"
+        },
+        "build": {
+          "fields": {
+            "targets[].tex": "katex"
+          },
+          "options": {
+            "katex": {
+              "output": "html"
+            }
+          }
+        },
+        "license": "MIT"
       }
     },
     "compare": {
@@ -5593,6 +5890,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.0.6": {
+        "sha256": "47998de670378af3c78681f63245d752606c3d8b41360b2985caf698426fc0dc",
+        "kind": "element",
+        "tag": "m-compare",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "construct": {
@@ -5602,6 +5908,15 @@
         "tag": "m-construct",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.1": {
+        "sha256": "7764ee76d37573549efd4bd7e0f7502ad599429e193d81a76dc775f84ffaa3d9",
+        "kind": "element",
+        "tag": "m-construct",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -5628,6 +5943,17 @@
           "contour-core": "1.0.0"
         },
         "license": "MIT"
+      },
+      "2.0.2": {
+        "sha256": "5f06cc499ed9d263d5f5d6e8268a34c0c032d9ac0f2d45f801f31ad9e1989e9b",
+        "kind": "element",
+        "tag": "m-contour",
+        "requires": {
+          "base": "1.3.1",
+          "expr": "1.0.0",
+          "contour-core": "1.0.0"
+        },
+        "license": "MIT"
       }
     },
     "contour-core": {
@@ -5645,6 +5971,15 @@
         "tag": "m-contrast",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.1": {
+        "sha256": "604f548a497bdb91acbd6c5f909a8ecf1f9d7c79165d2b0a57ccf389664a288e",
+        "kind": "element",
+        "tag": "m-contrast",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -5665,6 +6000,15 @@
         "tag": "m-ctable",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.2": {
+        "sha256": "84f3175dafc1d89d985f7083468c72eeaa6d4b5218eb961de819775bfeea0d9b",
+        "kind": "element",
+        "tag": "m-ctable",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -5777,6 +6121,17 @@
           "base": "1.3.0",
           "expr": "1.0.0",
           "plot": "1.1.3"
+        },
+        "license": "MIT"
+      },
+      "2.4.1": {
+        "sha256": "c91b53581390b7271fedd71a6d32fec6345c378dab5653455b018f82f8c661bc",
+        "kind": "element",
+        "tag": "m-curves",
+        "requires": {
+          "base": "1.3.1",
+          "expr": "1.0.0",
+          "plot": "1.1.4"
         },
         "license": "MIT"
       }
@@ -5949,6 +6304,27 @@
           }
         },
         "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "142cb8ec0bdd3eabbcc4806a92055bcad4eb8a5df5289c4883f27cd2704979c5",
+        "kind": "element",
+        "tag": "m-cycle",
+        "requires": {
+          "base": "1.3.1",
+          "markup-reader": "1.0.4"
+        },
+        "build": {
+          "fields": {
+            "nodes[].tex": "katex",
+            "center.tex": "katex"
+          },
+          "options": {
+            "katex": {
+              "output": "html"
+            }
+          }
+        },
+        "license": "MIT"
       }
     },
     "diverge": {
@@ -5967,6 +6343,15 @@
         "tag": "m-diverge",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.2": {
+        "sha256": "bf21c619aa60ed09ad8b67ee5762b046faad6edf646e274a3348b61c65a6f8a1",
+        "kind": "element",
+        "tag": "m-diverge",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -5995,6 +6380,15 @@
         "tag": "m-fieldmap",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.2": {
+        "sha256": "f52d413b864b9ecf845555aa23f64d801ef77e79cac9c31307a355bcda112fa9",
+        "kind": "element",
+        "tag": "m-fieldmap",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -6154,6 +6548,27 @@
         "requires": {
           "base": "1.3.0",
           "markup-reader": "1.0.3"
+        },
+        "build": {
+          "fields": {
+            "effect.tex": "katex",
+            "nodes[].tex": "katex"
+          },
+          "options": {
+            "katex": {
+              "output": "html"
+            }
+          }
+        },
+        "license": "MIT"
+      },
+      "2.1.3": {
+        "sha256": "692725aa21c3e839fcb8cd6e44e471669e48d78b11ac6b65c994b3cff03d7512",
+        "kind": "element",
+        "tag": "m-fishbone",
+        "requires": {
+          "base": "1.3.1",
+          "markup-reader": "1.0.4"
         },
         "build": {
           "fields": {
@@ -6369,6 +6784,26 @@
           }
         },
         "license": "MIT"
+      },
+      "2.2.1": {
+        "sha256": "e4329a1dbf4a959a0e43a493dc290e3235c780b0b16309def2084f788efa835e",
+        "kind": "element",
+        "tag": "m-flow",
+        "requires": {
+          "base": "1.3.1",
+          "markup-reader": "1.0.4"
+        },
+        "build": {
+          "fields": {
+            "nodes[].tex": "katex"
+          },
+          "options": {
+            "katex": {
+              "output": "html"
+            }
+          }
+        },
+        "license": "MIT"
       }
     },
     "focus": {
@@ -6387,6 +6822,15 @@
         "tag": "m-focus",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.2": {
+        "sha256": "22f6b248572dd6bfac40b77113c81996893cdac3178f6db00e408c09916bb5b9",
+        "kind": "element",
+        "tag": "m-focus",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -6436,6 +6880,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.1.3": {
+        "sha256": "070eae81616f2fb67d6e9276b9dcb8713e01058455fd6f8ac4e30ede77bc0fca",
+        "kind": "element",
+        "tag": "m-folds",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "gendai": {
@@ -6481,6 +6934,15 @@
         "tag": "m-gendai",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.5": {
+        "sha256": "98f8a6d149f4b07170a0a95e3097cf8c6dd49f8e1e70d4b773fe27fe128144ef",
+        "kind": "element",
+        "tag": "m-gendai",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -6555,6 +7017,16 @@
           "heatmap-core": "1.0.0"
         },
         "license": "MIT"
+      },
+      "2.1.4": {
+        "sha256": "b15998a28101d41efd991bb193ee0c817bc38485eda96952be4a7596b77e7e69",
+        "kind": "element",
+        "tag": "m-heatmap",
+        "requires": {
+          "base": "1.3.1",
+          "heatmap-core": "1.0.0"
+        },
+        "license": "MIT"
       }
     },
     "heatmap-core": {
@@ -6608,6 +7080,15 @@
         "tag": "m-hissan",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.5": {
+        "sha256": "da4ed29fe6ed36b32aa5b8ebf07561f4349c3eb41df75cc15432b12e208c28cf",
+        "kind": "element",
+        "tag": "m-hissan",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -6709,6 +7190,17 @@
           "base": "1.3.0",
           "hist-core": "1.0.0",
           "plot": "1.1.3"
+        },
+        "license": "MIT"
+      },
+      "2.0.9": {
+        "sha256": "976494f1761761a599f988753104605b1a2be5f5b95fbd1264518c0eb3f478c5",
+        "kind": "element",
+        "tag": "m-hist",
+        "requires": {
+          "base": "1.3.1",
+          "hist-core": "1.0.0",
+          "plot": "1.1.4"
         },
         "license": "MIT"
       }
@@ -6848,6 +7340,28 @@
         },
         "glyphs": "0123456789とめはねらい",
         "license": "MIT AND OFL-1.1"
+      },
+      "2.1.1": {
+        "sha256": "9f38702f1cb4a646adf8b614160567115ff663b0171407f2acb62f5d74db621b",
+        "kind": "element",
+        "tag": "m-kakijun",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "build": {
+          "subset": [
+            {
+              "data": "block:strokes",
+              "key": "char"
+            },
+            {
+              "data": "block:stroke-meta",
+              "key": "char"
+            }
+          ]
+        },
+        "glyphs": "0123456789とめはねらい",
+        "license": "MIT AND OFL-1.1"
       }
     },
     "kanbun": {
@@ -6897,6 +7411,16 @@
         "tag": "m-kanbun",
         "requires": {
           "base": "1.3.0",
+          "kanbun-core": "1.0.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.5": {
+        "sha256": "9cba90946f36fd26c2521aca1c982a16d3e88c6bd3b0503b7f2e84078566fc8a",
+        "kind": "element",
+        "tag": "m-kanbun",
+        "requires": {
+          "base": "1.3.1",
           "kanbun-core": "1.0.0"
         },
         "license": "MIT"
@@ -6973,6 +7497,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.0.7": {
+        "sha256": "447307e48ce594a14faf8d2466bed944c161482e3a4bbbe22943f183c26d6170",
+        "kind": "element",
+        "tag": "m-keyboard",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "kobun": {
@@ -7018,6 +7551,15 @@
         "tag": "m-kobun",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.5": {
+        "sha256": "6faa434d89b3b52f2334cf2a9c7ef08c37c36781ae1366b5ed0877600d0cdfb0",
+        "kind": "element",
+        "tag": "m-kobun",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -7092,6 +7634,15 @@
         "tag": "m-kpi",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.8": {
+        "sha256": "536afc9f4f7d6fb1853a7794d2dcf3929e0a2451c6ed3ac2d3e5601b5dc74c97",
+        "kind": "element",
+        "tag": "m-kpi",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -7183,6 +7734,16 @@
         },
         "glyphs": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789()-.,×–−、。〜あいかがきくけさしすただつてでとなにのはばべまもりるれろをェオクジトノブ・三上下中丹九井京人以位佐例値児入八兵凡出分前動北区千南単原取口可号名和四図国土地城域埼塗大奈媛定宮富小尖尺山岐岡岩島崎川州広府度庫当形後徳愛手択捉描数新方既日書木未本東枠栃根桁梨森歌歯沖海満滋潟熊父玉田番異畿目県知石硫神福秋秒竹笠級経緯縄縮置群舞良色茨葉西見諸賀足近道部都重野釣長関閣阜阪限階青静項領香馬高魚鳥鹿黄（）：；",
         "license": "MIT"
+      },
+      "2.3.1": {
+        "sha256": "15e9e8e2c207c41da6b2d97edd26652d92e6202498eaf47874e9b9f4b48e0700",
+        "kind": "element",
+        "tag": "m-map-japan",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "glyphs": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789()-.,×–−、。〜あいかがきくけさしすただつてでとなにのはばべまもりるれろをェオクジトノブ・三上下中丹九井京人以位佐例値児入八兵凡出分前動北区千南単原取口可号名和四図国土地城域埼塗大奈媛定宮富小尖尺山岐岡岩島崎川州広府度庫当形後徳愛手択捉描数新方既日書木未本東枠栃根桁梨森歌歯沖海満滋潟熊父玉田番異畿目県知石硫神福秋秒竹笠級経緯縄縮置群舞良色茨葉西見諸賀足近道部都重野釣長関閣阜阪限階青静項領香馬高魚鳥鹿黄（）：；",
+        "license": "MIT"
       }
     },
     "map-world": {
@@ -7262,6 +7823,16 @@
         },
         "glyphs": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789()-.,°×−、。〜あいかがきくけごしすただつてでとにのはばべまらりるれろをァアィイウェエォオカガキギクグケコゴサザシジスズセゼソタダチッツテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモャュユョヨラリルレロワン・ー上下世中丹主京人以位例値入六共凡出分列前動北千南単口台号合名和図国土地域基塗大太央字定小尖属島州帰度後択捉数文方既日書有朝未本東桁極樺歯民沖洋湾満界目礁秒竹符米級経線緯群舞色衆西見語諸赤足軍連道邦長閣限陸階離韓項領首鮮鳥（）：；",
         "license": "MIT"
+      },
+      "2.3.1": {
+        "sha256": "0a8ab4237c5cc84415cd362fbe4d284e36db49940299a2ed3ac5ca75f96d714e",
+        "kind": "element",
+        "tag": "m-map-world",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "glyphs": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789()-.,°×−、。〜あいかがきくけごしすただつてでとにのはばべまらりるれろをァアィイウェエォオカガキギクグケコゴサザシジスズセゼソタダチッツテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモャュユョヨラリルレロワン・ー上下世中丹主京人以位例値入六共凡出分列前動北千南単口台号合名和図国土地域基塗大太央字定小尖属島州帰度後択捉数文方既日書有朝未本東桁極樺歯民沖洋湾満界目礁秒竹符米級経線緯群舞色衆西見語諸赤足軍連道邦長閣限陸階離韓項領首鮮鳥（）：；",
+        "license": "MIT"
       }
     },
     "mapping": {
@@ -7298,6 +7869,15 @@
         "tag": "m-mapping",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "427b2e16407f73d4264b34be05a5978a7aabacaee0081d880431a77091df6fe4",
+        "kind": "element",
+        "tag": "m-mapping",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -7365,6 +7945,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "50f17626b418e1b8effa615cbe3a0fc1d1ff06e8842366815ad55ae619506487",
+        "kind": "element",
+        "tag": "m-market",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "markup-reader": {
@@ -7399,6 +7988,14 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "1.0.4": {
+        "sha256": "fba3da4c0b55e81c041ae699f3f42a5e5e913ad280a7eff19c8ca0783697dd76",
+        "kind": "library",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "matrix": {
@@ -7417,6 +8014,15 @@
         "tag": "m-matrix",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "d139089452e567cfe91733dc0f53c950f6e4b0ee36b797d2b226edd95a581d06",
+        "kind": "element",
+        "tag": "m-matrix",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -7484,6 +8090,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "0a5335e29df9c56937c4270e71e66cc8663b15a0ac9ae3961a61a0ed8972b485",
+        "kind": "element",
+        "tag": "m-menu",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "network": {
@@ -7513,6 +8128,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.2.1": {
+        "sha256": "dfb0e93e5a2eee28163500bdf3aa43a7827e0cc23187d40e7dc6fccd262dde2a",
+        "kind": "element",
+        "tag": "m-network",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "nnet": {
@@ -7540,6 +8164,15 @@
         "tag": "m-nnet",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "efe619f311ae10a0ad3ac4886c22b4e6f5b4994859af2435763db288288ff47d",
+        "kind": "element",
+        "tag": "m-nnet",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -7598,6 +8231,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "af7d49b0cb42677796cf29a9cec23525cec85457cec5d87318569093353fab04",
+        "kind": "element",
+        "tag": "m-numberline",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "numeric": {
@@ -7607,6 +8249,15 @@
         "tag": "m-numeric",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.1": {
+        "sha256": "41f81097c4059b17046cb2ce9588eb2b5838dd86d1ee2a9e6b19ea318345a714",
+        "kind": "element",
+        "tag": "m-numeric",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -7683,6 +8334,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.0.8": {
+        "sha256": "f7e2428439ea1f5a633c5b4c3d076634c232a3f166addabc0e9d8f62bfe6563a",
+        "kind": "element",
+        "tag": "m-orbit",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "order": {
@@ -7692,6 +8352,15 @@
         "tag": "m-order",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.1": {
+        "sha256": "f37f19df5c68db24765f44e426352e589e1fc825da4234ee93fe88fc4d91d348",
+        "kind": "element",
+        "tag": "m-order",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -7730,6 +8399,15 @@
         "tag": "m-particles",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.4": {
+        "sha256": "e0c057e760699fbe7ea1730a6d86200ef3cd555db86d69eab60939bd040aae90",
+        "kind": "element",
+        "tag": "m-particles",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -7788,6 +8466,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "5bad86efe8371bb3cb9e102c0ebcbd2e0da891795f537d8e5af450f729c30564",
+        "kind": "element",
+        "tag": "m-pie",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "plot": {
@@ -7836,6 +8523,14 @@
         "kind": "library",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "1.1.4": {
+        "sha256": "0692ea1a55c50651bd3f5f260ca27ce9170d27d9d30d7bdfc2aa917bd45bd898",
+        "kind": "library",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -7930,6 +8625,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.3.1": {
+        "sha256": "629df5d7f96c0aacb4db6fa85c51bb1931d44be40d0271cfd3c677dd44cf1fde",
+        "kind": "element",
+        "tag": "m-predict",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "quad": {
@@ -8004,6 +8708,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.1.3": {
+        "sha256": "57bd7a1ace6c2ad124a2ae553b08a9c3ae6d21900636e58a9d2f672be85015ae",
+        "kind": "element",
+        "tag": "m-quad",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "sampling": {
@@ -8034,6 +8747,16 @@
         "requires": {
           "base": "1.3.0",
           "plot": "1.1.3"
+        },
+        "license": "MIT"
+      },
+      "2.0.3": {
+        "sha256": "55c4147e003e15614447bd5ab9ae3366c9ff29fe41cda5bb11e7e504ae20a2c6",
+        "kind": "element",
+        "tag": "m-sampling",
+        "requires": {
+          "base": "1.3.1",
+          "plot": "1.1.4"
         },
         "license": "MIT"
       }
@@ -8116,6 +8839,16 @@
         "requires": {
           "base": "1.3.0",
           "plot": "1.1.3"
+        },
+        "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "266be61829a56a6fe201540f931add05747a123e7d2d5036d553735f1aa72c25",
+        "kind": "element",
+        "tag": "m-scatter",
+        "requires": {
+          "base": "1.3.1",
+          "plot": "1.1.4"
         },
         "license": "MIT"
       }
@@ -8210,6 +8943,21 @@
           }
         },
         "license": "MIT"
+      },
+      "2.1.4": {
+        "sha256": "7382ba05db6e3733db21d5a73ffd77712870b984800ab4a30ed82e4d68230d64",
+        "kind": "element",
+        "tag": "m-score",
+        "requires": {
+          "base": "1.3.1",
+          "markup-reader": "1.0.4"
+        },
+        "build": {
+          "fields": {
+            "abc": "abcjs"
+          }
+        },
+        "license": "MIT"
       }
     },
     "scroll": {
@@ -8219,6 +8967,15 @@
         "tag": "m-scroll",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.1": {
+        "sha256": "c2d6a1a3abdeb3e149e5ff9f4cd01bc9028ba4f5385890b3af76a55ba5f3dfe7",
+        "kind": "element",
+        "tag": "m-scroll",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -8313,11 +9070,27 @@
           "plot": "1.1.3"
         },
         "license": "MIT"
+      },
+      "2.2.1": {
+        "sha256": "8860ef613bc764bd3b53c999fc6b73353b9dd32dabbe27dbf5aed4ef5b6fc8eb",
+        "kind": "element",
+        "tag": "m-seq",
+        "requires": {
+          "base": "1.3.1",
+          "plot": "1.1.4"
+        },
+        "license": "MIT"
       }
     },
     "shape": {
       "1.0.0": {
         "sha256": "27ffba8c236317568dbfd14a1a3cdabd6fe59f933d1f9e5ce6c8c7de6405a911",
+        "kind": "library",
+        "requires": {},
+        "license": "MIT"
+      },
+      "1.0.1": {
+        "sha256": "d45e08bdbb0b31a4ed5be79a8e98446efe4b7bc56bf7bc8d22af66e8499148c0",
         "kind": "library",
         "requires": {},
         "license": "MIT"
@@ -8411,6 +9184,17 @@
           "plot": "1.1.3"
         },
         "license": "MIT"
+      },
+      "2.2.1": {
+        "sha256": "104a2863b09ae5c4fa6d860ad8c7b55bb5e6442ad8399c550dc04dffb715002f",
+        "kind": "element",
+        "tag": "m-sweep",
+        "requires": {
+          "base": "1.3.1",
+          "expr": "1.0.0",
+          "plot": "1.1.4"
+        },
+        "license": "MIT"
       }
     },
     "syntax": {
@@ -8456,6 +9240,15 @@
         "tag": "m-syntax",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.0.5": {
+        "sha256": "016fe46919071e798e8257effeb05719d38b15093f236987faec6f7a9ffe95d3",
+        "kind": "element",
+        "tag": "m-syntax",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -8521,6 +9314,15 @@
         "tag": "m-tape",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "248b6236628562c8bbcbb31141cf821cb727ce4595a2e3118ce1dde732c9436c",
+        "kind": "element",
+        "tag": "m-tape",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -8685,6 +9487,26 @@
           }
         },
         "license": "MIT"
+      },
+      "2.2.1": {
+        "sha256": "c2124d91284894732cfb768689985f4a894a6b6bc56d97255a8e52b6d61d2ac7",
+        "kind": "element",
+        "tag": "m-timeline",
+        "requires": {
+          "base": "1.3.1",
+          "markup-reader": "1.0.4"
+        },
+        "build": {
+          "fields": {
+            "nodes[].tex": "katex"
+          },
+          "options": {
+            "katex": {
+              "output": "html"
+            }
+          }
+        },
+        "license": "MIT"
       }
     },
     "timer": {
@@ -8759,6 +9581,15 @@
           "base": "1.3.0"
         },
         "license": "MIT"
+      },
+      "2.0.8": {
+        "sha256": "2cdf2643ef2a90d34e7ad0d7d0664e79a7d811fa7b36fe01ccbd958ccc46fbec",
+        "kind": "element",
+        "tag": "m-timer",
+        "requires": {
+          "base": "1.3.1"
+        },
+        "license": "MIT"
       }
     },
     "trace": {
@@ -8779,6 +9610,16 @@
         "requires": {
           "base": "1.3.0",
           "code-core": "1.0.1"
+        },
+        "license": "MIT"
+      },
+      "2.0.2": {
+        "sha256": "ad93388be7b4618fa78ea11129ec1924e3a4f0ed010ed7cf3976f76151b1417c",
+        "kind": "element",
+        "tag": "m-trace",
+        "requires": {
+          "base": "1.3.1",
+          "code-core": "1.0.2"
         },
         "license": "MIT"
       }
@@ -8963,6 +9804,26 @@
           }
         },
         "license": "MIT"
+      },
+      "2.2.1": {
+        "sha256": "dcab50938fddfd123f3bb8afc821d05212645608c7eb6de497c018ad1953fd3f",
+        "kind": "element",
+        "tag": "m-tree",
+        "requires": {
+          "base": "1.3.1",
+          "markup-reader": "1.0.4"
+        },
+        "build": {
+          "fields": {
+            "nodes[].tex": "katex"
+          },
+          "options": {
+            "katex": {
+              "output": "html"
+            }
+          }
+        },
+        "license": "MIT"
       }
     },
     "vector": {
@@ -8990,6 +9851,15 @@
         "tag": "m-vector",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "ea33eb0ca983e21eb15ca0ededcf130a558faef021afc597b2587d9c7ee98811",
+        "kind": "element",
+        "tag": "m-vector",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }
@@ -9046,6 +9916,15 @@
         "tag": "m-venn",
         "requires": {
           "base": "1.3.0"
+        },
+        "license": "MIT"
+      },
+      "2.1.1": {
+        "sha256": "acb98a7e566244bf211302136c6c749b28eb3e0fb8d2981fb089b1eaa4373c61",
+        "kind": "element",
+        "tag": "m-venn",
+        "requires": {
+          "base": "1.3.1"
         },
         "license": "MIT"
       }

@@ -787,10 +787,18 @@ for (const [code, what] of [
   ok(Object.keys(v2251.parts).every((n) => n in v2260.parts) && ch2260 === 'cast-face@1.0.0 hist@2.0.8', `2.26.0: nothing removed since 2.25.1; new or changed: ${ch2260}`);
   // 2.26.1：cast-face 1.0.1（3 つの並びを凍らせた。描く顔は 1.0.0 と同じ）。既定
   const v2261 = lock2.catalogues['2.26.1'];
-  ok(lock2.default === '2.26.1' && v2261 && v2261.tag === 'v2.26.1' && v2261.tarballSha256 === 'cd1f891da68bbd16c0e90d1afe2f0b6d8e59eb6c15c10d55bc2929ef43cb3302' && v2261.manifestSha256 === 'efdfc1876fd635d173ce1ce30eefd90944d19fc28f28c30ad953a4912c27cdc9',
-    '2.26.1: the default; pinned to the released tarball and manifest (v2.26.1)');
+  ok(v2261 && v2261.tag === 'v2.26.1' && v2261.tarballSha256 === 'cd1f891da68bbd16c0e90d1afe2f0b6d8e59eb6c15c10d55bc2929ef43cb3302' && v2261.manifestSha256 === 'efdfc1876fd635d173ce1ce30eefd90944d19fc28f28c30ad953a4912c27cdc9',
+    '2.26.1: pinned to the released tarball and manifest (v2.26.1)');
   const ch2261 = Object.keys(v2261.parts).filter((n) => v2260.parts[n] !== v2261.parts[n]).map((n) => `${n}@${v2261.parts[n]}`).sort().join(' ');
   ok(Object.keys(v2260.parts).every((n) => n in v2261.parts) && ch2261 === 'cast-face@1.0.1', `2.26.1: nothing removed since 2.26.0; new or changed: ${ch2261}`);
+  // 2.27.0：2.0 のパーツのすべての patch を上げた（shape 1.0.1 は Studio v0.6.26 の kit/shape.js を写し直し、base 1.3.1。キーは §8.4 に合わせ、
+  // 処理するキーにだけ preventDefault。README の言葉は v0.6.26 の用語集に）。土台の -core・expr・icons・cast-face は据え置き。既定
+  const v2270 = lock2.catalogues['2.27.0'];
+  ok(lock2.default === '2.27.0' && v2270 && v2270.tag === 'v2.27.0' && v2270.tarballSha256 === '3b628ba3c9b7d71c4f3c30e9e37e5a60acf5b74f79dddd2ceaf9881d2e563594' && v2270.manifestSha256 === '9d5683d36c1dcd622d0b7a1ceb4b0f9dd1ac15c67aebe411d263a7d2a5fab969',
+    '2.27.0: the default; pinned to the released tarball and manifest (v2.27.0)');
+  const same2270 = Object.keys(v2270.parts).filter((n) => v2261.parts[n] === v2270.parts[n]).sort().join(' ');
+  ok(Object.keys(v2261.parts).every((n) => n in v2270.parts) && same2270 === 'boxplot-core cast-face codetree-core contour-core expr heatmap-core hist-core icons kanbun-core' && v2270.parts.shape === '1.0.1' && v2270.parts.base === '1.3.1',
+    `2.27.0: nothing removed since 2.26.1; unchanged: ${same2270}; shape@${v2270.parts.shape}, base@${v2270.parts.base}`);
   // 2.0 のパーツは再生器のグローバル（DECK）を使わない（注釈の外）
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'\\])\/\/.*$/gm, '$1');
   const uses = Object.entries(rc.parts).filter(([n, v]) => /\bDECK\s*\./.test(strip(fs.readFileSync(partFile(n, v), 'utf8')))).map(([n]) => n);
