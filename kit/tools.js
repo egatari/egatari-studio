@@ -908,7 +908,6 @@ function buildBar(){
     if (b[0] === "mute" && !(DECK.hasComponentSounds && DECK.hasComponentSounds())) return;
     if (b[0] === "cast" && !(DECK.castForm && DECK.castForm())) return;   // キャラクター（拡張 cast）：キャラクターを描くファイルだけ
     if (b[0] === "view" && !(DECK.panes && (!DECK.panes.offered || DECK.panes.offered().length > 1))) return;   // 表示（並べ方。kit/panes.js）：動画・発表者ビューの中の画面にはない
-    if (b[0] === "full" && !canFull()) return;   // 全画面：要素の全画面がない所（iPhone の Safari・全画面を許さない枠の中）では出さない（deck.js）
     var e = document.createElement("button"); e.type = "button";
     e.setAttribute("data-b", b[0]);
     e.title = TIP[b[0]] + (b[1] ? kk(b[1]) : "");
@@ -918,6 +917,9 @@ function buildBar(){
     e.innerHTML = (ICON[b[0]] || ICON.play) + (b[1] ? "<kbd>" + b[1] + "</kbd>" : "") + (b[0] === "pen" || b[0] === "vpen" ? '<i class="dt-dot" aria-hidden="true"></i>' : "");
     // スライドの番号：字だけ（キーは title に）。幅は枚数の桁で決め、「9 / 12」と「10 / 12」で変わらないようにする（数字は等幅）
     if (b[0] === "page"){ var dg = String(pageMain() || 1).length; e.textContent = ""; e.style.minWidth = "calc(" + (2 * dg + 3) + "ch + 12px)"; }
+    // 全画面：要素の全画面がない所（iPhone の Safari・全画面を許さない枠の中）では隠す（deck.js）。作らずにおくと、Egatari Viewer の
+    // 「使えない」の知らせが帯より先に届いたとき、後の「使える」の知らせで出せない（handoff #80）。出し入れは deck-fullscreen-available
+    if (b[0] === "full") e.hidden = !canFull();
     e._act = b[2];
     cb.appendChild(e);
     // 消えるペンの後ろに、ペンの間だけ出る色のボタン
