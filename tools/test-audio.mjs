@@ -9,7 +9,7 @@
 //     Esc で板に戻る（フォーカスは「● 録音」）・音量の調整・音が割れた知らせ・600 秒の上限（試験では短く）・書けなかったテイクは
 //     「まだ使っていない音声」に残る・マイクを使えない知らせ・録り直し・「前に戻す」→
 //     口述原稿を直すと「古い」の印と警告 → TTS（差し替え）で作り直す：読み辞書を通した文・{mark} の区切りの cues・recipe（processing・dictionary）・最新に戻る →
-//     前処理の版（recipe.textNormalize を書く。古い版の一覧は出さない。#83）・
+//     前処理の版（recipe.textNormalize を書く。古い版の一覧は出さない。#83）・言語の区切り {lang:en|…} は区切りの言語の声（bob_en）と recipe.voices・
 //     声の欄（見本・voice.json・知らない声は知らせて既定の声。自分の参照音声の名前の知らせはそのまま見える）・掛け合いの読む原稿の印・Esc で窓を閉じる（上から 1 つずつ・Shift で全部）
 //   組み立て：deck-audio に音声の kind（tts・recorded。dry-run は付けない。1 ファイルにも）
 //   持ち運べる 1 ファイル：権利の確認のあと録音して使い、「保存」が段 A（音声の段階だけが変わる）で、読み戻すと録音の記録と MP3 の塊
@@ -309,6 +309,7 @@ try {
   const man2 = JSON.parse(await opfsRead('audio/manifest.json'));
   const e2 = man2.segments[key];
   ok(e2.kind === 'tts' && e2.sync === 'auto' && e2.recipe.engine === 'stub' && e2.recipe.seed === 42 && e2.recipe.voice.expert === 'bob' && !('novice' in e2.recipe.voice) && e2.recipe.textNormalize === 'join-num-counter@1', 'tts: manifest entry kind tts with recipe (voices of the roles that speak, textNormalize)');
+  ok(!('voices' in e2.recipe), 'tts: a step without language spans gets no recipe.voices (key absent)');
   ok((await audioState()).state === 'fresh', 'tts: up to date again');
   ok((await opfsList('.cache/edits') || []).some((n) => n.endsWith('-manifest.json')), 'tts: the previous manifest was backed up to .cache/edits/');
   ok((await opfsList('audio')).filter((n) => n.endsWith('.mp3')).length === 3, 'tts: the earlier recordings stay in audio/ (not deleted)');
@@ -364,6 +365,42 @@ try {
     await page.evaluate(async (txt) => { const w = await (await window.__testDir.getDirectoryHandle('audio')).getFileHandle('manifest.json'); const x = await w.createWritable(); await x.write(txt); await x.close(); }, JSON.stringify(manC, null, 1));
     await page.evaluate(() => window.__APP_TEST.audioPanel.reload());
     await page.waitForFunction(() => !window.__APP_TEST.audio().loading && document.getElementById('dev-audio-voices'), null, { timeout: scaled(15000) });
+  }
+  // 言語の区切り {lang:en|…}（format spec §8.2、handoff #169 の 2）：この PC の AI 音声は、区切りの文を区切りの言語の声で読む（tts/synth.py と同じ順。
+  // voice.json がないので台本の声 bob → 参照音声 bob_en）。recipe.voices は {en: {expert: 'bob_en'}}（この段階で話す役だけ）。
+  // key の取り直しの数（waitUsed）と A の数を変えないよう、別の段階（更新の式 [1]）で作り、後で台本と記録を戻す
+  {
+    f = await frameReady();
+    await f.evaluate(() => DECK.go(2, 1, false));
+    await page.waitForFunction(() => (window.__APP_TEST.ui().pos || {}).k === 1);
+    const kS = (await page.evaluate(() => window.__APP_TEST.ui().pos)).key;
+    const nrS = await page.evaluate((k) => window.__APP_TEST.api('GET', '/__dev/narration?key=' + encodeURIComponent(k)), kS);
+    const rS = await page.evaluate(([k, nr]) => window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, k.lastIndexOf(':')), stepKey: k.slice(k.lastIndexOf(':') + 1), rev: nr.rev, turns: nr.turns.map((t, i) => (i ? t : { ...t, text: t.text + ' {lang:en|learning rate}' })) }), [kS, nrS]);
+    ok(rS._status === 200 && rS.changed && nrS.turns.every((t) => (t.role || 'expert') === 'expert'), `span: an expert-only step got an English span (${kS})`);
+    await page.evaluate(() => window.__APP_TEST.audioPanel.reload());
+    await page.waitForFunction((k) => { const s = window.__APP_TEST.audio(); return !s.loading && s.key === k; }, kS, { timeout: scaled(15000) });
+    await page.evaluate(() => { window.__ttsCalls.length = 0; });
+    await page.click('#dev-audio-tts');
+    await page.waitForFunction((k) => { const s = window.__APP_TEST.audio(); return !s.busy && !s.loading && s.key === k && s.entry && s.entry.kind === 'tts'; }, kS, { timeout: scaled(30000) });
+    const callsS = await page.evaluate(() => window.__ttsCalls);
+    const spanCalls = callsS.filter((c) => c.text === 'learning rate');
+    ok(spanCalls.length === 1 && spanCalls[0].voices.expert === 'bob_en' && spanCalls[0].role === 'expert', `span: the English piece is asked for with voice bob_en (${JSON.stringify(callsS.map((c) => [c.text, c.role, c.voices.expert]))})`);
+    ok(callsS.length >= 2 && callsS.filter((c) => c.text !== 'learning rate').every((c) => c.voices.expert === 'bob' && !c.text.includes('{') && !c.text.includes('learning')), 'span: the Japanese pieces keep the script voice bob, without markup');
+    const eS = JSON.parse(await opfsRead('audio/manifest.json')).segments[kS];
+    ok(eS && eS.kind === 'tts' && JSON.stringify(eS.recipe.voices) === JSON.stringify({ en: { expert: 'bob_en' } }) && JSON.stringify(eS.recipe.voice) === JSON.stringify({ expert: 'bob' }), `span: recipe.voices is {"en":{"expert":"bob_en"}} and recipe.voice stays {"expert":"bob"} (${eS && JSON.stringify({ voice: eS.recipe.voice, voices: eS.recipe.voices })})`);
+    ok(eS && eS.inputHash === await PF.inputHash(parseNarration(await opfsRead('narration.md')).find((x) => `${x.slideKey}:${x.stepKey}` === kS)) && (await audioState()).state === 'fresh', 'span: the take is up to date (inputHash of the narration with the span)');
+    const eK = JSON.parse(await opfsRead('audio/manifest.json')).segments[key];
+    ok(eK && eK.kind === 'tts' && !('voices' in eK.recipe), 'span: the AI voice of a step without spans has no recipe.voices');
+    // 後始末：台本を戻し、足した記録を外して、key に戻る
+    const nrB = await page.evaluate((k) => window.__APP_TEST.api('GET', '/__dev/narration?key=' + encodeURIComponent(k)), kS);
+    await page.evaluate(([k, nr, turns]) => window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, k.lastIndexOf(':')), stepKey: k.slice(k.lastIndexOf(':') + 1), rev: nr.rev, turns }), [kS, nrB, nrS.turns]);
+    const manS = JSON.parse(await opfsRead('audio/manifest.json'));
+    delete manS.segments[kS];
+    await page.evaluate(async (txt) => { const w = await (await window.__testDir.getDirectoryHandle('audio')).getFileHandle('manifest.json'); const x = await w.createWritable(); await x.write(txt); await x.close(); }, JSON.stringify(manS, null, 1));
+    f = await frameReady();
+    await f.evaluate(() => DECK.go(2, 2, false));
+    await page.evaluate(() => window.__APP_TEST.audioPanel.reload());
+    await page.waitForFunction((k) => { const s = window.__APP_TEST.audio(); return !s.loading && s.key === k && s.entry && document.getElementById('dev-audio-voices'); }, key, { timeout: scaled(15000) });
   }
   // 声の欄（#18・#19）：1 人の語りなら欄は 1 つ。見本を鳴らす（モデルは読み込まない）。選ぶと voice.json に書く
   ok(await page.evaluate(() => { const s = [...document.querySelectorAll('#dev-audio-voices select')]; return s.length === 1 && [...s[0].options].map((x) => x.value).join() === 'bob,alice' && s[0].value === 'bob'; }), 'voice: one picker for a one-speaker deck, bob and alice for Japanese');
