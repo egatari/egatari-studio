@@ -32,7 +32,7 @@ Pick one.
 - **Editor app, nothing to install**: open <https://studio.egatari.org/> in Chrome or Edge and make or open an Egatari file there ([Editor app](#editor-app-no-install)).
 - **With an AI chatbot**: in Studio, choose **Download the AI skill** in **Help (?)**, or get the release asset `egatari-make-<version>-ja.zip` / `-en.zip`, and add it to an AI chatbot such as ChatGPT, Gemini or Claude ([docs/with-claude.md](docs/with-claude.md)).
 - **With AI agents**: install the Egatari skills for Claude Code or Codex, turn on their updates (Claude Code: `/plugin` → Marketplaces → egatari → Enable auto-update; Codex: `npx egatari@0.6.x skills update` after each Studio release) and ask for a file ([Claude Code](#using-it-with-claude-code), [Codex](#using-it-with-codex)).
-- **Opening a received file**: double-click it to open and play in a browser; on iPhone and iPad use [Egatari Viewer](docs/viewer.md).
+- **Opening a received file**: double-click it to open and play in a browser; [Egatari Viewer](docs/viewer.md) for iPhone and iPad is being prepared for release.
 - **Handing a file out**: [docs/distributing.md](docs/distributing.md) (play-only copies, SCORM packages, multi-language `egatari build ja/ en/ --scorm`).
 - **Command line**:
 
@@ -43,7 +43,7 @@ npx egatari check mytalk/deck.html
 npx egatari build mytalk/deck.html --portable
 ```
 
-Needs Node.js 22.23.4 or newer (24.22.1 or newer for Node 24) ([Requirements](#requirements)). More commands: [With npm (no clone)](#with-npm-no-clone); to work from a clone of the repository, see [Working from a clone](#working-from-a-clone).
+Needs Node.js 22.23.4 or newer in the 22 line, 24.22.1 or newer in the 24 line, or 26.12.1 or newer ([Requirements](#requirements)). More commands: [With npm (no clone)](#with-npm-no-clone); to work from a clone of the repository, see [Working from a clone](#working-from-a-clone).
 
 ## Features
 
@@ -186,7 +186,7 @@ What video needs (ffmpeg, uv, a TTS server, reference voices) is under Tier 2 in
 | | Tier 1: slides (core) | Tier 2: narrated video (optional) |
 |---|---|---|
 | You get | HTML slides, presenter view, the option to show later steps faintly, PDF | per-step MP4 clips, a full video, an Egatari file with audio |
-| Needs | Node.js 22.23.4 or newer (24.22.1 or newer for Node 24); Google Chrome only for the quality checker, PDF and tests | everything in tier 1, plus ffmpeg, uv, a TTS server and reference voices |
+| Needs | Node.js 22.23.4 or newer in the 22 line, 24.22.1 or newer in the 24 line, or 26.12.1 or newer; Google Chrome only for the quality checker, PDF and tests | everything in tier 1, plus ffmpeg, uv, a TTS server and reference voices |
 | Optional | uv (font subsetting) | |
 
 **Slides are fully usable without TTS.** No tier-1 command imports anything from `tts/` or `render/`, and `build`, `check` and the dev server work when `audio/` and `voice.json` are absent. Without audio, autoplay (`a`) uses the default timing for each step, and the script still shows in the presenter view as speaker notes.
@@ -266,7 +266,7 @@ The steps below run the tools from a clone of this repository (to work on Studio
 
 **Tier 1 (slides)**
 
-- [Node.js](https://nodejs.org/) 22.23.4 or newer (24.22.1 or newer for Node 24), a release with the latest security fixes (see [SECURITY.md](SECURITY.md))
+- [Node.js](https://nodejs.org/) 22.23.4 or newer in the 22 line, 24.22.1 or newer in the 24 line, or 26.12.1 or newer, a release with the latest security fixes (see [SECURITY.md](SECURITY.md))
 - Google Chrome or Microsoft Edge for `kit/check.mjs`, `egatari pdf`, screenshots and tests (through `playwright-core`: Chrome first, then Edge). Building and presenting only need a browser to open the file. Without either, run `npx playwright-core install chromium` (the tools then fall back to Playwright's Chromium) or set `CHROME_PATH=/path/to/chrome-or-chromium`
 - Optional: [uv](https://docs.astral.sh/uv/). After `node tools/get-fonts.mjs` downloads the BIZ UDPGothic (and BIZ UDPMincho) TTF files, the build uses uv to run `pyftsubset` and embeds only the glyphs you use. Without the TTF files (or without uv) it embeds the matching `@fontsource` WOFF2 subsets instead. Those files are larger but look the same
 

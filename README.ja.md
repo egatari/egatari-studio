@@ -32,7 +32,7 @@ Egatari ファイルは自己完結した 1 つの HTML で、ステップ表示
 - **編集アプリ（インストール不要）**：Chrome か Edge で <https://studio.egatari.org/> を開き、その場で Egatari ファイルを作成する・開く（[編集アプリ](#editor-app)）。
 - **対話型 AI と**：Studio の **使い方（?）→ AI のスキルをダウンロード**、またはリリースの `egatari-make-<version>-ja.zip`／`-en.zip` を対話型の生成 AI（ChatGPT・Gemini・Claude など）に追加し、作成を依頼する（[docs/with-claude.ja.md](docs/with-claude.ja.md)）。
 - **AI エージェントと**：Claude Code・Codex にスキルをインストールし、自動で更新されるようにして（Claude Code は `/plugin` → Marketplaces → egatari → Enable auto-update、Codex は Studio のリリースのたびに `npx egatari@0.6.x skills update`）、作成を依頼する（[Claude Code で使う](#claude-code)、[Codex で使う](#codex)）。
-- **受け取ったファイルを見る**：ダブルクリックでブラウザで開いて再生する。iPhone・iPad では [Egatari Viewer](docs/viewer.ja.md)。
+- **受け取ったファイルを見る**：ダブルクリックでブラウザで開いて再生する。iPhone・iPad 向けの [Egatari Viewer](docs/viewer.ja.md) は公開の準備中。
 - **配る**：[docs/distributing.ja.md](docs/distributing.ja.md)（再生専用・SCORM パッケージ・複数言語の `egatari build ja/ en/ --scorm`）。
 - **コマンドライン**：
 
@@ -43,7 +43,7 @@ npx egatari check mytalk/deck.html
 npx egatari build mytalk/deck.html --portable
 ```
 
-Node.js 22.23.4 以上（24 なら 24.22.1 以上）が要る（[要るもの](#requirements)）。ほかのコマンドは [npm で使う（clone しない）](#npm)、clone して使うなら [クローンして使う](#clone)。
+Node.js 22.23.4 以上（22 系）・24.22.1 以上（24 系）・26.12.1 以上が要る（[要るもの](#requirements)）。ほかのコマンドは [npm で使う（clone しない）](#npm)、clone して使うなら [クローンして使う](#clone)。
 
 ## できること
 
@@ -190,7 +190,7 @@ node render/render.mjs $D/out/deck.html --out $D/video   # 1 ステップだけ�
 | | 段 1：スライド（中心） | 段 2：読み上げ付きの動画（任意） |
 |---|---|---|
 | できるもの | HTML のスライド、発表者ビュー、先のステップを薄く見せる設定、PDF | ステップごとの MP4、全体の動画、音声入りの Egatari ファイル |
-| 要るもの | Node.js 22.23.4 以上（24 なら 24.22.1 以上）。Google Chrome は品質チェック・PDF・テストにだけ使う | 段 1 のもの＋ffmpeg・uv・TTS のサーバー・参照音声 |
+| 要るもの | Node.js 22.23.4 以上（22 系）・24.22.1 以上（24 系）・26.12.1 以上。Google Chrome は品質チェック・PDF・テストにだけ使う | 段 1 のもの＋ffmpeg・uv・TTS のサーバー・参照音声 |
 | あると良いもの | uv（フォントのサブセット化） | |
 
 **スライドは TTS なしで全部使える。** 段 1 のコマンドは `tts/` と `render/` から何も読み込まない。`audio/` や `voice.json` がなくても build・check・開発サーバーは動く。音声がなければ、自動再生（`a`）は各ステップの既定の長さで進み、台本は発表者ビューにカンペとして出る。
@@ -272,9 +272,9 @@ node kit/build.mjs examples/minimal/deck.html --theme mylab
 
 **段 1（スライド）**
 
-- [Node.js](https://nodejs.org/) 22.23.4 以上（24 なら 24.22.1 以上）で、最新のセキュリティ修正を含むバージョン（[SECURITY.md](SECURITY.md) 参照）
+- [Node.js](https://nodejs.org/) 22.23.4 以上（22 系）・24.22.1 以上（24 系）・26.12.1 以上で、最新のセキュリティ修正を含むバージョン（[SECURITY.md](SECURITY.md) 参照）
 - Google Chrome か Microsoft Edge：`kit/check.mjs`・`egatari pdf`・スクリーンショット・テストで使う（`playwright-core` で Chrome、なければ Edge を探す）。ビルドと発表には、ファイルを開くブラウザがあればよい。どちらもなければ `npx playwright-core install chromium` を実行する（Playwright の Chromium を代わりに使う）か、`CHROME_PATH=/path/to/chrome-or-chromium` を指定する
-- あると良い：[uv](https://docs.astral.sh/uv/)。`node tools/get-fonts.mjs` で BIZ UDPゴシック（と BIZ UDP明朝）の TTF を取ってくると、build が uv で `pyftsubset` を動かし、使っているフォントだけを埋め込む。TTF（または uv）がなければ `@fontsource` の分割ファイル（WOFF2）のうち使うフォントを含むものを埋め込む。ファイルは大きくなるが見た目は同じ
+- あると良い：[uv](https://docs.astral.sh/uv/)。`node tools/get-fonts.mjs` で BIZ UDPゴシック（と BIZ UDP明朝）の TTF を取ってくると、build が uv で `pyftsubset` を動かし、フォントのうち使っている字だけを埋め込む。TTF（または uv）がなければ `@fontsource` の分割ファイル（WOFF2）のうち使う字を含むものを埋め込む。ファイルは大きくなるが見た目は同じ
 
 **Windows**
 
