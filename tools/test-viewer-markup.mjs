@@ -202,7 +202,9 @@ const hintOf = (p) => p.evaluate(() => { const h = document.getElementById('mark
     `on a phone the bar opens, the frame stays (${box0.y} → ${box1.y}) and nothing scrolls sideways`);
   // narrower than 560 px the button shows only its icon: a highlighter, not the pencil of a drawing tool (handoff #62); its name stays
   ok(await p.evaluate(() => { const b = document.getElementById('b-markup'), d = b.querySelector('svg path').getAttribute('d');
-    return !d.startsWith('M4 20h4L19 9') && d.includes('M3 21h8') && b.textContent.trim() === 'マークアップ'; }), 'on a phone the button is a highlighter icon, still named 「マークアップ」');
+    return !d.startsWith('M4 20h4L19 9') && d.includes('M3 21h8'); }), 'on a phone the button is a highlighter icon');
+  // icon only, the name still says how to leave while pressed (#161)
+  ok((await p.getByRole('button', { name: 'マークアップを終了', exact: true }).count()) === 1, 'on a phone the pressed button is named 「マークアップを終了」');
   await p.screenshot({ path: path.join(os.tmpdir(), 'viewer-markup-hint-phone.png') });
   await c.close(); }
 
@@ -213,8 +215,13 @@ const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 1280,
 { const { p } = await page(ctx);
   const f = await openBook(p, 'book.ega.html');
   const frameBox = await (await p.$('#lesson')).boundingBox();
+  const label = () => p.evaluate(() => [...document.querySelectorAll('#b-markup span')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent).join('|'));
+  ok((await label()) === 'マークアップ', 'not pressed, the button says 「マークアップ」');
   await p.click('#b-markup');
   ok(await p.isVisible('#markup-bar') && !(await p.isVisible('#b-close')) && (await p.getAttribute('#b-markup', 'aria-pressed')) === 'true', 'Markup swaps the header\'s content for the markup bar (pressed)');
+  // pressed, it says how to leave (#161), as 手書き says 「手書きを終了」; the name is the same
+  ok((await label()) === 'マークアップを終了' && (await p.getByRole('button', { name: 'マークアップを終了', exact: true }).count()) === 1, 'pressed, the button says and is named 「マークアップを終了」');
+  ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'the longer label does not push the bar sideways');
   const box2 = await (await p.$('#lesson')).boundingBox();
   ok(box2.y === frameBox.y && box2.height === frameBox.height, `the lesson's frame does not move or shrink (${frameBox.y}/${frameBox.height} → ${box2.y}/${box2.height})`);
   const before = await f.evaluate(() => document.getElementById('egatari-article').innerHTML);
