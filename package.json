@@ -1,6 +1,16 @@
 {
   "name": "egatari",
   "version": "0.6.26",
+  "description": "Egatari Studio: make and edit Egatari files (slides, script, audio and a book in one HTML file)",
+  "keywords": [
+    "egatari",
+    "slides",
+    "html",
+    "e-learning",
+    "scorm",
+    "tts",
+    "katex"
+  ],
   "license": "MIT",
   "homepage": "https://studio.egatari.org/",
   "repository": {
