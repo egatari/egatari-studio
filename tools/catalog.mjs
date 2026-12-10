@@ -54,21 +54,21 @@ for (const { name, version, dir } of parts2) {
 // 土台パーツは一覧に出さないが、icons（名前で引く線のアイコン）だけは README への 1 行の言及を添える
 const iconsLib = vendorLibrary2(ROOT, 'icons');
 
-const md = `# 部品の一覧
+const md = `# パーツの一覧
 
-\`node tools/catalog.mjs\` が部品庫の写しの既定の版（\`components.lock.json\`）の README.md の先頭から作る。手で直さない。
-部品は [egatari/components](https://github.com/egatari/components) のリリースの写し（\`npm run components:update -- vX.Y.Z\` で取り込む）。
+\`node tools/catalog.mjs\` がパーツライブラリのコピーの既定のバージョン（\`components.lock.json\`）の README.md の先頭から作る。手で直さない。
+パーツは [egatari/components](https://github.com/egatari/components) のリリースのコピー（\`npm run components:update -- vX.Y.Z\` で取り込む）。
 
-| 部品 | 版 | 内容 | 段階の数 | 受け取る値 | 見本 |
+| パーツ | バージョン | 内容 | ステップの数 | 受け取る値 | サンプル |
 |---|---|---|---|---|---|
 ${rows.join('\n')}
 
-## 2.x のパーツ（components2.lock.json の既定の版 ${catalogue2}）
+## 2.x のパーツ（components2.lock.json の既定のバージョン ${catalogue2}）
 
 1.x の目録にない、2.x 専用の要素パーツ（\`kind: "element"\`）。土台パーツ（\`kind: "library"\`：${libs2.join('・')}）は
-教材の作者が直接書かないので一覧には出さない。
+作成者が直接書かないので一覧には出さない。
 
-| 部品 | 版 | 内容 | 段階の数 | 受け取る値 | 見本 |
+| パーツ | バージョン | 内容 | ステップの数 | 受け取る値 | サンプル |
 |---|---|---|---|---|---|
 ${rows2.join('\n')}
 

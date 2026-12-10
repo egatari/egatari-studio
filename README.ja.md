@@ -1,4 +1,4 @@
-<!-- i18n: pair=README.md sha256=a6505cab9d80da45 -->
+<!-- i18n: pair=README.md sha256=54bebcd04c011a1e -->
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo/egatari-dark.svg">
@@ -14,14 +14,14 @@
 
 <p align="center">
   <a href="https://egatari.org/assets/video/egatari-intro-30s.mp4"><img src="https://egatari.org/assets/video/egatari-intro-30s-poster.jpg" width="640" alt="30 秒でわかる Egatari（動画）"></a><br>
-  <sub>30 秒でわかる Egatari（動画）。押すと再生します。</sub>
+  <sub>30 秒でわかる Egatari（動画）。押すと再生する。</sub>
 </p>
 
-Egatari は、スライド・台本・音声・本を 1 つの HTML ファイルにまとめる形式です。ブラウザで再生でき、生成 AI で作成・修正できます。Egatari Studio は、その Egatari ファイルを作成・編集するツール。
+Egatari は、スライド・台本・音声・本を 1 つの HTML ファイルにまとめる形式。ブラウザで再生でき、生成 AI で作成・修正できる。Egatari Studio は、その Egatari ファイルを作成・編集するツール。
 
 Egatari ファイルは自己完結した 1 つの HTML で、ステップ表示とパーツで説明の順を見せる。1 組のスライドと台本（`deck.html` と `narration.md`）から、スライドショー（先のステップを薄く見せることもできる）・PDF、そして必要なら TTS の動画まで作る。[Claude Code](https://claude.com/claude-code) のスキル（`skills/`）で動かす前提で作ってあるが、どの手順も Node のコマンドなので、Claude Code なしでも使える。
 
-*Egatari Studio（旧 motion-academic-slides）。npm のパッケージ・スキル・コマンドの名前は変わらない。*
+*Egatari Studio（旧 motion-academic-slides）。*
 
 ![TMLR 2026 のサンプルの 1 枚](docs/images/hero.png)
 
@@ -30,8 +30,10 @@ Egatari ファイルは自己完結した 1 つの HTML で、ステップ表示
 次のどれか 1 つで始められる。
 
 - **編集アプリ（インストール不要）**：Chrome か Edge で <https://studio.egatari.org/> を開き、その場で Egatari ファイルを作成する・開く（[編集アプリ](#editor-app)）。
-- **対話型 AI と**：対話型の生成 AI（ChatGPT・Gemini・Claude など）に make のスキル（`egatari-make-skill.zip`）を追加し、作成を依頼する（[Codex で使う](#codex) の末尾）。
+- **対話型 AI と**：Studio の **使い方（?）→ AI のスキルをダウンロード**、またはリリースの `egatari-make-<version>-ja.zip`／`-en.zip` を対話型の生成 AI（ChatGPT・Gemini・Claude など）に追加し、作成を依頼する（[docs/with-claude.ja.md](docs/with-claude.ja.md)）。
 - **AI エージェントと**：Claude Code・Codex にスキルをインストールし、自動で更新されるようにして（Claude Code は `/plugin` → Marketplaces → egatari → Enable auto-update、Codex は Studio のリリースのたびに `npx egatari@0.6.x skills update`）、作成を依頼する（[Claude Code で使う](#claude-code)、[Codex で使う](#codex)）。
+- **受け取ったファイルを見る**：ダブルクリックでブラウザで開いて再生する。iPhone・iPad では [Egatari Viewer](docs/viewer.ja.md)。
+- **配る**：[docs/distributing.ja.md](docs/distributing.ja.md)（再生専用・SCORM パッケージ・複数言語の `egatari build ja/ en/ --scorm`）。
 - **コマンドライン**：
 
 ```bash
@@ -41,7 +43,7 @@ npx egatari check mytalk/deck.html
 npx egatari build mytalk/deck.html --portable
 ```
 
-Node.js 22.23.4 以上が要る（[要るもの](#requirements)）。ほかのコマンドは [npm で使う（clone しない）](#npm)、clone して使うなら [クローンして使う](#clone)。
+Node.js 22.23.4 以上（24 なら 24.22.1 以上）が要る（[要るもの](#requirements)）。ほかのコマンドは [npm で使う（clone しない）](#npm)、clone して使うなら [クローンして使う](#clone)。
 
 ## できること
 
@@ -52,13 +54,15 @@ Node.js 22.23.4 以上が要る（[要るもの](#requirements)）。ほかの�
 - **国語**：縦書き（`.tate`）・ルビ・明朝（BIZ UDP明朝）・テーマ `kokugo`。`m-kanbun`（白文 → 返り点と送り仮名 → 読む順を 1 字ずつたどる → 書き下し文）、`m-kobun`（1 文ずつの品詞分解・押すと出る助動詞の活用表・現代語訳）、`m-gendai`（傍線・指示語から指す内容への矢印・段落の役割）。[参照](docs/reference.ja.md#国語kokugo)
 - **強調**：台本に `{mark:ID|circle}` と書くと、その言葉のところでスライドに手描きの下線・囲み・枠・スポット・レーザーポインターの点が出る
 - **モーフ**：`data-morph` のスライドでは、前のスライドの式や要素が今の位置へ滑ってくる（Keynote のマジックムーブ）
-- **1 組のスライドと台本で 2 つのモード**：スライドショー（`?mode=talk`）と動画（`?mode=video`）。先のステップを薄く見せるのはスライドショーの選び（`l`。`?mode=lecture` はこの選びを入れて開く）
+- **1 組のスライドと台本で 2 つのモード**：スライドショー（`?mode=talk`）と動画（`?mode=video`）。先のステップを薄く見せるのはスライドショーの設定（`l`。`?mode=lecture` はこの設定を入れて開く）
 - **発表のツール**：発表者ビュー（台本がカンペになる・タイマー）、スライド一覧、レーザーポインター、ペン、消えるペン、ツールバー
-- **テーマ**：基調色 1 つで切り替える（`themes/<名前>/tokens.css`）。パーツはテーマの変数だけを使う。同梱は 8 つで、新しいファイルは 7 つから選ぶ：藍（`default`）・墨（`sumi`）・国語・常盤・江戸紫・焦茶・浅葱。`business` は、それを使ったファイルをビルドできるように同梱のまま残す（[リファレンス](docs/reference.ja.md#テーマ)）
+- **テーマ**：基調色 1 つで切り替える（`themes/<名前>/tokens.css`）。パーツはテーマの変数だけを使う。同梱は 9 つで、新しいファイルは 8 つから選ぶ：藍（`default`）・墨（`sumi`）・国語・常盤・江戸紫・焦茶・浅葱・弁柄（`bengara`）。`business` は、それを使ったファイルをビルドできるように同梱のまま残す（[リファレンス](docs/reference.ja.md#テーマ)）
+- **SCORM**：`egatari build <作業フォルダ> --scorm` で、進み具合を記録できる LMS 向けの SCORM 1.2 パッケージを書く。`egatari build ja/ en/ --scorm` は複数言語のパッケージをまとめて作る。[配布のしかた](docs/distributing.ja.md#lms-で進み具合を取るscorm)
+- **本**：Egatari ファイルはスライドと並べて本（`article.md` か `article/`）を持てる。本とスライドは行き来できる。[docs/article.ja.md](docs/article.ja.md)
 - **品質管理**：規格（R-fit・R-steps など）がスライドと台本の満たすことを決め、品質チェック `kit/check.mjs`（`npm run check`）がはみ出し・文字の大きさ・ステップ・台本の抜け・配色のコントラスト・パーツの再現性・強調・モーフを調べる
-- **開発サーバー**：ブラウザの上で文言と台本を編集し、AI エージェントへのメモを保存できる
+- **開発サーバー**：ブラウザの上で文言と台本を編集し、コメントを保存できる
 - **Egatari ファイル（`.ega.html`）**：`--portable` で（作業フォルダの最上位に、題名から作った名前で。書いた場所は表示される）、オフラインで再生でき、原稿と音声も中に持つ 1 つの HTML を書く。作業フォルダに戻せる（`npm run portable -- unpack|pack`）。`--play-only` は編集できるスライドと台本を入れないコピー。Egatari ファイルの公開の形式 **Egatari（絵語り）**（[仕様](https://github.com/egatari/egatari-spec)、1.0 の草案）に従う。[参照](docs/reference.ja.md#1-ファイル--portable)
-- **出力**：単一の HTML（字・数式と、原稿が参照するローカルの画像・動画・CSS を埋め込み済み、オフラインで開ける）。印刷か `egatari pdf` で PDF
+- **出力**：単一の HTML（フォント・数式と、原稿が参照するローカルの画像・動画・CSS を埋め込み済み、オフラインで開ける）。印刷か `egatari pdf` で PDF
 
 **リファレンス**：選択肢・記法・キー・環境変数をすべて 1 ページに：[docs/reference.ja.md](docs/reference.ja.md)
 
@@ -84,13 +88,13 @@ Node.js 22.23.4 以上が要る（[要るもの](#requirements)）。ほかの�
 
 - **開く：** Chrome か Edge で **<https://studio.egatari.org/>** を開く（インストール不要）。または `npm run build:app` でビルドし、`dist/editor.html`（オフライン版のエディタ、約 10 MB）をダブルクリックで開く
 - **Egatari ファイルを開く（フォルダなしで）：** スタート画面の「ファイルを開く（.ega.html）…」（またはファイルをドラッグ＆ドロップ）で[Egatari ファイル（`.ega.html`）](docs/reference.ja.md#1-ファイル--portable)を開き、メモリの上で編集する。ファイルは動かさずに Worker の中で取り出す。「保存」で同じファイルに（またはダウンロード）、「名前を付けて保存…」で別のファイルに（「新しいファイルとして保存する」にチェックを入れれば、元のファイルを記録した新しい識別子のファイルに）、「作業フォルダにエクスポート…」で空のフォルダに原稿と音声をエクスポートする。ファイルの識別子と権利の表示は変えず、最初の編集の前にライセンスを見せる（改変を認めないライセンスは確認つき）。台本・音声・秒数の編集は再ビルドせずに保存し、ファイルのその所だけが変わる。スライドを編集したら、編集していないスライドの見え方が変わりうると知らせてから再ビルドする。フォルダを開いているときは「名前を付けて保存…」で Egatari ファイルに。今のどのブラウザでも使える（ファイルを選ぶダイアログがなければ保存はダウンロード）
-- **編集する：** 開発サーバーと同じキー。`e`＋ダブルクリックで原稿、`n` で台本、Alt / ⌥ option＋クリックで コメント（`comments.json`）、`c` で一覧。バックアップはフォルダの `.cache/edits/` に保存する
-- **作業フォルダを開く：** 作業フォルダ（`deck.html` の入ったもの）を画面にドラッグ＆ドロップするか「フォルダで作業する…」を押し、そのフォルダの編集を許可する。「新規作成…」は対話型 AI で新しい Egatari ファイルを作成する（新しい作業フォルダはコマンドの `npm run new`）。最近開いた作業フォルダはスタート画面に並ぶ
+- **編集する：** 開発サーバーと同じキー。`e`＋ダブルクリックで HTML を編集、`n` で台本、Alt / ⌥ option＋クリックで コメント（`comments.json`）、`c` で一覧。バックアップはフォルダの `.cache/edits/` に保存する
+- **作業フォルダを開く：** 作業フォルダ（`deck.html` の入ったもの）をページにドラッグ＆ドロップするか「フォルダで作業する…」を押し、そのフォルダの編集を許可する。「新規作成…」は対話型 AI で新しい Egatari ファイルを作成する（新しい作業フォルダはコマンドの `npm run new`）。最近開いた作業フォルダはスタート画面に並ぶ
 - **対話型 AI で下書き（AI エージェントなし）：** 「新規作成…」で 4 つの問い（使う場面・何について・見た目・AI に渡す指示が軽量か詳細か）に答えると、ChatGPT・Gemini・claude.ai に送信する [AI への指示](docs/authoring-with-llms.ja.md) をコピーでき、AI の出力をスライドと台本の 2 つの欄に貼り付ける（出力の全体をどちらかに貼れば 2 つに分ける）。エディタがスライドに id を付け、新しい Egatari ファイルとして作り（出力にスクリプトがあれば、開いたファイルと同じく動かす前に確認する）、品質チェックを実行する。品質チェックのパネルの「AI への修正依頼をコピー」は、指摘・破った規格・今のファイルを同じチャット向けにコピーし、その出力で「修正…」が今のファイルのスライドを置き換える（識別子と音声は変えない）。「スライドの挿入…」では、選んだスライドの後ろに AI で作成したスライドを挿入できる
 - **台本の音声を 1 ステップずつ：** 「音声」でステップの音声を聞き、作った後に台本が変わっていれば「古い」と示す。マイクから録音する（入力レベルの表示つき）、ファイルから取り込む、AI 音声をこの PC で作る（日本語は読み辞書つきの Irodori-TTS、英語は Kokoro。WebGPU が要り、モデルは初回だけ取得）で作り直すのどれかをして、「この音声を使う」。録音し直した音声は `tts/core.py` と同じく整え（無音を削り −20 LUFS）、出どころと一緒に MP3 で保存する（[詳しく](docs/editor.ja.md#台本の音声音声のパネル)）。Egatari ファイルでは再ビルドせずに保存する
 - **AI エージェントと一緒に：** ほかのもの（Claude Code・Codex・テキストエディタ）がファイルを変えると、2 秒ほどで気づいて再ビルドし、同じスライド・ステップのまま表示する。ビルドに失敗したら、修正されるまでプレビューの上にエラーを表示する
 - **言語：** ふだんはブラウザの言語に合わせる。右上の **English / 日本語** のボタン（または `?lang=en`・`?lang=ja`）で切り替える
-- **ツールの列：** ファイル ▾（新規作成…・開く…・保存・名前を付けて保存…・エクスポート ▸ 参加者用（再生専用）…／スライドを印刷・PDF に保存／本を印刷（本のないファイルは台本を印刷）・ファイルの情報…・フォルダで作業する…）、スライド ▾（スライドの挿入…・複製・削除・修正…）、品質チェック（警告の数）、プレビュー ▾（スライドショー・動画で確認、発表者ビュー（台本と次のステップを表示するウィンドウ）で確認）
+- **ツールの列：** ファイル ▾（新規作成…・開く…・保存・名前を付けて保存…・エクスポート ▸ 参加者用（再生専用）…／スライドを印刷・PDF に保存／本を印刷（本のないファイルは台本を印刷）・ファイルの情報…・フォルダで作業する…）、スライド ▾（スライドの挿入…・複製・削除・修正…）、品質チェック（警告の数）、プレビュー ▾（スライドショー・動画で確認、先のステップを薄く見せる、発表者ビュー（台本と次のステップを表示するウィンドウ）で確認）
 
 できないこと：自分の参照音声での TTS（`tts/synth.py`）・動画・`npm run check`（品質チェックのコマンド版）・`egatari pdf` はコマンドで行い、プレビューはフォルダの音声を鳴らさない（鳴らすのは音声のパネル）。ブラウザ版の品質チェックは一部の項目（はみ出し・文字の大きさ・字数・台本の抜け・コントラスト）だけで、目安にとどまる（全部は `npm run check`）。エクスポートするファイルは、コマンドでビルドしたものと同じくフォントをサブセット化する（サブセット化のツール、約 2 MB は初めてのエクスポートで読み込む）。リポジトリのパーツとテーマはアプリをビルドしたときのもの。作業フォルダの中のパーツ・テーマはフォルダから読む。
 
@@ -113,7 +117,7 @@ Claude Code・Cowork（Claude のデスクトップアプリ）で作る：[docs
 
 インストールしたら、自動更新を有効にする：`/plugin` → Marketplaces → egatari → Enable auto-update。Marketplaces のタブで egatari を選んで Enter を押し、開いた画面で Enable auto-update を選ぶ（一覧や Installed のタブにはない）。見つからないときは、リリースのたびに手で更新する：`claude plugin marketplace update egatari` のあと、`claude plugin update egatari@egatari` と `claude plugin update egatari-studio@egatari`。Claude Code が初めから自動で更新するのは Anthropic の公式のマーケットプレイスだけで、egatari のようなほかのマーケットプレイスは初めは自動更新が切れている。スキルの指示と品質チェックは Studio のバージョンごとに変わるので、古いスキルのままだと、新しい決まりや修正が使われない。スキルが古いとわかれば、スキル自身が 1 回だけ通知する（作業は止めない）。
 
-studio スキルはコマンドを npm の包み egatari（`npx egatari@0.6.x …`、[npm で使う（clone しない）](#npm)）で動かす。リポジトリの clone も `npm ci` も要らず、Node.js があればよい（初めに `npx egatari@0.6.x doctor` で足りないものとインストールの方法を確認する）。更新は `/plugin update egatari@egatari` と `/plugin update egatari-studio@egatari`。インストールしているツール（Claude Code・Codex）すべてをまとめて更新するには `npx egatari@0.6.x skills update` を実行し、ツールを再起動する。make だけを使う場合は、書き終えた作業フォルダを Chrome か Edge の <https://studio.egatari.org/> で開く。Mac の Safari は Egatari ファイル（.ega.html）で開く手順を使う。
+studio スキルはコマンドを npm のパッケージ egatari（`npx egatari@0.6.x …`、[npm で使う（clone しない）](#npm)）で動かす。リポジトリの clone も `npm ci` も要らず、Node.js があればよい（初めに `npx egatari@0.6.x doctor` で足りないものとインストールの方法を確認する）。更新は `/plugin update egatari@egatari` と `/plugin update egatari-studio@egatari`。インストールしているツール（Claude Code・Codex）すべてをまとめて更新するには `npx egatari@0.6.x skills update` を実行し、ツールを再起動する。make だけを使う場合は、書き終えた作業フォルダを Chrome か Edge の <https://studio.egatari.org/> で開く。Mac の Safari は Egatari ファイル（.ega.html）で開く手順を使う。
 
 <a id="codex"></a>
 ## Codex で使う
@@ -128,9 +132,9 @@ codex plugin add egatari-studio@egatari
 
 インストールしたら、Studio のリリースのたびに `npx egatari@0.6.x skills update` を実行して Codex を再起動する。スキルの指示と品質チェックは Studio のバージョンごとに変わるので、古いスキルのままだと、新しい決まりや修正が使われない。
 
-スライドと台本を書くだけなら `egatari`（Node.js は要らない）、ローカルの品質チェック・ビルド・パーツ作成・動画には `egatari-studio` もインストールする。Codex を再起動して作成を依頼する。Codex の workspace-write サンドボックスはネットとブラウザを塞ぐので、`check` と `build` はサンドボックスの外で、またはネットとブラウザを許して動かす。更新は `codex plugin marketplace upgrade egatari` のあと `codex plugin add egatari@egatari` と `codex plugin add egatari-studio@egatari` をもう一度（Codex に更新だけの命令はない）。`npx egatari@0.6.x skills update` なら、Claude Code にも Codex にも同じことをする。インストールしたスキルが包みより古いときは `npx egatari@0.6.x doctor` が通知する。
+スライドと台本を書くだけなら `egatari`（Node.js は要らない）、ローカルの品質チェック・ビルド・パーツ作成・動画には `egatari-studio` もインストールする。Codex を再起動して作成を依頼する。Codex の workspace-write サンドボックスはネットとブラウザを塞ぐので、`check` と `build` はサンドボックスの外で、またはネットとブラウザを許して動かす。更新は `codex plugin marketplace upgrade egatari` のあと `codex plugin add egatari@egatari` と `codex plugin add egatari-studio@egatari` をもう一度（Codex に更新だけの命令はない）。`npx egatari@0.6.x skills update` なら、Claude Code にも Codex にも同じことをする。インストールしたスキルがパッケージより古いときは `npx egatari@0.6.x doctor` が通知する。
 
-対話型の生成 AI（ChatGPT・Gemini・Claude など）には `egatari-make-skill.zip` をアップロードする。Studio を更新したら、Studio の『AI のスキルをダウンロード』で追加し直す。開発者は `node tools/make-llm-guide.mjs --zip out/release` で作れる。ZIP の `make/` は、生成してコミットする `plugins/egatari/skills/make/` と同じ内容。
+対話型の生成 AI（ChatGPT・Gemini・Claude など）には、リリースの `egatari-make-<version>-ja.zip` または `egatari-make-<version>-en.zip`（または Studio の『AI のスキルをダウンロード』で取れるもの）をアップロードする。Studio を更新したら、Studio の『AI のスキルをダウンロード』で追加し直す。開発者は `node tools/make-llm-guide.mjs --zip out/release` で作れる。ZIP の `make/` は、生成してコミットする `plugins/egatari/skills/make/` と同じ内容。
 
 | スキル | 使いどころ |
 |---|---|
@@ -141,7 +145,7 @@ codex plugin add egatari-studio@egatari
 
 - 「`paper/main.tex` から 10 分の発表の HTML スライドを egatari:make で作って。テーマは default、1 人で話す」
 - 「学習率で損失の下がり方が変わる様子を m-sweep で見せるスライドを足して」
-- 「コメントを反映して」（開発サーバーで Alt / ⌥ option+クリックのメモを保存した後。スキルが `comments.json` を読む）
+- 「コメントを反映して」（開発サーバーで Alt / ⌥ option+クリックのコメントを保存した後。スキルが `comments.json` を読む）
 - 「`talks/intro` （音声入り）を egatari-studio:studio で動画にして」
 
 スキルはまず構成案を見せ、承認を得てから HTML を書く。
@@ -149,7 +153,7 @@ codex plugin add egatari-studio@egatari
 <a id="npm"></a>
 ## npm で使う（clone しない）
 
-npm の包み `egatari` は、同じツールを 1 つのコマンド `egatari` にまとめたもの：
+npm のパッケージ `egatari` は、同じツールを 1 つのコマンド `egatari` にまとめたもの：
 
 ```bash
 npx egatari new mytalk --lang ja      # mytalk/deck.html・mytalk/narration.md・mytalk/egatari.json を作る
@@ -159,7 +163,7 @@ npx egatari check mytalk/deck.html    # 最後の行が「エラー 0」にな�
 npx egatari doctor                    # Node・uv・ffmpeg・ブラウザ・パーツのコピーがあるか、ないもののインストールの方法
 ```
 
-Bun（`bunx egatari`）でも動きます。
+Bun（`bunx egatari`）でも動く。
 
 ほかのコマンドと設定（`ids-of`・追加のフォント・パーツのコピー・TTS の環境変数）：[docs/cli.ja.md](docs/cli.ja.md)。一覧は `npx egatari --help`。
 
@@ -185,9 +189,9 @@ node render/render.mjs $D/out/deck.html --out $D/video   # 1 ステップだけ�
 
 | | 段 1：スライド（中心） | 段 2：読み上げ付きの動画（任意） |
 |---|---|---|
-| できるもの | HTML のスライド、発表者ビュー、先のステップを薄く見せる選び、PDF | ステップごとの MP4、全体の動画、音声入りの Egatari ファイル |
-| 要るもの | Node 22 以上。Google Chrome は品質チェック・PDF・テストにだけ使う | 段 1 のもの＋ffmpeg・uv・TTS のサーバー・参照音声 |
-| あると良いもの | uv（字の絞り込み） | |
+| できるもの | HTML のスライド、発表者ビュー、先のステップを薄く見せる設定、PDF | ステップごとの MP4、全体の動画、音声入りの Egatari ファイル |
+| 要るもの | Node.js 22.23.4 以上（24 なら 24.22.1 以上）。Google Chrome は品質チェック・PDF・テストにだけ使う | 段 1 のもの＋ffmpeg・uv・TTS のサーバー・参照音声 |
+| あると良いもの | uv（フォントのサブセット化） | |
 
 **スライドは TTS なしで全部使える。** 段 1 のコマンドは `tts/` と `render/` から何も読み込まない。`audio/` や `voice.json` がなくても build・check・開発サーバーは動く。音声がなければ、自動再生（`a`）は各ステップの既定の長さで進み、台本は発表者ビューにカンペとして出る。
 
@@ -231,7 +235,7 @@ printf '{"name": "mylab", "extends": "default"}\n' > themes/mylab/theme.json
 node kit/build.mjs examples/minimal/deck.html --theme mylab
 ```
 
-テーマは作業フォルダの中（`<作業フォルダ>/themes/<名前>/`）にも置ける。自分のテーマのフォルダにも置ける：`EGATARI_THEMES` にフォルダの並び（区切りは `:`、Windows は `;`）を書くか、`~/.egatari/themes`（シンボリックリンクでもよい）を使う。探す順は 作業フォルダ → その `themes/` → 自分のテーマのフォルダ → 同梱の `themes/`（[リファレンス](docs/reference.ja.md#テーマ)）。編集アプリでは、自分のテーマのフォルダを 1 回だけ選ぶ（「テーマのフォルダを選ぶ…」。読み込むだけ。[編集アプリ](docs/editor.ja.md)）か、テーマを原稿の `themes/` に置く。どちらもなければ、見つからないテーマの名前を言う警告を出して `default` でビルドする。Egatari ファイルは、そのテーマを中に持つ。同梱：`default`（中立）、`business`（中立。ビジネス・ピッチ向けの紺と橙、ロゴなし）、`kokugo`（明朝。国語向け）。機関のテーマとロゴは同梱しない。
+テーマは作業フォルダの中（`<作業フォルダ>/themes/<名前>/`）にも置ける。自分のテーマのフォルダにも置ける：`EGATARI_THEMES` にフォルダの並び（区切りは `:`、Windows は `;`）を書くか、`~/.egatari/themes`（シンボリックリンクでもよい）を使う。探す順は 作業フォルダ → その `themes/` → 自分のテーマのフォルダ → 同梱の `themes/`（[リファレンス](docs/reference.ja.md#テーマ)）。編集アプリでは、自分のテーマのフォルダを 1 回だけ選ぶ（「テーマのフォルダを選ぶ…」。読み込むだけ。[編集アプリ](docs/editor.ja.md)）か、テーマを作業フォルダの `themes/` に置く。どちらもなければ、見つからないテーマの名前を言う警告を出して `default` でビルドする。Egatari ファイルは、そのテーマを中に持つ。同梱：`default`（中立）・`sumi`（中立）・`kokugo`（明朝。国語向け）・`tokiwa`・`murasaki`・`kogecha`・`asagi`・`bengara`（弁柄）。`business`（中立。ビジネス・ピッチ向けの紺と橙、ロゴなし）は、それを使ったファイルをビルドできるように同梱のまま残すが、新しいファイルでは選べない。機関のテーマとロゴは同梱しない。
 
 ## サンプル
 
@@ -268,9 +272,9 @@ node kit/build.mjs examples/minimal/deck.html --theme mylab
 
 **段 1（スライド）**
 
-- [Node.js](https://nodejs.org/) 22 以上で、最新のセキュリティ修正を含むバージョン（[SECURITY.md](SECURITY.md) 参照）
+- [Node.js](https://nodejs.org/) 22.23.4 以上（24 なら 24.22.1 以上）で、最新のセキュリティ修正を含むバージョン（[SECURITY.md](SECURITY.md) 参照）
 - Google Chrome か Microsoft Edge：`kit/check.mjs`・`egatari pdf`・スクリーンショット・テストで使う（`playwright-core` で Chrome、なければ Edge を探す）。ビルドと発表には、ファイルを開くブラウザがあればよい。どちらもなければ `npx playwright-core install chromium` を実行する（Playwright の Chromium を代わりに使う）か、`CHROME_PATH=/path/to/chrome-or-chromium` を指定する
-- あると良い：[uv](https://docs.astral.sh/uv/)。`node tools/get-fonts.mjs` で BIZ UDPゴシック（と BIZ UDP明朝）の TTF を取ってくると、build が uv で `pyftsubset` を動かし、使っている字だけを埋め込む。TTF（または uv）がなければ `@fontsource` の分割ファイル（WOFF2）のうち使う字を含むものを埋め込む。ファイルは大きくなるが見た目は同じ
+- あると良い：[uv](https://docs.astral.sh/uv/)。`node tools/get-fonts.mjs` で BIZ UDPゴシック（と BIZ UDP明朝）の TTF を取ってくると、build が uv で `pyftsubset` を動かし、使っているフォントだけを埋め込む。TTF（または uv）がなければ `@fontsource` の分割ファイル（WOFF2）のうち使うフォントを含むものを埋め込む。ファイルは大きくなるが見た目は同じ
 
 **Windows**
 
@@ -278,10 +282,10 @@ node kit/build.mjs examples/minimal/deck.html --theme mylab
 
 ```powershell
 winget install OpenJS.NodeJS.LTS Git.Git     # インストールしたら端末を開き直す
-winget install astral-sh.uv Gyan.FFmpeg      # 任意：uv（字を小さくする）・ffmpeg（動画）
+winget install astral-sh.uv Gyan.FFmpeg      # 任意：uv（フォントを小さくする）・ffmpeg（動画）
 ```
 
-Edge は最初からあるので、Chrome がなくても品質チェックと PDF は動く。下のコマンドは PowerShell か Git Bash で打つ（`open` は `start` に読み替える）。Git がなければ GitHub から ZIP を落とす（Code → Download ZIP）。読み上げ音声を作る（ステップ 2）には TTS のサーバーが要る。確認している mlx-audio は Apple silicon の Mac でしか動かない。Windows では、ほかの OpenAI 互換の TTS サーバーを使うか、編集アプリでステップごとに音声を作る・録音する（[docs/video.ja.md](docs/video.ja.md#tts-のサーバーmacwindowslinux)）。
+Edge は最初からあるので、Chrome がなくても品質チェックと PDF は動く。下のコマンドは PowerShell か Git Bash で打つ（`open` は `start` に読み替える）。Git がなければ GitHub から ZIP を落とす（Code → Download ZIP）。読み上げ音声を作る（段 2）には TTS のサーバーが要る。確認している mlx-audio は Apple silicon の Mac でしか動かない。Windows では、ほかの OpenAI 互換の TTS サーバーを使うか、編集アプリでステップごとに音声を作る・録音する（[docs/video.ja.md](docs/video.ja.md#tts-のサーバーmacwindowslinux)）。
 
 **ブラウザ**
 
@@ -293,7 +297,7 @@ Edge は最初からあるので、Chrome がなくても品質チェックと P
 - ffmpeg と ffprobe（`PATH` に置く）
 - uv（`tts/` の小さな Python プロジェクトを動かす）
 - OpenAI 互換の音声合成 API を持つ TTS のサーバー。たとえば [mlx-audio](https://github.com/Blaizzy/mlx-audio) で `mlx-community/Irodori-TTS-v4.1-Small-fp16`（日本語）か `mlx-community/VoxCPM2-8bit`（英語など）を動かす。場所は `IRODORI_URL`（既定 `http://localhost:8882`）。mlx-audio は Apple silicon の Mac でだけ動く。Windows・Linux では[ほかの TTS サーバー](docs/video.ja.md#tts-のサーバーmacwindowslinux)
-- 参照音声：既定の声 `bob` と `alice`（合成した声。日本語と英語）はリポジトリの `tts/voices/` にある（[詳しく](tts/voices/README.md)）。npm の包みには含めていない。使う声がなければ、初めての `egatari tts` がこのリポジトリの決まったタグから取り寄せ、`tts/voices.json` の sha256 と比べて利用者のキャッシュのフォルダ（macOS は `~/Library/Caches/egatari/voices/`、Linux は `~/.cache/egatari/voices/`、Windows は `%LOCALAPPDATA%\egatari\voices\`）に置く。自分の声は `<名前>.wav` としてそこ（git 管理外）か `IRODORI_REF_DIR` に置く
+- 参照音声：既定の声 `bob` と `alice`（合成した声。日本語と英語）はリポジトリの `tts/voices/` にある（[詳しく](tts/voices/README.md)）。npm のパッケージには含めていない。使う声がなければ、初めての `egatari tts` がこのリポジトリの決まったタグから取り寄せ、`tts/voices.json` の sha256 と比べて利用者のキャッシュのフォルダ（macOS は `~/Library/Caches/egatari/voices/`、Linux は `~/.cache/egatari/voices/`、Windows は `%LOCALAPPDATA%\egatari\voices\`）に置く。自分の声は `<名前>.wav` としてそこ（git 管理外）か `IRODORI_REF_DIR` に置く
 
 ### はじめ方（段 1：スライド）
 
@@ -301,7 +305,7 @@ Edge は最初からあるので、Chrome がなくても品質チェックと P
 git clone --depth 1 https://github.com/egatari/egatari-studio.git
 cd egatari-studio
 npm ci
-node tools/get-fonts.mjs                            # 任意：埋め込む字を小さくする（build で uv を使う）
+node tools/get-fonts.mjs                            # 任意：埋め込むフォントを小さくする（build で uv を使う）
 
 node kit/build.mjs examples/minimal/deck.html       # → examples/minimal/out/deck.html
 open examples/minimal/out/deck.html                 # macOS。ほかの OS ではファイルをブラウザで開く
@@ -333,11 +337,11 @@ npm run check -- talks/mytalk/deck.html    # 最後の行が「エラー 0」に
 node server/dev.mjs path/to/deck.html            # http://127.0.0.1:8730/ を開く（Ctrl+C で止める）
 ```
 
-画面はいつもの発表画面（矢印・`p`・`a` などはそのまま使える）で、編集のツールはその外側に出る。スライドは sandbox の枠の中で動き、「どこを修正したいか」を示すことしかできず、編集のツールで「保存」を押すまで何も書き込まれない。スライドのファイルが変わると自動で読み込み直し、スライドとステップはそのまま残る。
+スライドの表示はいつもの発表と同じ（矢印・`p`・`a` などはそのまま使える）で、編集のツールはその外側に出る。スライドは sandbox の枠の中で動き、「どこを修正したいか」を示すことしかできず、編集のツールで「保存」を押すまで何も書き込まれない。スライドのファイルが変わると自動で読み込み直し、スライドとステップはそのまま残る。
 
 1. **文字を編集する：`e` → ダブルクリック。** 編集できる要素に点線の枠が出る。ダブルクリックでその部分の原稿（HTML と `\( … \)` の式）が開くので、編集して ⌘/Ctrl+Enter。`deck.html` のその要素だけが書き換わる
 2. **台本を編集する：`n`。** 右に今のステップの台本が出る。編集して保存（発言の追加・削除・話者の変更もできる）。`narration.md` のそのステップだけが書き換わる
-3. **コメントを保存する：Alt+クリック（Mac は ⌥ option キーを押したままクリック）。** 修正したいことを書く（「この図を大きく」「このスライドを 2 枚に分けて」）。メモは `comments.json` に貯まり、`c` で一覧。AI エージェント（Claude Code・Codex・Gemini CLI など）に「comments.json のメモを反映して」と依頼すると修正され、保存した時点で表示される
+3. **コメントを保存する：Alt+クリック（Mac は ⌥ option キーを押したままクリック）。** 修正したいことを書く（「この図を大きく」「このスライドを 2 枚に分けて」）。コメントは `comments.json` に貯まり、`c` で一覧。AI エージェント（Claude Code・Codex・Gemini CLI など）に「comments.json のコメントを反映して」と依頼すると修正され、保存した時点で表示される
 4. **元に戻す：** 書き換える前の `deck.html`・`narration.md` は `.cache/edits/` に保存される（新しい 30 個）
 
 | `e`＋ダブルクリック：原稿を編集 | `n`：台本を編集 | Alt / ⌥ option+クリック：コメント |
@@ -388,11 +392,11 @@ node tools/test-app.mjs                                            # 編集ア�
 
 ## セキュリティ
 
-Egatari ファイルはコードとして扱う：スライドのスクリプトとパーツは、ブラウザと、品質チェック・エクスポートが使う headless Chrome の中で動き、build は作業フォルダの中のローカルのファイルを読む。信頼できるファイルだけをビルドし、開発サーバーで開くこと。信頼の前提と脆弱性の報告のしかた：[SECURITY.md](SECURITY.md)。
+Egatari ファイルはコードとして扱う：スライドのスクリプトとパーツは、ブラウザと、品質チェック・エクスポートが使う headless Chrome の中で動き、build は作業フォルダの中のローカルのファイルを読む。信頼できるファイルだけをビルドし、開発サーバーで開くこと。信頼の前提と脆弱性の報告のしかた：[SECURITY.md](SECURITY.md)。Studio が端末に保存するものと消し方：[docs/privacy.ja.md](docs/privacy.ja.md)。
 
 ## ライセンス
 
 - コード：[MIT](LICENSE)、Copyright (c) 2026 Gendo Kumoi。フォントと KaTeX のフォントは [NOTICE](NOTICE) を参照
-- 字：BIZ UDPゴシック・BIZ UDP明朝・Source Sans 3 は SIL Open Font License 1.1（BIZ UDPゴシックは [fonts/OFL.txt](fonts/OFL.txt)、BIZ UDP明朝は [fonts/OFL-BIZUDPMincho.txt](fonts/OFL-BIZUDPMincho.txt)、`@fontsource` のパッケージにはそれぞれのライセンスのファイルがある）。ビルドしたファイルはこれらの一部を埋め込む。KaTeX とその字は MIT
+- フォント：BIZ UDPゴシック・BIZ UDP明朝・Source Sans 3 は SIL Open Font License 1.1（BIZ UDPゴシックは [fonts/OFL.txt](fonts/OFL.txt)、BIZ UDP明朝は [fonts/OFL-BIZUDPMincho.txt](fonts/OFL-BIZUDPMincho.txt)、`@fontsource` のパッケージにはそれぞれのライセンスのファイルがある）。ビルドしたファイルはこれらの一部を埋め込む。KaTeX とそのフォントは MIT
 - ロゴ：Egatari のロゴ（[assets/logo/](assets/logo/)、編集アプリのファビコンとアイコン）は MIT ライセンスの対象外。Egatari、または Egatari 互換のソフトウェア（Egatari のファイルを読み書きするもの）を指すためなら、手を加えずに使ってよい。[NOTICE](NOTICE) を参照
 - 大学などの機関のロゴは含まない（機関のテーマは 0.4.0 の後に外した。[CHANGELOG.md](CHANGELOG.md)）。自分で追加したテーマとそのロゴは、それぞれの条件に従う

@@ -1,4 +1,4 @@
-<!-- i18n: pair=viewer-sharing.ja.md sha256=7b5576a7c69f8100 -->
+<!-- i18n: pair=viewer-sharing.ja.md sha256=7f603235c709edca -->
 # Opening an Egatari file on iPhone and iPad (Egatari Viewer)
 
 English | [日本語](viewer-sharing.ja.md)
@@ -7,8 +7,7 @@ On iPhone and iPad, an Egatari file (.ega.html) does not run when it is opened i
 
 Apps that open HTML themselves, such as Slack and Teams, play the file without the Viewer (their in-app browsers run the file's scripts).
 
-<!-- On-screen words are those of the ui-redesign line (File ▾ → Export ▸ → For participants (play-only)…). On the current main line
-     the item is "Export ▾" → "Export Egatari file (play only, .play.ega.html) for participants", which asks where to save right away (no dialog).
+<!-- On-screen words match the current menu (File ▾ → Export ▸ → For participants (play-only)…; app/i18n.js's fileMenu/exportMenu/exportPlayOnly).
      Checked on an iPad (2026-10-27, the owner): it opens in Chrome and in Safari and can be added to the Home Screen from both (after "View More";
      Chrome with "Open as Web App" on); added from Chrome it opens offline; Open a file offers Google Drive only in Chrome (Safari shows the iOS
      document picker). iOS does not list Home Screen web apps (Ega Viewer) in the share sheet: save the file to Files, then choose it in the Viewer.
