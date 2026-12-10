@@ -312,7 +312,12 @@ async function run(name, browser) {
     ok(await toastIs(f, '全画面にできませんでした'), `${name}: f there says 「全画面にできませんでした」`);
     await o.p.goto(site + 'files/lesson.play.ega.html');
     await deckReady(o.p.mainFrame());
-    ok(await o.p.$('#dt-cb [data-b="full"]') === null && !(await helpHasF(o.p.mainFrame())), `${name}: the single file without element fullscreen: no 「全画面」, no f in the key list`);
+    ok(!(await fullShown(o.p.mainFrame())) && !(await helpHasF(o.p.mainFrame())), `${name}: the single file without element fullscreen: no 「全画面」, no f in the key list`);
+    // the bar was built while fullscreen was unavailable; when it becomes available later, the button appears (handoff #80: in the
+    // Viewer, a report that it is unavailable came before the bar was built, and a later report that it is available found no button)
+    await o.p.evaluate(() => { Object.defineProperty(Document.prototype, 'fullscreenEnabled', { configurable: true, get: () => true });
+      Element.prototype.requestFullscreen = function () { return Promise.resolve(); }; document.dispatchEvent(new Event('deck-fullscreen-available')); });
+    ok(await until(() => fullShown(o.p.mainFrame()), scaled(3000)), `${name}: built without fullscreen, then told it is available: the bar shows 「全画面」`);
     await o.ctx.close(); }
 
   // only the viewer's page lacks fullscreen (as in a frame that does not allow it); the lesson's frame still has the API, so the bar
@@ -434,7 +439,7 @@ async function run(name, browser) {
     await o.p.goto(site + 'files/host.html');
     const f = await (await o.p.waitForSelector('#f')).contentFrame();
     await deckReady(f);
-    ok(await f.$('#dt-cb [data-b="full"]') === null, `${name}: framed in a sandbox without the fullscreen permission: no 「全画面」`);
+    ok(!(await fullShown(f)), `${name}: framed in a sandbox without the fullscreen permission: no 「全画面」`);
     await o.ctx.close(); }
 }
 
