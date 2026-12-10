@@ -291,7 +291,7 @@ export function strokesCentroidOf(S) {
 }
 const splitKey = (key) => { const p = key.lastIndexOf(':'); return [key.slice(0, p), key.slice(p + 1)]; };
 // 口述原稿の書き方（{cue}・{φ|ファイ}・{mark:…}）を外して読める文にする（次の段階の見せ方だけ）
-const plain = (s) => String(s || '').replace(/\{([^{}|]*)\|[^{}]*\}/g, '$1').replace(/\{[^{}]*\}/g, '');
+const plain = (s) => String(s || '').replace(/\{lang:[^{}|]*\|([^{}]*)\}/g, '$1').replace(/\{([^{}|]*)\|[^{}]*\}/g, '$1').replace(/\{[^{}]*\}/g, '');
 
 export function createEditorUI(o) {
   const doc = o.document || document;

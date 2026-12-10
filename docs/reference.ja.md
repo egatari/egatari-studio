@@ -129,6 +129,7 @@
 | `{mark:ID\|効果\|hold=2}` | 2 秒で消す（既定はステップの終わりまで。`laser` は 1.5 秒） |
 | `{mark:clear}` | その時点で、そのステップの強調をすべて削除する |
 | `{φ\|ファイ}` | 表示は φ、読みはファイ |
+| `{lang:en\|My brother plays tennis.}` | 言語の指定（形式 §8.2）：そのまま表示して読む。その言語の声があればその声で（`lang:` は読みにならない） |
 | `# 題名` | 無視する |
 | `<!-- … -->` | 行全体のコメント（複数行も可）。無視する |
 | 同じステップを 2 回書く | 後のものが効く |
@@ -512,6 +513,8 @@ Egatari の品質管理は、**規格**（[書き方の指示](authoring-with-ll
 | 式を読み上げている台本（発言ごとにその言語の規則で。下を参照。「Markdown と HTML」のように英字の名前を挙げるだけの日本語の文は式としない） | 警告 |
 | 1 ターンが 200 字（日本語）/ 60 語（ほかの言語）を超える | 情報 |
 | 台本の言語がスライドの言語と違う（`narrLang`） | 情報 |
+| 言語の指定 `{lang:<言語タグ>\|<文>}`（形式 §8.2）の言語タグが BCP 47 の形でない・文が空・中に `{` `}` がある（`narrLangSpan`） | エラー |
+| 台本と同じ言語の指定（`narrLangSpanSame`） | 情報 |
 | `--fg --term --emph --title --accent2` と `--bg` のコントラストが 4.5:1 未満。`--muted` が 3:1 未満 | エラー。警告 |
 | 原稿の中の、テーマの色の語彙の外の色（format spec §8.4、R-colors）。見るのは `<style>` の値・`style` 属性・SVG と HTML の色の属性（`fill`・`stroke`・`stop-color`・`flood-color`・`lighting-color`・`color`・`bgcolor`。`<script>` は見ない）。色をじかに書いたもの（16 進、`rgb()` `hsl()` `hwb()` `lab()` `lch()` `oklab()` `oklch()` `color()`、色を取るプロパティの中の色の名前、`var(--x, …)` のじかに書いた予備の値）と、相対色の構文で色相を変えた色（`oklch` `lch` `hsl` `hwb` は色相の成分が `h` そのもの以外（`calc(h + 30)`・数）、`rgb` と `color()` は成分のどれかが自分の名前以外、`lab` `oklab` は `a` か `b` を変えたもの）。許すもの：どの役割の `var(--…)`（`--lit` も、物の色 `--obj-*` も）、`var(--obj-…, …)` のじかに書いた予備の値（format spec §8.4 は、物の色の予備にその名前の色をじかに書くことを許す。名前に合う色かどうかは見ない）、役割どうし・役割と `--bg` を混ぜる `color-mix()`、色相を保って明るさ・鮮やかさ・不透明度だけを変えた相対色（`default` が `--title` を作るのと同じ） — `colorOutside`。種類ごとに 1 つで、値を並べる（`kit/core/color-vocab.mjs`）。情報なので修正依頼には入らない | 情報 |
 | スライドごとに、見出しと本文の字と、その後ろの地のコントラスト（計算した色。画像・グラデーションの上と薄く見せている字は測らない）が 4.5:1 未満。いちばん低いものを 1 つ — `textContrast` | 警告 |
@@ -627,6 +630,7 @@ Egatari ファイルの読み取り（unpack と[編集アプリ](editor.ja.md#e
 | `expert`、`novice` | `voiceBy: "name"` ではサーバーの声の名前。`voiceBy: "ref"` では名前（`<参照音声のフォルダ>/<名前>.wav`）かパス（`/` を含むか `.wav` で終わる。相対なら作業フォルダから）。既定 `bob`、`alice`。参照音声は Egatari ファイル（.ega.html）に入らない：作業フォルダの外に置く |
 | `lang` | 言語（既定はスライドの HTML の `lang`。渡したファイル、`<deckdir>/deck.html`、フォルダに 1 つだけある `*.html` の順。なければ `ja`） |
 | `engine` | 組み込みの名前（日本語は `irodori`、それ以外は `voxcpm2` が既定）か `tts.json` の名前 |
+| `voices` | 言語の指定 `{lang:en\|…}`（形式 §8.2）の声。言語タグごとに `{"en": {"expert": "bob_en", "novice": "alice_en"}}`、両方の役に同じ声なら `{"en": "bob_en"}`。名前だけでパスは書かない。なければ、参照音声 `<名前>_<言語>`（`bob_en` など）があればそれ、なければ台本の声で読む。使った声は manifest の `recipe.voices` に書く |
 
 `audio/seg_<digest>.wav`（`--format m4a` なら `.m4a`）、`audio/seg_<digest>.json`、`audio/manifest.json` を書く（台本から消えたステップは manifest から外す。wav は残す）。manifest の各ステップには `kind: "tts"` と、そのステップの台本の hash `inputHash`（format spec §5.4）も書くので、後で台本が変わったことを編集アプリと品質チェックが見分けられる。録音と取り込みの音声は残す（`--replace-recorded` を参照）。編集アプリでも、ブラウザで 1 ステップずつ録音・取り込み・作り直しができる（[編集アプリ](editor.ja.md#台本の音声音声のパネル)）。その後処理は `tts/core.py` と同じ数を使う。dry-run の音声が残っていれば警告する。サーバーが localhost でなければ、声のパスをローカルで確認しない。終わったら build し直す。
 

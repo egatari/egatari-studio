@@ -5,7 +5,7 @@
 //        予想（m-predict）の答えが数の棒と同時（predictAnswerWithCount）・steps が小さく答えが出ない（predictAnswerNeverShown）、
 //        テーマの色の語彙の外の色（colorOutside、情報）、{#id} の見出しとスライドの見出しの違い（narrHeadingDiffers、情報）
 //        肩見出しの長さ・置き場所・スライドの種類（kickerLong・kickerPlace・kickerSlide）、閉じていない <script>（scriptUnclosed）
-//     B：{note:} の書き損じ（narrNote）、{face:} の書き損じ（narrFace）と知らない表情（narrFaceUnknown）、式らしい台本（narrFormula）、長すぎる 1 ターン（turnLong、情報）、台本の言語がスライドと違う（narrLang、情報）
+//     B：{note:} の書き損じ（narrNote）、{face:} の書き損じ（narrFace）と知らない表情（narrFaceUnknown）、{lang:…|…} の書き損じ（narrLangSpan）と台本と同じ言語の区切り（narrLangSpanSame、情報）、式らしい台本（narrFormula）、長すぎる 1 ターン（turnLong、情報）、台本の言語がスライドと違う（narrLang、情報）
 //   コマンド版は台本の段階を実行系（DECK.NARRATION）から取る。ここは narration.md から取り、どのスライドにも合わない節は見ない（それは組み立ての知らせ）
 import { analyzeSlideIds, isJapanese } from './build-core.mjs';
 import { legacyVocabulary } from './legacy-vocab.mjs';
@@ -17,7 +17,7 @@ import { bookmarkFindings } from './bookmark.mjs';
 import { tateMixFindings } from './tate-mix.mjs';
 import { scriptUnclosedFindings } from './script-unclosed.mjs';
 import { predictStepProblems } from './predict-steps.mjs';
-import { parseNarration, normalizeKey, noteProblems, faceProblems } from './narration-parse.mjs';
+import { parseNarration, normalizeKey, noteProblems, faceProblems, langSpanProblems } from './narration-parse.mjs';
 import { narrationLang, textLang, formulaLike, formulaText } from './narration-lint.mjs';
 
 export function sourceFindings({ deck, narration = '', voiceLang } = {}) {
@@ -67,6 +67,8 @@ export function sourceFindings({ deck, narration = '', voiceLang } = {}) {
       for (const p of noteProblems(t.raw)) add(i, 'error', 'narrNote', { t: p.text, line: seg.line }, seg.stepKey);
       // 表情 {face:…}（format spec §8.2）：書き損じはエラー、知らない表情は警告（外れる）。kit/check.mjs と同じ
       for (const p of faceProblems(t.raw)) add(i, p.kind === 'form' ? 'error' : 'warn', p.kind === 'form' ? 'narrFace' : 'narrFaceUnknown', { t: p.text, line: seg.line, ...(p.kind === 'form' ? {} : { expr: p.expr }) }, seg.stepKey);
+      // 言語の区切り {lang:…|…}（format spec §8.2）：書き損じはエラー、台本の言語と同じ区切りは情報。kit/check.mjs と同じ
+      for (const p of langSpanProblems(t.raw, NL.lang)) add(i, p.kind === 'same' ? 'info' : 'error', p.kind === 'same' ? 'narrLangSpanSame' : 'narrLangSpan', { t: p.text, line: seg.line, tag: p.tag, ...(p.kind === 'same' ? { lang: NL.lang } : { why: p.kind }) }, seg.stepKey);
       const tx = String(t.display || ''), tl = textLang(tx, NL.lang);
       if (formulaLike(t.raw != null ? formulaText(t.raw) : tx, tl)) add(i, 'warn', 'narrFormula', { t: tx.slice(0, 40) }, seg.stepKey);
       if (tl === 'ja' && tx.length > 200) add(i, 'info', 'turnLong', { n: tx.length, unit: '字' }, seg.stepKey);

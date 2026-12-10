@@ -61,7 +61,8 @@ export function parseExtLine(ln) {
 // 段階の中の区切り：{cue}（部品の同期点）と {mark:…}（注目の演出、docs/contract.md §7）。
 // どちらも TTS では区切りになり、tts/synth.py がその時刻を cues に記録する
 const BOUND = /\{(cue|mark:[^{}]*)\}/g;
-const READING = /\{([^{}|]+)\|([^{}]+)\}/g;
+// 読み {x|y}。{lang:…|…}（言語の区切り）は読みではない（format spec §8.2。lang: は予約語）
+const READING = /\{(?!lang:)([^{}|]+)\|([^{}]+)\}/g;
 export const MARK_EFFECTS = ['underline', 'circle', 'box', 'spot', 'laser'];
 
 // "cue" / "mark:ID|effect|hold=2" / "mark:clear" → {type:'cue'} / {type:'mark', id, effect, hold} / {type:'clear'}
@@ -104,8 +105,60 @@ export function noteProblems(raw) {
   }
   return out;
 }
+// 言語の区切り（format spec §8.2）：{lang:<タグ>|<文>}。台本の言語と違う言語の文を、その言語の声で読むための印。
+// <文> は最初の } まで。空でなく { } を含まない。区切り（{cue}・{mark}）ではなく、文は表示にも字幕にもそのまま出て、読まれる。
+// 中に { } があるもの・閉じていないものは区切りにならず、元の字のまま残る（品質チェックが langSpanProblems で知らせる）
+export const LANG_SPAN = /\{lang:([^{}|]*)\|([^{}]*)\}/g;
+export const hasLangSpan = (raw) => /\{lang:[^{}|]*\|[^{}]*\}/.test(String(raw));
+// BCP 47（RFC 5646）の形として正しい言語タグか（大文字・小文字は問わない）。登録の有無と、variant・singleton の重なりは見ない
+const ALNUM = '[a-z0-9]';
+const LANGTAG = new RegExp('^(?:(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4}|[a-z]{5,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?'
+  + `(?:-(?:${ALNUM}{5,8}|[0-9]${ALNUM}{3}))*(?:-[0-9a-wy-z](?:-${ALNUM}{2,8})+)*(?:-x(?:-${ALNUM}{1,8})+)?|x(?:-${ALNUM}{1,8})+)$`, 'i');
+const GRANDFATHERED = new Set(['en-gb-oed', 'i-ami', 'i-bnn', 'i-default', 'i-enochian', 'i-hak', 'i-klingon', 'i-lux', 'i-mingo', 'i-navajo', 'i-pwn', 'i-tao', 'i-tay', 'i-tsu',
+  'sgn-be-fr', 'sgn-be-nl', 'sgn-ch-de', 'art-lojban', 'cel-gaulish', 'no-bok', 'no-nyn', 'zh-guoyu', 'zh-hakka', 'zh-min', 'zh-min-nan', 'zh-xiang']);
+export const isLangTag = (s) => typeof s === 'string' && (LANGTAG.test(s) || GRANDFATHERED.has(s.toLowerCase()));
+// 言語の区切りの書き損じ（品質チェック narrLangSpan、エラー）：kind 'tag'（言語タグが BCP 47 の形でない）・'empty'（文が空）・
+//   'brace'（文に { か } がある、または閉じていない）。と、台本の言語と同じ言語の区切り（kind 'same'、情報）。docLang は台本の言語（なければ見ない）
+const sameLang = (a, b) => String(a).toLowerCase().split('-')[0] === String(b).toLowerCase().split('-')[0];
+export function langSpanProblems(raw, docLang = null) {
+  const out = [];
+  const s = stripNotes(raw);
+  for (const m of s.matchAll(/\{lang:([^}]*)(\}|$)/g)) {
+    const bar = m[1].indexOf('|');
+    const tag = bar < 0 ? m[1] : m[1].slice(0, bar), text = bar < 0 ? '' : m[1].slice(bar + 1);
+    const a = { text: m[0], offset: m.index, tag };
+    if (!m[2] || bar < 0 || tag.includes('{') || text.includes('{') || s[m.index + m[0].length] === '}') out.push({ ...a, kind: 'brace' });
+    else if (!isLangTag(tag)) out.push({ ...a, kind: 'tag' });
+    else if (!text) out.push({ ...a, kind: 'empty' });
+    else if (docLang && sameLang(tag, docLang)) out.push({ ...a, kind: 'same' });
+  }
+  return out;
+}
+// 区切りで分けた文の並び：[{lang, text}]。lang は区切りのタグ（小文字）か、台本の言語なら null
+function splitSpans(s) {
+  const out = [];
+  let at = 0;
+  for (const m of s.matchAll(LANG_SPAN)) {
+    if (m.index > at) out.push({ lang: null, text: s.slice(at, m.index) });
+    out.push({ lang: m[1].toLowerCase(), text: m[2] });
+    at = m.index + m[0].length;
+  }
+  if (at < s.length) out.push({ lang: null, text: s.slice(at) });
+  return out;
+}
+// 区切りのある片 → 読みを当てた文の並び [{lang, text}]（lang は台本の言語なら ''）。片の前後の空白を除き（つなぐと ttsParts の片になる）、空の文は除く
+function spanSegments(piece) {
+  const segs = splitSpans(piece).map((x) => ({ lang: x.lang ?? '', text: x.lang === null ? x.text.replace(READING, '$2') : x.text }));
+  for (let i = 0; i < segs.length; i++) { segs[i].text = segs[i].text.trimStart(); if (segs[i].text) break; }
+  for (let i = segs.length - 1; i >= 0; i--) { segs[i].text = segs[i].text.trimEnd(); if (segs[i].text) break; }
+  return segs.filter((x) => x.text);
+}
+
 // 発表者専用：指示の位置を保った表示の部品（HTML にせず、表示時にエスケープする）。
-function presenterText(raw) { return raw.replace(FACE, '').replace(BOUND, '').replace(READING, '$1').replace(/\s{2,}/g, ' '); }
+function presenterText(raw) {
+  if (!hasLangSpan(raw)) return raw.replace(FACE, '').replace(BOUND, '').replace(READING, '$1').replace(/\s{2,}/g, ' ');
+  return splitSpans(raw.replace(FACE, '')).map((x) => (x.lang === null ? x.text.replace(BOUND, '').replace(READING, '$1') : x.text)).join('').replace(/\s{2,}/g, ' ');
+}
 export function presenterParts(raw) {
   const out = [];
   let at = 0;
@@ -119,8 +172,11 @@ export function presenterParts(raw) {
 
 // 表示用（字幕・発表者ノート）と TTS 用の文字列を作る
 //   {φ|ファイ} → 表示 φ / TTS ファイ、{cue} {mark:…} → 表示なし / TTS では区切り（bounds に順に記録）
+//   {lang:en|…}（言語の区切り、format spec §8.2）→ 表示も TTS も中の文。区切りのある発言だけ ttsSegments（片ごとの [{lang, text}]。
+//   lang は区切りのタグの小文字か、台本の言語なら ''）を足す。区切りのない発言は今までと同じ値（inputHash も変わらない）
 export function renderText(raw) {
   raw = stripNotes(raw);
+  if (hasLangSpan(raw)) return renderSpans(raw);
   const display = raw.replace(BOUND, '').replace(READING, '$1').replace(/\s{2,}/g, ' ').trim();
   const pieces = raw.split(/\{(cue|mark:[^{}]*)\}/);   // 奇数番目が区切りの中身
   const parts = [], bounds = [];
@@ -129,6 +185,65 @@ export function renderText(raw) {
     else parts.push(p.replace(READING, '$2').trim());
   });
   return { display, tts: parts.join(''), ttsParts: parts, bounds };
+}
+// 言語の区切りのある発言：区切りの位置は読み・区切りを当てる前の文字列で決め、区切りの外にだけ読みと {cue}・{mark} を当てる
+function renderSpans(raw) {
+  const displaySegments = displaySegs(splitSpans(raw).map((x) => (x.lang === null ? { lang: '', text: x.text.replace(BOUND, '').replace(READING, '$1') } : x)));
+  const display = displaySegments.map((x) => x.text).join('');
+  const pieces = raw.split(/\{(cue|mark:[^{}]*)\}/);
+  const parts = [], bounds = [], ttsSegments = [];
+  pieces.forEach((p, j) => {
+    if (j % 2) { bounds.push(parseBound(p)); return; }
+    const segs = spanSegments(p);
+    ttsSegments.push(segs);
+    parts.push(segs.map((x) => x.text).join(''));
+  });
+  return { display, displaySegments, tts: parts.join(''), ttsParts: parts, bounds, ttsSegments };
+}
+// 表示の文の並び（読める層・本の <span lang>）：文をつないで \s{2,} を空白 1 つにし、前後を除いたもの（renderText の display と同じ字）を、元の文の言語ごとに分ける
+function displaySegs(segs) {
+  const chars = [];
+  segs.forEach((x, i) => { for (const c of x.text) chars.push([c, i]); });
+  const out = [];
+  for (let j = 0; j < chars.length;) {
+    if (/\s/.test(chars[j][0])) {
+      let e = j; while (e < chars.length && /\s/.test(chars[e][0])) e++;
+      if (e - j >= 2) out.push([' ', chars[j][1]]); else out.push(chars[j]);
+      j = e;
+    } else out.push(chars[j++]);
+  }
+  while (out.length && /\s/.test(out[0][0])) out.shift();
+  while (out.length && /\s/.test(out[out.length - 1][0])) out.pop();
+  const res = [];
+  for (const [c, i] of out) {
+    const lang = segs[i].lang || '';
+    const last = res[res.length - 1];
+    if (last && last.lang === lang) last.text += c; else res.push({ lang, text: c });
+  }
+  return res;
+}
+// inputHash（format spec §5.4）の canonical の 1 つの発言：[role, ttsParts, 区切りの token]。区切りのある発言だけ 4 つめに [[lang, text]…] を片ごとに
+const boundToken = (b) => (b.type === 'cue' ? 'cue' : b.type === 'clear' ? 'mark:clear' : `mark:${b.id}|${b.effect}` + (b.hold === null || b.hold === undefined ? '' : `|hold=${b.hold}`));
+export const canonicalTurn = (t) => {
+  const c = [t.role, t.ttsParts, t.bounds.map(boundToken)];
+  if (Array.isArray(t.ttsSegments)) c.push(t.ttsSegments.map((p) => p.map((x) => [x.lang, x.text])));
+  return c;
+};
+export const inputCanonical = (seg) => JSON.stringify(seg.turns.map(canonicalTurn));
+// 段階の言語の区切りの言語（小文字。台本の言語の '' を除く）
+export const spanLangs = (seg) => [...new Set(seg.turns.flatMap((t) => (t.ttsSegments || []).flat().map((x) => x.lang).filter(Boolean)))].sort();
+// TTS の音声の digest の元の文字列（kit/narration.mjs と kit/core/audio-core.mjs の segDigest、kit/core/portable.mjs が使う。tts/synth.py の digest）。
+// 区切りのない段階は今までと同じ値。区切りのある発言は 3 つめに片ごとの [[lang, text]…]、voice.voices（言語 → 声）はこの段階の言語の分だけ入れる
+export function segDigestInput(seg, voice = {}) {
+  const turns = seg.turns.map((t) => (Array.isArray(t.ttsSegments) ? [t.role, t.ttsParts, t.ttsSegments.map((p) => p.map((x) => [x.lang, x.text]))] : [t.role, t.ttsParts]));
+  let v = voice;
+  if (voice && typeof voice === 'object' && Object.hasOwn(voice, 'voices')) {
+    const { voices, ...rest } = voice;
+    const pick = {};
+    for (const l of spanLangs(seg)) if (voices && Object.hasOwn(voices, l)) pick[l] = voices[l];
+    v = Object.keys(pick).length ? { ...rest, voices: pick } : rest;
+  }
+  return JSON.stringify({ turns, voice: v });
 }
 
 // 続きの行を前の行に繋ぐ。境目の両側が CJK 以外（英字・数字・記号）なら空白 1 つを挟み、
@@ -142,7 +257,7 @@ export function joinLines(a, b) {
   return a + ' ' + b;
 }
 
-// narration.md → [{slideKey, stepKey, line, turns:[{role, raw, display, tts, ttsParts}]}]
+// narration.md → [{slideKey, stepKey, line, turns:[{role, raw, display, tts, ttsParts, ttsSegments?}]}]
 // 同じ段階（slideKey:stepKey）が 2 回あれば後のものを使い、返す配列の warnings に書く
 // 返す配列の sections は節（## 見出し）の一覧 [{key, id, heading, line}]（段階のない節も入る）
 // 段階の番号は 0〜999 の 10 進（先頭の 0 なし）か concl。[01] や [1000] は使わず warnings に書く（その中身も捨てる）
@@ -214,7 +329,7 @@ export function parseNarration(text) {
 }
 
 
-// {slideKey: {stepKey: [{role, text, ttsParts}]}}（deck.js の DECK.NARRATION。format spec §4 の deck-narration）
+// {slideKey: {stepKey: [{role, text, ttsParts, ttsSegments?}]}}（deck.js の DECK.NARRATION。format spec §4 の deck-narration）
 // ttsParts：読みを当てた話す部品（renderText の ttsParts。inputHash に入るのと同じ値、§5.4）。端末の読み上げ（§5.6）が使う。
 // withTts を false にすると表示の文だけ（字の絞り込みなど、見える字だけを数えるとき）
 // 鍵は原稿の文字列なので、__proto__ などでも壊れないよう原型のない object を使う
@@ -223,7 +338,11 @@ export function narrationMap(segs, withLines = false, withTts = true) {
   for (const s of segs) {
     (m[s.slideKey] ||= Object.create(null))[s.stepKey] = s.turns.map((t) => {
       const o = { role: t.role, text: t.display };
-      if (withTts) o.ttsParts = t.ttsParts.slice();
+      if (withTts) {
+        o.ttsParts = t.ttsParts.slice();
+        // 言語の区切りのある発言だけ（format spec §4）：片ごとの [{lang?, text}]（台本の言語の文は lang を書かない）
+        if (Array.isArray(t.ttsSegments)) o.ttsSegments = t.ttsSegments.map((p) => p.map((x) => (x.lang ? { lang: x.lang, text: x.text } : { text: x.text })));
+      }
       if (withLines) o.line = s.line;
       return o;
     });

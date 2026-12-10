@@ -47,7 +47,7 @@ export function readingProblems(raw) {
   const out = [];
   for (const m of stripNotes(raw).matchAll(READING)) {
     const display = m[1].trim(), reading = m[2].trim();
-    if (/^(mark:|cue$)/.test(display)) continue;   // {mark:ID|effect} は読みではない
+    if (/^(mark:|cue$|lang:)/.test(display)) continue;   // {mark:ID|effect}・{lang:タグ|文}（言語の区切り、format spec §8.2）は読みではない
     const x = bare(display);
     let why = null;
     // 数字・ギリシャ文字の隣の - は引き算（1-η）。英字どうしの - は語の一部（t-SNE）
@@ -65,7 +65,7 @@ export function readingGaps(segs) {
   const read = new Map();   // 語 → {readings, first（最初に読みを付けた段階の行）}
   for (const seg of segs) for (const t of seg.turns) for (const m of stripNotes(t.raw).matchAll(READING)) {
     const d = m[1].trim(), r = m[2].trim();
-    if (/^(mark:|cue$)/.test(d)) continue;
+    if (/^(mark:|cue$|lang:)/.test(d)) continue;
     if (!read.has(d)) read.set(d, { readings: new Set(), first: seg.line });
     read.get(d).readings.add(r);
   }

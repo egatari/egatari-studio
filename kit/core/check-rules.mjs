@@ -62,7 +62,7 @@ export const RULES = Object.freeze([
   { id: 'R-colors', kind: 'authoring', phase: 'C パレット', codes: ['colorOutside', 'textContrast', 'contrastLow'] },
   { id: 'R-balance', kind: 'authoring', phase: 'N 釣り合い', codes: ['balance'] },
   // 台本がない教材にも、ステップごとに narrMissing が出る（台本を書くこと自体がこの決まり）。だから外さない。言語と確かめ直しの知らせも台本なしで出る
-  { id: 'R-narr-steps', kind: 'authoring', phase: 'B 台本', codes: ['narrMissing', 'narrOrphan', 'narrNote', 'narrFace', 'narrFaceUnknown', 'narrLang', 'narrRecheck'] },
+  { id: 'R-narr-steps', kind: 'authoring', phase: 'B 台本', codes: ['narrMissing', 'narrOrphan', 'narrNote', 'narrFace', 'narrFaceUnknown', 'narrLangSpan', 'narrLangSpanSame', 'narrLang', 'narrRecheck'] },
   { id: 'R-formula', kind: 'authoring', phase: 'B 台本', codes: ['narrFormula'], applies: needs('narration', 'noNarration') },
   { id: 'R-reading', kind: 'authoring', phase: 'B 台本', codes: ['readingExpr', 'readingSeveral', 'readingGap'], applies: needs('narration', 'noNarration') },
   { id: 'R-dialogue', kind: 'authoring', phase: 'B 台本', codes: ['turnLong'], applies: needs('narration', 'noNarration') },

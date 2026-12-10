@@ -345,6 +345,17 @@ export const MESSAGES = {
   narrPlaceholder: { ja: (a) => `台本がテンプレートの仮の行のまま（narration.md ${a.line} 行目「${a.t}」）：話す言葉に書き換える（このままでは AI 音声が読み、字幕にも出る）`, en: (a) => `the script is still the template placeholder (narration.md line ${a.line}, “${a.t}”): replace it with what you say (otherwise the AI voice reads it and it shows in the captions)` },
   templateText: { ja: (a) => `テンプレートの字が残っている：${a.list}。自分の内容に書き換える`, en: (a) => `template text left on the slide: ${a.listEn}. Replace it with your own content` },
   narrNote: { ja: (a) => `発表者への指示 ${a.t} の書式が正しくない（narration.md ${a.line} 行目）：{note:…} を } で閉じ、中に { や } を書かない`, en: (a) => `invalid presenter instruction (stage direction) ${a.t} (narration.md line ${a.line}): close {note:…} with } and do not put { or } inside` },
+  // 言語の指定 {lang:<言語タグ>|<文>}（format spec §8.2。kit/core/narration-parse.mjs の langSpanProblems）：書き損じはエラー、台本と同じ言語の指定は情報
+  narrLangSpan: {
+    ja: (a) => a.why === 'tag' ? `言語の指定 ${a.t} の言語タグ「${a.tag}」が正しくない（narration.md ${a.line} 行目）：en・en-US・fr のような BCP 47 の言語タグを書く`
+      : a.why === 'empty' ? `言語の指定 ${a.t} に文がない（narration.md ${a.line} 行目）：| の後ろに、その言語で読む文を書く`
+      : `言語の指定 ${a.t} の書式が正しくない（narration.md ${a.line} 行目）：{lang:言語タグ|文} を } で閉じ、中に { や } を書かない（読みや {cue} が要るなら、指定を 2 つに分けて、その間に書く）`,
+    en: (a) => a.why === 'tag' ? `invalid language tag “${a.tag}” in the language span ${a.t} (narration.md line ${a.line}): write a BCP 47 language tag such as en, en-US or fr`
+      : a.why === 'empty' ? `empty language span ${a.t} (narration.md line ${a.line}): write the text to read in that language after the |`
+      : `invalid language span ${a.t} (narration.md line ${a.line}): close {lang:tag|text} with } and do not put { or } inside (for a reading or a {cue}, split it into two spans and put it between them)` },
+  narrLangSpanSame: {
+    ja: (a) => `言語の指定 ${a.t} の言語（${a.tag}）が台本の言語（${a.lang}）と同じ（narration.md ${a.line} 行目）：この指定は要らない。文だけを残してよい`,
+    en: (a) => `the language span ${a.t} is in the script’s own language (${a.tag}; the script is ${a.lang}) (narration.md line ${a.line}): it is not needed, keep just the text` },
   narrMissing: { rule: 'R-narr-steps', ja: (a) => `このステップの台本がない：narration.md のこのスライドの節に [${a.step}] の行を書く（そのステップで現れるものについて話す）`, en: (a) => `no script for this step: add a [${a.step}] line to this slide’s section of narration.md (about what appears at that step)` },
   // 予想（m-predict）の答えが、数の棒と −1・＋1 の操作（パーツのステップ 1）と同時かそれより前に開く（kit/core/predict-steps.mjs。answer-step が 1 以下）
   predictAnswerWithCount: { rule: 'R-steps',

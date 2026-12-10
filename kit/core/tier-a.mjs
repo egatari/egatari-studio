@@ -256,7 +256,7 @@ const inRange = (range, c) => range.some(([a, b]) => c >= a && c <= b);
 // HTML の見える字（タグを除き、文字参照を戻す。字の補いの判定だけに使う）
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 const textOfHtml = (h) => String(h).replace(/<[^>]*>/g, '').replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (m, x, d, n) => { try { return x ? String.fromCodePoint(parseInt(x, 16)) : d ? String.fromCodePoint(+d) : ENT[n.toLowerCase()] || m; } catch { return m; } });
-const shown = (v, out = []) => { if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach((x) => shown(x, out)); else if (isObj(v)) for (const [k, x] of Object.entries(v)) { if (k !== 'ttsParts') shown(x, out); } return out; };
+const shown = (v, out = []) => { if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach((x) => shown(x, out)); else if (isObj(v)) for (const [k, x] of Object.entries(v)) { if (k !== 'ttsParts' && k !== 'ttsSegments') shown(x, out); } return out; };
 
 // ---------------------------------------------------------------- 本体
 export async function tierA(original, files, opts = {}) {

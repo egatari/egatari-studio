@@ -141,6 +141,34 @@ try {
     assert.equal(meta(entries()[0]).voice.selectedEngine, 'voxcpm2', 'voice.json lang still overrides the default language');
     console.log('ok  config discovery, engine precedence, and built-ins without a config');
 
+    // 言語の区切り {lang:…|…}（format spec §8.2）：区切りの文はその言語の声で。区切りのない段階の digest は変わらない
+    narration('ja');
+    voice();
+    await tts(['--dry-run'], { EGATARI_TTS_CONFIG: '' });
+    const manifestSegs = () => JSON.parse(fs.readFileSync(path.join(deck, 'audio', 'manifest.json'))).segments;
+    const before = manifestSegs();
+    fs.writeFileSync(path.join(deck, 'narration.md'), '## Speech {#speech}\n[0] 閾値を読みます。\n[1] 次の文です。{lang:en|She is happy.}\n');
+    voice({ voices: { en: 'teacher_en' } });
+    await tts(['--dry-run'], { EGATARI_TTS_CONFIG: '' });
+    let after = manifestSegs();
+    assert.equal(after['speech:0'].digest, before['speech:0'].digest, 'a step without spans keeps its digest');
+    assert.equal(after['speech:0'].recipe.voices, undefined);
+    assert.notEqual(after['speech:1'].digest, before['speech:1'].digest);
+    assert.deepEqual(after['speech:1'].recipe.voices, { en: { expert: 'teacher_en' } });
+    assert.deepEqual(meta(after['speech:1']).tts, [[[['', '次の文です。'], ['en', 'She is happy.']]]]);
+    // voice.json に voices がなければ、参照音声 <名前>_<言語>（bob_en）があればそれ
+    writeJson(path.join(deck, 'voice.json'), {});
+    await tts(['--dry-run'], { EGATARI_TTS_CONFIG: '' });
+    after = manifestSegs();
+    assert.deepEqual(after['speech:1'].recipe.voices, { en: { expert: 'bob_en' } });
+    assert.equal(after['speech:0'].recipe.voices, undefined);
+    // voices にパスは書けない（参照音声のパスが Egatari ファイルに入らないように）
+    voice({ voices: { en: 'voices/teacher_en.wav' } });
+    assert.match((await tts(['--dry-run'], { EGATARI_TTS_CONFIG: '' }, 1)).stderr, /voices\.en.*パス/);
+    narration('ja');
+    voice();
+    console.log('ok  language spans: span voices in the digest and recipe.voices only for steps with spans');
+
     const encode = (...args) => spawnSync('ffmpeg', [
       '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.4', ...args, 'pipe:1',
     ]);
@@ -253,6 +281,20 @@ HTTPAdapter.send = fake_send
         assert.match(plain, /API キーを暗号化しない通信（http）で tts\.example\.invalid へ送ります/);
         assert.deepEqual(quiet, [null, null, null, null]);
         console.log('ok  a warning before sending the API key over plain http to a non-local host');
+      }
+
+      {
+        // 言語の区切り（format spec §8.2）：区切りの文は voices の声で、別の要求として送る（声の名前で選ぶエンジン）
+        fs.writeFileSync(path.join(deck, 'narration.md'), '## Speech {#speech}\n[0] 次の文です。{lang:en|She is happy.}\n');
+        voice({ engine: 'cloud', voices: { en: { expert: 'teacher-en' } } });
+        engines({ cloud: { ...cloud, url } });
+        await speech();
+        assert.deepEqual(requests.filter((r) => r.method === 'POST').map((r) => [r.body.input, r.body.voice]), [
+          ['次の文です。', 'teacher'], ['She is happy.', 'teacher-en']]);
+        assert.deepEqual(entries()[0].recipe.voices, { en: { expert: 'teacher-en' } });
+        narration('ja');
+        voice({ engine: 'cloud' });
+        console.log('ok  language spans are sent as their own requests with the span language voice');
       }
 
       media = 'test.wav';

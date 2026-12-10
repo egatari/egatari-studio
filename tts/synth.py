@@ -11,6 +11,8 @@
 - キャッシュ：seg_<digest>.wav が既にあれば作らない。digest は segDigest(seg, voice) で、
   voice には声・モデル・正規化の目標・行間・読み辞書と適用規則の版が入る（どれかが変われば作り直し）
 - --dry-run：TTS を呼ばず、推定の長さ（日本語 7.5 字/秒）の無音を作る。digest は別になる
+- 言語の区切り {lang:en|…}（format spec §8.2）：区切りの文はその言語の声で読む。声は voice.json の voices（{"en": {"expert": …, "novice": …}}
+  か {"en": 名前}。名前だけ）> 参照音声 <名前>_<言語>（bob_en など）があればそれ > 台本の声。使った声は digest と manifest の recipe.voices に入る
 - 声の設定：--voices > <deckdir>/voice.json > 既定（Expert = bob、Novice = alice）。
   名前は <参照音声のフォルダ>/<名前>.wav（--ref-dir > IRODORI_REF_DIR > tts/voices）、パスも書ける。
   既定の声（tts/voices.json）が tts/voices/ になければ（npm の包み）、初めて使うときに取り寄せる（refvoices.py）
@@ -141,6 +143,57 @@ def select_server(args, engine: str, cfg: dict | None, config_path: Path, deckdi
     return M.SpeechServer(url, model, cfg["voiceBy"], api_key(cfg, config_path, deckdir, dry_run=args.dry_run), configured)
 
 
+def is_voice_path(v: str) -> bool:
+    return "/" in v or "\\" in v or v.lower().endswith(".wav")
+
+
+def public_name(name: str, voice_by: str) -> str | None:
+    """recipe に書く公開の声の名前（kit/core/portable.mjs の voiceName と同じ書式）。書けなければ None。"""
+    if voice_by == "ref" and name.lower().endswith(".wav"):
+        name = name[:-4]
+    return name if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", name) else None
+
+
+def span_langs(segs: list[dict]) -> list[str]:
+    """台本の言語の区切りの言語（小文字。tools/narration-json.mjs の turns の ttsSegments から）。"""
+    return sorted({x["lang"] for s in segs for t in s["turns"] for piece in (t.get("ttsSegments") or []) for x in piece if x.get("lang")})
+
+
+def resolve_span_voices(config: dict, langs: list[str], doc_lang: str, voices: dict[str, str], ref_dir) -> dict[str, dict[str, str]]:
+    """言語の区切りの声 {言語: {role: 声の名前}}。voice.json の voices > 参照音声 <名前>_<言語> > なし（台本の声で読む）。
+    台本と同じ言語（主の部分が同じ）の区切りは台本の声で読むので入れない。"""
+    conf = config.get("voices", {})
+    if not isinstance(conf, dict):
+        sys.exit('voice.json の voices には {"言語タグ": 声の名前} を書いてください（例: {"en": "bob_en"}）')
+    conf_l = {str(k).lower(): v for k, v in conf.items()}
+    main = doc_lang.split("-")[0]
+    out: dict[str, dict[str, str]] = {}
+    for lang in langs:
+        if lang.split("-")[0] == main:
+            continue
+        c = conf_l.get(lang, conf_l.get(lang.split("-")[0]))
+        if c is not None and not isinstance(c, (str, dict)):
+            sys.exit(f"voice.json の voices.{lang} には声の名前か {{\"expert\": …, \"novice\": …}} を書いてください")
+        by_role: dict[str, str] = {}
+        for r in ROLE_LABEL:
+            name = c if isinstance(c, str) else (c.get(r) if isinstance(c, dict) else None)
+            if name is not None and (not isinstance(name, str) or not name.strip()):
+                sys.exit(f"voice.json の voices.{lang} には声の名前を書いてください")
+            if name:
+                name = name.strip()
+                if is_voice_path(name):
+                    sys.exit(f"voice.json の voices.{lang} には声の名前だけを書いてください（パスは書けません）")
+            elif ref_dir is not None and not is_voice_path(voices[r]):
+                cand = voices[r] + "_" + lang.split("-")[0]
+                if M.voice_available(cand, ref_dir):
+                    name = cand
+            if name:
+                by_role[r] = name
+        if by_role:
+            out[lang] = by_role
+    return out
+
+
 def recipe_of(voice: dict) -> dict:
     # Egatari の recipe には公開の声の名前だけを書く（kit/core/portable.mjs の voiceName と同じ書式）。
     names = {}
@@ -244,27 +297,38 @@ def write_silence(path: Path, dur: float):
         w.writeframes(b"\x00\x00" * int(round(dur * SR)))
 
 
-def plan(seg: dict, terms, watch_kanji, watch, stats) -> list[list[str]]:
-    """段階の各ターン → 読み辞書を適用した部分（{cue} 区切り）のリスト。terms が None（日本語以外）なら辞書を掛けない。"""
-    if terms is None:
-        return [list(t["ttsParts"]) for t in seg["turns"]]
+def plan(seg: dict, terms, watch_kanji, watch, stats) -> list[list]:
+    """段階の各ターン → 読み辞書を適用した部分（{cue} 区切り）のリスト。terms が None（日本語以外）なら辞書を掛けない。
+    言語の区切りのあるターン（ttsSegments）の部分は [[言語, 文], …]（言語は台本の言語なら ""。辞書は台本の言語の文にだけ掛ける）。"""
+    def yomi(p: str) -> str:
+        if terms is None:
+            return p
+        txt, used, warns = Y.apply_yomi(p, terms, watch_kanji)
+        for u in used:
+            stats["replaced"][u] = stats["replaced"].get(u, 0) + 1
+        stats["warns"].update(warns)
+        stats["watched"].update(Y.check_watch(txt, watch))
+        return txt
     turns = []
     for t in seg["turns"]:
-        parts = []
-        for p in t["ttsParts"]:
-            txt, used, warns = Y.apply_yomi(p, terms, watch_kanji)
-            for u in used:
-                stats["replaced"][u] = stats["replaced"].get(u, 0) + 1
-            stats["warns"].update(warns)
-            stats["watched"].update(Y.check_watch(txt, watch))
-            parts.append(txt)
-        turns.append(parts)
+        segs = t.get("ttsSegments")
+        if isinstance(segs, list) and len(segs) == len(t["ttsParts"]):
+            turns.append([[[x["lang"], yomi(x["text"]) if not x["lang"] else x["text"]] for x in piece] for piece in segs])
+        else:
+            turns.append([yomi(p) for p in t["ttsParts"]])
     return turns
 
 
-def synth_segment(seg: dict, turns: list[list[str]], out: Path, dry: bool,
-                  voices: dict[str, Path | str], server: M.SpeechServer) -> tuple[float, list[float], list[list[float]]]:
+def part_segments(p) -> list[list[str]]:
+    """plan の部分 → [[言語, 文], …]（区切りのない部分は台本の言語の 1 つ）。"""
+    return p if isinstance(p, list) else [["", p]]
+
+
+def synth_segment(seg: dict, turns: list[list], out: Path, dry: bool,
+                  voices: dict[str, Path | str], server: M.SpeechServer,
+                  span_voices: dict[str, dict[str, Path | str]] | None = None) -> tuple[float, list[float], list[list[float]]]:
     """1 段階分を合成して out に書く。(長さ, cues, spans) を返す。
+    言語の区切りの文は span_voices[言語][role] の声で（なければ台本の声で）別に合成し、間を空けずにつなぐ
     spans：ターンごとの [始め, 終わり]（秒。行間の無音は含めない。拡張 cast §2.3 の turns。kit/core/audio-core.mjs の joinParts と同じ）"""
     pause_s = M.PAUSE_MS / 1000.0
     if dry:
@@ -276,7 +340,7 @@ def synth_segment(seg: dict, turns: list[list[str]], out: Path, dry: bool,
             for pi, p in enumerate(parts):
                 if pi > 0:
                     cues.append(round(t, 3))
-                t += est_dur(p)
+                t += sum(est_dur(txt) for _, txt in part_segments(p))
             spans.append([round(start, 3), round(t, 3)])
         write_silence(out, t)
         return round(t, 3), cues, spans
@@ -298,15 +362,17 @@ def synth_segment(seg: dict, turns: list[list[str]], out: Path, dry: bool,
             for pi, p in enumerate(parts):
                 if pi > 0:
                     cues.append(round(t, 3))
-                if not p.strip():
-                    continue
-                f = tmp / f"t{ti:02d}_p{pi:02d}.wav"
-                M.synthesize_line(p, voice, f, server)
-                if M.TRIM_SILENCE:
-                    M.trim_silence(f, detail=not server.configured)
-                M.normalize_level(f, detail=not server.configured)
-                pieces.append(f)
-                t += M.media_duration(f)
+                for si, (lang, txt) in enumerate(part_segments(p)):
+                    if not txt.strip():
+                        continue
+                    v = ((span_voices or {}).get(lang) or {}).get(seg["turns"][ti]["role"]) or voice if lang else voice
+                    f = tmp / (f"t{ti:02d}_p{pi:02d}.wav" if isinstance(p, str) else f"t{ti:02d}_p{pi:02d}_s{si:02d}.wav")
+                    M.synthesize_line(txt, v, f, server)
+                    if M.TRIM_SILENCE:
+                        M.trim_silence(f, detail=not server.configured)
+                    M.normalize_level(f, detail=not server.configured)
+                    pieces.append(f)
+                    t += M.media_duration(f)
             spans.append([round(start, 3), round(t, 3)])
         if not pieces:
             write_silence(out, 0.0)
@@ -340,6 +406,7 @@ def main():
         sys.exit("⚠ --format m4a には ffmpeg が要ります（egatari doctor に入れ方が出ます）。WAV のままにするなら --format を付けない\n"
                  "  --format m4a needs ffmpeg (egatari doctor shows how to install it); leave out --format to keep WAV")
     voices, src = resolve_voices(vjson, args.voices)
+    base_voices = dict(voices)   # 言語の区切りの声（<名前>_<言語>）を探す元の名前（下の <名前>_<言語> の付け替えの前）
     # --engine > voice.json の "engine" > 台本の言語（既定はデッキの <html lang>）。
     m_lang = re.search(r"""<html\b[^>]*\slang=(["'])([^"']+)\1""",
                        deck_html.read_text(encoding="utf-8"), re.IGNORECASE) if deck_html else None
@@ -388,14 +455,23 @@ def main():
     audio_dir = no_link(deckdir, deckdir / "audio")
     audio_dir.mkdir(exist_ok=True)
     segs = narration_json(narr, voice)
+    # 言語の区切り（format spec §8.2）の声：使う言語があれば voice に足し、digest を作り直す（区切りのない段階の digest は変わらない）
+    span_names = resolve_span_voices(vjson, span_langs(segs), lang, base_voices, ref_dir)
+    if span_names:
+        voice["voices"] = {L: {r: (voice_file(n) if ref_dir is not None else n) for r, n in by.items()} for L, by in span_names.items()}
+        segs = narration_json(narr, voice)
+    span_public = {L: {r: p for r, n in by.items() if (p := public_name(n, server.voice_by))} for L, by in span_names.items()}
     used_roles = sorted({t["role"] for s in segs for t in s["turns"]})
     print(f"口述原稿: {len(segs)} 段階 / {sum(len(s['turns']) for s in segs)} ターン"
           f"（{'dry-run' if args.dry_run else engine}・言語 {lang}）")
     for r in used_roles:
         print(f"  {ROLE_LABEL[r]} → {display_voices[r]}（{src[r]}）")
+    for L, by in span_names.items():
+        print(f"  言語の区切り {L} → " + "・".join(f"{ROLE_LABEL[r]} {n}" for r, n in by.items()))
     print(f"  読み辞書の場所: {yomi_path}" if use_yomi else "  読み辞書：使わない")
 
     speech_voices: dict[str, Path | str] = dict(voices)
+    span_speech: dict[str, dict[str, Path | str]] = {L: dict(by) for L, by in span_names.items()}
     local = M.server_is_local(server.url)
     if not args.dry_run:
         try:
@@ -413,6 +489,15 @@ def main():
                     speech_voices[r] = M.ref_at_model_rate(ref, no_link(deckdir, deckdir / ".cache" / "voices"), local=local)
                 except (FileNotFoundError, PermissionError, M.VoiceFetchError) as e:
                     sys.exit(f"⚠ {e}")
+            for L, by in span_names.items():
+                for r, n in by.items():
+                    if r not in used_roles:
+                        continue
+                    try:
+                        ref = M.resolve_voice(n, ref_dir, deckdir, local=local)
+                        span_speech[L][r] = M.ref_at_model_rate(ref, no_link(deckdir, deckdir / ".cache" / "voices"), local=local)
+                    except (FileNotFoundError, PermissionError, M.VoiceFetchError) as e:
+                        sys.exit(f"⚠ {e}")
 
     only = set(k.strip() for k in args.only.split(",")) if args.only else None
     if only:
@@ -472,7 +557,7 @@ def main():
             print(f"  [{n+1}/{len(segs)}] {key}: {len(turns)} ターン合成中…", end="")
             tmp_out = no_link(deckdir, out.with_suffix(".tmp.wav"))
             try:
-                dur, cues, spans = synth_segment(seg, turns, tmp_out, args.dry_run, speech_voices, server)
+                dur, cues, spans = synth_segment(seg, turns, tmp_out, args.dry_run, speech_voices, server, span_speech)
             except Exception as e:
                 tmp_out.unlink(missing_ok=True)
                 print(f"\n    ✗ 合成に失敗: {e}")
@@ -494,8 +579,13 @@ def main():
             out.unlink(missing_ok=True)
             print(f"    → {m4a.name}（口の区間 {len(info['m4a']['mouth'])}）")
         audio = m4a if m4a is not None else out
+        # recipe.voices（format spec §5.2）：この段階の言語の区切りの声（使った言語・役の分だけ）
+        roles_here = {t["role"] for t in seg["turns"]}
+        seg_voices = {L: {r: n for r, n in span_public[L].items() if r in roles_here}
+                      for L in span_langs([seg]) if L in span_public}
+        seg_voices = {L: by for L, by in seg_voices.items() if by}
         entry = {"file": audio.name, "dur": info["dur"], "cues": info["cues"], "digest": seg["digest"],
-                 "engine": voice["engine"], "recipe": recipe,
+                 "engine": voice["engine"], "recipe": {**recipe, "voices": seg_voices} if seg_voices else recipe,
                  "kind": "tts", "inputHash": seg.get("inputHash")}
         # 拡張 cast の時刻の元（extensions/cast.md §2.3）：ターンの区間と、このファイルの sha256（差し替えた音声に使わないため）。
         # WAV なら口の区間は組み立てが測る（kit/core/cast-timing.mjs）。m4a は測れないので、WAV から測った値を書く。前の控え（turns なし）の turns は書かない

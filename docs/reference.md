@@ -129,6 +129,7 @@ Normative: format spec §8.1–§8.3.
 | `{mark:ID\|effect\|hold=2}` | disappear after 2 s (default: end of step; `laser` 1.5 s) |
 | `{mark:clear}` | remove this step's emphasis now |
 | `{φ\|ファイ}` | shown as φ, read as ファイ |
+| `{lang:en\|My brother plays tennis.}` | language span (format §8.2): shown and spoken as is, with a voice for that language when there is one (`lang:` is never a reading) |
 | `# title` | ignored |
 | `<!-- … -->` | comment on its own line(s), ignored |
 | a step written twice | the last one wins |
@@ -513,6 +514,8 @@ The result also accounts for every rule of the checker (`kit/core/check-rules.mj
 | script that reads a formula (each turn by the rules of its language, see below; a Japanese sentence that only names things in Latin letters, such as “Markdown と HTML”, is not a formula) | warn |
 | turn > 200 characters (Japanese) / > 60 words (other languages) | info |
 | the script language differs from the slide language (`narrLang`) | info |
+| a language span `{lang:<tag>\|<text>}` (format §8.2) with an invalid BCP 47 tag, empty text or `{` `}` inside (`narrLangSpan`) | error |
+| a language span in the script's own language (`narrLangSpanSame`) | info |
 | contrast of `--fg --term --emph --title --accent2` vs `--bg` < 4.5:1; `--muted` < 3:1 | error; warn |
 | colours outside the theme's vocabulary in the source (format spec §8.4, R-colors), in `<style>` values, `style` attributes and the colour attributes of SVG and HTML (`fill`, `stroke`, `stop-color`, `flood-color`, `lighting-color`, `color`, `bgcolor`; not `<script>`): colours written directly (hex, `rgb()` `hsl()` `hwb()` `lab()` `lch()` `oklab()` `oklch()` `color()`, colour names in colour properties, a literal fallback in `var(--x, …)`), and colours derived by changing the hue with relative colour syntax: in `oklch` `lch` `hsl` `hwb` a hue channel other than `h` itself (`calc(h + 30)`, a number), in `rgb` and `color()` any channel other than its own name, in `lab` `oklab` `a` or `b` changed. Allowed: `var(--…)` of any role (`--lit` and the object colours `--obj-*` too), a literal fallback in `var(--obj-…, …)` (format spec §8.4 lets an object colour fall back to a literal colour of that name; whether it matches the name is not checked), `color-mix()` of roles and `--bg`, and relative colours that keep the hue and change only lightness, chroma or alpha (as `default` derives `--title`) — `colorOutside`, one per kind with the values (`kit/core/color-vocab.mjs`); information only, so it is not part of fix requests | info |
 | on each slide, text of a heading or the body against the background behind it (computed colours; not over images or gradients, not faint text) < 4.5:1, the lowest one per slide — `textContrast` | warn |
@@ -628,6 +631,7 @@ Attachments are archive entries, so adding, removing or renaming files under `at
 | `expert`, `novice` | the server’s voice name with `voiceBy: "name"`. With `voiceBy: "ref"`, a name (`<ref dir>/<name>.wav`) or a path (contains `/` or ends in `.wav`; relative to the working folder). Defaults `bob`, `alice`. The reference voice is never packed into the Egatari file (.ega.html): keep it outside the working folder |
 | `lang` | language (default: `lang` of the slides' HTML — the file you pass, `<deckdir>/deck.html`, or the only `*.html` in the folder — else `ja`) |
 | `engine` | a built-in (`irodori` for Japanese narration, `voxcpm2` for other languages by default) or a name in `tts.json` |
+| `voices` | voices for language spans `{lang:en\|…}` (format §8.2), by language tag: `{"en": {"expert": "bob_en", "novice": "alice_en"}}` or `{"en": "bob_en"}` for both roles; names only, not paths. Without it, a span uses `<name>_<language>` when that reference voice exists (e.g. `bob_en`), else the script's voice. The manifest's `recipe.voices` records the voices used |
 
 Writes `audio/seg_<digest>.wav` (`.m4a` with `--format m4a`), `audio/seg_<digest>.json` and `audio/manifest.json` (steps removed from the script are dropped from the manifest; their wav files stay). Each manifest entry also carries `kind: "tts"` and `inputHash`, the hash of the step's script (format spec §5.4), so the editor app and the quality checker can tell when the script changed afterwards. Recorded and imported takes are kept (see `--replace-recorded`). The editor app can also record, import or regenerate one step at a time in the browser ([editor](editor.md#script-audio-audio-panel)); its post-processing uses the same numbers as `tts/core.py`. Warns if dry-run audio remains. When the server is not localhost, voice paths are not checked locally. Rebuild afterwards.
 

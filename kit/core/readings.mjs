@@ -6,6 +6,7 @@
 //   findBare(s, x) → [[start, end]…]              読みの付いていない所（{…} の外）にある x。語の境目の規則つき
 //   applyReading(s, x, y) → {text, n}             その発言の、読みの付いていない x をすべて {x|y} にする
 //   readingIn(s, x) → y | null                     その発言で x に付いている読み（最初のもの）
+// 言語の区切り {lang:<タグ>|<文>}（format spec §8.2）は読みではないが、ここでは 1 つのかたまりとして扱う（中に読みを足さない・欄で崩さない）
 export const MAX_WORD = 24;
 const READING = /\{([^{}|]+)\|([^{}]+)\}/g;
 const KANJI = /[㐀-鿿豈-﫿々]/;

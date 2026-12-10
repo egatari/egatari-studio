@@ -14,7 +14,7 @@ import { boundedParse, PARSE_LIMITS } from './bounded-html.mjs';
 import { plural } from './plural.mjs';
 import { codeReasons } from './code-scan.mjs';
 import { build as coreBuild, jsonScript, MIME, buildBudget, chargedEnv, BuildLimitError, DECK_META_RIGHTS, normalizeOffer, OFFER_MODES, OFFER_FACES, normalizeEdits, editsDroppedWarning } from './build-core.mjs';
-import { parseNarration } from './narration-core.mjs';
+import { parseNarration, inputCanonical, segDigestInput, spanLangs } from './narration-core.mjs';
 import { castImagePaths, castImages } from './cast.mjs';
 import { FORMAT } from './format.mjs';
 import { readLock, vendorDir, resolveComponent, pinsForIndex, versionForSha, VERSION_RE } from './components-lock.mjs';
@@ -504,6 +504,18 @@ function audioRecordCheck(r, w, e) {
           if (!(typeof c.voice[k] === 'string' && RE.voice.test(c.voice[k]))) e.push(`${x}.voice.${k}: not a public voice identifier`);
         }
       }
+      // voices（言語の区切りの声、§5.2・§8.2）：言語タグ → voice と同じ形
+      if (own(c, 'voices')) {
+        if (!isObj(c.voices)) e.push(`${x}.voices: not an object`);
+        else for (const [l, vv] of Object.entries(c.voices)) {
+          if (!/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(l)) e.push(`${x}.voices: "${l}" is not a language tag`);
+          if (!isObj(vv)) { e.push(`${x}.voices.${l}: not an object`); continue; }
+          for (const k of Object.keys(vv)) {
+            if (k !== 'expert' && k !== 'novice') e.push(`${x}.voices.${l}: unknown role "${k}"`);
+            if (!(typeof vv[k] === 'string' && RE.voice.test(vv[k]))) e.push(`${x}.voices.${l}.${k}: not a public voice identifier`);
+          }
+        }
+      }
       if (own(c, 'seed') && !(c.seed === null || Number.isInteger(c.seed))) e.push(`${x}.seed: not an integer or null`);
       if (own(c, 'dictionary') && !(c.dictionary === null || typeof c.dictionary === 'string')) e.push(`${x}.dictionary: not a string or null`);
     }
@@ -667,9 +679,8 @@ export function validateDeckAudio(a) {
 }
 
 // ---------------------------------------------------------------- §5.4 inputHash と §3.4 sourceSha256
-const token = (b) => b.type === 'cue' ? 'cue' : b.type === 'clear' ? 'mark:clear' : `mark:${b.id}|${b.effect}` + (b.hold === null || b.hold === undefined ? '' : `|hold=${b.hold}`);
-// seg：parseNarration の段階（turns に role・ttsParts・bounds）
-export const inputCanonical = (seg) => JSON.stringify(seg.turns.map((t) => [t.role, t.ttsParts, t.bounds.map(token)]));
+// seg：parseNarration の段階（turns に role・ttsParts・bounds、言語の区切りのある発言は ttsSegments）。canonical は kit/core/narration-parse.mjs
+export { inputCanonical };
 export const inputHash = (seg) => sha256Hex(inputCanonical(seg));
 // 音声が古いか（§5.4）：記録の inputHash が null（分からない）か、今の口述原稿の段階（seg。なければ古い）の hash と違う
 export async function isStale(record, seg) {
@@ -1294,12 +1305,12 @@ export async function exportPortable(env0, srcPath, opts = {}) {
     else {
       rcd.inputHash = await inputHash(seg);
       if (sj && sj.voice && v.digest) {
-        const d = (await sha256Hex(JSON.stringify({ turns: seg.turns.map((t) => [t.role, t.ttsParts]), voice: sj.voice }))).slice(0, 12);
+        const d = (await sha256Hex(segDigestInput(seg, sj.voice))).slice(0, 12);
         // 原稿を直した後に合成していない：どの原稿から作ったか分からないので null（§5.2。読み手は古いとみなす）
         if (d !== v.digest) { rcd.inputHash = null; warnings.push(`${LOG}: audio for "${key}" was made from older narration (stale)`); }
       }
     }
-    if (rcd.kind === 'tts') rcd.recipe = isObj(v.recipe) ? v.recipe : recipeOf(sj, v);
+    if (rcd.kind === 'tts') rcd.recipe = isObj(v.recipe) ? v.recipe : recipeOf(sj, v, seg);
     if (v.digest) rcd.recipeDigest = String(v.digest);
     if (typeof v.processing === 'string') rcd.processing = v.processing;
     if (isOffset(v.startOffset) && v.startOffset > 0) rcd.startOffset = v.startOffset;
@@ -1647,12 +1658,24 @@ export function extensionsFrom(segs) {
 }
 
 // TTS の控え（audio/seg_<digest>.json の voice）→ recipe（§5.2）。声は公開の名前だけ（パスは書かない）
-function recipeOf(sj, v) {
+// 言語の区切りの声（控えの voice.voices。言語 → {expert, novice}）は、その段階の区切りの言語の分だけ voices に書く
+function recipeOf(sj, v, seg = null) {
   const vc = sj && isObj(sj.voice) ? sj.voice : {};
   const voice = {};
   for (const role of ['expert', 'novice']) { const n = voiceName(vc[role]); if (n) voice[role] = n; }
   const processing = vc.norm || vc.trim || vc.pause_ms != null ? `trim=${vc.trim ?? '-'};norm=${vc.norm ?? '-'};pause_ms=${vc.pause_ms ?? '-'}` : 'unknown';
-  return { engine: String(vc.engine || v.engine || 'unknown'), model: String(vc.model || 'unknown'), voice, seed: null, dictionary: typeof vc.yomi === 'string' ? vc.yomi : null, processing };
+  const r = { engine: String(vc.engine || v.engine || 'unknown'), model: String(vc.model || 'unknown'), voice, seed: null, dictionary: typeof vc.yomi === 'string' ? vc.yomi : null, processing };
+  if (seg && isObj(vc.voices)) {
+    const voices = {};
+    for (const l of spanLangs(seg)) {
+      if (!own(vc.voices, l) || !isObj(vc.voices[l])) continue;
+      const o = {};
+      for (const role of ['expert', 'novice']) { const n = voiceName(vc.voices[l][role]); if (n) o[role] = n; }
+      if (Object.keys(o).length) voices[l] = o;
+    }
+    if (Object.keys(voices).length) r.voices = voices;
+  }
+  return r;
 }
 
 // §2.1 スクリプトなしで読める層：全段階の口述原稿の表示用の文字（スクリプトが動くと deck.js が隠す）。
@@ -1695,7 +1718,8 @@ function escAttrLength(s) {
   return n;
 }
 const readableStepLength = (s) => '<div data-step-key=""></div>'.length + escAttrLength(`${s.slideKey}:${s.stepKey}`) +
-  s.turns.reduce((n, t) => n + '<p data-role=""></p>'.length + String(t.role).length + escTextLength(t.display), 0);
+  s.turns.reduce((n, t) => n + '<p data-role=""></p>'.length + String(t.role).length + (Array.isArray(t.displaySegments)
+    ? t.displaySegments.reduce((m, x) => m + escTextLength(x.text) + (x.lang ? '<span lang=""></span>'.length + escAttrLength(x.lang) : 0), 0) : escTextLength(t.display)), 0);
 // JSON.stringify(v) の字数の下限（文字列を作らずに数える。字下げと実体参照の分は数えない）。cap を超えたらそこで止めて返す
 export function jsonLowerBound(v, cap = Infinity) {
   let n = 0;
@@ -1717,7 +1741,10 @@ export function jsonLowerBound(v, cap = Infinity) {
 
 // 読める層の 1 段階（段 A の編集が、変わった段階の div だけをこれで書き直す）
 export const readableStep = (s) => `<div data-step-key="${escAttr(`${s.slideKey}:${s.stepKey}`)}">` +
-  s.turns.map((t) => `<p data-role="${t.role}">${escText(t.display)}</p>`).join('') + '</div>';
+  s.turns.map((t) => `<p data-role="${t.role}">${readableText(t)}</p>`).join('') + '</div>';
+// 発言の表示の文。言語の区切り（format spec §8.2）は <span lang="…"> で包む（画面読み上げ機能がその言語で読む）
+const readableText = (t) => (Array.isArray(t.displaySegments)
+  ? t.displaySegments.map((x) => (x.lang ? `<span lang="${escAttr(x.lang)}">${escText(x.text)}</span>` : escText(x.text))).join('') : escText(t.display));
 export const readableStepOrder = stepOrder;
 export { escAttr as htmlAttr, escText as htmlText };
 
