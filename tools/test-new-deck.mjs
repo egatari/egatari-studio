@@ -61,14 +61,13 @@ const SINGLE_SET_EXPECTED = {
   // パーツ集 2.25.0：m-fieldmap・m-focus が束 tools に入り、m-menu・m-callout・m-timeline の README.en が伸びた。tools は 9 つを外す（30,686／31,000。
   // 規格化の評価どおり、作者が受け入れた）。math は m-scatter、science は m-cycle を 1 つ多く外す
   // パーツ集 2.25.1：fieldmap・focus・callout の README.en が短くなり、tools は m-kpi・m-cards・m-pie を外さずに収まる（6 つを外す）
-  // パーツ集 2.27.x：README の言葉を用語集にそろえ（m-order・m-fieldmap・m-focus・m-menu などが伸びた）、日本語の tools は m-fishbone を 1 つ外す
   en: { stats: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree'],
     math: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-timeline', 'm-kpi', 'm-tree', 'm-cards', 'm-pie', 'm-scatter'],
     kokugo: ['m-fishbone'],
     tools: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree', 'm-timeline'],
     science: ['m-fishbone', 'm-quad', 'm-cycle'],
     algo: [], ml: [] },
-  ja: { tools: ['m-fishbone'], algo: [], ml: [] },
+  ja: { algo: [], ml: [] },
 };
 for (const lang of ['en', 'ja']) for (const s of SETS) SINGLE_SET_EXPECTED[lang][s] ||= [];
 const PAID_ONLY = Object.keys(PACK_DATA.en.components).filter((t) => PACK_DATA.en.components[t].paidOnly).sort();
