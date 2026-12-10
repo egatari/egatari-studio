@@ -1,4 +1,4 @@
-<!-- i18n: pair=README.ja.md sha256=193f194484ebf127 -->
+<!-- i18n: pair=README.ja.md sha256=c7ff430b5f563365 -->
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo/egatari-dark.svg">
@@ -19,9 +19,9 @@ English | [日本語](README.ja.md)
 
 Egatari is a format that bundles slides, script, audio and a book into a single HTML file. It plays in any browser, and generative AI can write and edit it. Egatari Studio is the tool that makes and edits Egatari files.
 
-An Egatari file is one self-contained HTML file, with step-by-step reveals and parts that follow the order of your explanation. One set of slides and script (`deck.html` + `narration.md`) gives you a live talk (with later steps shown faintly if you like), a PDF, and, optionally, a narrated video made with TTS. It is designed to be driven by [Claude Code](https://claude.com/claude-code) through the skills in `skills/`, but every step is a plain Node command and works without it.
+An Egatari file is one self-contained HTML file, with step-by-step reveals and parts that follow the order of your explanation. One set of slides and script (`deck.html` + `narration.md`) gives you a live talk (with later steps shown faintly if you like), a PDF, and, optionally, a narrated video made with TTS. It is designed to be driven by [Claude Code](https://claude.com/claude-code) through the Egatari skills (`plugins/egatari/` and `skills/`), but every step is a plain Node command and works without it.
 
-*Egatari Studio (formerly motion-academic-slides). The npm package, the skills and the commands keep their names.*
+*Egatari Studio (formerly motion-academic-slides).*
 
 ![A slide from the TMLR 2026 example](docs/images/hero.png)
 
@@ -30,8 +30,10 @@ An Egatari file is one self-contained HTML file, with step-by-step reveals and p
 Pick one.
 
 - **Editor app, nothing to install**: open <https://studio.egatari.org/> in Chrome or Edge and make or open an Egatari file there ([Editor app](#editor-app-no-install)).
-- **With an AI chatbot**: add the make skill (`egatari-make-skill.zip`) to an AI chatbot such as ChatGPT, Gemini or Claude and ask it for a file (see the end of [Codex](#using-it-with-codex)).
+- **With an AI chatbot**: in Studio, choose **Download the AI skill** in **Help (?)**, or get the release asset `egatari-make-<version>-ja.zip` / `-en.zip`, and add it to an AI chatbot such as ChatGPT, Gemini or Claude ([docs/with-claude.md](docs/with-claude.md)).
 - **With AI agents**: install the Egatari skills for Claude Code or Codex, turn on their updates (Claude Code: `/plugin` → Marketplaces → egatari → Enable auto-update; Codex: `npx egatari@0.6.x skills update` after each Studio release) and ask for a file ([Claude Code](#using-it-with-claude-code), [Codex](#using-it-with-codex)).
+- **Opening a received file**: double-click it to open and play in a browser; [Egatari Viewer](docs/viewer.md) for iPhone and iPad is being prepared for release.
+- **Handing a file out**: [docs/distributing.md](docs/distributing.md) (play-only copies, SCORM packages, multi-language `egatari build ja/ en/ --scorm`).
 - **Command line**:
 
 ```bash
@@ -41,7 +43,7 @@ npx egatari check mytalk/deck.html
 npx egatari build mytalk/deck.html --portable
 ```
 
-Needs Node.js ≥ 22.23.4 ([Requirements](#requirements)). More commands: [With npm (no clone)](#with-npm-no-clone); to work from a clone of the repository, see [Working from a clone](#working-from-a-clone).
+Needs Node.js 22.23.4 or newer in the 22 line, 24.22.1 or newer in the 24 line, or 26.12.1 or newer ([Requirements](#requirements)). More commands: [With npm (no clone)](#with-npm-no-clone); to work from a clone of the repository, see [Working from a clone](#working-from-a-clone).
 
 ## Features
 
@@ -54,7 +56,9 @@ Needs Node.js ≥ 22.23.4 ([Requirements](#requirements)). More commands: [With 
 - **Morph transitions**: `data-morph` slides an equation or element from its place on the previous slide to its new place (like Keynote's Magic Move)
 - **Two modes from one source**: slide show (`?mode=talk`) and video (`?mode=video`). Show later steps faintly is an option of the slide show (`l`; `?mode=lecture` opens it with the option on)
 - **Presenter tools**: presenter view with speaker notes and timer, slide overview, laser pointer, pen, fading pen, toolbar
-- **Themes**: one base color per theme (`themes/<name>/tokens.css`). Parts only use theme variables. Eight bundled themes; new files choose from seven: 藍 Indigo (`default`), 墨 Ink (`sumi`), 国語 Kokugo, 常盤 Evergreen, 江戸紫 Edo purple, 焦茶 Dark brown, 浅葱 Teal. `business` stays bundled so that files using it still build ([reference](docs/reference.md#themes))
+- **Themes**: one base color per theme (`themes/<name>/tokens.css`). Parts only use theme variables. Nine bundled themes; new files choose from eight: 藍 Indigo (`default`), 墨 Ink (`sumi`), 国語 Kokugo, 常盤 Evergreen, 江戸紫 Edo purple, 焦茶 Dark brown, 浅葱 Teal, 弁柄 Red ochre (`bengara`). `business` stays bundled so that files using it still build ([reference](docs/reference.md#themes))
+- **SCORM**: `egatari build <working folder> --scorm` writes a SCORM 1.2 package for an LMS with progress tracking; `egatari build ja/ en/ --scorm` builds a multi-language package. See [distributing a file](docs/distributing.md#in-an-lms-with-progress-scorm)
+- **Book**: an Egatari file can carry a book (`article.md` or `article/`) alongside the slides, with links between them. See [docs/article.md](docs/article.md)
 - **Quality control**: the standards (R-fit, R-steps, …) say what slides and script must meet; the quality checker `kit/check.mjs` (`npm run check`) reports overflow, text size, steps, script coverage, contrast, part determinism, emphasis and morphs
 - **Dev server**: edit text and the script in the browser, leave comments for your AI agent
 - **Egatari file (`.ega.html`)**: `--portable` writes one HTML file (at the top of the working folder, named from the title; the path is printed) that plays offline and also carries its source and audio, so it can be unpacked back into a working folder (`npm run portable -- unpack|pack`); `--play-only` writes a copy without the editable slides and script. It follows **Egatari** (絵語り, “narrating with pictures”), an open [format for Egatari files](https://github.com/egatari/egatari-spec) (draft 1.0). See [reference](docs/reference.md#single-file---portable)
@@ -127,7 +131,7 @@ Then, after each Studio release, run `npx egatari@0.6.x skills update` and resta
 
 Add `egatari` alone for authoring (no Node.js needed); add `egatari-studio` too for local checks, builds, parts and video. Restart Codex, then ask for a file. Codex's workspace-write sandbox blocks the network and the browser, so run `check` and `build` outside it, or with network and browser access allowed. Update with `codex plugin marketplace upgrade egatari` and `codex plugin add egatari@egatari` / `codex plugin add egatari-studio@egatari` again (Codex has no separate update command), or run `npx egatari@0.6.x skills update`, which does this for Claude Code and Codex alike. `npx egatari@0.6.x doctor` warns when an installed skill is older than the package.
 
-For an AI chatbot such as ChatGPT, Gemini or Claude, upload `egatari-make-skill.zip`. When Studio is updated, add it again with “Download the AI skill” in Studio. Developers can create it with `node tools/make-llm-guide.mjs --zip out/release`. Its `make/` contents match the generated, committed `plugins/egatari/skills/make/` directory.
+For an AI chatbot such as ChatGPT, Gemini or Claude, upload the release asset `egatari-make-<version>-ja.zip` or `egatari-make-<version>-en.zip` (or get it from Studio's **Help (?) → Download the AI skill**). When Studio is updated, add it again with “Download the AI skill” in Studio. Developers can create it with `node tools/make-llm-guide.mjs --zip out/release`. Its `make/` contents match the generated, committed `plugins/egatari/skills/make/` directory.
 
 | Skill | Use it for |
 |---|---|
@@ -182,7 +186,7 @@ What video needs (ffmpeg, uv, a TTS server, reference voices) is under Tier 2 in
 | | Tier 1: slides (core) | Tier 2: narrated video (optional) |
 |---|---|---|
 | You get | HTML slides, presenter view, the option to show later steps faintly, PDF | per-step MP4 clips, a full video, an Egatari file with audio |
-| Needs | Node ≥ 22; Google Chrome only for the quality checker, PDF and tests | everything in tier 1, plus ffmpeg, uv, a TTS server and reference voices |
+| Needs | Node.js 22.23.4 or newer in the 22 line, 24.22.1 or newer in the 24 line, or 26.12.1 or newer; Google Chrome only for the quality checker, PDF and tests | everything in tier 1, plus ffmpeg, uv, a TTS server and reference voices |
 | Optional | uv (font subsetting) | |
 
 **Slides are fully usable without TTS.** No tier-1 command imports anything from `tts/` or `render/`, and `build`, `check` and the dev server work when `audio/` and `voice.json` are absent. Without audio, autoplay (`a`) uses the default timing for each step, and the script still shows in the presenter view as speaker notes.
@@ -227,7 +231,7 @@ printf '{"name": "mylab", "extends": "default"}\n' > themes/mylab/theme.json
 node kit/build.mjs examples/minimal/deck.html --theme mylab
 ```
 
-A theme can also sit in the working folder (`<working folder>/themes/<name>/`) or in a folder of your own themes: set `EGATARI_THEMES` to a list of folders (separated by `:`, or `;` on Windows), or use `~/.egatari/themes` (it may be a symbolic link). Themes are looked up in the working folder, its `themes/`, your theme folders, then the bundled `themes/` ([reference](docs/reference.md#themes)). In the editor app, choose your theme folder once (**Choose theme folder…**, read only; [editor](docs/editor.md)), or put the theme in the working folder's `themes/`; otherwise it builds with `default` and a warning naming the missing theme. An Egatari file carries such a theme with it. Included: `default` (neutral), `business` (neutral, for business and pitch slides: navy with orange emphasis, no logo) and `kokugo` (Mincho, for Japanese language arts). No institutional themes or logos are bundled.
+A theme can also sit in the working folder (`<working folder>/themes/<name>/`) or in a folder of your own themes: set `EGATARI_THEMES` to a list of folders (separated by `:`, or `;` on Windows), or use `~/.egatari/themes` (it may be a symbolic link). Themes are looked up in the working folder, its `themes/`, your theme folders, then the bundled `themes/` ([reference](docs/reference.md#themes)). In the editor app, choose your theme folder once (**Choose theme folder…**, read only; [editor](docs/editor.md)), or put the theme in the working folder's `themes/`; otherwise it builds with `default` and a warning naming the missing theme. An Egatari file carries such a theme with it. Included: `default` (neutral), `sumi` (neutral), `kokugo` (Mincho, for Japanese language arts), `tokiwa`, `murasaki`, `kogecha`, `asagi` and `bengara` (Red ochre). `business` (neutral, for business and pitch slides: navy with orange emphasis, no logo) stays bundled so that files using it still build, but is no longer offered to new files. No institutional themes or logos are bundled.
 
 ## Examples
 
@@ -262,7 +266,7 @@ The steps below run the tools from a clone of this repository (to work on Studio
 
 **Tier 1 (slides)**
 
-- [Node.js](https://nodejs.org/) 22 or newer, a release with the latest security fixes (see [SECURITY.md](SECURITY.md))
+- [Node.js](https://nodejs.org/) 22.23.4 or newer in the 22 line, 24.22.1 or newer in the 24 line, or 26.12.1 or newer, a release with the latest security fixes (see [SECURITY.md](SECURITY.md))
 - Google Chrome or Microsoft Edge for `kit/check.mjs`, `egatari pdf`, screenshots and tests (through `playwright-core`: Chrome first, then Edge). Building and presenting only need a browser to open the file. Without either, run `npx playwright-core install chromium` (the tools then fall back to Playwright's Chromium) or set `CHROME_PATH=/path/to/chrome-or-chromium`
 - Optional: [uv](https://docs.astral.sh/uv/). After `node tools/get-fonts.mjs` downloads the BIZ UDPGothic (and BIZ UDPMincho) TTF files, the build uses uv to run `pyftsubset` and embeds only the glyphs you use. Without the TTF files (or without uv) it embeds the matching `@fontsource` WOFF2 subsets instead. Those files are larger but look the same
 
@@ -382,7 +386,7 @@ node tools/test-app.mjs                                            # editor app 
 
 ## Security
 
-An Egatari file is code: its scripts and parts run in your browser and in the headless Chrome used by the quality checker and renderer, and the build reads local files inside the working folder. Build and serve only files you trust. The trust model and how to report a vulnerability: [SECURITY.md](SECURITY.md).
+An Egatari file is code: its scripts and parts run in your browser and in the headless Chrome used by the quality checker and renderer, and the build reads local files inside the working folder. Build and serve only files you trust. The trust model and how to report a vulnerability: [SECURITY.md](SECURITY.md). What Studio stores on your device and clears it: [docs/privacy.md](docs/privacy.md).
 
 ## License
 

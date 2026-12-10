@@ -1,9 +1,9 @@
-<!-- i18n: pair=with-claude.ja.md sha256=53dece5591077b57 -->
+<!-- i18n: pair=with-claude.ja.md sha256=4ab298fcd3e5634a -->
 # Making Egatari files with Claude Code or Cowork
 
 English | [日本語](with-claude.ja.md)
 
-Ask Claude in plain words for what you want to make. Claude writes the script (the script, `narration.md`) and the slides with their **steps** and **parts**, runs the quality checks, and gives you a folder you can open in Egatari Studio.
+Ask Claude in plain words for what you want to make. Claude writes the script (`narration.md`) and the slides with their **steps** and **parts**, runs the quality checks, and gives you a folder you can open in Egatari Studio.
 
 ## What you get
 

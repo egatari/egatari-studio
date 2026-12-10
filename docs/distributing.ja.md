@@ -1,4 +1,4 @@
-<!-- i18n: pair=distributing.md sha256=9557e70878d0a7a2 -->
+<!-- i18n: pair=distributing.md sha256=602fe50cb7bce688 -->
 # 参加者に Egatari ファイルを配布する
 
 [English](distributing.md) | 日本語

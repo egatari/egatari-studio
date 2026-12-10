@@ -10,7 +10,7 @@ body:
         お気軽にどうぞ。短くて構いません。日本語でも英語でも大丈夫です。
 
         **Please do not paste private content** (unpublished slides, narration, voice samples, local paths).
-        **未公開のスライド本文・口述原稿・音声・個人のパスは貼らないでください。**
+        **未公開のスライド本文・台本・音声・個人のパスは貼らないでください。**
   - type: dropdown
     id: type
     attributes:
@@ -64,7 +64,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: "バージョン（デッキの ? の一覧から送ると自動で入ります。または package.json の version / git の commit）"
+      description: "バージョン（ファイルの ? の一覧から送ると自動で入ります。または package.json の version / git の commit）"
       placeholder: "0.3.1"
   - type: input
     id: browser
@@ -82,11 +82,11 @@ body:
     id: context
     attributes:
       label: Context
-      description: "デッキの言語・モードなど（? の一覧から送ると自動で入ります）"
+      description: "ファイルの言語・モードなど（? の一覧から送ると自動で入ります）"
       placeholder: "lang=ja, mode=talk"
   - type: textarea
     id: snippet
     attributes:
-      label: Deck snippet (optional)
-      description: "再現に要る最小のデッキの断片（任意）。公開してよいものだけ"
+      label: Slide snippet (optional)
+      description: "再現に要る最小のスライドの断片（任意）。公開してよいものだけ"
       render: html
