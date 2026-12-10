@@ -36,18 +36,17 @@ import { encodeMp3 } from '../kit/core/mp3.mjs';
 import { mouthIntervals, timingRecord } from '../kit/core/cast-timing.mjs';
 import { MP3 } from '../kit/core/audio-core.mjs';
 import { inputHash, sha256Hex } from '../kit/core/portable.mjs';
-import { parseNarration, splitKey } from '../kit/core/narration-core.mjs';
+import { parseNarration, splitKey, spanLangs } from '../kit/core/narration-core.mjs';
 import { narrationLang } from '../kit/core/narration-lint.mjs';
 import { READ_LIMITS } from '../kit/core/bounded-read-core.mjs';
 import { readFileBounded } from './bounded-read.js';
-import { applyYomi } from '../kit/core/yomi.mjs';
 import { quoteJa } from '../kit/core/quote-ja.mjs';
 import { plural } from '../kit/core/plural.mjs';
 import { readAloud, stopReadAloud, readingAloud, readAloudSupported } from './read-aloud.js';
 import { TEXT_NORMALIZE, normalizeTtsText } from '../kit/core/tts-normalize.mjs';
-import { buildJob, planImport, decodeStepAudio, readColabZip, colabUrl, expectedCues, COLAB_LIMITS } from '../kit/core/colab-core.mjs';
+import { buildJob, planImport, decodeStepAudio, readColabZip, colabUrl, expectedCues, COLAB_LIMITS, stepSpanVoices, localTtsJobs, piecesToParts } from '../kit/core/colab-core.mjs';
 import { AI_VOICE_LABELS } from './i18n.js';
-import { IRODORI_VOICES, KOKORO_VOICES, KOKORO_MAIN, DEFAULT_VOICES, VOICE_SAMPLES, bundledVoice } from '../lab/tts-voices.mjs';
+import { IRODORI_VOICES, KOKORO_VOICES, KOKORO_MAIN, DEFAULT_VOICES, VOICE_SAMPLES, bundledVoice, spanVoices } from '../lab/tts-voices.mjs';
 
 const STR = {
   ja: {
@@ -813,31 +812,37 @@ export function createAudioPanel(o) {
       const ja = /^ja\b/i.test(lang);
       // 声：選んだ声か voice.json の声。エディタの AI 音声に入っていない名前は、板で知らせたとおり既定の声にする（日本語も英語も同じ。#19）
       const voices = { expert: voiceOf(vw, 'expert').name, novice: voiceOf(vw, 'novice').name };
-      const jobs = [];
-      const terms = (o.yomi && o.yomi.terms) || [];
+      // 言語の区切り {lang:en|…}（format spec §8.2）の声：tts/synth.py と同じ順で選ぶ（voice.json の voices > 参照音声 <名前>_<言語> > 台本の声）
+      const sv = spanVoices(engineOf(vw), spanLangs(seg), lang, voices, vw.voice && isObj(vw.voice.voices) ? vw.voice.voices : null);
       // 合成の直前だけ前処理する（normalizeTtsText。ttsParts と inputHash は変えない。format spec §5.4）
-      seg.turns.forEach((t, ti) => t.ttsParts.forEach((p, pi) => jobs.push({ ti, pi, role: t.role, text: normalizeTtsText(ja ? applyYomi(p, terms).text : p) })));
-      const out = seg.turns.map((t) => t.ttsParts.map(() => null));
+      // 区切りのある片は [{lang, text}] を 1 つずつ作り（読みは台本の言語の文にだけ）、片の中で間を空けずにつなぐ（tts/synth.py の synth_segment と同じ。kit/core/colab-core.mjs）
+      const jobs = localTtsJobs(seg, { ja, terms: (o.yomi && o.yomi.terms) || [], spanVoices: sv });
+      const pcms = jobs.map(() => null);
       let done = 0, recipe = null, voiceMap = {};
-      for (const j of jobs) {
-        if (!j.text.trim()) { out[j.ti][j.pi] = new Float32Array(0); done++; continue; }
-        const r = await o.tts.synth({ lang, text: j.text, role: j.role, voices, onProgress: (f, lab) => {
+      for (const [i, j] of jobs.entries()) {
+        if (!j.text.trim()) { pcms[i] = new Float32Array(0); done++; continue; }
+        const r = await o.tts.synth({ lang, text: j.text, role: j.role, voices: j.span ? { ...voices, [j.role]: j.span } : voices, onProgress: (f, lab) => {
           const p = prog(); if (p) { p.hidden = false; p.firstChild.style.width = (100 * Math.max(0, Math.min(1, (done + f) / jobs.length))).toFixed(1) + '%'; }
           if (lab) { busyMsg = lab; const m = msgEl(); if (m) { m.className = 'dev-msg dv-ok'; m.textContent = (label ? label + ' ' : '') + lab; } }
         } });
         if (o.ws() !== ws || o.generation() !== g) return false;
         const line = processTake([r.pcm], r.sr);
-        out[j.ti][j.pi] = line.pcm;
+        pcms[i] = line.pcm;
         recipe = recipe || r.recipe;
-        if (r.recipe && r.recipe.voice && typeof r.recipe.voice === 'object') voiceMap = { ...voiceMap, ...r.recipe.voice };   // 行ごとの話者の声をまとめる
+        // 行ごとの話者の声をまとめる。区切りの声で読んだ片は recipe.voices に書くので、その役の台本の声（tts/synth.py の recipe.voice と同じ）を入れる
+        if (j.span) { if (!own(voiceMap, j.role)) voiceMap = { ...voiceMap, [j.role]: voices[j.role] }; }
+        else if (r.recipe && r.recipe.voice && typeof r.recipe.voice === 'object') voiceMap = { ...voiceMap, ...r.recipe.voice };
         done++;
       }
-      const joined = joinParts(out);
+      const joined = joinParts(piecesToParts(seg, jobs, pcms));
       if (!(joined.dur > 0)) throw Object.assign(new Error(L.empty), { code: 'audio-empty' });
       if (!recipe) throw Object.assign(new Error(L.empty), { code: 'audio-empty' });
       // recipe（format spec §5.2）：エンジン・モデル・声（話す役の公開の名前だけ）・シード・読み辞書の hash・後処理の版
       const rc = { engine: String(recipe.engine), model: String(recipe.model), voice: {}, seed: Number.isInteger(recipe.seed) ? recipe.seed : null, dictionary: ja && o.yomi ? o.yomi.sha256 : null, processing: PROCESSING, textNormalize: TEXT_NORMALIZE };
       for (const [role, name] of Object.entries(voiceMap)) if ((role === 'expert' || role === 'novice') && seg.turns.some((t) => t.role === role) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(String(name))) rc.voice[role] = String(name);
+      // recipe.voices（§5.2）：区切りの言語の声（tts/synth.py と同じく、この段階の言語・話す役の分だけ）。区切りのない段階には付けない
+      const rv = stepSpanVoices(seg, sv);
+      if (rv) rc.voices = rv;
       const take = await addTake(key, { kind: 'tts', pcm: joined.pcm, sr: 44100, dur: joined.dur, cues: joined.cues, turns: joined.turns, recipe: rc, inputHash: hash, gainDb: 0, at: Date.now() });
       busyMsg = null;
       stopWait();
@@ -883,7 +888,9 @@ export function createAudioPanel(o) {
       const narr = await ws.readText('narration.md', { max: READ_LIMITS.narration });
       const segs = parseNarration(narr || '');
       const voices = { expert: voiceOf(v, 'expert').name, novice: voiceOf(v, 'novice').name };
-      const job = await buildJob({ segs, docId: await o.colab.docId(), title: o.colab.title ? await o.colab.title() : null, lang: ttsLang(v), voices, yomi: o.yomi || null, version: o.colab.version || '0', keys });
+      // 言語の区切りの声（この PC で作るときと同じ選び方。区切りのない段階の job は今までと同じ）
+      const sv = spanVoices(engineOf(v), [...new Set(segs.flatMap(spanLangs))].sort(), ttsLang(v), voices, v.voice && isObj(v.voice.voices) ? v.voice.voices : null);
+      const job = await buildJob({ segs, docId: await o.colab.docId(), title: o.colab.title ? await o.colab.title() : null, lang: ttsLang(v), voices, yomi: o.yomi || null, version: o.colab.version || '0', keys, spanVoices: sv });
       if (o.ws() !== ws || o.generation() !== g) return;
       if (!job.steps.length) { say(C.noSteps, true); return; }
       download('tts-job.json', enc.encode(JSON.stringify(job, null, 1) + '\n'), 'application/json');

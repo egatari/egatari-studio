@@ -4,14 +4,16 @@
 // tts-job.json と records.json はこの製品の中の取り決め（仕様物ではない）。records.json の各段階の記録の形は format spec §5.2 の音声の記録
 // （kind・cues・inputHash・recipe）と同じ。取り込みは、今の口述原稿から inputHash を計算し直して照合する（ノートブックには検証を任せない。§5.3）
 //
-//   buildJob({segs, docId, lang, voices, yomi, version, keys?})   → tts-job.json の中身（keys：書き出す段階の key。なければ全部）
+//   buildJob({segs, docId, lang, voices, yomi, version, keys?, spanVoices?}) → tts-job.json の中身（keys：書き出す段階の key。なければ全部）
+//     spanVoices：言語の区切りの声 {言語: {role: 声}}（lab/tts-voices.mjs の spanVoices）。区切りのない段階の job は今までと同じ
 //   parseRecords(text)                                           → {records: Map<key, 記録>, docId, generator, problems: [{key?, why}]}
 //   planImport({zip: {files}, segs, docId, yomi})                → {reject?, applied: [], marked: [], skipped: [], warnings: []}（読むだけ。書かない）
 //   decodeStepAudio(bytes, rec)                                  → {pcm（44.1 kHz・モノラル）, sr, dur, cues}（WAV を検証して復号）
 //   readColabZip(bytes)                                          → readZip を、この取り込みの上限で
 import { inputHash } from './portable.mjs';
+import { spanLangs } from './narration-core.mjs';
 import { applyYomi } from './yomi.mjs';
-import { TEXT_NORMALIZE } from './tts-normalize.mjs';
+import { TEXT_NORMALIZE, normalizeTtsText } from './tts-normalize.mjs';
 import { PROCESSING, AUDIO_LIMITS, SR, decodeWav, toMono, resample } from './audio-core.mjs';
 import { readZip, ZipError } from './zip-read.mjs';
 
@@ -63,6 +65,7 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 const HEX64 = /^[0-9a-f]{64}$/;
 const KEY = /^[^\s:]{1,120}:[^\s:]{1,120}$/;
 const VOICE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const LANG_TAG = /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/;   // kit/core/portable.mjs の recipe.voices の検証と同じ
 const FILE = /^audio\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.wav$/;
 // recipe.runtime：ノートブックが書く「<版の組>/<実際の実行プロバイダ>」（cuda12/cuda・cuda13/cpu など。colab/egatari_tts.py の runtime_label）。
 // どの環境で作った音かの記録で、inputHash には入らない（版の組や GPU/CPU で音は少し違う）。形の合わないものは落とす（取り込みは止めない）
@@ -79,7 +82,47 @@ export const engineOfLang = (lang) => (/^ja\b/i.test(lang || '') ? 'irodori' : '
 
 // ---------------------------------------------------------------- tts-job.json
 const cleanTitle = (t) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 120) : '');
-export async function buildJob({ segs, docId = null, title = null, lang, voices, yomi = null, version = '0', keys = null }) {
+// 段階の recipe.voices（format spec §5.2。tts/synth.py と同じ書き方）：この段階の区切りの言語のうち声のあるものの、この段階で話す役の分だけ。なければ null
+export function stepSpanVoices(seg, spanVoices) {
+  if (!isObj(spanVoices)) return null;
+  const roles = new Set(seg.turns.map((t) => (t.role === 'novice' ? 'novice' : 'expert')));
+  const out = {};
+  for (const l of spanLangs(seg)) {
+    if (!own(spanVoices, l) || !isObj(spanVoices[l])) continue;
+    const by = {};
+    for (const r of ['expert', 'novice']) if (roles.has(r) && typeof spanVoices[l][r] === 'string' && VOICE.test(spanVoices[l][r])) by[r] = spanVoices[l][r];
+    if (Object.keys(by).length) out[l] = by;
+  }
+  return Object.keys(out).length ? out : null;
+}
+// この PC の AI 音声（app/audio-panel.js の regenerate）が 1 つずつ合成する文：[{ti, pi, si?, role, span, text}]。
+// 区切りのない片は今までと同じ 1 つ（si なし）。区切りのある片は [{lang, text}] の 1 つずつ（si。読みは台本の言語の文にだけ）で、
+// span は区切りの文を読む声（spanVoices の {言語: {role: 声}} から。なければ null で台本の声）。文は合成の直前の前処理（normalizeTtsText）まで済ませる
+export function localTtsJobs(seg, { ja = false, terms = [], spanVoices = null } = {}) {
+  const sv = isObj(spanVoices) ? spanVoices : {};
+  const jobs = [];
+  seg.turns.forEach((t, ti) => t.ttsParts.forEach((p, pi) => {
+    const sp = Array.isArray(t.ttsSegments) && t.ttsSegments.length === t.ttsParts.length ? t.ttsSegments[pi] : null;
+    if (!sp) { jobs.push({ ti, pi, role: t.role, text: normalizeTtsText(ja ? applyYomi(p, terms).text : p) }); return; }
+    sp.forEach((x, si) => jobs.push({ ti, pi, si, role: t.role, span: (x.lang && own(sv, x.lang) && isObj(sv[x.lang]) && sv[x.lang][t.role]) || null,
+      text: normalizeTtsText(!x.lang && ja ? applyYomi(x.text, terms).text : x.text) }));
+  }));
+  return jobs;
+}
+// localTtsJobs の音（行ごとの後処理の後）を joinParts に渡す形に：ターン → 片 → 音。区切りのある片は 1 つずつの音を間を空けずにつなぐ
+export function piecesToParts(seg, jobs, pcms) {
+  const out = seg.turns.map((t) => t.ttsParts.map(() => []));
+  jobs.forEach((j, i) => { out[j.ti][j.pi][j.si ?? 0] = pcms[i]; });
+  return out.map((parts) => parts.map((a) => {
+    if (a.length === 1) return a[0];
+    const pcm = new Float32Array(a.reduce((n, x) => n + x.length, 0));
+    let o = 0;
+    for (const x of a) { pcm.set(x, o); o += x.length; }
+    return pcm;
+  }));
+}
+
+export async function buildJob({ segs, docId = null, title = null, lang, voices, yomi = null, version = '0', keys = null, spanVoices = null }) {
   const engine = engineOfLang(lang), ja = engine === 'irodori';
   const terms = (yomi && yomi.terms) || [];
   const want = keys ? new Set(keys) : null;
@@ -87,13 +130,19 @@ export async function buildJob({ segs, docId = null, title = null, lang, voices,
   for (const seg of segs) {
     const key = `${seg.slideKey}:${seg.stepKey}`;
     if (want && !want.has(key)) continue;
+    const sv = stepSpanVoices(seg, spanVoices);
     steps.push({
       key, lang, inputHash: await inputHash(seg),
       turns: seg.turns.map((t) => ({
         role: t.role === 'novice' ? 'novice' : 'expert',
         voice: (voices && voices[t.role === 'novice' ? 'novice' : 'expert']) || (t.role === 'novice' ? 'alice' : 'bob'),
         segments: t.ttsParts.map((p) => (ja ? applyYomi(p, terms).text : p)),   // 読みを適用した文（辞書の版の食い違いを避ける）
+        // 言語の区切りのある発言だけ（format spec §8.2）：segments と同じ並びの片ごとの [[言語, 文], …]（言語は台本の言語なら ''。読みは台本の言語の文にだけ当てる。
+        // tts/synth.py の plan と同じ）。前のノートブックはこれを知らずに segments を台本の声で読む
+        ...(Array.isArray(t.ttsSegments) && t.ttsSegments.length === t.ttsParts.length
+          ? { spans: t.ttsSegments.map((p) => p.map((x) => [x.lang, !x.lang && ja ? applyYomi(x.text, terms).text : x.text])) } : {}),
       })),
+      ...(sv ? { voices: sv } : {}),   // 区切りの文を読む声 {言語: {role: 声}}（recipe.voices にそのまま書く）
     });
   }
   return {
@@ -132,9 +181,17 @@ export function parseRecords(text) {
     const voice = {};
     for (const role of ['expert', 'novice']) if (own(rc.voice, role)) { if (!VOICE.test(String(rc.voice[role]))) { no('bad voice name'); voice.bad = true; break; } voice[role] = String(rc.voice[role]); }
     if (voice.bad) continue;
+    // voices（言語の区切りの声 {言語タグ: {role: 声}}、§5.2）：形の合わないものは、voice と同じく記録ごと使わない
+    let voices = null;
+    if (own(rc, 'voices')) {
+      const okV = isObj(rc.voices) && Object.keys(rc.voices).length <= 32 && Object.entries(rc.voices).every(([l, by]) => LANG_TAG.test(l) && isObj(by) && Object.keys(by).length &&
+        Object.entries(by).every(([r, n]) => (r === 'expert' || r === 'novice') && typeof n === 'string' && VOICE.test(n)));
+      if (!okV) { no('bad voice name'); continue; }
+      voices = Object.fromEntries(Object.entries(rc.voices).map(([l, by]) => [l, Object.fromEntries(['expert', 'novice'].filter((r) => own(by, r)).map((r) => [r, by[r]]))]));
+    }
     records.set(key, {
       file: r.file, dur: r.dur, cues: r.cues.map(round3), inputHash: r.inputHash,
-      recipe: { engine: rc.engine.slice(0, 80), model: rc.model.slice(0, 200), voice, seed: rc.seed ?? null, dictionary: rc.dictionary ?? null, processing: rc.processing.slice(0, 80), ...(typeof rc.textNormalize === 'string' && rc.textNormalize ? { textNormalize: rc.textNormalize.slice(0, 80) } : {}), ...(typeof rc.runtime === 'string' && RUNTIME.test(rc.runtime) ? { runtime: rc.runtime } : {}), ...(Number.isInteger(rc.diffusionSteps) && rc.diffusionSteps >= 1 && rc.diffusionSteps <= STEPS_MAX ? { diffusionSteps: rc.diffusionSteps } : {}), ...(PRECISIONS.includes(rc.precision) ? { precision: rc.precision } : {}) },
+      recipe: { engine: rc.engine.slice(0, 80), model: rc.model.slice(0, 200), voice, seed: rc.seed ?? null, dictionary: rc.dictionary ?? null, processing: rc.processing.slice(0, 80), ...(typeof rc.textNormalize === 'string' && rc.textNormalize ? { textNormalize: rc.textNormalize.slice(0, 80) } : {}), ...(typeof rc.runtime === 'string' && RUNTIME.test(rc.runtime) ? { runtime: rc.runtime } : {}), ...(Number.isInteger(rc.diffusionSteps) && rc.diffusionSteps >= 1 && rc.diffusionSteps <= STEPS_MAX ? { diffusionSteps: rc.diffusionSteps } : {}), ...(PRECISIONS.includes(rc.precision) ? { precision: rc.precision } : {}), ...(voices ? { voices } : {}) },
     });
   }
   return { records, docId, title, generator, problems };

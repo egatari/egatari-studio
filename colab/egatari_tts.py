@@ -8,6 +8,9 @@ dry-run（偽の合成）でも同じ道を通せる（`uv run --with numpy --wi
 - 1 つの区切りごとに後処理（モノラル・44.1 kHz・前後の無音を削る -45 dB・-20 LUFS で一律のゲイン。ピークは -1.5 dBTP で止める）を
   kit/core/audio-core.mjs と同じ数で行い、ターンの間に 0.35 秒の無音を入れて結ぶ。cue は 2 つ目からの区切りの始まり（秒）
 - inputHash は job から記録へ素通し（照合はエディタが今の原稿からやり直す）
+- 言語の区切り {lang:en|…}（format spec §8.2）のある発言は spans（segments と同じ並びの片ごとの [[言語, 文], …]。言語は台本の言語なら ""）を持つ。
+  区切りの文は段階の voices（{言語: {role: 声}}。エディタが tts/synth.py と同じ順で選ぶ）の声で、なければ台本の声で、片ごとに合成して後処理し、
+  間を空けずにつなぐ（tts/synth.py の synth_segment と同じ）。使った voices は記録の recipe.voices に入る。自分の参照音声（ref_voice）のときは使わない
 - 返す zip：audio/tts_<sha256 の先頭 16 字>.wav ＋ records.json（egatari: tts-records）
 """
 from __future__ import annotations
@@ -42,6 +45,7 @@ STEPS_MAX = 200                                 # recipe.diffusionSteps とし�
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 KEY = re.compile(r"^[^\s:]{1,120}:[^\s:]{1,120}$")
 VOICE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+LANG_TAG = re.compile(r"^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$")   # kit/core/colab-core.mjs と同じ
 
 
 # 算用数字（0-9・全角）の直後の空白（ASCII・全角）を、後ろが日本語の文字のときだけ取る（「1 歩」→「1歩」）。
@@ -80,6 +84,16 @@ def validate_job(job) -> dict:
                 raise JobError(f"{s['key']}: segments が文字列の並びではありません")
             if not VOICE.match(str(t.get("voice", ""))):
                 raise JobError(f"{s['key']}: voice の名前が正しくありません")
+            if "spans" in t:
+                sp = t["spans"]
+                if not (isinstance(sp, list) and len(sp) == len(t["segments"]) and all(
+                        isinstance(piece, list) and all(isinstance(x, list) and len(x) == 2 and all(isinstance(y, str) for y in x) for x in piece) for piece in sp)):
+                    raise JobError(f"{s['key']}: spans が segments と同じ並びの [[言語, 文], …] ではありません")
+        if "voices" in s:
+            vs = s["voices"]
+            if not (isinstance(vs, dict) and all(isinstance(L, str) and LANG_TAG.match(L) and isinstance(by, dict) and by and all(
+                    r in ("expert", "novice") and isinstance(n, str) and VOICE.match(n) for r, n in by.items()) for L, by in vs.items())):
+                raise JobError(f"{s['key']}: voices は {{言語タグ: {{role: 声の名前}}}} の形です")
     rc = job.get("recipe")
     if not isinstance(rc, dict) or rc.get("engine") not in ("irodori", "kokoro"):
         raise JobError("recipe.engine は irodori か kokoro です")
@@ -263,6 +277,14 @@ def prepare_reference_voice(src: str, dst: str, ffmpeg: str | None = "ffmpeg") -
 
 
 # ---------------------------------------------------------------- 段階の合成
+def step_span_voices(step: dict, synth) -> dict:
+    """言語の区切りの声 {言語: {role: 声}}（job の段階の voices）。自分の参照音声（ref_voice）で読むときは、どの声の名前でもその WAV なので使わない（記録にも書かない）。"""
+    if getattr(synth, "ref_voice", None):
+        return {}
+    vs = step.get("voices")
+    return vs if isinstance(vs, dict) else {}
+
+
 def synthesize_step(step: dict, synth, recipe: dict):
     """synth(text, voice, role, lang) → (samples, sr)。戻り値：(音声 float64 44.1 kHz, cues（秒）)。"""
     pause = round(PAUSE_S * SR)
@@ -270,24 +292,31 @@ def synthesize_step(step: dict, synth, recipe: dict):
     pieces: list[np.ndarray] = []
     cues: list[float] = []
     n = 0
+    span_voices = step_span_voices(step, synth)
     for ti, turn in enumerate(step["turns"]):
         if ti > 0 and pause:
             pieces.append(np.zeros(pause))
             n += pause
+        role = turn.get("role", "expert")
+        spans = turn.get("spans")
         for pi, text in enumerate(turn["segments"]):
             if pi > 0:
                 cues.append(round(n / SR, 3))
-            if not text.strip():
-                continue
-            if norm:
-                text = normalize_tts_text(text)
-            x, sr = synth(text, turn["voice"], turn.get("role", "expert"), step.get("lang", "ja"))
-            tp = time.monotonic()
-            line = process_line(np.asarray(x), int(sr))
-            if getattr(synth, "profile", False):      # PROFILE：後処理（再標本化・無音を削る・音量）の時間も出す
-                print(f"    post-processing {time.monotonic() - tp:.2f} s (resample, trim, loudness)", flush=True)
-            pieces.append(line)
-            n += len(line)
+            # 言語の区切りのある片は [[言語, 文], …] を 1 つずつ（区切りの文はその言語の声で。なければ台本の声）。ない片は今までと同じ 1 つ
+            parts = [(lang, txt) for lang, txt in spans[pi]] if spans is not None else [("", text)]
+            for lang, txt in parts:
+                if not txt.strip():
+                    continue
+                if norm:
+                    txt = normalize_tts_text(txt)
+                voice = (span_voices.get(lang) or {}).get(role) or turn["voice"] if lang else turn["voice"]
+                x, sr = synth(txt, voice, role, lang or step.get("lang", "ja"))
+                tp = time.monotonic()
+                line = process_line(np.asarray(x), int(sr))
+                if getattr(synth, "profile", False):      # PROFILE：後処理（再標本化・無音を削る・音量）の時間も出す
+                    print(f"    post-processing {time.monotonic() - tp:.2f} s (resample, trim, loudness)", flush=True)
+                pieces.append(line)
+                n += len(line)
     pcm = np.concatenate(pieces) if pieces else np.zeros(0)
     return pcm, cues
 
@@ -336,6 +365,9 @@ def run_job(job: dict, synth, engine_info: dict | None = None, progress=None, cl
         }
         if jr.get("textNormalize") == TEXT_NORMALIZE:
             steps_rec[step["key"]]["recipe"]["textNormalize"] = TEXT_NORMALIZE
+        span_voices = step_span_voices(step, synth)
+        if span_voices:                                 # recipe.voices（format spec §5.2）：区切りの文を読んだ声
+            steps_rec[step["key"]]["recipe"]["voices"] = {L: dict(by) for L, by in span_voices.items()}
         if info.get("runtime"):
             if not RUNTIME_RE.match(str(info["runtime"])):
                 raise JobError(f"runtime は <版の組>/<プロバイダ> の形です: {info['runtime']!r}")

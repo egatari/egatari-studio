@@ -4,7 +4,7 @@
 // ライブラリは jsDelivr、重みとトークナイザは Hugging Face から、どれも版を固定して実行時に取る（このリポジトリには入れない）。
 // Irodori の重みは Cache Storage に置き（2 回目は取りに行かない）、Kokoro は transformers.js のキャッシュに置く
 import { IrodoriTTS } from './vendor/irodori-tts-webgpu/pipeline.mjs';
-import { bundledVoice, DEFAULT_VOICES, IRODORI_VOICES, KOKORO_VOICES } from './tts-voices.mjs';
+import { bundledVoice, DEFAULT_VOICES, IRODORI_VOICES, KOKORO_VOICES, irodoriVoiceOk } from './tts-voices.mjs';
 import { IRODORI_PREFIX, pruneOldModels, requestPersist, inFrozenCopy } from './model-cache.mjs';
 
 export const ORT_VERSION = '1.23.0';            // 上流（web/app.mjs・space/app.mjs）と同じ版
@@ -207,7 +207,7 @@ export async function importOrt(adapter = null) {
 // 入っていない名前は null（日本語と同じく断る。黙って別の声にしない。編集アプリは合成の前に知らせて既定の声に替える）
 export const kokoroVoice = (name, role) => (name ? bundledVoice('kokoro', name) : DEFAULT_VOICES.kokoro[role === 'novice' ? 'novice' : 'expert']);
 // Irodori の参照音声（voices/ に入っているもの）と Kokoro の声の一覧（lab/tts-voices.mjs）
-export { IRODORI_VOICES, KOKORO_VOICES };
+export { IRODORI_VOICES, KOKORO_VOICES, irodoriVoiceOk };
 
 // ---------------------------------------------------------------- WebGPU
 export async function webgpuAdapter() {
@@ -379,7 +379,8 @@ export function resample(x, from, to) {
 // 既定の声（voices/<名前>.wav）→ 48 kHz モノラルの Float32（1 度だけ読む）
 const voices = new Map();
 export async function presetVoice(name, base = new URL('.', import.meta.url)) {
-  if (!IRODORI_VOICES.includes(name)) throw Object.assign(new Error(`voice "${name}" is not bundled (${IRODORI_VOICES.join(', ')})`), { code: 'no-voice' });
+  // 言語の区切りの声（bob_en・alice_en。lab/tts-voices.mjs の IRODORI_LANG_VOICES）も読む
+  if (!irodoriVoiceOk(name)) throw Object.assign(new Error(`voice "${name}" is not bundled (${IRODORI_VOICES.join(', ')})`), { code: 'no-voice' });
   if (!voices.has(name)) {
     const res = await fetch(new URL(`voices/${name}.wav`, base));
     if (!res.ok) throw new Error(`voices/${name}.wav: HTTP ${res.status}`);

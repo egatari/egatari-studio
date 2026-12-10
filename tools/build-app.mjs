@@ -285,8 +285,9 @@ fs.writeFileSync(path.join(ED, 'versions.json'), JSON.stringify({ root: version,
 // 試験ページ（lab/）：そのまま写す（静的なファイルだけ。重みは実行時に Hugging Face から取る）
 const LAB = path.join(OUT, 'lab');
 if (fs.existsSync(rel('lab'))) fs.cpSync(rel('lab'), LAB, { recursive: true, filter: (f) => !path.basename(f).startsWith('.') });
-// 参照音声（lab/tts-engine.mjs が lab/voices/<名前>.wav として読む）：元は tts/voices/ の 1 か所だけ。ここで dist/lab/voices/ に写す（#137）
-for (const n of ['alice', 'bob']) {
+// 参照音声（lab/tts-engine.mjs が lab/voices/<名前>.wav として読む）：元は tts/voices/ の 1 か所だけ。ここで dist/lab/voices/ に写す（#137）。
+// bob_en・alice_en は言語の区切り {lang:en|…} を読む声（lab/tts-voices.mjs の IRODORI_LANG_VOICES）
+for (const n of ['alice', 'bob', 'alice_en', 'bob_en']) {
   const v = rel('tts', 'voices', `${n}.wav`);
   if (fs.existsSync(v)) { fs.mkdirSync(path.join(LAB, 'voices'), { recursive: true }); fs.copyFileSync(v, path.join(LAB, 'voices', `${n}.wav`)); }
 }
