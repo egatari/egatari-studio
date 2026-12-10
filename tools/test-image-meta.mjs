@@ -226,9 +226,18 @@ const riff = (...chunks) => { const body = Buffer.concat(chunks), h = Buffer.all
     && aiOut.includes('<!ENTITY ns_ai "http://ns.adobe.com/AdobeIllustrator/10.0/">') && aiOut.includes('<style><![CDATA[ .k{fill:red} ]]></style>') && aiOut.includes('xmlns:xlink='),
     '(h) SVG (Illustrator): the drawing, <switch>/<foreignObject>, the DOCTYPE entity, other namespaces and CDATA in <style> stay');
   ok(aiOut && svgOf(aiOut) === aiOut, '(h) SVG (Illustrator): stripping twice gives the same bytes');
-  ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg"><script>var s = "<i:pgf>x</i:pgf>";</script><text>i:layer="yes"</text><i:pgf/></svg>')
-    === '<svg xmlns="http://www.w3.org/2000/svg"><script>var s = "<i:pgf>x</i:pgf>";</script><text>i:layer="yes"</text></svg>',
-    '(h) SVG (Illustrator): <i:pgf> inside <script> and words in text stay; a self-closed <i:pgf/> goes');
+  ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/"><script>var s = "<i:pgf>x</i:pgf>";</script><text>i:layer="yes"</text><i:pgf/></svg>')
+    === '<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/"><script>var s = "<i:pgf>x</i:pgf>";</script><text>i:layer="yes"</text></svg>',
+    '(h) SVG (Illustrator): <i:pgf> inside <script> and words in text stay (so xmlns:i stays); a self-closed <i:pgf/> goes');
+  // 接頭辞は名前空間の値で決める（規格化の評価、#153）：道具の名前空間でない i・inkscape、宣言の無い i には触らない
+  const xi = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="http://www.w3.org/1999/xlink"><defs><path id="a" d="M0 0h10v10z"/></defs><use i:href="#a" x="10"/></svg>';
+  ok(svgOf(xi) === xi, `(h) SVG: an i prefix bound to xlink is not Illustrator's: <use i:href> and xmlns:i stay (${svgOf(xi)})`);
+  const xk = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="https://example.org/not-inkscape" inkscape:keep="1"><inkscape:thing>t</inkscape:thing><rect/></svg>';
+  ok(svgOf(xk) === xk, '(h) SVG: an inkscape prefix bound to another namespace stays, with its elements, attributes and declaration');
+  const mixed = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="&ns_ai;"><g xmlns:i="http://www.w3.org/1999/xlink"><use i:href="#a"/></g></svg>';
+  ok(svgOf(mixed) === mixed, '(h) SVG: a prefix declared once as Illustrator and once as something else is left alone');
+  ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg"><i:pgf>x</i:pgf><rect i:layer="yes"/></svg>') === '<svg xmlns="http://www.w3.org/2000/svg"><i:pgf>x</i:pgf><rect i:layer="yes"/></svg>',
+    '(h) SVG: an undeclared i prefix is not touched');
 }
 
 // ---------------------------------------------------------------- (g) 拡張 cast
