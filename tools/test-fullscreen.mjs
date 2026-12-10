@@ -327,7 +327,12 @@ async function run(name, browser) {
     // the button follows the page's report both ways (a report from the page itself, as play/main.js sends it)
     const report = (enabled) => o.p.evaluate((en) => document.getElementById('lesson').contentWindow.postMessage({ egaViewer: 'fullscreen-state', on: false, enabled: en }, '*'), enabled);
     await report(true);
-    ok(await until(() => fullShown(f), scaled(3000)) && await helpHasF(f), `${name}: a later report that fullscreen is available shows 「全画面」 again, and f in the key list`);
+    // 落ちたときに、どちらで落ちたか（帯のボタン・キーの一覧）とボタンの状態を出す（handoff #80：Linux の Node 24 で 2 回。合否の条件は変えない）
+    const shownAgain = await until(() => fullShown(f), scaled(3000));
+    const fInKeys = shownAgain && await helpHasF(f);
+    const why = shownAgain && fInKeys ? '' : ' ' + JSON.stringify({ node: process.version, shownAgain, fInKeys, state: await f.evaluate(() => { const b = document.querySelector('#dt-cb [data-b="full"]');
+      return { button: b ? { hidden: b.hidden, display: getComputedStyle(b).display } : null, canFullscreen: !!(window.DECK && DECK.canFullscreen && DECK.canFullscreen()), fullscreenEnabled: document.fullscreenEnabled }; }).catch((e) => String(e)) });
+    ok(shownAgain && fInKeys, `${name}: a later report that fullscreen is available shows 「全画面」 again, and f in the key list${why}`);
     await report(false);
     ok(await until(async () => !(await fullShown(f)), scaled(3000)), `${name}: and a report that it is not hides it again`);
     ok(o.errors.length === 0, `${name}: no page errors (${o.errors.join(' | ')})`);
