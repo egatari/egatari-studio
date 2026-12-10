@@ -1,4 +1,4 @@
-<!-- i18n: pair=README.md sha256=54bebcd04c011a1e -->
+<!-- i18n: pair=README.md sha256=dbec260199db7770 -->
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo/egatari-dark.svg">
@@ -19,7 +19,7 @@
 
 Egatari は、スライド・台本・音声・本を 1 つの HTML ファイルにまとめる形式。ブラウザで再生でき、生成 AI で作成・修正できる。Egatari Studio は、その Egatari ファイルを作成・編集するツール。
 
-Egatari ファイルは自己完結した 1 つの HTML で、ステップ表示とパーツで説明の順を見せる。1 組のスライドと台本（`deck.html` と `narration.md`）から、スライドショー（先のステップを薄く見せることもできる）・PDF、そして必要なら TTS の動画まで作る。[Claude Code](https://claude.com/claude-code) のスキル（`skills/`）で動かす前提で作ってあるが、どの手順も Node のコマンドなので、Claude Code なしでも使える。
+Egatari ファイルは自己完結した 1 つの HTML で、ステップ表示とパーツで説明の順を見せる。1 組のスライドと台本（`deck.html` と `narration.md`）から、スライドショー（先のステップを薄く見せることもできる）・PDF、そして必要なら TTS の動画まで作る。[Claude Code](https://claude.com/claude-code) のスキル（`plugins/egatari/` と `skills/`）で動かす前提で作ってあるが、どの手順も Node のコマンドなので、Claude Code なしでも使える。
 
 *Egatari Studio（旧 motion-academic-slides）。*
 
