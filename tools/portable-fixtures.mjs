@@ -13,6 +13,7 @@ import { findPolicies, policyMeta } from '../kit/core/file-policy.mjs';
 import { assignIds } from '../kit/core/slide-ids.mjs';
 import { readRegular, READ_LIMITS } from '../kit/bounded-read.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
+import { join } from './join.mjs';
 
 // 無音の WAV（8 kHz・モノラル・16 bit）
 export function silentWav(sec) {
@@ -173,6 +174,18 @@ export async function makeFixtures(out) {
     const both = base.slice(0, meta.start) + `<script type="application/json" id="deck-meta">${htmlSafeJson(JSON.stringify(m2))}</script>` + base.slice(meta.end);
     put('source-recomputed-mismatch', await editIndex(both, (x) => { x.sourceSha256 = wrong; }), { read: 'ok', sourceMatches: false, play: true });
     put('source-mismatch', base.slice(0, meta.start) + `<script type="application/json" id="deck-meta">${htmlSafeJson(JSON.stringify(m))}</script>` + base.slice(meta.end), { read: 'ok', sourceMatches: false, play: true });
+  }
+  // つないだ文書（§3.6.1・§7.3 の複数の元。handoff #122 の 1-3・#132）：2 つのファイルを順につなぐと、新しい docId と、元の 2 つの
+  // {docId, sourceSha256} を並べた derivedFrom の配列。2 つ目は docId だけ違う同じデッキ（スライドの id の重なりはつなぐ側が付け替える）
+  {
+    const second = makeDeck(path.join(work, 'second'), {});
+    const cfg = path.join(second, FORMAT.CONFIG_FILE);
+    fs.writeFileSync(cfg, readRegular(cfg, { max: READ_LIMITS.json }).toString('utf8').replace('3f2c9a8e-1b2d-4c5e-9f00-112233445566', '7b1d4e2f-3c5a-4d6b-8e9f-aabbccddeeff'));
+    const a = path.join(work, 'join-a' + FORMAT.FILE_EXT), b = path.join(work, 'join-b' + FORMAT.FILE_EXT);
+    fs.writeFileSync(a, base);
+    fs.writeFileSync(b, (await buildPortable(path.join(second, 'deck.html'), { out: path.join(second, 'out.html') })).html);
+    const j = await join([a, b], { out: path.join(work, 'joined' + FORMAT.FILE_EXT) });
+    put('joined-derived-from', readRegular(j.out, { max: READ_LIMITS.built }).toString('utf8'), { read: 'ok', derivedFrom: j.derivedFrom.map((d) => d.docId), play: true });
   }
   { const at = base.lastIndexOf('</body>'); put('duplicate-index', base.slice(0, at) + base.slice(ix.start, ix.end) + '\n' + base.slice(at), { read: { error: 'duplicate-id' } }); }
   fs.rmSync(work, { recursive: true, force: true });
