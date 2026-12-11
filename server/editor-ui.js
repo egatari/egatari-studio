@@ -56,6 +56,7 @@ const STR = {
     nLine: (n) => 'narration.md line ' + n, nNone: 'No script yet', revertT: 'Revert to before editing', nTitle: 'Script', step: 'Step ', closeN: 'Close (n)',
     discard: 'Discard unsaved changes?', slide: (n, t) => 'Slide ' + n + ': ' + t, dirty: 'Unsaved changes', nEmpty: 'No script for this step yet. Start with “Add a turn”',
     speaker: 'Speaker', expert: 'Explainer (Expert)', novice: 'Questioner (Novice)', tPlace: 'What to say. {cue} marks a sync point. To set how a word is read, select it and press “Pronunciation…”', tLabel: 'What to say',
+    langT: (tag) => 'Read in the language “' + tag + '” with a voice of that language. Click to edit',
     pron: 'Pronunciation…', pronT: 'Set how a word or symbol is read aloud (select it in the script first)', pTitle: (w) => 'Pronunciation of “' + w + '”', pLabel: 'Pronunciation', pPh: 'e.g. theta',
     pFrom: { step: 'Filled in from the same word elsewhere in this script', dict: 'Filled in from your dictionary' },
     pAll: (n) => (n ? 'Apply to all in this script (' + n + ' more)' : 'Apply to all in this script (no others)'), pDict: 'Add to dictionary', pDictOff: 'The dictionary cannot be used in this browser (it does not save data here, as in private browsing). You can still apply the pronunciation', pDictT: 'Saved in this browser. When you select the same word in another script, the field opens with this pronunciation',
@@ -83,6 +84,7 @@ const STR = {
     nLine: (n) => 'narration.md ' + n + ' 行目', nNone: 'まだ台本がありません', revertT: '編集前に戻す', nTitle: '台本', step: 'ステップ ', closeN: '閉じる（n）',
     discard: '保存していない変更を破棄しますか', slide: (n, t) => 'スライド ' + n + '：' + t, dirty: '未保存の変更があります', nEmpty: 'このステップの台本はまだありません。「発言を追加」で書き始めます',
     speaker: '話者', expert: '説明する人（Expert）', novice: '質問する人（Novice）', tPlace: '話す内容。{cue} で同期点。読み方は、語を選んで「読み方…」で付けます', tLabel: '話す内容',
+    langT: (tag) => '言語「' + tag + '」の部分。その言語の声で読みます。押すと書き換えられます',
     pron: '読み方…', pronT: '語や記号の読み方を付けます（台本の欄で語を選んでから押します）', pTitle: (w) => '「' + w + '」の読み方', pLabel: '読み方', pPh: '例：シータ',
     pFrom: { step: '同じ台本のほかの所と同じ読み方を入力しました', dict: '辞書の読み方を入力しました' },
     pAll: (n) => (n ? 'この台本のすべてに（ほかに ' + n + ' か所）' : 'この台本のすべてに（ほかにはありません）'), pDict: '辞書に登録', pDictOff: 'このブラウザでは辞書を使えません（プライベートウィンドウなど、データを保存しない設定のため）。読み方はこのまま付けられます', pDictT: 'このブラウザに保存します。ほかの台本で同じ語を選ぶと、この読み方が入った状態で開きます',
@@ -160,6 +162,9 @@ const CSS = [
   // 読みのかたまり（{x|y}）：語の上に小さく読み。押すと読み方の欄
   '.dev-turn .dv-rb{ruby-position:over;border-bottom:1px dotted #2563eb;cursor:pointer;border-radius:2px}.dev-turn .dv-rb:hover{background:#eef3ff}',
   '.dev-turn .dv-rb rt{font-size:.62em;color:#1d4fd8;letter-spacing:0;user-select:none}',
+  // 言語の区切り（{lang:タグ|文}、handoff #169 の 3）：文の後ろに言語の札。読みではないので点線でなく薄い地。押すと原稿の字に戻して直せる
+  '.dev-turn .dv-lang{border-bottom:0;background:#f1f5f9;border-radius:3px;padding:0 2px;cursor:text}.dev-turn .dv-lang:hover{background:#e2e8f0}',
+  '.dev-turn .dv-lang::after{content:attr(data-tag);font-size:.62em;font-weight:600;color:#475569;margin-left:3px;vertical-align:.35em;letter-spacing:0;user-select:none}',
   '#dev-pron{background:#fff;border:1px solid #93b4f5;border-radius:8px;padding:10px;margin:-2px 0 10px;box-shadow:0 2px 8px rgba(37,99,235,.12)}',
   '#dev-pron .dv-pt{font-weight:700;margin-bottom:6px}#dev-pron label{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:13px}',
   '#dev-pron input[type=text]{flex:1;font:inherit;padding:4px 8px;border:1px solid #c7ccd6;border-radius:6px}#dev-pron input[type=text]:focus{outline:2px solid #93b4f5;border-color:#2563eb}',
@@ -800,7 +805,7 @@ export function createEditorUI(o) {
       narr.turns.forEach((t, j) => {
         const sel = h('select', { 'aria-label': L.speaker }, [h('option', { value: 'expert', text: L.expert }), h('option', { value: 'novice', text: L.novice })]);
         sel.value = t.role;
-        const sf = createScriptField(doc, { value: t.text, label: L.tLabel, placeholder: L.tPlace, lang: narrLang(),
+        const sf = createScriptField(doc, { value: t.text, label: L.tLabel, placeholder: L.tPlace, lang: narrLang(), langTitle: L.langT,
           onInput: (v) => { t.text = v; markDirty(); }, onKeydown: keys, onReading: (a) => openPron(j, a) });
         const ta = sf.el;
         fields[j] = sf;

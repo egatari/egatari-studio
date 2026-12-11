@@ -32,6 +32,10 @@ const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) fai
   ok(JSON.stringify(findBare('MySQL と SQL、{SQL|シークェル}', 'SQL')) === '[[8,11]]', 'findBare: SQL is not matched inside MySQL nor inside a reading');
   ok(applyReading('尤度関数と尤度、θ̂ と θ', '尤度', 'ゆうど').text === '尤度関数と{尤度|ゆうど}、θ̂ と θ' && applyReading('θ̂ と θ', 'θ', 'シータ').text === 'θ̂ と {θ|シータ}', 'applyReading: not inside a longer kanji word or a combining mark');
   ok(readingIn('a {θ|シータ} b', 'θ') === 'シータ' && joinReadings(splitReadings('{cue}a{θ|シータ}{mark:x}')) === '{cue}a{θ|シータ}{mark:x}', 'readingIn / splitReadings round trip ({cue}, {mark} stay text)');
+  // 言語の区切り {lang:タグ|文}（handoff #169 の 3）：1 つのかたまりで lang 付き。読みではない（readingIn は見ない）。中の語に読みを付けず、中の語を数えない
+  const sp = splitReadings('前{lang:en|Hello θ}後{θ|シータ}');
+  ok(JSON.stringify(sp) === JSON.stringify([{ text: '前' }, { x: 'lang:en', y: 'Hello θ', lang: 'en' }, { text: '後' }, { x: 'θ', y: 'シータ' }]) && joinReadings(sp) === '前{lang:en|Hello θ}後{θ|シータ}', 'splitReadings: a language span is one chunk with its tag, and joins back ' + JSON.stringify(sp));
+  ok(readingIn('{lang:en|Hi}', 'lang:en') === null && applyReading('{lang:en|θ is theta} θ', 'θ', 'シータ').text === '{lang:en|θ is theta} {θ|シータ}' && JSON.stringify(findBare('{lang:en|θ} θ', 'θ')) === '[[12,13]]', 'language span: not a reading; no reading is added inside it and words inside it are not found');
   const md = '# 台本\n## A {#s-a}\n[0] θ を動かします。\n@x-live-poll θ\n<!-- θ -->\n[1] Novice: θ は？ {θ|シータ}\n## B\n[concl] Expert: θ と θ\n';
   const w = narrationWord(md, 'θ', 's-a:0');
   ok(w.count === 3 && w.reading === 'シータ', 'narrationWord: counts bare θ in turn lines only, outside the excepted step ' + JSON.stringify(w));
@@ -249,6 +253,14 @@ try {
     ok((await page.inputValue('#dev-pron-y')) === 'シータ', 'edit: clicking a word with a reading opens it with the reading');
     await page.click('#dev-pron-remove');
     ok(!(await field()).value.includes('{θ|') && (await field()).value.includes('θ'), 'edit: 「読み方を削除」 leaves the plain word');
+    // 言語の区切り（handoff #169 の 3）：ルビにせず、文に言語の札を添えたかたまり。押すと原稿の字に戻して直せる
+    await page.evaluate(() => { const e = document.querySelectorAll('#dev-narr .dv-text')[0]; e.value = '英語で {lang:en|Good morning} と言います。'; });
+    const lf = await page.evaluate(() => { const e = document.querySelectorAll('#dev-narr .dv-text')[0], c = e.querySelector('.dv-lang'); return { value: e.value, rubies: e.querySelectorAll('ruby').length, tag: c && c.dataset.tag, lang: c && c.getAttribute('lang'), text: c && c.textContent, after: c && getComputedStyle(c, '::after').content, title: c && c.title, shown: e.innerText }; });
+    ok(lf.value === '英語で {lang:en|Good morning} と言います。' && lf.rubies === 0 && lf.tag === 'en' && lf.lang === 'en' && lf.text === 'Good morning' && lf.after === '"en"' && !/lang:|[{}|]/.test(lf.shown) && /「en」/.test(lf.title), 'language span: shown as its text with a language tag, not as a reading over “lang:en” ' + JSON.stringify(lf));
+    await page.click('#dev-narr .dv-text .dv-lang');
+    ok(!(await page.$('#dev-pron')) && (await page.evaluate(() => getSelection().toString())) === 'Good morning' && (await page.evaluate(() => document.querySelectorAll('#dev-narr .dv-text')[0].textContent)).includes('{lang:en|Good morning}'), 'language span: clicking it shows the source {lang:en|…} with the text selected (no pronunciation field)');
+    await page.keyboard.type('Hello');
+    ok((await field()).value === '英語で {lang:en|Hello} と言います。', 'language span: typing over the selected text edits the span ' + (await field()).value);
     await page.click('#dev-narr .dv-foot button:not(.dv-pri)');
     ok(!errs.length, 'ja: no page errors ' + errs.join(' | '));
     await ctx.close();

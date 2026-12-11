@@ -1,6 +1,6 @@
 // 台本の読み {表示|読み}（format spec §8.3、R-reading：1 つの記号か 1 つの用語）を扱う小さな道具。Node にもブラウザにも依存しない
 // 台本の欄（server/script-field.js）・読み方のボタン（server/editor-ui.js、backlog #101）・narration.md の書き換え（narration-core.mjs）が共有する
-//   splitReadings(s) → [{text} | {x, y}]         発言の文字列を、読みのかたまりとそれ以外に分ける（{cue} などは text のまま）
+//   splitReadings(s) → [{text} | {x, y, lang?}]   発言の文字列を、読みのかたまりとそれ以外に分ける（{cue} などは text のまま）。言語の区切りは lang（タグ）付き
 //   joinReadings(parts) → 文字列                   splitReadings の逆
 //   checkWord(s) → {ok: true, word} | {ok: false, why: 'empty'|'space'|'mark'|'expr'|'long'}   読みを付けてよい選び方か
 //   findBare(s, x) → [[start, end]…]              読みの付いていない所（{…} の外）にある x。語の境目の規則つき
@@ -18,7 +18,7 @@ export function splitReadings(s) {
   const src = String(s ?? '');
   for (const m of src.matchAll(READING)) {
     if (m.index > at) out.push({ text: src.slice(at, m.index) });
-    out.push({ x: m[1], y: m[2] });
+    out.push(m[1].startsWith('lang:') ? { x: m[1], y: m[2], lang: m[1].slice(5) } : { x: m[1], y: m[2] });
     at = m.index + m[0].length;
   }
   if (at < src.length) out.push({ text: src.slice(at) });
@@ -83,7 +83,7 @@ export function applyReading(s, x, y) {
   return { text: joinReadings(parts), n };
 }
 export function readingIn(s, x) {
-  for (const p of splitReadings(s)) if (p.text === undefined && p.x === x) return p.y;
+  for (const p of splitReadings(s)) if (p.text === undefined && p.lang === undefined && p.x === x) return p.y;
   return null;
 }
 // 台本の言語（読み方の辞書と声を分ける）：仮名か漢字があれば日本語
