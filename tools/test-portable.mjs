@@ -617,6 +617,13 @@ ok('文書の試験用ファイル：期待どおり読める・断る。取り�
       else assert.equal(r.sourceMatches, true, f.name);
       if (f.expect.preserved) assert.deepEqual(plainJson(r.index[f.expect.preserved]), { kept: true });
       if (f.expect.audioKeys) assert.deepEqual(Object.keys(r.audio), f.expect.audioKeys);
+      // つないだ文書：derivedFrom は元の文書ごとの {docId, sourceSha256} の配列（§3.6.1）。docId は新しく、元のどれとも違う
+      if (f.expect.derivedFrom) {
+        const d = plainJson(r.index.metadata.derivedFrom);
+        assert.ok(Array.isArray(d) && d.length >= 2 && d.every((x) => typeof x.sourceSha256 === 'string' && /^[0-9a-f]{64}$/.test(x.sourceSha256)), `${f.name}: ${JSON.stringify(d)}`);
+        assert.deepEqual(d.map((x) => x.docId), f.expect.derivedFrom, `${f.name}: derivedFrom in order`);
+        assert.ok(!f.expect.derivedFrom.includes(r.index.docId), `${f.name}: a new docId`);
+      }
       // 書き出した鍵はどれもスライドの id（§8.1。見出しの字の鍵・s<n> は書かない）、原稿の見出しはどれも {#id}
       if (f.expect.idKeys) {
         assert.ok(Object.keys(r.audio).length && Object.keys(r.audio).every((k) => /^s-[a-z2-7]{6}:(?:0|[1-9]\d*|concl)$/.test(k)), `${f.name}: ${Object.keys(r.audio)}`);

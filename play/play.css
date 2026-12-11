@@ -212,6 +212,9 @@ body.headless #bar { display: none; }
 #b-markup { display: inline-flex; align-items: center; gap: 6px; }
 #b-markup .ic { flex: none; }
 #b-markup[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+/* pressed, the button says how to leave (#161): 「マークアップを終了」, as 手書き says 「手書きを終了」 */
+#b-markup .mk-on, #b-markup[aria-pressed=true] .mk-off { display: none; }
+#b-markup[aria-pressed=true] .mk-on { display: inline; }
 /* 手書きの間は「手書きを終了」と押された見た目（上の「ファイルを閉じる」と取り違えない。handoff #78、作者の iPad の確かめ 11/22） */
 #b-ink[aria-pressed=true] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 #b-ink .ink-on, #b-ink[aria-pressed=true] .ink-off { display: none; }

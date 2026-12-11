@@ -1,4 +1,4 @@
-<!-- i18n: pair=with-claude.md sha256=38e3bb99d9376e22 -->
+<!-- i18n: pair=with-claude.md sha256=e01d82915a3dda36 -->
 # Claude Code・Cowork で Egatari ファイルを作る
 
 [English](with-claude.md) | 日本語

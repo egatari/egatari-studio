@@ -1,6 +1,6 @@
 ---
 name: studio
-description: リポジトリで Egatari の作業フォルダの品質チェック・id の付与・ビルド・Egatari ファイルの作成・開発サーバーのコメント反映・ローカルの音声作成・動画化・新しいパーツの作成を行う。「品質チェックして」「ビルドして」「Egatari ファイルにして」「コメントを反映して」「動画にして」「パーツを作って」「この図をパーツにして」で使う。Use for checking and building Egatari working folders locally, applying comments, adding local audio, exporting video and writing parts.
+description: ローカルで Egatari の作業フォルダの品質チェック・id の付与・ビルド・Egatari ファイルの作成・開発サーバーのコメント反映・ローカルの音声作成・動画化・新しいパーツの作成を行う。「品質チェックして」「ビルドして」「Egatari ファイルにして」「コメントを反映して」「動画にして」「パーツを作って」「この図をパーツにして」で使う。Use for checking and building Egatari working folders locally, applying comments, adding local audio, exporting video and writing parts.
 ---
 
 Always reply in the language the user writes in. Write slides and narration in the file's language.

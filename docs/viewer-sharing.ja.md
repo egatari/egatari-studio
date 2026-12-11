@@ -1,4 +1,4 @@
-<!-- i18n: pair=viewer-sharing.md sha256=ba0f093b39bbea39 -->
+<!-- i18n: pair=viewer-sharing.md sha256=1d00fcf512d07241 -->
 # iPhone・iPad で Egatari ファイルを開く（Egatari Viewer）
 
 [English](viewer-sharing.md) | 日本語
@@ -7,8 +7,7 @@ iPhone・iPad では、Egatari ファイル（.ega.html）を「ファイル」A
 
 Slack や Teams のように HTML を自分で開くアプリでは、Viewer なしでそのまま再生できます（アプリの中のブラウザがファイルのスクリプトを動かすため）。
 
-<!-- 画面の言葉は ui-redesign のバージョン（ファイル ▾ → エクスポート ▸ → 参加者用（再生専用）…）。今の main のバージョンでは
-     「書き出す ▾」→「参加者に配布する Egatari ファイル（再生のみ・.play.ega.html）を書き出す」で、窓は出ずにすぐ保存先を聞く。
+<!-- 画面の言葉は今のメニューに合わせてある（ファイル ▾ → エクスポート ▸ → 参加者用（再生専用）…。app/i18n.js の fileMenu・exportMenu・exportPlayOnly）。
      iPad で確認した（2026-10-27、作者）：Chrome でも Safari でも開け、ホーム画面に追加できる（どちらも「表示を増やす」の後。Chrome は「Web アプリとして開く」オン）・
      Chrome から追加したものはオフラインでも開ける・「ファイルを開く」に「Google ドライブ」が出るのは Chrome だけ（Safari は iOS のファイルの選択だけ）。
      iOS の共有の一覧には、ホーム画面のウェブアプリ（Ega Viewer）は出ない。ファイルは「"ファイル"に保存」してから Viewer で選ぶ。

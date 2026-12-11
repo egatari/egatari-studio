@@ -1,4 +1,4 @@
-<!-- i18n: pair=migrating-0.x.md sha256=526f9f3a081aaa6f -->
+<!-- i18n: pair=migrating-0.x.md sha256=b92aeb22d4641327 -->
 # 旧形式で作ったファイルを Egatari 1.0 に移行する
 
 [English](migrating-0.x.md) | 日本語
@@ -31,7 +31,7 @@
 
 今の Egatari Studio のリポジトリのコピー（`npm ci --ignore-scripts` 済み）と、手順 1 のための以前のバージョンの編集アプリを使います。
 
-1. **以前のバージョンで、古いファイルを作業フォルダに出す。** 以前のバージョンの編集アプリ（`https://studio.egatari.org/v0.4.8/`、またはそのファイルを作ったバージョン。`versions.json` にあれば）で開いて「書き出す ▾ →作業フォルダに書き出す…」を使います。または、そのバージョンのタグの Egatari Studio で次を実行します。
+1. **以前のバージョンで、古いファイルを作業フォルダに出す。** 以前のバージョンの編集アプリ（`https://studio.egatari.org/v0.4.8/`、またはそのファイルを作ったバージョン。`versions.json` にあれば）で開いて、そのバージョン自身のメニュー「書き出す ▾ →作業フォルダに書き出す…」（今の編集アプリの「ファイル ▾ → エクスポート ▸」より古い呼び方）を使います。または、そのバージョンのタグの Egatari Studio で次を実行します。
 
    ```bash
    npm run portable -- unpack old.ega.html lesson/
