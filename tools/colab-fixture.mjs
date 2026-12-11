@@ -13,18 +13,21 @@ export function fakeSpeech(text, role) {
   for (let i = 0; i < n; i++) out[lead + i] = 0.2 * Math.sin((2 * Math.PI * f * i) / SR_IN) * (0.6 + 0.4 * Math.sin((2 * Math.PI * 3 * i) / SR_IN) ** 2);
   return out;
 }
+const concat = (a) => { const out = new Float32Array(a.reduce((n, x) => n + x.length, 0)); let o = 0; for (const x of a) { out.set(x, o); o += x.length; } return out; };
 // mutate(records, files)：記録や音声を細工する（敵対 zip の試験）。戻り値：zip のバイト列
 export async function colabZip(job, { docId = job.docId, title = job.title ?? null, mutate = null, generator = { name: 'irodori-tts-colab', version: '1' } } = {}) {
   const steps = {}, files = [];
   for (const st of job.steps) {
-    const turns = st.turns.map((t) => t.segments.map((s) => (s.trim() ? processTake([fakeSpeech(s, t.role)], SR_IN).pcm : new Float32Array(0))));
+    // 言語の区切りのある発言（spans）は片ごとに作って間を空けずにつなぐ（colab/egatari_tts.py の synthesize_step と同じ）
+    const line = (s, role) => (s.trim() ? processTake([fakeSpeech(s, role)], SR_IN).pcm : new Float32Array(0));
+    const turns = st.turns.map((t) => t.segments.map((s, pi) => (t.spans ? concat(t.spans[pi].map(([, x]) => line(x, t.role))) : line(s, t.role))));
     const j = joinParts(turns);
     const wav = encodeWav(j.pcm, 44100), name = `audio/tts_${(await sha256Hex(wav)).slice(0, 16)}.wav`;
     if (!files.some(([n]) => n === name)) files.push([name, wav]);
     const voice = {};
     for (const t of st.turns) if (!(t.role in voice)) voice[t.role] = t.voice;
     steps[st.key] = { file: name, dur: j.dur, cues: j.cues, kind: 'tts', sync: 'auto', inputHash: st.inputHash,
-      recipe: { engine: 'dry-run', model: 'dry-run', voice, seed: null, dictionary: job.recipe.dictionary, processing: PROCESSING + '+colab1' } };
+      recipe: { engine: 'dry-run', model: 'dry-run', voice, seed: null, dictionary: job.recipe.dictionary, processing: PROCESSING + '+colab1', ...(st.voices ? { voices: st.voices } : {}) } };
   }
   const records = { egatari: 'tts-records', v: 1, docId, ...(title ? { title } : {}), generator, steps };
   const entries = [['records.json', new TextEncoder().encode(JSON.stringify(records, null, 1) + '\n')], ...files];

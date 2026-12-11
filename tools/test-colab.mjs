@@ -12,7 +12,10 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { serve } from '../colab/worker-protocol.mjs';
 import { readZip, writeZip, ZipError } from '../kit/core/zip-read.mjs';
-import { buildJob, planImport, parseRecords, readColabZip, decodeStepAudio, expectedCues, COLAB_VERIFIED, COLAB_NOTE_MARK, COLAB_LIMITS, COLAB_STEPS, COLAB_TIME, colabUrl, colabVideoUrl, COLAB } from '../kit/core/colab-core.mjs';
+import { buildJob, planImport, parseRecords, readColabZip, decodeStepAudio, expectedCues, COLAB_VERIFIED, COLAB_NOTE_MARK, COLAB_LIMITS, COLAB_STEPS, COLAB_TIME, colabUrl, colabVideoUrl, COLAB, stepSpanVoices, localTtsJobs, piecesToParts } from '../kit/core/colab-core.mjs';
+import { spanVoices, irodoriVoiceOk, IRODORI_VOICES, IRODORI_LANG_VOICES } from '../lab/tts-voices.mjs';
+import { applyYomi } from '../kit/core/yomi.mjs';
+import { normalizeTtsText } from '../kit/core/tts-normalize.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { parseYomiTerms } from '../kit/core/yomi.mjs';
 import { integratedLoudness, encodeWav, PROCESSING, takeEntry } from '../kit/core/audio-core.mjs';
@@ -752,6 +755,131 @@ ok('python core: the dry-run of colab/egatari_tts.py makes a zip the editor side
       assert.ok(Math.abs(integratedLoudness(a.pcm, 44100) - integratedLoudness(b.pcm, 44100)) < 0.6, `${it.key}: loudness`);
     }
     assert.equal(JSON.parse(new TextDecoder().decode(zip.files.get('records.json'))).steps['A:0'].inputHash, job.steps[0].inputHash, 'inputHash passes straight through');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---------------------------------------------------------------- 言語の区切り {lang:en|…}（format spec §8.2）：区切りの文はその言語の声で（tts/synth.py と同じ）
+const SPAN_NARR = '# n\n\n## S\n[0] Expert: 学習率は {lang:en|learning rate} です。{cue}次です。\n    Novice: {lang:en|Really?}\n[1] 区切りのない段です。\n';
+const spanSegs = parseNarration(SPAN_NARR);
+const SV = spanVoices('irodori', ['en'], 'ja', { expert: 'bob', novice: 'alice' });
+const spanJob = (o = {}) => buildJob({ segs: spanSegs, docId: 'doc-s', lang: 'ja', voices: { expert: 'bob', novice: 'alice' }, yomi, version: '0.4.3', spanVoices: SV, ...o });
+ok('span voices: the same order as tts/synth.py (voice.json voices > <name>_<lang> > the script voice); the script language and unknown names are left out', () => {
+  assert.deepEqual(SV, { en: { expert: 'bob_en', novice: 'alice_en' } });
+  assert.deepEqual(spanVoices('irodori', ['en', 'ja-jp'], 'ja', { expert: 'bob', novice: 'alice' }), { en: { expert: 'bob_en', novice: 'alice_en' } }, 'same main language as the script: script voice');
+  assert.deepEqual(spanVoices('irodori', ['en-gb'], 'ja', { expert: 'bob', novice: 'alice' }, { EN: { novice: 'bob_en' } }), { 'en-gb': { expert: 'bob_en', novice: 'bob_en' } }, 'voice.json voices by main tag, case-insensitive; the other role falls back');
+  assert.deepEqual(spanVoices('irodori', ['en'], 'ja', { expert: 'bob', novice: 'alice' }, { en: 'alice_en' }), { en: { expert: 'alice_en', novice: 'alice_en' } }, 'one name for both roles');
+  assert.deepEqual(spanVoices('irodori', ['en'], 'ja', { expert: 'bob', novice: 'alice' }, { en: 'voices/x.wav' }), SV, 'a name this engine does not have is skipped (not an error)');
+  assert.deepEqual(spanVoices('irodori', ['fr'], 'ja', { expert: 'bob', novice: 'alice' }), {}, 'no bob_fr: the script voice');
+  assert.deepEqual(spanVoices('kokoro', ['ja'], 'en', { expert: 'am_michael', novice: 'af_heart' }), {}, 'Kokoro has no <name>_<lang> voices');
+  assert.deepEqual(spanVoices('kokoro', ['fr'], 'en', { expert: 'am_michael', novice: 'af_heart' }, { fr: { expert: 'bob' } }), { fr: { expert: 'am_michael' } }, 'Kokoro names through its aliases');
+  assert.ok(irodoriVoiceOk('bob_en') && irodoriVoiceOk('alice_en') && irodoriVoiceOk('bob') && !irodoriVoiceOk('carol_en'));
+  assert.ok(!IRODORI_VOICES.includes('bob_en'), 'the span voices are not in the voice picker');
+  for (const n of IRODORI_LANG_VOICES) assert.ok(fs.existsSync(path.join(ROOT, 'tts/voices', n + '.wav')), `tts/voices/${n}.wav (the Colab notebook reads it from the repository; build-app copies it for the editor)`);
+  assert.ok(fs.readFileSync(path.join(ROOT, 'tools/build-app.mjs'), 'utf8').includes("['alice', 'bob', 'alice_en', 'bob_en']"), 'build-app copies the span voices to dist/lab/voices/');
+});
+ok('span job: turns with a span carry spans (dictionary only outside the span) and the step carries voices; steps without spans are byte-identical', async () => {
+  const job = await spanJob();
+  const [s0, s1] = job.steps;
+  assert.deepEqual(s0.voices, { en: { expert: 'bob_en', novice: 'alice_en' } });
+  assert.deepEqual(s0.turns[0].spans, [[['', 'がくしゅうりつは '], ['en', 'learning rate'], ['', ' です。']], [['', '次です。']]]);
+  assert.deepEqual(s0.turns[1].spans, [[['en', 'Really?']]]);
+  assert.deepEqual(s0.turns[0].segments, spanSegs[0].turns[0].ttsParts.map((p) => applyYomi(p, yomi.terms).text), 'segments stay as before (an older notebook reads them with the script voice)');
+  assert.equal(s0.inputHash, await inputHash(spanSegs[0]));
+  assert.ok(!('voices' in s1) && !('spans' in s1.turns[0]));
+  const without = await spanJob({ spanVoices: null });
+  assert.equal(JSON.stringify(without.steps[1]), JSON.stringify(s1), 'a step without spans: same job with or without span voices');
+  assert.ok(!('voices' in without.steps[0]) && 'spans' in without.steps[0].turns[0], 'no span voice: spans are still split (the script voice reads them)');
+  assert.equal(JSON.stringify(await buildJob({ segs, docId: 'doc-1', lang: 'ja', voices: { expert: 'bob', novice: 'alice' }, yomi, version: '0.4.3', spanVoices: SV })), JSON.stringify(await baseJob()), 'narration without spans: byte-identical job');
+  const one = stepSpanVoices(parseNarration('## S\n[0] Expert: a {lang:en|b}\n    Novice: c\n')[0], { en: { expert: 'bob_en', novice: 'alice_en' }, fr: { expert: 'x' } });
+  assert.deepEqual(one, { en: { expert: 'bob_en', novice: 'alice_en' } }, 'recipe.voices like tts/synth.py: the languages of this step, every role that speaks in it');
+  assert.equal(stepSpanVoices(parseNarration('## S\n[0] {lang:en|b}\n')[0], { en: { novice: 'alice_en' } }), null, 'no role that speaks here: no voices');
+});
+ok('span import: recipe.voices from records.json is kept; a malformed one skips the record', async () => {
+  const job = await spanJob();
+  const plan = await planImport({ zip: await readColabZip(await colabZip(job)), segs: spanSegs, docId: 'doc-s', yomi });
+  assert.deepEqual(plan.applied.map((x) => x.key), ['S:0', 'S:1']);
+  assert.deepEqual(plan.applied[0].rec.recipe.voices, { en: { expert: 'bob_en', novice: 'alice_en' } });
+  assert.ok(!('voices' in plan.applied[1].rec.recipe));
+  const e = takeEntry({ file: 'audio/x.mp3', dur: plan.applied[0].rec.dur, cues: plan.applied[0].rec.cues, kind: 'tts', inputHash: plan.applied[0].rec.inputHash, recipe: plan.applied[0].rec.recipe });
+  assert.deepEqual(e.recipe.voices, { en: { expert: 'bob_en', novice: 'alice_en' } }, 'the audio manifest keeps it');
+  for (const bad of [{ 'en us': { expert: 'bob_en' } }, { en: { teacher: 'bob_en' } }, { en: { expert: 'voices/bob_en.wav' } }, { en: 'bob_en' }, ['bob_en'], { en: {} }]) {
+    const p = await planImport({ zip: await readColabZip(await colabZip(job, { mutate: (r) => { r.steps['S:0'].recipe.voices = bad; } })), segs: spanSegs, docId: 'doc-s', yomi });
+    assert.ok(p.skipped.some((x) => x.key === 'S:0') && !p.applied.some((x) => x.key === 'S:0'), JSON.stringify(bad));
+  }
+});
+ok('local AI voice (localTtsJobs/piecesToParts): narration without spans gives the same lines and parts as before; a span part is read piece by piece with the span voice and joined without a gap', () => {
+  const terms = yomi.terms;
+  for (const seg of segs) {
+    const jobs = localTtsJobs(seg, { ja: true, terms, spanVoices: SV });
+    // 前の audio-panel.js の regenerate と同じ式
+    const before = [];
+    seg.turns.forEach((t, ti) => t.ttsParts.forEach((p, pi) => before.push({ ti, pi, role: t.role, text: normalizeTtsText(applyYomi(p, terms).text) })));
+    assert.deepEqual(jobs, before);
+    const pcms = jobs.map((_, i) => new Float32Array([i + 1]));
+    const parts = piecesToParts(seg, jobs, pcms);
+    assert.deepEqual(parts, seg.turns.map((t, ti) => t.ttsParts.map((_, pi) => pcms[jobs.findIndex((j) => j.ti === ti && j.pi === pi)])));
+    assert.ok(parts.flat().every((p, i) => p === pcms[i]), 'the same arrays (no copy)');
+  }
+  const seg = spanSegs[0], jobs = localTtsJobs(seg, { ja: true, terms, spanVoices: SV });
+  assert.deepEqual(jobs.map((j) => [j.ti, j.pi, j.si, j.role, j.span, j.text]), [
+    [0, 0, 0, 'expert', null, 'がくしゅうりつは '], [0, 0, 1, 'expert', 'bob_en', 'learning rate'], [0, 0, 2, 'expert', null, ' です。'],
+    [0, 1, 0, 'expert', null, '次です。'], [1, 0, 0, 'novice', 'alice_en', 'Really?']]);
+  const parts = piecesToParts(seg, jobs, [[1, 2], [3], [4, 5], [6], [7]].map((a) => Float32Array.from(a)));
+  assert.deepEqual(parts.map((t) => t.map((p) => [...p])), [[[1, 2, 3, 4, 5], [6]], [[7]]]);
+  assert.deepEqual(localTtsJobs(seg, { ja: true, terms }).map((j) => j.span), [null, null, null, null, null], 'no span voices: the script voice');
+});
+ok('python: a span is read with the step voices and joined without a gap; recipe.voices is written; not with your own reference voice; malformed spans/voices are refused', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'colab-span-'));
+  try {
+    const job = await spanJob(), plain = await spanJob({ spanVoices: null });
+    fs.writeFileSync(path.join(dir, 'job.json'), JSON.stringify(job));
+    fs.writeFileSync(path.join(dir, 'plain.json'), JSON.stringify(plain));
+    const out = pyRun(`
+import json, sys, zipfile, io
+sys.path.insert(0, ${JSON.stringify(path.join(ROOT, 'colab'))})
+import egatari_tts as E
+calls = []
+def synth(text, voice, role, lang):
+    calls.append([text, voice, role, lang]); return E.dry_run_synth(text, voice, role, lang)
+load = lambda n: E.validate_job(json.load(open(${JSON.stringify(dir)} + "/" + n, encoding="utf-8")))
+open(${JSON.stringify(path.join(dir, 'out.zip'))}, "wb").write(E.run_job(load("job.json"), synth))
+print(json.dumps(calls, ensure_ascii=False))
+# 区切りの声がなくても（台本の声で）同じ区切りで読む
+rec = lambda z: json.loads(zipfile.ZipFile(io.BytesIO(z)).read("records.json"))
+p = rec(E.run_job(load("plain.json"), E.dry_run_synth))
+assert "voices" not in p["steps"]["S:0"]["recipe"], p
+# 自分の参照音声：区切りの声を使わず、記録にも書かない
+class Own:
+    ref_voice = "/x/my.wav"
+    def __call__(self, text, voice, role, lang):
+        assert not voice.endswith("_en"), voice
+        return E.dry_run_synth(text, voice, role, lang)
+o = rec(E.run_job(load("job.json"), Own()))
+assert "voices" not in o["steps"]["S:0"]["recipe"], o
+# 形の違う spans・voices は断る
+for bad in [lambda j: j["steps"][0]["turns"][0].__setitem__("spans", [[["en", "x"]]]), lambda j: j["steps"][0].__setitem__("voices", {"en": {"teacher": "bob_en"}}), lambda j: j["steps"][0].__setitem__("voices", {"en": "bob_en"})]:
+    j = json.load(open(${JSON.stringify(dir)} + "/job.json", encoding="utf-8")); bad(j)
+    try:
+        E.validate_job(j); raise SystemExit("no raise")
+    except E.JobError:
+        pass
+`, dir);
+    if (out === null) return;
+    const calls = JSON.parse(out.trim().split('\n').pop());
+    assert.deepEqual(calls, [['がくしゅうりつは ', 'bob', 'expert', 'ja'], ['learning rate', 'bob_en', 'expert', 'en'], [' です。', 'bob', 'expert', 'ja'], ['次です。', 'bob', 'expert', 'ja'], ['Really?', 'alice_en', 'novice', 'en'], ['区切りのない段です。', 'bob', 'expert', 'ja']]);
+    const zip = await readColabZip(new Uint8Array(fs.readFileSync(path.join(dir, 'out.zip'))));
+    const plan = await planImport({ zip, segs: spanSegs, docId: 'doc-s', yomi });
+    assert.deepEqual(plan.applied.map((x) => x.key), ['S:0', 'S:1']);
+    assert.deepEqual(plan.applied[0].rec.recipe.voices, { en: { expert: 'bob_en', novice: 'alice_en' } });
+    assert.deepEqual(plan.applied[0].rec.recipe.voice, { expert: 'bob', novice: 'alice' });
+    assert.ok(!('voices' in plan.applied[1].rec.recipe));
+    // JS の fixture（同じ片ごとの後処理と結び方）と長さ・cue が合う
+    const js = await planImport({ zip: await readColabZip(await colabZip(job)), segs: spanSegs, docId: 'doc-s', yomi });
+    for (const it of plan.applied) {
+      const a = decodeStepAudio(zip.files.get(it.file), it.rec), jr = js.applied.find((x) => x.key === it.key);
+      assert.ok(Math.abs(a.dur - jr.rec.dur) < 0.03, `${it.key}: python ${a.dur} s vs JS ${jr.rec.dur} s`);
+      assert.equal(a.cues.length, jr.rec.cues.length);
+    }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

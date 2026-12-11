@@ -4,7 +4,7 @@
 // 返すもの：{kind: 'ready'}（読み込んだ）・{kind: 'progress', id, f, label}・{kind: 'result', id, pcm, sr, recipe}・{kind: 'error', id, message, code}
 // 文（読み辞書を通した後）と声の名前のほかは受け取らず、音（48 kHz か 24 kHz の Float32）のほかは返さない。原稿のフォルダには触らない。
 // ?stub=1：モデルを取りに行かず、文の長さに比例した長さの音を返す（試験で窓とのやり取りを確かめる）
-import { webgpuAdapter, loadIrodori, loadKokoro, presetVoice, irodoriBytes, irodoriModel, kokoroModel, kokoroVoice, KOKORO_BYTES, IRODORI_DEFAULTS, SR, IRODORI_VOICES, KOKORO_VOICES } from './tts-engine.mjs';
+import { webgpuAdapter, loadIrodori, loadKokoro, presetVoice, irodoriBytes, irodoriModel, kokoroModel, kokoroVoice, KOKORO_BYTES, IRODORI_DEFAULTS, SR, IRODORI_VOICES, KOKORO_VOICES, irodoriVoiceOk } from './tts-engine.mjs';
 
 const TYPE = 'studio-tts';
 const EN = new URLSearchParams(location.search).get('lang') === 'en';
@@ -71,7 +71,7 @@ async function synth(m) {
     const a = await k.generate(text, { voice });
     return { pcm: Float32Array.from(a.audio), sr: a.sampling_rate, recipe: { engine: 'kokoro-web', model: kokoroModel(), voice: { [role]: voice }, seed: null } };
   }
-  const voice = IRODORI_VOICES.includes(m.voice) ? m.voice : null;
+  const voice = irodoriVoiceOk(m.voice) ? m.voice : null;   // 言語の区切りの声（bob_en・alice_en）も受ける
   if (!voice) throw Object.assign(new Error(EN ? `voice "${m.voice}" is not bundled with the browser TTS (${IRODORI_VOICES.join(', ')})` : `声「${m.voice}」はブラウザの TTS に入っていません（${IRODORI_VOICES.join('・')}）`), { code: 'no-voice' });
   const tts = await getIrodori(m.id);
   const ref = await presetVoice(voice);

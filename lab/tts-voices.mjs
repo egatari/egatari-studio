@@ -20,3 +20,33 @@ export function bundledVoice(engine, name) {
   if (engine === 'kokoro') return KOKORO_VOICES.includes(n) ? n : Object.prototype.hasOwnProperty.call(KOKORO_ALIAS, n) ? KOKORO_ALIAS[n] : null;
   return IRODORI_VOICES.includes(n) ? n : null;
 }
+
+// ---------------------------------------------------------------- 言語の区切り {lang:<タグ>|<文>}（format spec §8.2）の声
+// Irodori の参照音声 <名前>_<言語>（tts/voices/ の bob_en・alice_en）。区切りの文を読むためだけの声で、声を選ぶ欄には出さない
+export const IRODORI_LANG_VOICES = Object.freeze(['bob_en', 'alice_en']);
+// Irodori で合成に使える参照音声の名前（選べる声と区切りの声）
+export const irodoriVoiceOk = (n) => IRODORI_VOICES.includes(n) || IRODORI_LANG_VOICES.includes(n);
+const usableVoice = (engine, n) => (engine === 'kokoro' ? bundledVoice('kokoro', n) : irodoriVoiceOk(n) ? n : null);
+// 区切りの言語の声 {言語: {role: 声の名前}}（tts/synth.py の resolve_span_voices と同じ順）：
+//   voice.json の voices（{"en": 名前} か {"en": {"expert": …, "novice": …}}。言語タグか主の部分で引く）> 参照音声 <名前>_<主の言語>（bob_en など）> なし（台本の声で読む）。
+//   台本と同じ言語（主の部分が同じ）の区切りは台本の声で読むので入れない。
+//   コマンド版と違い、このエンジンにない名前は使わずに次の候補へ進む（ブラウザと Colab の TTS は入っている声しか使えない。止めはしない）
+//   engine：'irodori' | 'kokoro'、langs：区切りの言語（小文字。spanLangs）、voices：台本の声 {expert, novice}、conf：voice.json の voices
+export function spanVoices(engine, langs, docLang, voices, conf = null) {
+  const main = (l) => String(l || '').toLowerCase().split('-')[0];
+  const confL = {};
+  if (conf && typeof conf === 'object' && !Array.isArray(conf)) for (const [k, v] of Object.entries(conf)) confL[String(k).toLowerCase()] = v;
+  const out = {};
+  for (const lang of langs || []) {
+    if (main(lang) === main(docLang)) continue;
+    const c = Object.prototype.hasOwnProperty.call(confL, lang) ? confL[lang] : confL[main(lang)];
+    const byRole = {};
+    for (const r of ['expert', 'novice']) {
+      const named = typeof c === 'string' ? c : c && typeof c === 'object' && typeof c[r] === 'string' ? c[r] : null;
+      const n = (named && usableVoice(engine, named.trim())) || (voices && voices[r] ? usableVoice(engine, voices[r] + '_' + main(lang)) : null);
+      if (n) byRole[r] = n;
+    }
+    if (Object.keys(byRole).length) out[lang] = byRole;
+  }
+  return out;
+}
