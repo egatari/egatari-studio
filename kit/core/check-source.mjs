@@ -5,7 +5,7 @@
 //        予想（m-predict）の答えが数の棒と同時（predictAnswerWithCount）・steps が小さく答えが出ない（predictAnswerNeverShown）、
 //        テーマの色の語彙の外の色（colorOutside、情報）、{#id} の見出しとスライドの見出しの違い（narrHeadingDiffers、情報）
 //        肩見出しの長さ・置き場所・スライドの種類（kickerLong・kickerPlace・kickerSlide）、閉じていない <script>（scriptUnclosed）
-//     B：{note:} の書き損じ（narrNote）、{face:} の書き損じ（narrFace）と知らない表情（narrFaceUnknown）、{lang:…|…} の書き損じ（narrLangSpan）と台本と同じ言語の区切り（narrLangSpanSame、情報）、式らしい台本（narrFormula）、長すぎる 1 ターン（turnLong、情報）、台本の言語がスライドと違う（narrLang、情報）
+//     B：{note:} の書き損じ（narrNote）、{face:} の書き損じ（narrFace）と知らない表情（narrFaceUnknown）、{lang:…|…} の書き損じ（narrLangSpan）と台本と同じ言語の区切り（narrLangSpanSame、情報）、{mark:…|効果} の知らない効果（markEffect）、式らしい台本（narrFormula）、長すぎる 1 ターン（turnLong、情報）、台本の言語がスライドと違う（narrLang、情報）
 //   コマンド版は台本の段階を実行系（DECK.NARRATION）から取る。ここは narration.md から取り、どのスライドにも合わない節は見ない（それは組み立ての知らせ）
 import { analyzeSlideIds, isJapanese } from './build-core.mjs';
 import { legacyVocabulary } from './legacy-vocab.mjs';
@@ -17,7 +17,7 @@ import { bookmarkFindings } from './bookmark.mjs';
 import { tateMixFindings } from './tate-mix.mjs';
 import { scriptUnclosedFindings } from './script-unclosed.mjs';
 import { predictStepProblems } from './predict-steps.mjs';
-import { parseNarration, normalizeKey, noteProblems, faceProblems, langSpanProblems } from './narration-parse.mjs';
+import { parseNarration, normalizeKey, noteProblems, faceProblems, langSpanProblems, MARK_EFFECTS } from './narration-parse.mjs';
 import { narrationLang, textLang, formulaLike, formulaText } from './narration-lint.mjs';
 
 export function sourceFindings({ deck, narration = '', voiceLang } = {}) {
@@ -63,6 +63,8 @@ export function sourceFindings({ deck, narration = '', voiceLang } = {}) {
   if (isJapanese(NL.lang) !== isJapanese(deckLang)) add(null, 'info', 'narrLang', { lang: NL.lang, deck: deckLang || 'ja', source: NL.source });
   for (const seg of mapped) {
     const i = byKey.get(seg.slideKey).index;
+    // 強調の効果（format spec §8.2・deck-marks の Schema は 5 つに閉じている）：それ以外はエラー。kit/check.mjs と同じ
+    for (const b of seg.bounds || []) if (b.type === 'mark' && !MARK_EFFECTS.includes(b.effect)) add(i, 'error', 'markEffect', { id: b.id, effect: b.effect, line: seg.line }, seg.stepKey);
     for (const t of seg.turns) {
       for (const p of noteProblems(t.raw)) add(i, 'error', 'narrNote', { t: p.text, line: seg.line }, seg.stepKey);
       // 表情 {face:…}（format spec §8.2）：書き損じはエラー、知らない表情は警告（外れる）。kit/check.mjs と同じ

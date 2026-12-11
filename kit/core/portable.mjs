@@ -688,6 +688,18 @@ export async function isStale(record, seg) {
   return record.inputHash !== await inputHash(seg);
 }
 // fileShas：{path: sha256}（audio/ の下は入れない）
+// §3.4「2 つの層の一致」：索引と deck-meta の両方に書く項目
+export const LAYER_KEYS = ['format', 'version', 'contracts', 'generator', 'docId', 'sourceSha256', 'player'];
+// 値が同じか。object は両方にある鍵だけを比べる（片方にだけある知らない項目は、後のバージョンの足し分として読み飛ばす。§7.1）。配列と値はそのまま
+const layerSame = (a, b) => {
+  if (isObj(a) && isObj(b)) return Object.keys(a).every((k) => !Object.hasOwn(b, k) || layerSame(a[k], b[k]));
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => layerSame(x, b[i]));
+  return a === b;
+};
+// 違う項目の名前の一覧（LAYER_KEYS の順）。前の草案（preDraft）の deck-meta には player がないので、player は比べない
+export function layerDifferences(ix, deckMeta, { preDraft = false } = {}) {
+  return LAYER_KEYS.filter((k) => !(preDraft && k === 'player') && !layerSame(ix[k], deckMeta[k]));
+}
 export function sourceSha256(fileShas) {
   const paths = Object.keys(fileShas).filter((p) => !p.startsWith('audio/')).sort(cmpCodePoint);
   return sha256Hex(paths.map((p) => `${p}\t${fileShas[p]}\n`).join(''));
@@ -1927,12 +1939,14 @@ export async function readPortable(input, opts = {}) {
   const computed = await sourceSha256(shas);
   // §3.4：索引の値・計算し直した値・deck-meta の値のどれか 2 つが違えば「組んだ教材と原稿が食い違う」（段 A の編集はしない）
   if (computed !== ix.sourceSha256) warnings.push('the built slides and their source disagree (the index sourceSha256 does not match its files): tier A edits are not allowed');
-  const sourceMatches = !!deckMeta && deckMeta.sourceSha256 === ix.sourceSha256 && computed === ix.sourceSha256;
+  // §3.4「2 つの層の一致」：索引と deck-meta の両方にある項目（LAYER_KEYS）は同じ値。どれかが違えば sourceSha256 の食い違いと同じに扱う（知らせて段 A の編集をしない。編集では索引が正）
+  const layerDiff = deckMeta ? layerDifferences(ix, deckMeta, { preDraft }) : [];
+  const sourceMatches = !!deckMeta && deckMeta.sourceSha256 === ix.sourceSha256 && computed === ix.sourceSha256 && !layerDiff.length;
   if (!deckMeta) warnings.push('no deck-meta in the runtime layer');
   else {
     for (const e of validateDeckMeta(deckMeta, { preDraft })) warnings.push(e);
     if (deckMeta.sourceSha256 !== ix.sourceSha256) warnings.push('the built slides and their source disagree (deck-meta.sourceSha256 differs from the index): tier A edits are not allowed');
-    if (deckMeta.docId !== ix.docId) warnings.push('deck-meta.docId differs from the index docId');
+    for (const k of layerDiff) if (k !== 'sourceSha256') warnings.push(`the two layers disagree (deck-meta.${k} differs from the index, §3.4): tier A edits are not allowed`);
   }
   // ファイルの決まり（§4.2）：置き場所と中身（基準と、実行系が宣言した拡張の行き先だけ）。合わなければ知らせる（再生はできる。前の草案には決まりがない）
   if (preDraft) warnings.push(`the file was made with a draft of ${FORMAT.DISPLAY_NAME} before the 1.0 file shape (no player, §7.1)`);

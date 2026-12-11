@@ -356,6 +356,8 @@ export const MESSAGES = {
   narrLangSpanSame: {
     ja: (a) => `言語の指定 ${a.t} の言語（${a.tag}）が台本の言語（${a.lang}）と同じ（narration.md ${a.line} 行目）：この指定は要らない。文だけを残してよい`,
     en: (a) => `the language span ${a.t} is in the script’s own language (${a.tag}; the script is ${a.lang}) (narration.md line ${a.line}): it is not needed, keep just the text` },
+  // 強調の効果（format spec §8.2。kit/core/narration-parse.mjs の MARK_EFFECTS）：5 つのほかはエラー
+  markEffect: { rule: 'R-marks', ja: (a) => `強調 {mark:${a.id}|${a.effect}} の効果「${a.effect}」はない（narration.md ${a.line} 行目）：underline・circle・box・spot・laser のどれかにするか、効果を省いて下線（underline）にする`, en: (a) => `the emphasis {mark:${a.id}|${a.effect}} has an unknown effect “${a.effect}” (narration.md line ${a.line}): use underline, circle, box, spot or laser, or leave the effect out for an underline` },
   narrMissing: { rule: 'R-narr-steps', ja: (a) => `このステップの台本がない：narration.md のこのスライドの節に [${a.step}] の行を書く（そのステップで現れるものについて話す）`, en: (a) => `no script for this step: add a [${a.step}] line to this slide’s section of narration.md (about what appears at that step)` },
   // 予想（m-predict）の答えが、数の棒と −1・＋1 の操作（パーツのステップ 1）と同時かそれより前に開く（kit/core/predict-steps.mjs。answer-step が 1 以下）
   predictAnswerWithCount: { rule: 'R-steps',

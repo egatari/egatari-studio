@@ -48,7 +48,8 @@
       "turnLong"
     ],
     "R-marks": [
-      "markMissing"
+      "markMissing",
+      "markEffect"
     ],
     "R-steps": [
       "predictAnswerWithCount"

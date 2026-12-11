@@ -852,6 +852,12 @@
       "pattern": "(左半分|半分)を捨てる",
       "term": "discard",
       "reason": "R-style examples of slide text about binary search (handoff #170): discarding half of the range, not discarding unsaved changes."
+    },
+    {
+      "file": "kit/check-messages.mjs",
+      "pattern": "underline・circle・box・spot・laser|underline, circle, box, spot or laser",
+      "term": "laser-pointer",
+      "reason": "The name of the mark effect laser (format §8.5) in the markEffect message (handoff #185), written as it goes in the file, not the presenter tool."
     }
   ]
 }
