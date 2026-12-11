@@ -1,4 +1,4 @@
-<!-- i18n: pair=migrating-0.x.ja.md sha256=b459df7eabac6c30 -->
+<!-- i18n: pair=migrating-0.x.ja.md sha256=9d1b52aaddfdc940 -->
 # Moving a file in an older format to Egatari 1.0
 
 English | [日本語](migrating-0.x.ja.md)
@@ -31,7 +31,7 @@ The file's identity (`docId`), its text, its audio and its rights information do
 
 You need a copy of the current Egatari Studio repository (`npm ci --ignore-scripts` done) and, for step 1, the earlier editor.
 
-1. **Unpack the old file with the earlier version.** Either open it in the earlier editor (`https://studio.egatari.org/v0.4.8/`, or the version that made it if `versions.json` lists it) and use **Export ▾ → Export working folder…**, or check out that version's tag of Egatari Studio and run:
+1. **Unpack the old file with the earlier version.** Either open it in the earlier editor (`https://studio.egatari.org/v0.4.8/`, or the version that made it if `versions.json` lists it) and use that version's own **Export ▾ → Export working folder…** menu (older than the current editor's **File ▾ → Export ▸**), or check out that version's tag of Egatari Studio and run:
 
    ```bash
    npm run portable -- unpack old.ega.html lesson/

@@ -1,9 +1,9 @@
-# 部品の一覧
+# パーツの一覧
 
-`node tools/catalog.mjs` が部品庫の写しの既定の版（`components.lock.json`）の README.md の先頭から作る。手で直さない。
-部品は [egatari/components](https://github.com/egatari/components) のリリースの写し（`npm run components:update -- vX.Y.Z` で取り込む）。
+`node tools/catalog.mjs` がパーツライブラリのコピーの既定のバージョン（`components.lock.json`）の README.md の先頭から作る。手で直さない。
+パーツは [egatari/components](https://github.com/egatari/components) のリリースのコピー（`npm run components:update -- vX.Y.Z` で取り込む）。
 
-| 部品 | 版 | 内容 | 段階の数 | 受け取る値 | 見本 |
+| パーツ | バージョン | 内容 | ステップの数 | 受け取る値 | サンプル |
 |---|---|---|---|---|---|
 | [`<m-bars>`](sha256/fca5c2365da32c69cb35241a8c86c1c027c064cce07d009f5f43fc125cef1a94/README.md) | 1.13.1 | 棒を段階ごとに 0 から伸ばす（縦棒・横棒・組の棒・積み上げ棒）。値の軸の上限を段階で広げて「軸を突き抜ける伸び」も見せられる | 組の step と scale の step の最大（既定は組 1 つ = 1 段階。per-step で n 組ずつ） | orient, max, unit, digits, per-step, dur, stagger, count, ticks, zoom, al, stack | [demo](sha256/fca5c2365da32c69cb35241a8c86c1c027c064cce07d009f5f43fc125cef1a94/demo.html) |
 | [`<m-boxplot>`](sha256/516aa29e4892520193314be4685f82cbbdd5e4de5132e41bc8179615c0e9149e/README.md) | 1.13.1 | 箱ひげ図。値を並べ、中央値・四分位数を求める手順のとおりに組み立てる。群を並べて比べる | steps（既定）：点 → 中央値 → 第1・第3四分位数 → 箱 → ひげ。whole：群 1 つ = 1 段階 | orient, xr, yr, xt, yt, xf, yf, xl, yl, method, outliers, dots, build, unit, digits, dur | [demo](sha256/516aa29e4892520193314be4685f82cbbdd5e4de5132e41bc8179615c0e9149e/demo.html) |
@@ -41,12 +41,12 @@
 | [`<m-tree>`](sha256/e0daed8338f51de7e86b5980a098394298455972218370ee65331ca48f7f9696/README.md) | 1.13.1 | 階層・分類の木（組織図、生物の分類など）を、根から 1 段ずつ組み立てる。座標は書かず、配置は部品が決める | 節の深さの数（by="level"、既定）か節の数（by="node"）。節と edges の step があればその最大 | orient, by, link, size, fade, draw | [demo](sha256/e0daed8338f51de7e86b5980a098394298455972218370ee65331ca48f7f9696/demo.html) |
 | [`<m-venn>`](sha256/82b2dbc925a4ae4511bb48ccb1777a3932313ac7e18cb91572371d272a930980/README.md) | 1.13.1 | 2 つか 3 つの集合の円（ベン図）。集合を 1 つずつ出し、最後に重なりを強めてその中の項目を出す | 集合の数 + 1（overlaps="each" なら 集合の数 + 項目のある重なりの数） | size, dur, spread, overlaps | [demo](sha256/82b2dbc925a4ae4511bb48ccb1777a3932313ac7e18cb91572371d272a930980/demo.html) |
 
-## 2.x のパーツ（components2.lock.json の既定の版 2.26.1）
+## 2.x のパーツ（components2.lock.json の既定のバージョン 2.26.1）
 
 1.x の目録にない、2.x 専用の要素パーツ（`kind: "element"`）。土台パーツ（`kind: "library"`：base・boxplot-core・cast-face・code-core・codetree-core・contour-core・expr・heatmap-core・hist-core・icons・kanbun-core・markup-reader・plot・shape）は
-教材の作者が直接書かないので一覧には出さない。
+作成者が直接書かないので一覧には出さない。
 
-| 部品 | 版 | 内容 | 段階の数 | 受け取る値 | 見本 |
+| パーツ | バージョン | 内容 | ステップの数 | 受け取る値 | サンプル |
 |---|---|---|---|---|---|
 | [`<m-balance>`](sha256/5521b5b40a43c48c5ae5a50ce87afb3d47bb23b133b16841086d8322364cdd5e/README.md) | 2.0.2 | 確率の重りを置き、支点が期待値でつり合う様子を示す | 数直線と重り→支点を期待値へ→値と和の式（3 ステップ） | dur, digits, size | [demo](sha256/5521b5b40a43c48c5ae5a50ce87afb3d47bb23b133b16841086d8322364cdd5e/demo.html) |
 | [`<m-callout>`](sha256/af9111ad49629a6efb99a84db2956ad7831edbf4270b42af7fd51fba46797608/README.md) | 2.2.0 | 画面の画像に番号の丸を置き、引き出し線で横の説明につなぐ。ステップごとに 1 つずつ（研修・手引き・操作の説明） | 説明の step の最大（既定は説明 1 つ = 1 ステップ。per-step で n 個ずつ） | side, label-width, per-step, dur, size, device | [demo](sha256/af9111ad49629a6efb99a84db2956ad7831edbf4270b42af7fd51fba46797608/demo.html) |
