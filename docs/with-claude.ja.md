@@ -10,7 +10,7 @@
 同じマーケットプレイスに 2 つのプラグインがあります。
 
 - 軽量な `egatari` は `egatari:make` だけを含み、Node は要りません。構成案を見せ、承認後に `deck.html`（スライド）と `narration.md`（台本）を書きます。
-- `egatari-studio` は `egatari-studio:studio` だけを含みます。ローカルの品質チェック・ビルド・パーツ作成・既存の音声を使った動画のエクスポートに使います。コマンドは npm の包み egatari（`npx egatari@0.6.x …`）で動かすので、Node.js が要ります。
+- `egatari-studio` は `egatari-studio:studio` だけを含みます。ローカルの品質チェック・ビルド・パーツ作成・既存の音声を使った動画のエクスポートに使います。コマンドは npm の包み egatari（`npx egatari@0.7.x …`）で動かすので、Node.js が要ります。
 
 ## スキルを追加する
 
@@ -26,7 +26,7 @@
 
 インストールしたら、自動更新を有効にします：`/plugin` → Marketplaces → egatari → Enable auto-update。Marketplaces のタブで egatari を選んで Enter を押し、開いた画面で Enable auto-update を選びます（一覧や Installed のタブにはありません）。見つからないときは、リリースのたびに手で更新します：`claude plugin marketplace update egatari` のあと、`claude plugin update egatari@egatari` と `claude plugin update egatari-studio@egatari`。Claude Code が初めから自動で更新するのは Anthropic の公式のマーケットプレイスだけで、egatari のようなほかのマーケットプレイスは初めは自動更新が切れています。スキルの指示と品質チェックは Studio のバージョンごとに変わるので、古いスキルのままだと、新しい決まりや修正が使われません。スキルが古いとわかれば、スキル自身が 1 回だけ通知します（作業は止めません）。
 
-スライドと台本を書くだけなら最初の 2 行で十分です。studio を使うときに `npm ci` は要りません。studio スキルが初めに `npx egatari@0.6.x doctor` で Node.js・ブラウザ・uv・ffmpeg を確認し、足りないもののインストール方法を案内します。更新は `/plugin update egatari@egatari` と `/plugin update egatari-studio@egatari`、または `npx egatari@0.6.x skills update`（Codex も更新します）を実行してツールを再起動します。Codex は README の「Codex で使う」を見てください。
+スライドと台本を書くだけなら最初の 2 行で十分です。studio を使うときに `npm ci` は要りません。studio スキルが初めに `npx egatari@0.7.x doctor` で Node.js・ブラウザ・uv・ffmpeg を確認し、足りないもののインストール方法を案内します。更新は `/plugin update egatari@egatari` と `/plugin update egatari-studio@egatari`、または `npx egatari@0.7.x skills update`（Codex も更新します）を実行してツールを再起動します。Codex は README の「Codex で使う」を見てください。
 
 ### claude.ai・Cowork
 
