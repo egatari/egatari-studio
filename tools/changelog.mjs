@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cliRange, repinCli, CLI_PIN_FILES, CLI_PIN_DIRS } from '../kit/core/cli-pin.mjs';
 
 const SECTIONS = ['Migration', 'Added', 'Changed (API)', 'Changed', 'Removed', 'Fixed', 'Security'];
 // コードが変わったと見なす場所（--check --base）。文書・試験・CI だけの変更には断片は要らない
@@ -125,7 +126,19 @@ function setAllVersions(v) {
   setVersion(path.join(ROOT, 'package.json'), v);
   setVersion(path.join(ROOT, 'package-lock.json'), v);
   setPluginVersions(v);
+  repinAll(cliRange(v));
   if (fs.existsSync(path.join(ROOT, 'tools', 'make-llm-guide.mjs'))) execFileSync(process.execPath, [path.join(ROOT, 'tools', 'make-llm-guide.mjs')], { stdio: 'inherit' });
+}
+
+// 手で書いた npx egatari@<範囲>（README・docs/with-claude・studio スキル）を版の範囲に合わせる。X.Y.0 の候補の間は ~X.Y.0-0、ほかは X.Y.x
+function repinAll(range) {
+  const walkMd = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walkMd(path.join(d, e.name)) : e.name.endsWith('.md') ? [path.join(d, e.name)] : []);
+  const files = [...CLI_PIN_FILES.map((f) => path.join(ROOT, f)), ...CLI_PIN_DIRS.flatMap((d) => fs.existsSync(path.join(ROOT, d)) ? walkMd(path.join(ROOT, d)) : [])];
+  for (const f of files) {
+    if (!fs.existsSync(f)) continue;
+    const s = read(f), t = repinCli(s, range);
+    if (t !== s) fs.writeFileSync(f, t);
+  }
 }
 
 function changedFiles(base) {

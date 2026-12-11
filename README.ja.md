@@ -31,7 +31,7 @@ Egatari ファイルは自己完結した 1 つの HTML で、ステップ表示
 
 - **編集アプリ（インストール不要）**：Chrome か Edge で <https://studio.egatari.org/> を開き、その場で Egatari ファイルを作成する・開く（[編集アプリ](#editor-app)）。
 - **対話型 AI と**：Studio の **使い方（?）→ AI のスキルをダウンロード**、またはリリースの `egatari-make-<version>-ja.zip`／`-en.zip` を対話型の生成 AI（ChatGPT・Gemini・Claude など）に追加し、作成を依頼する（[docs/with-claude.ja.md](docs/with-claude.ja.md)）。
-- **AI エージェントと**：Claude Code・Codex にスキルをインストールし、自動で更新されるようにして（Claude Code は `/plugin` → Marketplaces → egatari → Enable auto-update、Codex は Studio のリリースのたびに `npx egatari@0.7.x skills update`）、作成を依頼する（[Claude Code で使う](#claude-code)、[Codex で使う](#codex)）。
+- **AI エージェントと**：Claude Code・Codex にスキルをインストールし、自動で更新されるようにして（Claude Code は `/plugin` → Marketplaces → egatari → Enable auto-update、Codex は Studio のリリースのたびに `npx egatari@~0.7.0-0 skills update`）、作成を依頼する（[Claude Code で使う](#claude-code)、[Codex で使う](#codex)）。
 - **受け取ったファイルを見る**：ダブルクリックでブラウザで開いて再生する。iPhone・iPad 向けの [Egatari Viewer](docs/viewer.ja.md) は公開の準備中。
 - **配る**：[docs/distributing.ja.md](docs/distributing.ja.md)（再生専用・SCORM パッケージ・複数言語の `egatari build ja/ en/ --scorm`）。
 - **コマンドライン**：
@@ -117,7 +117,7 @@ Claude Code・Cowork（Claude のデスクトップアプリ）で作る：[docs
 
 インストールしたら、自動更新を有効にする：`/plugin` → Marketplaces → egatari → Enable auto-update。Marketplaces のタブで egatari を選んで Enter を押し、開いた画面で Enable auto-update を選ぶ（一覧や Installed のタブにはない）。見つからないときは、リリースのたびに手で更新する：`claude plugin marketplace update egatari` のあと、`claude plugin update egatari@egatari` と `claude plugin update egatari-studio@egatari`。Claude Code が初めから自動で更新するのは Anthropic の公式のマーケットプレイスだけで、egatari のようなほかのマーケットプレイスは初めは自動更新が切れている。スキルの指示と品質チェックは Studio のバージョンごとに変わるので、古いスキルのままだと、新しい決まりや修正が使われない。スキルが古いとわかれば、スキル自身が 1 回だけ通知する（作業は止めない）。
 
-studio スキルはコマンドを npm のパッケージ egatari（`npx egatari@0.7.x …`、[npm で使う（clone しない）](#npm)）で動かす。リポジトリの clone も `npm ci` も要らず、Node.js があればよい（初めに `npx egatari@0.7.x doctor` で足りないものとインストールの方法を確認する）。更新は `/plugin update egatari@egatari` と `/plugin update egatari-studio@egatari`。インストールしているツール（Claude Code・Codex）すべてをまとめて更新するには `npx egatari@0.7.x skills update` を実行し、ツールを再起動する。make だけを使う場合は、書き終えた作業フォルダを Chrome か Edge の <https://studio.egatari.org/> で開く。Mac の Safari は Egatari ファイル（.ega.html）で開く手順を使う。
+studio スキルはコマンドを npm のパッケージ egatari（`npx egatari@~0.7.0-0 …`、[npm で使う（clone しない）](#npm)）で動かす。リポジトリの clone も `npm ci` も要らず、Node.js があればよい（初めに `npx egatari@~0.7.0-0 doctor` で足りないものとインストールの方法を確認する）。更新は `/plugin update egatari@egatari` と `/plugin update egatari-studio@egatari`。インストールしているツール（Claude Code・Codex）すべてをまとめて更新するには `npx egatari@~0.7.0-0 skills update` を実行し、ツールを再起動する。make だけを使う場合は、書き終えた作業フォルダを Chrome か Edge の <https://studio.egatari.org/> で開く。Mac の Safari は Egatari ファイル（.ega.html）で開く手順を使う。
 
 <a id="codex"></a>
 ## Codex で使う
@@ -130,9 +130,9 @@ codex plugin add egatari@egatari
 codex plugin add egatari-studio@egatari
 ```
 
-インストールしたら、Studio のリリースのたびに `npx egatari@0.7.x skills update` を実行して Codex を再起動する。スキルの指示と品質チェックは Studio のバージョンごとに変わるので、古いスキルのままだと、新しい決まりや修正が使われない。
+インストールしたら、Studio のリリースのたびに `npx egatari@~0.7.0-0 skills update` を実行して Codex を再起動する。スキルの指示と品質チェックは Studio のバージョンごとに変わるので、古いスキルのままだと、新しい決まりや修正が使われない。
 
-スライドと台本を書くだけなら `egatari`（Node.js は要らない）、ローカルの品質チェック・ビルド・パーツ作成・動画には `egatari-studio` もインストールする。Codex を再起動して作成を依頼する。Codex の workspace-write サンドボックスはネットとブラウザを塞ぐので、`check` と `build` はサンドボックスの外で、またはネットとブラウザを許して動かす。更新は `codex plugin marketplace upgrade egatari` のあと `codex plugin add egatari@egatari` と `codex plugin add egatari-studio@egatari` をもう一度（Codex に更新だけの命令はない）。`npx egatari@0.7.x skills update` なら、Claude Code にも Codex にも同じことをする。インストールしたスキルがパッケージより古いときは `npx egatari@0.7.x doctor` が通知する。
+スライドと台本を書くだけなら `egatari`（Node.js は要らない）、ローカルの品質チェック・ビルド・パーツ作成・動画には `egatari-studio` もインストールする。Codex を再起動して作成を依頼する。Codex の workspace-write サンドボックスはネットとブラウザを塞ぐので、`check` と `build` はサンドボックスの外で、またはネットとブラウザを許して動かす。更新は `codex plugin marketplace upgrade egatari` のあと `codex plugin add egatari@egatari` と `codex plugin add egatari-studio@egatari` をもう一度（Codex に更新だけの命令はない）。`npx egatari@~0.7.0-0 skills update` なら、Claude Code にも Codex にも同じことをする。インストールしたスキルがパッケージより古いときは `npx egatari@~0.7.0-0 doctor` が通知する。
 
 対話型の生成 AI（ChatGPT・Gemini・Claude など）には、リリースの `egatari-make-<version>-ja.zip` または `egatari-make-<version>-en.zip`（または Studio の『AI のスキルをダウンロード』で取れるもの）をアップロードする。Studio を更新したら、Studio の『AI のスキルをダウンロード』で追加し直す。開発者は `node tools/make-llm-guide.mjs --zip out/release` で作れる。ZIP の `make/` は、生成してコミットする `plugins/egatari/skills/make/` と同じ内容。
 

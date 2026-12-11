@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { generate, skillFiles, studioVersion, MAKE_SKILL_DIR } from './make-llm-guide.mjs';
 import { videoPlan } from './video.mjs';
+import { cliRange, repinCli } from '../kit/core/cli-pin.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
@@ -95,7 +96,7 @@ assert.doesNotMatch(make, /ffmpeg|動画|\bvideo\b/i);
 // Every make file is safe to read in a chat with no local environment.
 const makeForbidden = ['<repo>', 'npm', 'node ', 'npx', 'tools/', 'kit/', '/' + 'Users/', '100.' + '64', '8882', 'brew', 'LaunchAgent', 'gen' + 'do'];   // split so the self-contained scan does not flag this list
 function checkMake(text, file) {
-  text = text.replaceAll(`npx egatari@${JSON.parse(read('package.json')).version.split('.').slice(0, 2).join('.')}.x skills update`, '');   // the one command a make skill may name: the update for tools without a plugin update command (#172)
+  text = text.replaceAll(`npx egatari@${cliRange(JSON.parse(read('package.json')).version)} skills update`, '');   // the one command a make skill may name: the update for tools without a plugin update command (#172)
   for (const token of makeForbidden) assert.ok(!text.includes(token), `${file}: forbidden ${token}`);
 }
 for (const f of walk(MAKE_SKILL_DIR)) checkMake(read(f), f);
@@ -119,7 +120,7 @@ assert.equal(studioVersion('<!-- generated: instruction-version -->\n**指示の
 assert.equal(studioVersion('<!-- generated: instruction-version -->\n**指示のバージョン：00000000**\n**スキルのバージョン：0.6.12**\n<!-- /generated: instruction-version -->', '1234abcd', '9.8.7'), '<!-- generated: instruction-version -->\n**指示のバージョン：1234abcd**\n**スキルのバージョン：9.8.7**\n<!-- /generated: instruction-version -->');
 // 自動更新を入れる手順と、古いバージョンの知らせ（v0.6.10）：スキルの指示と品質チェックはバージョンごとに変わるので、入れる手順のすぐ後に置く
 const AUTO = '`/plugin` → Marketplaces → egatari → Enable auto-update';
-const codexUpdate = `npx egatari@${pkgVersion.split('.').slice(0, 2).join('.')}.x skills update`;
+const codexUpdate = `npx egatari@${cliRange(pkgVersion)} skills update`;
 const notice = (hint) => `「Egatari のスキルが古いバージョン（<バージョン>）です。${hint}」`;
 for (const [f, t] of [['make', make], ['studio', studio]]) {
   assert.ok(t.includes(AUTO) && t.includes(`Codex では Studio のリリースのたびに \`${codexUpdate}\``) && t.includes('スキルの指示と品質チェックは Studio のバージョンごとに変わる'), `${f}: auto-update step`);
@@ -164,8 +165,11 @@ function checkLinks(files, bundleRoot) {
 checkLinks(walk(MAKE_SKILL_DIR), 'plugins/egatari');
 checkLinks(walk('skills/studio'), '.');
 // studio はコマンドをすべて npm の包み egatari（版を Studio の minor に固定した npx）で動かし、リポジトリの clone・npm ci・中のパスを前提にしない（#157）
-const [major, minor] = JSON.parse(read('package.json')).version.split('.');
-const cli = `npx egatari@${major}.${minor}.x`;
+// 範囲は X.Y.x。ただし X.Y.0 の候補の間は ~X.Y.0-0（npm の X.Y.x はプレリリースを含まず、合う版がない。^ は cmd.exe が食べる）
+const cliPin = cliRange(JSON.parse(read('package.json')).version);
+const cli = `npx egatari@${cliPin}`;
+for (const [v, r] of [['0.7.0-rc.1', '~0.7.0-0'], ['0.7.0-rc.2', '~0.7.0-0'], ['0.7.0', '0.7.x'], ['0.7.1-rc.1', '0.7.x'], ['0.7.3', '0.7.x'], ['1.0.0-beta.1', '~1.0.0-0']]) assert.equal(cliRange(v), r, `cliRange(${v})`);
+assert.equal(repinCli('`npx egatari@0.6.x doctor` and npx --yes egatari@~0.7.0-0 build; npx egatari build; egatari@0.6.x', '0.7.x'), '`npx egatari@0.7.x doctor` and npx --yes egatari@0.7.x build; npx egatari build; egatari@0.6.x', 'repinCli changes only the range after npx egatari@');
 for (const sub of ['doctor', 'new', 'check', 'ids', 'sheet', 'dev', 'comment-shots', 'build', 'build <deck> --portable', 'build <deck> --play-only']) assert.ok(studio.includes(`${cli} ${sub}`), `studio: ${cli} ${sub}`);
 assert.ok(read('skills/studio/references/video.md').includes(`${cli} video `));
 assert.ok(read('skills/studio/references/audio-local.md').includes(`${cli} tts `));
@@ -175,7 +179,7 @@ export function studioCommandHits(text) {
   const hits = [];
   if (text.includes('<repo>')) hits.push('<repo>');
   for (const re of [/\bnpm (?:ci|run|install)\b(?!` も要らない|` は要りません)/, /\bnode\s+\S*(?:tools|kit|server|render)\//, /\buv run --project tts\b/, /\btts\/synth\.py\b/]) if (re.test(text)) hits.push(String(re));
-  for (const m of text.matchAll(/\bnpx\s+(?:--\S+\s+)*egatari\b(@[^\s`]+)?/g)) if (m[1] !== `@${major}.${minor}.x`) hits.push(`unpinned ${m[0]}`);
+  for (const m of text.matchAll(/\bnpx\s+(?:--\S+\s+)*egatari\b(@[^\s`]+)?/g)) if (m[1] !== `@${cliPin}`) hits.push(`unpinned ${m[0]}`);
   return hits;
 }
 for (const f of walk('skills/studio')) assert.deepEqual(studioCommandHits(read(f)), [], `${f}: commands go through ${cli}`);

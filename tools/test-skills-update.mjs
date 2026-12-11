@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { scaled } from './wait-scale.mjs';
+import { cliRange } from '../kit/core/cli-pin.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BIN = path.join(ROOT, 'bin', 'egatari.mjs');
@@ -93,7 +94,7 @@ const lines = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split
   const old = run(['doctor'], bin);
   assert.match(old.stdout, /skills .*differ/);
   assert.match(old.stdout, /make 00000000/);
-  assert.match(old.stdout, new RegExp(`npx egatari@${PKG_VERSION.split('.').slice(0, 2).join('\\.')}\\.x skills update`));
+  assert.ok(old.stdout.includes(`npx egatari@${cliRange(PKG_VERSION)} skills update`), old.stdout);
   fs.writeFileSync(path.join(dir, 'SKILL.md'), skill(kit));
   const same = run(['doctor'], bin).stdout;
   assert.doesNotMatch(same, /differ/);

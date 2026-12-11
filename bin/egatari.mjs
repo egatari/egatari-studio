@@ -9,6 +9,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readHead, readRegular } from '../kit/bounded-read.mjs';
 import { verifyVendorIndex } from '../kit/vendor-verify.mjs';
+import { cliRange } from '../kit/core/cli-pin.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -103,10 +104,9 @@ function skillsCheck() {
   if (!kit) return;
   const old = installedSkills().filter((s) => s.version !== kit);
   if (!old.length) return;
-  const [major, minor] = PKG.version.split('.');
   console.log(`!!  skills   入れたスキルの指示のバージョンが、この egatari（${kit}）と違う / installed skill instructions differ from this egatari (${kit}):`);
   for (const s of old) console.log(`           ${s.name} ${s.version}  ${s.file}`);
-  console.log(`           更新 / update: npx egatari@${major}.${minor}.x skills update`);
+  console.log(`           更新 / update: npx egatari@${cliRange(PKG.version)} skills update`);
 }
 
 // ---------------------------------------------------------------- skills update

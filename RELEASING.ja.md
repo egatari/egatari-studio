@@ -1,4 +1,4 @@
-<!-- i18n: pair=RELEASING.md sha256=a9c69e7ad10b82a0 -->
+<!-- i18n: pair=RELEASING.md sha256=3ab01bce34a01a0e -->
 # リリースの仕方
 
 [English](RELEASING.md) | 日本語
@@ -15,7 +15,7 @@
 
    **字の切り出しのツール。** `harfbuzzjs` と `wawoff2` は `package.json` でバージョンをちょうどに固定する（`kit/core/font-subset-core.mjs` の `SUBSET_PINS`）。これらと `@fontsource` の包みが、埋め込む字のバイトを決める。バージョンを上げると出力が変わる（KaTeX のバージョンを上げるのと同じ）：`SUBSET_PINS` と `tools/test-font-subset.mjs` の固定した sha256 を直し（`PRINT_PINS=1 node tools/test-font-subset.mjs` で出る）、`changes/` に書く。
 
-   **`package.json` のバージョン。** `npm.yml` は、タグが `v` + `package.json` の `version` に等しいときだけ公開する。そこで候補のタグを付ける前に、バージョンを候補のバージョンにする（候補は dist-tag `next` に出て、`latest` は直近のリリースのまま）。`--rc` はバージョンだけを、手順 4 と同じファイル（`package.json`・`package-lock.json`・2 つの `plugin.json`・2 つの `marketplace.json`）で変え、`node tools/make-llm-guide.mjs` を動かし直して、スキルの docs へのリンクと CLI のマイナーバージョンをバージョンに合わせる（`npm run gen:check` と `tools/test-plugin.mjs` は、どれも `package.json` と同じであることを求める）。`CHANGELOG.md` と `changes/` には触らない。マイナーバージョンが変わるとき（0.6 → 0.7）は、手で書いた `npx egatari@X.Y.x` も `README.md`・`README.ja.md`・`docs/with-claude*.md`・`skills/studio/`（`SKILL.md` と `references/`）で替える（`tools/test-plugin.mjs` は、studio のコマンドが別のマイナーに固定されていると落ちる）。`examples/parts-showcase/` は egatari/examples の写しなので、向こうで替えて写し直す（ここで直すと `gen:check` が落ちる）：
+   **`package.json` のバージョン。** `npm.yml` は、タグが `v` + `package.json` の `version` に等しいときだけ公開する。そこで候補のタグを付ける前に、バージョンを候補のバージョンにする（候補は dist-tag `next` に出て、`latest` は直近のリリースのまま）。`--rc` はバージョンだけを、手順 4 と同じファイル（`package.json`・`package-lock.json`・2 つの `plugin.json`・2 つの `marketplace.json`）で変え、`node tools/make-llm-guide.mjs` を動かし直して、スキルの docs へのリンクと CLI のマイナーバージョンをバージョンに合わせる（`npm run gen:check` と `tools/test-plugin.mjs` は、どれも `package.json` と同じであることを求める）。`CHANGELOG.md` と `changes/` には触らない。`--rc` と `--release` は、`README.md`・`README.ja.md`・`docs/with-claude*.md`・`skills/studio/` に手で書いた `npx egatari@…` のバージョンの範囲も合わせる（`kit/core/cli-pin.mjs`）。範囲は `X.Y.x`。ただし X.Y.0 の候補の間は `~X.Y.0-0` にする。npm の `X.Y.x` はプレリリースに合わず、ほかに合う版がまだないため（`tools/test-plugin.mjs` は studio のコマンドをこれと照らす）。`examples/parts-showcase/` は egatari/examples の写しなので、マイナーが変わったら向こうで替えて写し直す（ここで直すと `gen:check` が落ちる）：
 
    ```bash
    node tools/changelog.mjs --rc X.Y.Z-rc.N
@@ -42,7 +42,7 @@
    git commit -am "vX.Y.Z：CHANGELOG をバージョンにまとめ、バージョンを X.Y.Z にする"
    ```
 
-   候補とこのコミットの違いは、`CHANGELOG.md`・`changes/`・バージョン（`package.json`・`package-lock.json`・`.claude-plugin/plugin.json`・`plugins/egatari/.claude-plugin/plugin.json`・`.claude-plugin/marketplace.json`・`.agents/plugins/marketplace.json`）と、`make-llm-guide.mjs` がバージョンから作り直すもの（スキルの docs へのリンク：`plugins/egatari/skills/make/references/book.md`・`references/en/book.md`・`skills/studio/SKILL.md`。更新のコマンドの CLI のマイナーバージョン：`plugins/egatari/skills/make/SKILL.md`・`SKILL.en.md`。スキルのバージョンの行：その 2 つと `skills/studio/SKILL.md`）だけにする
+   候補とこのコミットの違いは、`CHANGELOG.md`・`changes/`・バージョン（`package.json`・`package-lock.json`・`.claude-plugin/plugin.json`・`plugins/egatari/.claude-plugin/plugin.json`・`.claude-plugin/marketplace.json`・`.agents/plugins/marketplace.json`）と、`make-llm-guide.mjs` がバージョンから作り直すもの（スキルの docs へのリンク：`plugins/egatari/skills/make/references/book.md`・`references/en/book.md`・`skills/studio/SKILL.md`。更新のコマンドの CLI のマイナーバージョン：`plugins/egatari/skills/make/SKILL.md`・`SKILL.en.md`。スキルのバージョンの行：その 2 つと `skills/studio/SKILL.md`）と、X.Y.0 の候補の後なら `npx egatari@…` の範囲を `~X.Y.0-0` から `X.Y.x` に戻すこと（手順 1 のファイル）だけにする
 5. **セッションのリンクを入れない。** push の前に毎回（コミットもタグも）：
 
    ```bash

@@ -10,7 +10,7 @@ Ask Claude in plain words for what you want to make. Claude writes the script (`
 Two plugins share one marketplace:
 
 - The light `egatari` contains only `egatari:make` and needs no Node. It shows an outline, then writes `deck.html` (slides) and `narration.md` (script) after you approve.
-- `egatari-studio` contains only `egatari-studio:studio`. It handles local quality checks, builds, writing parts, and exporting video with existing audio. Its commands run through the egatari npm package (`npx egatari@0.7.x …`), so it needs Node.js.
+- `egatari-studio` contains only `egatari-studio:studio`. It handles local quality checks, builds, writing parts, and exporting video with existing audio. Its commands run through the egatari npm package (`npx egatari@~0.7.0-0 …`), so it needs Node.js.
 
 ## Install the skills
 
@@ -26,7 +26,7 @@ First delete the old `~/.claude/skills/motion-*` entries, including any in a pro
 
 Then turn on auto-update: `/plugin` → Marketplaces → egatari → Enable auto-update. In the Marketplaces tab, select egatari and press Enter, then choose Enable auto-update on the screen that opens (it is only there, not in the list or the Installed tab). If you still don't see it, update by hand after each release: `claude plugin marketplace update egatari`, then `claude plugin update egatari@egatari` and `claude plugin update egatari-studio@egatari`. Claude Code turns auto-update on by default only for Anthropic's official marketplaces; others such as egatari start with it off. The skill's instructions and quality checks change with each Studio release, so an old skill misses the newer rules and fixes. When the skill finds that it is old, it tells you once (and keeps working).
 
-The first two lines are enough for authoring alone. Studio needs no `npm ci`: the studio skill starts with `npx egatari@0.7.x doctor`, which checks Node.js, a browser, uv and ffmpeg and shows how to install what is missing. Update with `/plugin update egatari@egatari` and `/plugin update egatari-studio@egatari`, or run `npx egatari@0.7.x skills update` (it also updates Codex) and restart the tool. Codex: see "Using it with Codex" in the README.
+The first two lines are enough for authoring alone. Studio needs no `npm ci`: the studio skill starts with `npx egatari@~0.7.0-0 doctor`, which checks Node.js, a browser, uv and ffmpeg and shows how to install what is missing. Update with `/plugin update egatari@egatari` and `/plugin update egatari-studio@egatari`, or run `npx egatari@~0.7.0-0 skills update` (it also updates Codex) and restart the tool. Codex: see "Using it with Codex" in the README.
 
 ### claude.ai and Cowork
 

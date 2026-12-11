@@ -1,4 +1,4 @@
-<!-- i18n: pair=RELEASING.ja.md sha256=a18e0547c37b0b10 -->
+<!-- i18n: pair=RELEASING.ja.md sha256=b3a728e9d36afd2c -->
 # Releasing
 
 English | [日本語](RELEASING.ja.md)
@@ -15,7 +15,7 @@ A release is a tag `vX.Y.Z` on `main`. Release candidates are tags `vX.Y.Z-rc.N`
 
    **The font subsetter.** `harfbuzzjs` and `wawoff2` are pinned exactly in `package.json` (`SUBSET_PINS` in `kit/core/font-subset-core.mjs`); they and the `@fontsource` packages decide the bytes of every embedded font. Bumping one is an output change, like a KaTeX bump: update `SUBSET_PINS` and the pinned hashes in `tools/test-font-subset.mjs` (`PRINT_PINS=1 node tools/test-font-subset.mjs` prints them) and say so in `changes/`.
 
-   **The version in `package.json`.** `npm.yml` publishes only when the tag equals `v` + `package.json`'s `version`, so set the version to the candidate's before tagging (the candidate is published to the `next` dist-tag; `latest` stays on the last release). `--rc` changes only the version, in the same files as step 4 (`package.json`, `package-lock.json`, both `plugin.json` files and the two `marketplace.json` files), and re-runs `node tools/make-llm-guide.mjs` so the skills' pinned docs links and the CLI minor version follow it (`npm run gen:check` and `tools/test-plugin.mjs` need all of them to match `package.json`); `CHANGELOG.md` and `changes/` stay as they are. When the minor version changes (0.6 → 0.7), also replace the hand-written `npx egatari@X.Y.x` in `README.md`, `README.ja.md`, `docs/with-claude*.md` and `skills/studio/` (its `SKILL.md` and `references/`; `tools/test-plugin.mjs` fails on a studio command pinned to another minor). `examples/parts-showcase/` is a copy of egatari/examples: change it there and copy it again (`gen:check` fails on an edit here):
+   **The version in `package.json`.** `npm.yml` publishes only when the tag equals `v` + `package.json`'s `version`, so set the version to the candidate's before tagging (the candidate is published to the `next` dist-tag; `latest` stays on the last release). `--rc` changes only the version, in the same files as step 4 (`package.json`, `package-lock.json`, both `plugin.json` files and the two `marketplace.json` files), and re-runs `node tools/make-llm-guide.mjs` so the skills' pinned docs links and the CLI minor version follow it (`npm run gen:check` and `tools/test-plugin.mjs` need all of them to match `package.json`); `CHANGELOG.md` and `changes/` stay as they are. `--rc` and `--release` also set the version range of the hand-written `npx egatari@…` in `README.md`, `README.ja.md`, `docs/with-claude*.md` and `skills/studio/` (`kit/core/cli-pin.mjs`): `X.Y.x`, except `~X.Y.0-0` while the version is a candidate for X.Y.0, because npm's `X.Y.x` matches no pre-release and nothing else exists yet (`tools/test-plugin.mjs` checks the studio commands against it). `examples/parts-showcase/` is a copy of egatari/examples, so a new minor version is changed there and copied again (`gen:check` fails on an edit here):
 
    ```bash
    node tools/changelog.mjs --rc X.Y.Z-rc.N
@@ -42,7 +42,7 @@ A release is a tag `vX.Y.Z` on `main`. Release candidates are tags `vX.Y.Z-rc.N`
    git commit -am "vX.Y.Z：CHANGELOG を版にまとめ、版を X.Y.Z にする"
    ```
 
-   Only these change between the candidate and this commit: `CHANGELOG.md`, `changes/`, the versions (`package.json`, `package-lock.json`, `.claude-plugin/plugin.json`, `plugins/egatari/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`) and what `make-llm-guide.mjs` regenerates from the version: the skills' pinned docs links (`plugins/egatari/skills/make/references/book.md`, `references/en/book.md`, `skills/studio/SKILL.md`) and the CLI minor version in the update command (`plugins/egatari/skills/make/SKILL.md`, `SKILL.en.md`) and the skill version line (those two and `skills/studio/SKILL.md`).
+   Only these change between the candidate and this commit: `CHANGELOG.md`, `changes/`, the versions (`package.json`, `package-lock.json`, `.claude-plugin/plugin.json`, `plugins/egatari/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`) and what `make-llm-guide.mjs` regenerates from the version: the skills' pinned docs links (`plugins/egatari/skills/make/references/book.md`, `references/en/book.md`, `skills/studio/SKILL.md`) and the CLI minor version in the update command (`plugins/egatari/skills/make/SKILL.md`, `SKILL.en.md`) and the skill version line (those two and `skills/studio/SKILL.md`), and, after a candidate for X.Y.0, the `npx egatari@…` range going from `~X.Y.0-0` back to `X.Y.x` (step 1's files).
 5. **No session links.** Before every push (commits and tags):
 
    ```bash

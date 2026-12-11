@@ -38,6 +38,7 @@ import { parseLock, resolveCatalogueContent, LOCK_FILE } from '../kit/core/compo
 import { renderedFieldNames } from '../kit/core/parts2.mjs';
 import { assemble, commonOf, partOf, membersOf, requestOf, PACK_CAP_KB, FREE_PASTE_UNITS, pasteUnits, fitSize, partSpans, planSpans, STANDARD, FREE_CORE, fitPack, packOptsOf } from '../kit/core/llm-pack-assemble.mjs';
 import { purposesFrom } from '../kit/core/purposes.mjs';
+import { cliRange } from '../kit/core/cli-pin.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const rel = (...p) => path.join(ROOT, ...p);
@@ -637,7 +638,7 @@ const PACK_VERSION = '{{PACK_VERSION}}';
 // スキルには貼り付け用の大きさの上限を掛けない。パーツの説明は同じ材料から束（セット）ごとに分ける：標準・束ごと（専門）と、特殊は README への道だけ
 const skillTerms = (text) => Object.entries({ '部品': 'パーツ', '口述原稿': '台本', '段階': 'ステップ', 'デッキ': 'スライド', '頼む文': '指示', '注目の演出': '強調', '動く図': 'パーツ', '言いたいこと': '伝えたいこと', '学ぶ人': '学習者', '検査': '品質チェック' }).reduce((s, [from, to]) => s.replaceAll(from, to), text);
 
-const CLI_MINOR = JSON.parse(read('package.json')).version.split('.').slice(0, 2).join('.');
+const CLI_RANGE = cliRange(JSON.parse(read('package.json')).version);   // X.Y.x（X.Y.0 の候補の間は ~X.Y.0-0。kit/core/cli-pin.mjs）
 export const MAKE_SKILL_DIR = 'plugins/egatari/skills/make';
 
 // Docs links pinned to the release tag (package.json version; the release step sets it, then re-runs gen).
@@ -722,15 +723,15 @@ Egatari は、スライド・台本・音声・本を 1 つの HTML ファイル
 **スキルのバージョン：${skillVersion()}**
 
 Studio でコピーした指示書の「指示のバージョン」（前のバージョンの Studio では「指示の版」）と違えば、利用者に「新しいパーツがあります」（new parts are available）と伝える。
-Claude Code では \`/plugin update egatari@egatari\`。Codex では \`npx egatari@${CLI_MINOR}.x skills update\`。更新の道がないツールでは案内を省き、\`egatari --version\` のバージョンを利用者に伝える。
+Claude Code では \`/plugin update egatari@egatari\`。Codex では \`npx egatari@${CLI_RANGE} skills update\`。更新の道がないツールでは案内を省き、\`egatari --version\` のバージョンを利用者に伝える。
 対話型 AI では Studio の『AI のスキルをダウンロード』で追加し直す。
 
-インストールしたら、自動更新を有効にするよう利用者に依頼する。スキルの指示と品質チェックは Studio のバージョンごとに変わる。Claude Code では \`/plugin\` → Marketplaces → egatari → Enable auto-update（公式でないマーケットプレイスは、初めは自動更新が切れている）。Codex では Studio のリリースのたびに \`npx egatari@${CLI_MINOR}.x skills update\`。対話型 AI では Studio を更新したら『AI のスキルをダウンロード』で追加し直す。
+インストールしたら、自動更新を有効にするよう利用者に依頼する。スキルの指示と品質チェックは Studio のバージョンごとに変わる。Claude Code では \`/plugin\` → Marketplaces → egatari → Enable auto-update（公式でないマーケットプレイスは、初めは自動更新が切れている）。Codex では Studio のリリースのたびに \`npx egatari@${CLI_RANGE} skills update\`。対話型 AI では Studio を更新したら『AI のスキルをダウンロード』で追加し直す。
 
 **古いバージョンの通知**：利用者が開いたファイルを Studio が作っていれば、その Studio のバージョンが書いてある。Egatari ファイル（\`.ega.html\`）では \`<script id="deck-meta">\` の \`"generator":{"name":"egatari-studio","version":"…"}\`、作業フォルダではビルドの出力 \`out/deck.html\` の \`deck-meta\` の \`"version"\`。そのバージョンが上の「スキルのバージョン」の行のバージョンより新しいときだけ（バージョンは数で比べる。0.6.10 は 0.6.9 より新しい）、次の 1 行を伝え、作業は止めずに続ける。伝えるのは 1 回の会話で 1 回だけ（studio スキルと合わせて 1 回）。<バージョン> は「スキルのバージョン」の行のバージョン。
 
 - Claude Code：「Egatari のスキルが古いバージョン（<バージョン>）です。/plugin で更新できます（Marketplaces → egatari → Enable auto-update で自動に）。」
-- Codex：「Egatari のスキルが古いバージョン（<バージョン>）です。\`npx egatari@${CLI_MINOR}.x skills update\` で更新できます。」
+- Codex：「Egatari のスキルが古いバージョン（<バージョン>）です。\`npx egatari@${CLI_RANGE} skills update\` で更新できます。」
 - 対話型 AI：「Egatari のスキルが古いバージョン（<バージョン>）です。Studio の『AI のスキルをダウンロード』で追加し直せます。」
 
 ファイルのバージョンがスキルのバージョンと同じか古いとき、バージョンが読めないときは何も言わない。Studio でコピーした指示書は「指示のバージョン」の行しか持たず、どちらが新しいかはわからないので、この通知には使わない（上の「新しいパーツがあります」だけに使う）。
@@ -786,15 +787,15 @@ Egatari is a format that bundles slides, script, audio and a book into a single 
 **Skill version: ${skillVersion()}**
 
 If this differs from the version of the instructions copied in Studio, tell the user “new parts are available”.
-In Claude Code, use \`/plugin update egatari@egatari\`. In Codex, use \`npx egatari@${CLI_MINOR}.x skills update\`. If a tool has no update path, leave out the instruction and tell the user the version from \`egatari --version\`.
+In Claude Code, use \`/plugin update egatari@egatari\`. In Codex, use \`npx egatari@${CLI_RANGE} skills update\`. If a tool has no update path, leave out the instruction and tell the user the version from \`egatari --version\`.
 In an AI chatbot, add it again with "Download the AI skill" in Studio.
 
-After installing, have the user turn on automatic updates: the skill's instructions and quality checks change with each Studio release. In Claude Code: \`/plugin\` → Marketplaces → egatari → Enable auto-update (marketplaces other than the official one start with auto-update off). In Codex: run \`npx egatari@${CLI_MINOR}.x skills update\` after each Studio release. In an AI chatbot: when Studio is updated, add the skill again with "Download the AI skill".
+After installing, have the user turn on automatic updates: the skill's instructions and quality checks change with each Studio release. In Claude Code: \`/plugin\` → Marketplaces → egatari → Enable auto-update (marketplaces other than the official one start with auto-update off). In Codex: run \`npx egatari@${CLI_RANGE} skills update\` after each Studio release. In an AI chatbot: when Studio is updated, add the skill again with "Download the AI skill".
 
 **Old-version notice**: a file the user opens records the version of the Studio that made it. In a single file (\`.ega.html\`) it is \`"generator":{"name":"egatari-studio","version":"…"}\` in \`<script id="deck-meta">\`; in a working folder it is \`"version"\` in \`deck-meta\` of the build output \`out/deck.html\`. Only when that version is newer than the skill version above (compare as numbers: 0.6.10 is newer than 0.6.9), say the line below and keep working (do not stop). Say it once per conversation (once in total with the studio skill). <version> is the skill version.
 
 - Claude Code: “The Egatari skill is an old version (<version>). You can update it with /plugin (Marketplaces → egatari → Enable auto-update keeps it updated automatically).”
-- Codex: “The Egatari skill is an old version (<version>). You can update it with \`npx egatari@${CLI_MINOR}.x skills update\`.”
+- Codex: “The Egatari skill is an old version (<version>). You can update it with \`npx egatari@${CLI_RANGE} skills update\`.”
 - AI chatbot: “The Egatari skill is an old version (<version>). You can add it again with “Download the AI skill” in Studio.”
 
 Say nothing when the file's version is the same as the skill version or older, or cannot be read. Instructions copied in Studio carry only the instruction version, which does not tell which is newer, so do not use them for this notice (only for “new parts are available” above).

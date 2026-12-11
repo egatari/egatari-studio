@@ -4,11 +4,11 @@ Always reply in the language the user writes in, not the language of this file. 
 
 CLI 専用。書き方の決まりは先に `egatari:make` を読む。以下はパーツライブラリ 2.0 の手順。使う Studio が `egatariParts.define` と必要なライブラリに対応しているか、既存のパーツとランタイムで確認する。1.x のコピーしかない環境に 2.0 のコードをそのまま含めない。
 
-コマンドは studio スキルの「コマンド：egatari」のとおり `npx egatari@0.7.x` で動かす。同梱のファイルはプラグインのルート `<root>`（studio スキルの SKILL.md のあるフォルダから 2 つ上）にあり、読み込むだけ。規約の正本は `<root>/docs/contract.ja.md §1〜3`。一覧は `<root>/vendor/components/CATALOG.md`。
+コマンドは studio スキルの「コマンド：egatari」のとおり `npx egatari@~0.7.0-0` で動かす。同梱のファイルはプラグインのルート `<root>`（studio スキルの SKILL.md のあるフォルダから 2 つ上）にあり、読み込むだけ。規約の正本は `<root>/docs/contract.ja.md §1〜3`。一覧は `<root>/vendor/components/CATALOG.md`。
 
 **パーツライブラリは別のリポジトリ [egatari/components](https://github.com/egatari/components)**。Studio の `<root>/vendor/components/` はそのリリースのコピーで、手で編集しない（Studio のテストがコピーの変更を見つける）。パーツライブラリのパーツを修正・追加するのは egatari/components で行い、Studio にはリリースを Studio の管理者が取り込む（Studio の CONTRIBUTING の「部品」）。
 
-Egatari ファイル（オープンなファイル形式。拡張子 `.ega.html`。`npx egatari@0.7.x build <deck> --portable`）では、パーツライブラリのパーツは名前・バージョン・`index.js` の hash の付いたパーツライブラリのパーツとして入り、編集アプリ（Egatari Studio、<https://studio.egatari.org/>）は同じ hash のバージョンで再ビルドできる。作業フォルダの `components/` のパーツはその作業フォルダだけのコードとして扱われ、編集アプリはプレビューで動かす前に確認する。
+Egatari ファイル（オープンなファイル形式。拡張子 `.ega.html`。`npx egatari@~0.7.0-0 build <deck> --portable`）では、パーツライブラリのパーツは名前・バージョン・`index.js` の hash の付いたパーツライブラリのパーツとして入り、編集アプリ（Egatari Studio、<https://studio.egatari.org/>）は同じ hash のバージョンで再ビルドできる。作業フォルダの `components/` のパーツはその作業フォルダだけのコードとして扱われ、編集アプリはプレビューで動かす前に確認する。
 
 ## 1. まず既存のパーツと動きの基本機能で足りないか確認する
 
@@ -46,7 +46,7 @@ egatariParts.define({name: "example", version: "1.0.0", requires: {base: "1.0.0"
 - `set`：専門パーツのセット。既存 manifest のセット名を使い、固定の分野一覧から推測しない
 - `display`：タグとは別の表示名が必要なときの日本語・英語名
 
-守ること（品質チェック `npx egatari@0.7.x check` と egatari/components のテストが確認する）：
+守ること（品質チェック `npx egatari@~0.7.0-0 check` と egatari/components のテストが確認する）：
 
 1. **(k, t) だけで画面を決める**。前回の render の状態に頼らない。`setTimeout`・`requestAnimationFrame`・`Date`・シードのない乱数は使わない
 2. t = Infinity はステップ k の最終状態、k = 0 は初期状態
@@ -64,8 +64,8 @@ egatariParts.define({name: "example", version: "1.0.0", requires: {base: "1.0.0"
 作業フォルダをビルドして品質チェックを実行し、スクリーンショットを目で見る（動きの途中と最終状態）：
 
 ```bash
-npx egatari@0.7.x build <deck>/deck.html && npx egatari@0.7.x check <deck>/deck.html   # 終了コード 2（--json は status: "crashed"）は品質チェックが終わっていない：エラー 0 ではない
-npx egatari@0.7.x sheet <deck> --steps   # 図とパーツのあるスライドの全ステップ → <deck>/out/steps.png（Read で開く）
+npx egatari@~0.7.0-0 build <deck>/deck.html && npx egatari@~0.7.0-0 check <deck>/deck.html   # 終了コード 2（--json は status: "crashed"）は品質チェックが終わっていない：エラー 0 ではない
+npx egatari@~0.7.0-0 sheet <deck> --steps   # 図とパーツのあるスライドの全ステップ → <deck>/out/steps.png（Read で開く）
 ```
 
 失敗して修正したことは、そのパーツの README に「注意」として書く（次に書く人が同じ失敗をしないように）。
