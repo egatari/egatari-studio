@@ -846,6 +846,12 @@
       "line": "may contain an API key",
       "term": "join-code",
       "reason": "An API key of a TTS service (the C-keys check, handoff #116), not the join code of a live session."
+    },
+    {
+      "file": "**",
+      "pattern": "(左半分|半分)を捨てる",
+      "term": "discard",
+      "reason": "R-style examples of slide text about binary search (handoff #170): discarding half of the range, not discarding unsaved changes."
     }
   ]
 }

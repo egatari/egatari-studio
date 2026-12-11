@@ -484,7 +484,7 @@ ok('スライドにない段階（orphanSteps）', () => {
 });
 
 // ---------------------------------------------------------------- 6. 見本の返事を取り込んで組み、検査
-for (const name of ['common', 'academic', 'business', 'kokugo']) {
+for (const name of ['common', 'common-ja', 'academic', 'business', 'kokugo']) {
   ok(`取り込み → 検査（${name}）：エラー 0、どのスライドにも id`, () => {
     const r = extractBlocks(replyOf(worked(name, 'deck.html'), worked(name, 'narration.md'), { crlf: name === 'kokugo' }));
     assert.equal(r.error, null);

@@ -78,7 +78,10 @@ export const langOf = (data, lang) => data[lang === 'ja' ? 'ja' : 'en'];
 const tidy = (s) => s.replace(/\n{3,}/g, '\n\n').trim();
 // 部品に結び付いた文：exclude の部品があれば除き、なければ印だけを外す
 // 有料のプランだけの文（<!--paid-->…<!--/paid-->）：無料のプランでは除き、有料のプランでは印だけを外す（無料のプランの貼り付けの長さに入らない行。handoff #85）
-export const planSpans = (text, plan) => text.replace(/<!--paid-->([\s\S]*?)<!--\/paid-->/g, (_, inner) => (planName(plan) === 'paid' ? inner : ''));
+// 無料のプランだけの文（<!--free-->…<!--/free-->）：その逆。有料の文の短い形を無料の束に入れる（R-style、handoff #170）
+export const planSpans = (text, plan) => text
+  .replace(/<!--paid-->([\s\S]*?)<!--\/paid-->/g, (_, inner) => (planName(plan) === 'paid' ? inner : ''))
+  .replace(/<!--free-->([\s\S]*?)<!--\/free-->/g, (_, inner) => (planName(plan) === 'paid' ? '' : inner));
 export const partSpans = (text, exclude = []) => text.replace(/<!--part:([a-z0-9,-]+)-->([\s\S]*?)<!--\/part-->/g, (_, tags, inner) => (tags.split(',').some((t) => exclude.includes(t)) ? '' : inner));
 
 // gone：組み立てに入らない部品（説明の中でその名前を出す所を除く。<!--part:…--> は make-llm-guide の markRefs が付ける）。

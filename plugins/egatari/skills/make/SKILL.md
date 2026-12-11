@@ -11,7 +11,7 @@ Always reply in the language the user writes in. Write slides and narration in t
 
 Egatari は、スライド・台本・音声・本を 1 つの HTML ファイルにまとめる形式です。ブラウザで再生でき、生成 AI で作成・修正できます（[仕様](https://github.com/egatari/egatari-spec)）。Egatari Studio はその編集アプリ <https://studio.egatari.org/>。[English](SKILL.en.md)
 
-**指示のバージョン：0dfc7648**
+**指示のバージョン：cb6b1e5d**
 **スキルのバージョン：0.7.0-rc.1**
 
 Studio でコピーした指示書の「指示のバージョン」（前のバージョンの Studio では「指示の版」）と違えば、利用者に「新しいパーツがあります」（new parts are available）と伝える。
@@ -84,7 +84,7 @@ Studio の音声のパネルで付けるよう利用者に案内する（この 
 
 # AI への指示
 
-指示のバージョン：`0dfc7648`
+指示のバージョン：`cb6b1e5d`
 
 短い **Egatari のスライドと台本**を 1 つ書いてください。ステップごとに出る HTML のスライド（`deck.html`）と台本（`narration.md`）で、どちらも自動で組まれ、品質チェックを受けます。ここにないものは使えません。スライドと台本は依頼された言語で書きます（どちらも同じ言語）。規格には **R-fit** のような名前があり、修正依頼は破った規格を名前で示します。依頼は最後の **頼みたいこと**（かその前の会話）にあります。空の項目やない項目はほどよく決め、A と B が両方残っていれば書き込みのある方に従います。
 
@@ -174,7 +174,7 @@ Studio の音声のパネルで付けるよう利用者に案内する（この 
 - **R-title** 見出し：日本語は 26 字まで（全角 1・半角 0.5）、英語は 60 文字まで。コロンで終えない
 - **R-concl** 結論の行：日本語は 35 字まで、英語は 70 文字まで。1 行
 - **R-fit** 本文は 565 px（`noconcl` なら 680 px）より上で終える：1 枚におよそ 8 行・100 字・英語 60 語、または `big` の式 1 つと短い箇条書き 3 つ、または高さ 380 px までのパーツと短い 1 行（2 行なら 330 px まで）。入らなければスライドを分ける。字を縮めず、字の大きさを書かない
-- **R-style** 日本語のスライドは常体（だ・である、体言止め）で、です・ます を使わない。句読点はファイル全体で 1 つの組（`、。` か `，．`）。英語のスライドは短い句で
+- **R-style** スライドの字は語と句で書き、説明の文は台本に書く（スライドに台本と同じ文を書かない）。パーツの中の字も同じ。日本語：1 行に 1 つのことを書く。スライドの行には句点「。」を付けない（文のままの行も）。「〜ので」「〜ため」「〜し、」「〜が、」でつないだ文にしない（つながりは「→」で示すか、行を分ける）。箇条書き・本文の行の終わりは名詞（体言止め）か、短い動詞の句（「範囲を絞る」「左半分を捨てる」）。「〜こと」を付け足して名詞にしない。体言止めは、ふつうの文から最後の「する」だけを落として作り、主語の「が」「は」と目的語の「を」を残す（「需要量が減少」「新しい手法を提案」）。述語を前に移して物の名前にしない（「標本ごとに変わる平均」でなく「平均は標本ごとに変わる」）。「〜を〜する」を「の」でつながない（「推定値と誤差の併記」でなく「推定値と誤差を併記」）。見出しは話題の名詞句で、動詞・形容詞で終えない（「真ん中と比べて半分を捨てる」でなく「二分探索の手順」。「市場均衡の決定」のような漢語の名詞でよい）。助詞は落とさない（「書類の不備を見つけたとき」。「書類不備発見時」にしない）。否定・条件・程度（〜しない、〜なら、〜だけ、約）は残す。「〜を考える」「〜を見ていく」のような進行の言葉は台本に回す。結論の行は伝えたいこと 1 つの短い主張。文のままでよいのは、問い（〜か？）、学習者への呼びかけ（〜しよう）、引用、定義だけ。です・ます は使わない。句読点はファイル全体で 1 つの組（`、。` か `，．`）。英語のスライドは短い句（sentence case、文末にピリオドなし、並べる項目は同じ形）。結論の行だけ短い 1 文でよい（文末にピリオドなし）
 
 ## 3. パーツの一覧
 
@@ -204,6 +204,7 @@ Studio の音声のパネルで付けるよう利用者に案内する（この 
 - `{note:…}` 発表者用
 - `{cue}`：ステップの中の同期点。パーツの `cues(k)` の 1 つに 1 つ（パーツの説明が求めるときだけ）
 - `{mark:ID}`・`{mark:ID|効果}`・`{mark:ID|効果|hold=秒}`・`{mark:clear}`：目印のことを言う言葉の**すぐ前**に置く。1 ステップに 1〜2 個まで。言葉でも言う。効果：`underline`（既定。手描きの下線を左から右へ）、`circle`（手描きの囲み）、`box`（角丸の枠）、`spot`（本文のうち対象のまわり以外を背景色で薄くする）、`laser`（光の点が対象の下へ滑ってきて少し留まる）
+- `{lang:タグ|文}`：台本と違う言語の一続きの文（日本語の台本の中の英語の文など）を囲む。その言語の声で読む。1 つの語の読みは `{表示|読み}` で書く。
 - **R-reading** `{表示|読み}` は **1 つの記号か 1 つの用語**の読み：`{θ|シータ}`、`{N₀|エヌゼロ}`、`{論語|ろんご}`。1 つの記号に星・プライム・添え字・ハットやバーが付いていてもよい（`{Q*|キュースター}`、`{θ̂|シータハット}`）。表示は普通の文字で書き、LaTeX にせず、式やいくつもの記号にしない（`{1-η|…}`・`{θとη|…}` は誤り：記号ごとに読みを付け、関係は言葉で言う）。読みは読みなしで読み違える語にだけ付ける（かなの読みは抑揚を崩しやすい）。読みは書いた所にだけ当たるので、付けた語がまた出てくるなら、出てくる所ごとに付ける
 - **R-formula** **式を読み上げない**：台本に LaTeX・`\`・`^`・`_`・`a + b = c` のような文字列を書かない。式の意味を言葉で言う（§4 の例の [1]）
 - 日本語の台本は話し言葉の です・ます。英語は話し言葉の英語。目安は 1 秒に日本語 5 字・英語 2.5 語。1 回の発言は 1〜3 文
@@ -214,53 +215,40 @@ Studio の音声のパネルで付けるよう利用者に案内する（この 
 
 ## 6. 例
 
-小さな例（架空。形を見るためで、中身はコピーしない）。ステップの数え方：2 項目の箇条書きはステップ 1〜2 と `[concl]`、箱が 4 つの `m-flow` はステップ 1〜4。いくつかのセットの指示の最後にも例がある。
+小さな例（架空。形を見るためで、中身はコピーしない）。ステップの数え方：2 項目の箇条書きはステップ 1〜2 と `[concl]`、箱が 3 つの `m-flow` はステップ 1〜3。いくつかのセットの指示の最後にも例がある。
 
-### 共通（英語・default テーマ・強調・m-flow）
+### 共通（default テーマ・強調・m-flow）
 
 ```deck.html
 <!DOCTYPE html>
-<html lang="en" data-theme="default">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How a web page arrives</title>
-</head>
+<html lang="ja" data-theme="default">
+<head><meta charset="utf-8"><title>Web ページが届くまで</title></head>
 <body>
 <div id="stage">
 
-<section class="slide cover noconcl static">
-  <div class="venue">Computing basics, lesson 1 (a fictional course)</div>
-  <h1>How a web page arrives</h1>
-</section>
-
 <section class="slide">
-  <h2>Two programs take part</h2>
+  <h2>やりとりする 2 つのプログラム</h2>
   <div class="body">
-    <p>Opening a page is a conversation between two programs.</p>
     <ul>
-      <li id="browser">The <span class="term">browser</span> asks for the page and draws it</li>
-      <li id="server">The <span class="term">server</span> keeps the page and sends it back</li>
+      <li id="browser"><span class="term">ブラウザ</span>がページを要求</li>
+      <li id="server"><span class="term">サーバー</span>がページを送り返す</li>
     </ul>
   </div>
-  <div class="concl"><span>Every page load is a request and a reply</span></div>
+  <div class="concl"><span>読み込みは要求と返事の 1 往復</span></div>
 </section>
 
 <section class="slide">
-  <h2>From the address to the screen</h2>
+  <h2>アドレスから表示までの 3 ステップ</h2>
   <div class="body">
-    <m-flow style="height:300px" aria-label="Four stages: type the address, send a request, send the page back, draw the page">
+    <m-flow style="height:300px" aria-label="3 つのステップ：要求を送る、ページを返す、ページを表示">
       <script type="application/json">{"nodes": [
-        {"id": "a", "label": "Type the\naddress", "x": 10, "y": 100, "w": 250, "h": 110, "step": 1},
-        {"id": "b", "label": "Send a\nrequest", "x": 315, "y": 100, "w": 250, "h": 110, "step": 2},
-        {"id": "c", "label": "Send the\npage back", "x": 620, "y": 100, "w": 250, "h": 110, "step": 3, "tone": "term"},
-        {"id": "d", "label": "Draw the\npage", "x": 925, "y": 100, "w": 250, "h": 110, "step": 4, "tone": "emph"}
-      ], "edges": [
-        {"from": "a", "to": "b"}, {"from": "b", "to": "c"}, {"from": "c", "to": "d"}
-      ]}</script>
+        {"id": "a", "label": "要求を送る", "x": 10, "y": 100, "w": 330, "h": 110, "step": 1},
+        {"id": "b", "label": "ページを返す", "x": 425, "y": 100, "w": 330, "h": 110, "step": 2, "tone": "term"},
+        {"id": "c", "label": "ページを表示", "x": 840, "y": 100, "w": 330, "h": 110, "step": 3, "tone": "emph"}
+      ], "edges": [{"from": "a", "to": "b"}, {"from": "b", "to": "c"}]}</script>
     </m-flow>
   </div>
-  <div class="concl"><span>A slow page is slow in one of these four stages</span></div>
+  <div class="concl"><span>遅さの原因は 3 ステップのどこか</span></div>
 </section>
 
 </div>
@@ -269,22 +257,18 @@ Studio の音声のパネルで付けるよう利用者に案内する（この 
 ```
 
 ```narration.md
-# Narration: How a web page arrives
+# 台本：Web ページが届くまで
 
-## How a web page arrives
-[0] Today we follow a web page on its way from a server to your screen.
+## やりとりする 2 つのプログラム
+[0] ページを開くと、2 つのプログラムがやりとりします。
+[1] {mark:browser}ブラウザは、ページを要求して表示します。
+[2] {mark:server}サーバーは、頼まれたページを送り返します。
+[concl] 読み込みは、いつも要求と返事の 1 往復です。
 
-## Two programs take part
-[0] Opening a page is a conversation between two programs.
-[1] {mark:browser}The browser is the program you look at. It asks for the page and then draws it.
-[2] {mark:server}The server is a program on another computer. It keeps the page and sends it back when asked.
-[concl] Every page load is a request and a reply.
-
-## From the address to the screen
-[0] Let us put the steps in order.
-[1] First you type the address of the page.
-[2] The browser turns it into a request and sends it to the server.
-[3] The server finds the page and sends it back.
-[4] The browser draws the page on the screen.
-[concl] When a page is slow, one of these four stages is taking the time.
+## アドレスから表示までの 3 ステップ
+[0] ステップを順に並べます。
+[1] ブラウザが要求を送ります。
+[2] サーバーがページを返します。
+[3] ブラウザがページを表示します。
+[concl] ページが遅いときは、この 3 つのどこかに時間がかかっています。
 ```

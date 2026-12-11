@@ -904,7 +904,7 @@ export function generate(opts = {}) {
     };
     const fill = (tpl) => tpl
       .replace(/\{\{contract §(\d+) "([^"]+)"\}\}/g, (_, sec, prefix) => contractBullet(contract, sec, prefix, contractFile))
-      .replace(/\{\{WORKED (\w+) "([^"]+)"(?: (m-[a-z0-9]+(?:-[a-z0-9]+)*))?\}\}/g, (_, n, t, tag) => (tag ? excerpt(n, t, tag) : worked(n, t)));
+      .replace(/\{\{WORKED ([\w-]+) "([^"]+)"(?: (m-[a-z0-9]+(?:-[a-z0-9]+)*))?\}\}/g, (_, n, t, tag) => (tag ? excerpt(n, t, tag) : worked(n, t)));
     // 型紙も英語と日本語の組（1 行目の印は写さない）
     const full = fill(splitStamp(read('tools', 'llm-guide', ja ? 'template.ja.md' : 'template.md')).body)
       .replace('{{GENERATED}}', GENERATED(path.basename(contractFile)));
