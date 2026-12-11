@@ -6,7 +6,7 @@
 // 画像の一部を隠す（handoff #141）：PNG・JPEG・WebP なら、プレビューの上のドラッグ（または「範囲を追加」と矢印キー）で範囲を選び、範囲ごとに
 // 塗りつぶす（既定）・ぼかすを選ぶ。挿入のときに画素に焼き込み（kit/core/redact.mjs の bakeImage）、その画像だけを data: にする。元の画像は原稿に入らない。
 // 範囲がなければ、読んだバイトから埋め込み情報（EXIF・XMP など。向きは残す）だけを外して入れる（kit/core/image-meta.mjs、handoff #152）。
-// SVG は画素でないので隠せない（その旨だけ出す）。SVG もコメント・<metadata>・描いた道具（Inkscape）の書き込みを外して入れる（handoff #153）
+// SVG は画素でないので隠せない（その旨だけ出す）。SVG もコメント・<metadata>・描いた道具（Inkscape・Illustrator）の書き込みを外して入れる（handoff #153）
 // 書き込みはスライドの操作と同じ流れ（app/slides-panel.js の apply）：読んだときのままか確かめて書き、組み直し、「元に戻す」で戻る
 //
 //   createImageInsert(ctx)   ctx = {T, el, ask, toast, apply(fn), at()（対象のスライド | null）, pos()（プレビューの位置 {i, max}）, guard() → 断る理由 | null,

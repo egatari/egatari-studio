@@ -211,6 +211,33 @@ const riff = (...chunks) => { const body = Buffer.concat(chunks), h = Buffer.all
     === '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>', '(h) SVG: other inkscape:* elements (not drawn) go too');
   ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"><text>inkscape:label="x" is text</text></svg>')
     === '<svg xmlns="http://www.w3.org/2000/svg"><text>inkscape:label="x" is text</text></svg>', '(h) SVG: words in text that look like an attribute stay (only the unused xmlns goes)');
+  // Illustrator（作者 2026-12-11、#153）：「Illustrator の編集機能を保持」で書き出した形
+  const AI = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Generator: Adobe Illustrator 28.0.0, SVG Export Plug-In . SVG Version: 6.00 Build 0)  -->\n'
+    + '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [\n\t<!ENTITY ns_ai "http://ns.adobe.com/AdobeIllustrator/10.0/">\n]>\n'
+    + '<svg version="1.1" xmlns:i="&ns_ai;" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10" i:viewOrigin="0 10" i:rulerOrigin="0 0" i:pageBounds="0 10 10 0">'
+    + '<switch><foreignObject requiredExtensions="&ns_ai;" x="0" y="0" width="1" height="1"><i:pgfRef xlink:href="#adobe_illustrator_pgf"></i:pgfRef></foreignObject>'
+    + '<g i:extraneous="self"><g id="Layer_1" i:layer="yes" i:dimmedPercent="50" i:rgbTrio="#4F008000FFFF"><path fill="#08c" d="M0 0h10v10z"/></g></g></switch>'
+    + '<i:pgf id="adobe_illustrator_pgf"><![CDATA[eJzs vQ1rIlmXKPpXhDNzX/sJKt+KVY 1;Fakename;C:\\Users\\Fakename\\logo.ai]]><![CDATA[ more ]]></i:pgf>'
+    + '<style><![CDATA[ .k{fill:red} ]]></style></svg>';
+  const aiOut = svgOf(AI);
+  ok(aiOut && !/akename|eJzs|i:pgf|i:pgfRef|i:extraneous|i:layer|i:dimmed|i:rgbTrio|i:viewOrigin|xmlns:i=|Adobe Illustrator 28/.test(aiOut),
+    `(h) SVG (Illustrator): <i:pgf> with its CDATA, <i:pgfRef>, i:* attributes, the unused xmlns:i and the generator comment go (${aiOut})`);
+  ok(aiOut && aiOut.includes('<switch><foreignObject requiredExtensions="&ns_ai;" x="0" y="0" width="1" height="1"></foreignObject><g><g id="Layer_1"><path fill="#08c" d="M0 0h10v10z"/></g></g></switch>')
+    && aiOut.includes('<!ENTITY ns_ai "http://ns.adobe.com/AdobeIllustrator/10.0/">') && aiOut.includes('<style><![CDATA[ .k{fill:red} ]]></style>') && aiOut.includes('xmlns:xlink='),
+    '(h) SVG (Illustrator): the drawing, <switch>/<foreignObject>, the DOCTYPE entity, other namespaces and CDATA in <style> stay');
+  ok(aiOut && svgOf(aiOut) === aiOut, '(h) SVG (Illustrator): stripping twice gives the same bytes');
+  ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/"><script>var s = "<i:pgf>x</i:pgf>";</script><text>i:layer="yes"</text><i:pgf/></svg>')
+    === '<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/"><script>var s = "<i:pgf>x</i:pgf>";</script><text>i:layer="yes"</text></svg>',
+    '(h) SVG (Illustrator): <i:pgf> inside <script> and words in text stay (so xmlns:i stays); a self-closed <i:pgf/> goes');
+  // 接頭辞は名前空間の値で決める（規格化の評価、#153）：道具の名前空間でない i・inkscape、宣言の無い i には触らない
+  const xi = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="http://www.w3.org/1999/xlink"><defs><path id="a" d="M0 0h10v10z"/></defs><use i:href="#a" x="10"/></svg>';
+  ok(svgOf(xi) === xi, `(h) SVG: an i prefix bound to xlink is not Illustrator's: <use i:href> and xmlns:i stay (${svgOf(xi)})`);
+  const xk = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="https://example.org/not-inkscape" inkscape:keep="1"><inkscape:thing>t</inkscape:thing><rect/></svg>';
+  ok(svgOf(xk) === xk, '(h) SVG: an inkscape prefix bound to another namespace stays, with its elements, attributes and declaration');
+  const mixed = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="&ns_ai;"><g xmlns:i="http://www.w3.org/1999/xlink"><use i:href="#a"/></g></svg>';
+  ok(svgOf(mixed) === mixed, '(h) SVG: a prefix declared once as Illustrator and once as something else is left alone');
+  ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg"><i:pgf>x</i:pgf><rect i:layer="yes"/></svg>') === '<svg xmlns="http://www.w3.org/2000/svg"><i:pgf>x</i:pgf><rect i:layer="yes"/></svg>',
+    '(h) SVG: an undeclared i prefix is not touched');
 }
 
 // ---------------------------------------------------------------- (g) 拡張 cast

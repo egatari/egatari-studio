@@ -15,8 +15,12 @@
 //            Orientation を当てず、WebKit は当てる（handoff #153 で確かめた）。編集アプリ（Chrome・Edge）で作成者が見るのは回らない絵なので、
 //            外せばどのブラウザの学習者にも作成者が見た向きで出る
 //       SVG（'image/svg+xml'、handoff #153）：<metadata>（XMP・RDF）、描いた道具の書き込み（Inkscape の sodipodi:*・inkscape:* の要素
-//            （sodipodi:namedview など。描かれない）と属性。書き出したパスや利用者名が入ることがある）、コメントを外す。描き方を変えるものには触らない（CDATA・<style>・<script> の
-//            中はそのまま）。外した後に使われなくなった xmlns:sodipodi・xmlns:inkscape の宣言も外す。UTF-8 として読めない・<svg が無ければ null
+//            （sodipodi:namedview など。描かれない）と属性。書き出したパスや利用者名が入ることがある）、コメントを外す。Illustrator の書き込みも同じく外す
+//            （作者 2026-12-11、#153）：「Illustrator の編集機能を保持」の <i:pgf>（CDATA の中に Illustrator の元のファイル。大きく、描かれない）と、i:* の要素
+//            （<i:pgfRef> など）と属性（i:extraneous・i:layer など）。描き方を変えるものには触らない（CDATA・<style>・<script> の
+//            中はそのまま。<i:pgf> の CDATA だけは要素ごと外す）。外した後に使われなくなった xmlns:sodipodi・xmlns:inkscape・xmlns:i の宣言も外す。
+//            どの接頭辞も、その xmlns の宣言がどれも道具の名前空間の値のときだけ外す（xmlns:i が xlink の <use i:href> などは残る）。
+//            <switch> の <foreignObject requiredExtensions="&ns_ai;"> は残る（ブラウザは描かずに次の <g> を描く）。UTF-8 として読めない・<svg が無ければ null
 //       向き：JPEG の Exif と PNG の eXIf の Orientation（2〜8）は、ブラウザが描くときに使う（スマートフォンの写真は 6 が多い）。外すと絵が回るので、
 //            Orientation だけを持つ最小の Exif（TIFF の IFD0 に 1 項目、ビッグエンディアン）を元の塊の場所に置く。GPS・端末・日時は入らない
 //   exifWithOrientation(v) → Uint8Array（Orientation だけを持つ TIFF の部分。向きを残すときに置くもの。試験も使う）
@@ -189,23 +193,41 @@ function stripWebp(b) {
 // ---------------------------------------------------------------- SVG
 // 開きタグ（属性の値の中の > を越える）
 const SVG_TAG = /<[A-Za-z_][^"'>]*(?:(?:"[^"]*"|'[^']*')[^"'>]*)*>/g;
-const TOOL_ATTR = /\s+(?:sodipodi|inkscape):[A-Za-z_][\w.-]*\s*=\s*(?:"[^"]*"|'[^']*')/g;
-// 字の部分（CDATA・<style>・<script> の外）だけに fn をかける
-function outsideRaw(text, fn) {
-  const RAW = /<!\[CDATA\[[\s\S]*?\]\]>|<(style|script)\b[^>]*(?<!\/)>[\s\S]*?<\/\1\s*>/gi;   // 自分で閉じる <style/> は中身がないので外す対象のまま
+// 描いた道具の名前空間（作者 2026-12-11、#153）。接頭辞は名前空間の値で決まる：その接頭辞の xmlns の宣言がどれもこの値のときだけ、
+// その接頭辞の要素・属性・宣言を外す（xmlns:i が xlink なら <use i:href> は描くのに要るので触らない。宣言の無い接頭辞にも触らない）
+const TOOL_NS = {
+  sodipodi: ['http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd'],
+  inkscape: ['http://www.inkscape.org/namespaces/inkscape'],
+  i: ['http://ns.adobe.com/AdobeIllustrator/10.0/', '&ns_ai;'],   // Illustrator は DOCTYPE の実体 ns_ai で書く
+};
+const declRe = (ns) => new RegExp('\\s+xmlns:' + ns + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')', 'g');
+function toolPrefixes(text) {
+  return Object.keys(TOOL_NS).filter((ns) => {
+    const vals = [...text.matchAll(declRe(ns))].map((m) => (m[1] ?? m[2]).trim());
+    return vals.length > 0 && vals.every((v) => TOOL_NS[ns].includes(v));
+  });
+}
+// 字の部分（CDATA・<style>・<script> の外）だけに fn をかける。<i:pgf>（Illustrator の元のファイル。中身は CDATA）は、i が Illustrator の
+// 名前空間で、<style>・<script> の外にあれば要素ごと落とす
+function outsideRaw(text, fn, pgf) {
+  const RAW = new RegExp('<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|<(style|script)\\b[^>]*(?<!\\/)>[\\s\\S]*?<\\/\\1\\s*>' + (pgf ? '|<i:pgf\\b[^>]*\\/>|<i:pgf\\b[^>]*>[\\s\\S]*?<\\/i:pgf\\s*>' : ''), 'gi');   // 自分で閉じる <style/> は中身がないので外す対象のまま
   let out = '', last = 0, m;
-  while ((m = RAW.exec(text))) { out += fn(text.slice(last, m.index)) + m[0]; last = m.index + m[0].length; }
+  while ((m = RAW.exec(text))) { out += fn(text.slice(last, m.index)) + (pgf && /^<i:pgf\b/i.test(m[0]) ? '' : m[0]); last = m.index + m[0].length; }
   return out + fn(text.slice(last));
 }
 function stripSvgText(t) {
-  let s = outsideRaw(t, (x) => x
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<((?:[\w-]+:)?metadata)\b[^>]*\/>|<((?:[\w-]+:)?metadata)\b[^>]*>[\s\S]*?<\/\2\s*>/g, '')
-    .replace(/<((?:sodipodi|inkscape):[\w.-]+)\b[^>]*\/>|<((?:sodipodi|inkscape):[\w.-]+)\b[^>]*>[\s\S]*?<\/\2\s*>/g, '')
-    .replace(SVG_TAG, (tag) => tag.replace(TOOL_ATTR, '')));
-  for (const ns of ['sodipodi', 'inkscape']) {
-    if (!new RegExp('<' + ns + ':|\\s' + ns + ':[\\w.-]+\\s*=').test(s.replace(new RegExp('\\sxmlns:' + ns + '\\s*=\\s*(?:"[^"]*"|\'[^\']*\')', 'g'), ''))) {
-      s = s.replace(SVG_TAG, (tag) => tag.replace(new RegExp('\\s+xmlns:' + ns + '\\s*=\\s*(?:"[^"]*"|\'[^\']*\')', 'g'), ''));
+  const tools = toolPrefixes(t), alt = tools.join('|');
+  let s = outsideRaw(t, (x) => {
+    x = x.replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<((?:[\w-]+:)?metadata)\b[^>]*\/>|<((?:[\w-]+:)?metadata)\b[^>]*>[\s\S]*?<\/\2\s*>/g, '');
+    if (!tools.length) return x;
+    const attr = new RegExp('\\s+(?:' + alt + '):[A-Za-z_][\\w.-]*\\s*=\\s*(?:"[^"]*"|\'[^\']*\')', 'g');
+    return x.replace(new RegExp('<((?:' + alt + '):[\\w.-]+)\\b[^>]*\\/>|<((?:' + alt + '):[\\w.-]+)\\b[^>]*>[\\s\\S]*?<\\/\\2\\s*>', 'g'), '')
+      .replace(SVG_TAG, (tag) => tag.replace(attr, ''));
+  }, tools.includes('i'));
+  for (const ns of tools) {
+    if (!new RegExp('<' + ns + ':|\\s' + ns + ':[\\w.-]+\\s*=').test(s.replace(declRe(ns), ''))) {
+      s = s.replace(SVG_TAG, (tag) => tag.replace(declRe(ns), ''));
     }
   }
   return s;
