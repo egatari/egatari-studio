@@ -24,7 +24,7 @@ import { newDeckFiles } from '../kit/templates/new-deck.mjs';
 import { TILES, purposesFrom, componentsOff } from '../kit/core/purposes.mjs';
 import { assemble } from '../kit/core/llm-pack-assemble.mjs';
 import { generate, LIMITS, overMessage, sizeReport, pairsOf } from './make-llm-guide.mjs';
-import { buildPack, setPart, PURPOSES, SETS, PACK_VERSION, PACK_CAP_KB, PAID_PACK_KB, FREE_PASTE_UNITS, pasteUnits, fitSize, SINGLE_SET_DROP_ORDER, SET_DROP_ORDER, dropOrderOf, FREE_CORE, TEACHING_FULL, teachingFull, freeFull, BRIEF, STANDARD, loadedParts, TIERS, partsPackOpts, packSize, fitPack, rankedOpts } from '../kit/core/llm-pack.mjs';
+import { buildPack, setPart, PURPOSES, SETS, PACK_VERSION, PACK_CAP_KB, PAID_PACK_KB, FREE_PASTE_UNITS, pasteUnits, fitSize, SINGLE_SET_DROP_ORDER, SET_DROP_ORDER, dropOrderOf, SET_BRIEF_ORDER, briefOrderOf, FREE_CORE, TEACHING_FULL, teachingFull, freeFull, BRIEF, STANDARD, loadedParts, TIERS, partsPackOpts, packSize, fitPack, rankedOpts } from '../kit/core/llm-pack.mjs';
 import { rankedPack as rankedPackOf } from '../kit/core/llm-pack-assemble.mjs';
 import { sampleUsage } from './make-llm-guide.mjs';
 import { packWithRequest } from '../kit/core/llm-request.mjs';
@@ -61,15 +61,19 @@ const SINGLE_SET_EXPECTED = {
   // パーツ集 2.25.0：m-fieldmap・m-focus が束 tools に入り、m-menu・m-callout・m-timeline の README.en が伸びた。tools は 9 つを外す（30,686／31,000。
   // 規格化の評価どおり、作者が受け入れた）。math は m-scatter、science は m-cycle を 1 つ多く外す
   // パーツ集 2.25.1：fieldmap・focus・callout の README.en が短くなり、tools は m-kpi・m-cards・m-pie を外さずに収まる（6 つを外す）
-  en: { stats: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree'],
-    math: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-timeline', 'm-kpi', 'm-tree', 'm-cards', 'm-pie', 'm-scatter'],
-    kokugo: ['m-fishbone'],
-    tools: ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree', 'm-timeline'],
-    science: ['m-fishbone', 'm-quad', 'm-cycle'],
-    algo: [], ml: [] },
+  // v0.7.0（handoff #170、規格化の案 2026-12-11）：標準のパーツを外す前に、束の専門のパーツの説明を一覧の 1 行に縮める段（SET_BRIEF_ORDER）を入れた。
+  // R-style を rule-c にして指示が伸びたが、どの束も標準のパーツを外さずに収まる（縮めたパーツは下の SINGLE_SET_BRIEF）
+  en: {},
   ja: { algo: [], ml: [] },
 };
 for (const lang of ['en', 'ja']) for (const s of SETS) SINGLE_SET_EXPECTED[lang][s] ||= [];
+// 束を 1 つ選んだ無料のプランの指示で、一覧の 1 行に縮める専門のパーツ（SET_BRIEF_ORDER の順、収まったところで止める。v0.7.0、handoff #170）
+const SINGLE_SET_BRIEF = {
+  en: { stats: ['m-seq', 'm-heatmap'], math: ['m-construct', 'm-numberline', 'm-hissan', 'm-tape'], kokugo: ['m-gendai'],
+    tools: ['m-fieldmap', 'm-focus', 'm-order', 'm-numeric', 'm-scroll', 'm-timer'], science: ['m-orbit'] },
+  ja: { tools: ['m-fieldmap'] },
+};
+for (const lang of ['en', 'ja']) for (const s of SETS) SINGLE_SET_BRIEF[lang][s] ||= [];
 const PAID_ONLY = Object.keys(PACK_DATA.en.components).filter((t) => PACK_DATA.en.components[t].paidOnly).sort();
 const EXTRA = Object.keys(TIERS.parts).filter((t) => TIERS.parts[t].tier === 'extra').sort();
 const ofSet = (s) => Object.keys(PACK_DATA.en.components).filter((t) => PACK_DATA.en.components[t].set === s).sort();
@@ -94,6 +98,29 @@ ok('drop order per set: math leaves out m-timeline and m-kpi before m-tree and m
   const st = [...new Set([...FREE_CORE, ...SINGLE_SET_DROP_ORDER, ...ofSet('stats')])];
   const stats = fitPack(st, 'free', { sizeOf: (t) => sizeOf(t), capBytes: (st.length - 6) * 100 });
   assert.deepEqual(stats.dropped, ['m-fishbone', 'm-quad', 'm-cycle', 'm-venn', 'm-tree', 'm-timeline'], 'stats: ' + stats.dropped.join(' '));
+});
+
+// 束の専門のパーツを縮める段（handoff #170）：標準のパーツを外す前に、SET_BRIEF_ORDER の順に一覧の 1 行にし、収まったら止める。
+// パーツが 1 つの束（algo・english）は表にない。仮の大きさで順と止まり方を確かめる
+ok('brief stage: specialized parts of the one ticked set are shortened to one catalogue line in SET_BRIEF_ORDER before any standard part is left out', () => {
+  assert.deepEqual(Object.keys(SET_BRIEF_ORDER).sort(), ['business', 'data', 'kokugo', 'maps', 'math', 'ml', 'music', 'science', 'stats', 'tools']);
+  for (const [set, order] of Object.entries(SET_BRIEF_ORDER)) assert.deepEqual([...order].sort(), ofSet(set), set + ': every part of the set, once');
+  assert.deepEqual(briefOrderOf('algo'), []);
+  const ticked = [...new Set([...FREE_CORE, ...SINGLE_SET_DROP_ORDER, ...ofSet('tools')])];
+  // パーツ 1 つ 100、1 行に縮めると 1 つ 60 減る。目安は 3 つ縮めれば収まる大きさ
+  const sizeOf = (tags, short, brief = []) => tags.length * 100 - brief.length * 60;
+  const f = fitPack(ticked, 'free', { sizeOf, capBytes: ticked.length * 100 - 3 * 60 });
+  assert.deepEqual(f.brief, ['m-fieldmap', 'm-focus', 'm-order']);
+  assert.deepEqual(f.dropped, [], 'no standard part is left out');
+  // 全部縮めても越えるなら、そのあと標準のパーツを外す（縮めたパーツはそのまま）
+  const g = fitPack(ticked, 'free', { sizeOf, capBytes: ticked.length * 100 - ofSet('tools').length * 60 - 200 });
+  assert.deepEqual(g.brief, SET_BRIEF_ORDER.tools);
+  assert.deepEqual(g.dropped, ['m-fishbone', 'm-quad']);
+  // 束が 2 つなら縮めない（今までどおり専門のパーツを外す）
+  const two = [...new Set([...FREE_CORE, ...ofSet('tools'), ...ofSet('stats')])];
+  assert.deepEqual(fitPack(two, 'free', { sizeOf, capBytes: two.length * 100 - 300 }).brief, []);
+  // 有料のプランでは briefSet を渡さない
+  assert.equal(partsPackOpts(ofSet('tools'), 'paid', { brief: ['m-fieldmap'] }).briefSet, undefined);
 });
 
 ok('categories: Teaching / Research / Business / Guides / Other (no “Academic”); 13 subcategories set the structure', () => {
@@ -337,12 +364,12 @@ ok('AI plan: free (default) and paid change the suggested size limit and how muc
 });
 ok('fitting the free plan (#125): over 45 KB or a paste length of 31,000, the core four are shortened first (never unticked); still over, with one set the standard parts outside the core four in the fixed order, with two or more only specialized parts, largest first; the paid plan never shortens', () => {
   // 目安の物差しは fitSize（45 KB と貼り付けの長さ 31,000 の近いほう。新規作成とコマンドが使う）
-  const sizeOf = (lang) => (tags, short) => fitSize(packWithRequest({ ...partsPackOpts(tags, 'free', { short }), lang }), 'free');
+  const sizeOf = (lang) => (tags, short, brief = []) => fitSize(packWithRequest({ ...partsPackOpts(tags, 'free', { short, brief }), lang }), 'free');
   const cap = capKb('free') * 1024;
   for (const lang of ['en', 'ja']) {
     const size = sizeOf(lang);
     // 標準だけ：収まるので短くしない
-    assert.deepEqual(fitPlan(initialParts([]), 'free', { sizeOf: size, capBytes: cap }), { short: false, candidates: [] }, lang + ' standard only');
+    assert.deepEqual(fitPlan(initialParts([]), 'free', { sizeOf: size, capBytes: cap }), { short: false, brief: [], candidates: [] }, lang + ' standard only');
     // 国語（45 KB の候補で m-kakijun は extra に移り、gendai・kanbun・kobun の 3 つ。backlog #170）：
     // 日本語は中核の 4 つを短くすれば 45 KB に収まり、外す候補はない。英語は貼り付けの長さ 31,000 を越え、短くしても越えるので、
     // 束が 1 つのときの順（SINGLE_SET_DROP_ORDER）で標準のパーツが候補になる（国語のパーツは外さない）
@@ -351,9 +378,10 @@ ok('fitting the free plan (#125): over 45 KB or a paste length of 31,000, the co
     assert.ok(fk.short, lang + ' kokugo: the core four are shortened');
     assert.deepEqual(fk.candidates, SINGLE_SET_EXPECTED[lang].kokugo, lang + ' kokugo: the candidates');
     const kept = kok.filter((t) => !fk.candidates.includes(t));
-    const tk = packWithRequest({ ...partsPackOpts(kept, 'free', { short: fk.short }), lang });
+    assert.deepEqual(fk.brief, SINGLE_SET_BRIEF[lang].kokugo, lang + ' kokugo: the parts shortened to one line');
+    const tk = packWithRequest({ ...partsPackOpts(kept, 'free', { short: fk.short, brief: fk.brief }), lang });
     assert.ok(packSize(tk) <= cap && pasteUnits(tk) <= FREE_PASTE_UNITS, `${lang} kokugo (short=${fk.short}): ${packSize(tk)} B, paste length ${pasteUnits(tk)}`);
-    assert.deepEqual(described(tk), partsOfSet('kokugo').sort(), `${lang}: shortened, the kokugo parts are described`);
+    assert.deepEqual(described(tk), partsOfSet('kokugo').filter((t) => !fk.brief.includes(t)).sort(), `${lang}: shortened, the kokugo parts are described (but the ones shortened to one line)`);
     assert.deepEqual(rowsOf(tk), [...kept].sort(), lang + ': every ticked part keeps its catalogue line');
     assert.ok(FREE_CORE.every((t) => tk.includes('| `<' + t + '>` |')), lang + ': the core four stay in the catalogue');
     // 統計・算数と国語：短くしても越える。外す候補は専門のパーツだけで、外せば収まる（45 KB では math+maps は短縮だけで収まるので、
@@ -685,15 +713,17 @@ ok('free pack fits a Gemini paste with the brief: UTF-16 units + line feeds <= 3
   for (let m = 0; m < 1 << SETS.length; m++) {
     const sets = SETS.filter((_, i) => m & (1 << i));
     for (const lang of ['en', 'ja']) {
-      const sizeOf = (tags, short) => fitSize(packWithRequest({ ...partsPackOpts(tags, 'free', { short }), lang }), 'free');
+      const sizeOf = (tags, short, brief = []) => fitSize(packWithRequest({ ...partsPackOpts(tags, 'free', { short, brief }), lang }), 'free');
       const f = fitPack(initialParts(sets.map((s) => ({ set: s }))), 'free', { sizeOf, capBytes: capKb('free') * 1024 });
-      const text = packWithRequest({ ...partsPackOpts(f.tags, 'free', { short: f.short }), lang });
+      const text = packWithRequest({ ...partsPackOpts(f.tags, 'free', { short: f.short, brief: f.brief }), lang });
       const { lf, n } = units(text);
       assert.ok(!f.over && n <= 31000 && packSize(text) <= capKb('free') * 1024, `${lang} free ${sets.join('+') || '(none)'} fitted: ${text.length} UTF-16 units + ${lf} line feeds = ${n}, ${packSize(text)} B`);
       if (sets.length === 1) {
         // 束が 1 つ：中核の 4 つのほかの標準のパーツを決まった順に。選んだ束のパーツと中核の 4 つは外さない。外したものは決まった表のとおり
         assert.ok(f.dropped.every((t) => TIERS.parts[t].tier === 'standard' && !FREE_CORE.includes(t)), `${lang} ${sets[0]}: only standard parts outside the core four left out (${f.dropped})`);
         assert.deepEqual(f.dropped, SINGLE_SET_EXPECTED[lang][sets[0]], `${lang} ${sets[0]}: the parts left out`);
+        assert.deepEqual(f.brief, SINGLE_SET_BRIEF[lang][sets[0]], `${lang} ${sets[0]}: the parts shortened to one line (${f.brief})`);
+        assert.deepEqual(f.brief, briefOrderOf(sets[0]).slice(0, f.brief.length), `${lang} ${sets[0]}: shortened in SET_BRIEF_ORDER`);
       } else assert.ok(f.dropped.every((t) => TIERS.parts[t].tier === 'specialized'), `${lang} ${sets.join('+')}: only specialized parts left out`);
       k++;
     }
@@ -760,11 +790,11 @@ ok('gen: the size rows (free standard fails over 45 KB, free + a set is only rep
       const x = rep.find((y) => y.lang === lang && y.what === 'free standard+' + s);
       assert.ok(x && x.freeSet && x.max === 45 && ['ok', 'over'].includes(x.level), `${lang} free + ${s}`);
       // 新規作成とコマンドが写すのと同じ、目安に収めた指示の大きさ（fitPack。越えるときだけ中核の 4 つも短く）。どの束も 45 KB まで
-      const sizeOf = (t, short) => fitSize(packWithRequest({ ...partsPackOpts(t, 'free', { short }), lang }), 'free');
+      const sizeOf = (t, short, brief = []) => fitSize(packWithRequest({ ...partsPackOpts(t, 'free', { short, brief }), lang }), 'free');
       const tags = initialParts([{ set: s }]), f = fitPack(tags, 'free', { sizeOf, capBytes: 45 * 1024 });
-      const fitted = packWithRequest({ ...partsPackOpts(f.tags, 'free', { short: f.short }), lang });
+      const fitted = packWithRequest({ ...partsPackOpts(f.tags, 'free', { short: f.short, brief: f.brief }), lang });
       assert.equal(x.short, sizeOf(tags, false) > 45 * 1024, `${lang} free + ${s}: shortened only when over`);
-      assert.ok(x.short === f.short && x.dropped.join() === f.dropped.join() && Math.abs(x.kb * 1024 - packSize(fitted)) < 1 && x.paste === pasteUnits(fitted) && x.kb <= 45 && x.paste <= LIMITS.paste && x.level === 'ok', `${lang} free + ${s}: the reported size ${x.kb} KB, paste length ${x.paste}`);
+      assert.ok(x.short === f.short && x.brief.join() === f.brief.join() && x.dropped.join() === f.dropped.join() && Math.abs(x.kb * 1024 - packSize(fitted)) < 1 && x.paste === pasteUnits(fitted) && x.kb <= 45 && x.paste <= LIMITS.paste && x.level === 'ok', `${lang} free + ${s}: the reported size ${x.kb} KB, paste length ${x.paste}`);
     }
     for (const p of pairsOf(SETS)) { const x = rep.find((y) => y.lang === lang && y.what === `paid standard+${p.join('+')}`); assert.ok(x && x.paidPair && x.max === 150 && x.level === 'ok', `${lang} paid ${p.join('+')}`); }
     const w = rep.find((y) => y.lang === lang && y.worst);

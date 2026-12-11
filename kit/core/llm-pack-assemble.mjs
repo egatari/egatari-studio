@@ -78,7 +78,10 @@ export const langOf = (data, lang) => data[lang === 'ja' ? 'ja' : 'en'];
 const tidy = (s) => s.replace(/\n{3,}/g, '\n\n').trim();
 // 部品に結び付いた文：exclude の部品があれば除き、なければ印だけを外す
 // 有料のプランだけの文（<!--paid-->…<!--/paid-->）：無料のプランでは除き、有料のプランでは印だけを外す（無料のプランの貼り付けの長さに入らない行。handoff #85）
-export const planSpans = (text, plan) => text.replace(/<!--paid-->([\s\S]*?)<!--\/paid-->/g, (_, inner) => (planName(plan) === 'paid' ? inner : ''));
+// 無料のプランだけの文（<!--free-->…<!--/free-->）：その逆。有料の文の短い形を無料の束に入れる（R-style、handoff #170）
+export const planSpans = (text, plan) => text
+  .replace(/<!--paid-->([\s\S]*?)<!--\/paid-->/g, (_, inner) => (planName(plan) === 'paid' ? inner : ''))
+  .replace(/<!--free-->([\s\S]*?)<!--\/free-->/g, (_, inner) => (planName(plan) === 'paid' ? '' : inner));
 export const partSpans = (text, exclude = []) => text.replace(/<!--part:([a-z0-9,-]+)-->([\s\S]*?)<!--\/part-->/g, (_, tags, inner) => (tags.split(',').some((t) => exclude.includes(t)) ? '' : inner));
 
 // gone：組み立てに入らない部品（説明の中でその名前を出す所を除く。<!--part:…--> は make-llm-guide の markRefs が付ける）。
@@ -123,29 +126,32 @@ export function commonOf(data, lang, { exclude: exclude0 = [], sets = [], off = 
 }
 // 1 つの束の指示。sets：一緒に入る束（説明の中の名前を残す部品を決める。既定はこの束だけ）。
 // plan：既定は 'paid'（docs/llm-parts の全体の指示）。'free' では束の見本（<!--paid-->）を除き、一覧は無料のプランの行（freeRow）にする（handoff #95）
-export function partOf(data, name, lang, { exclude = [], sets = [name], plan = 'paid' } = {}) {
+// brief：一覧の 1 行だけにするこの束の専門のパーツ（無料のプランで目安に収める段。fitPlan の SET_BRIEF_ORDER、handoff #170）
+export function partOf(data, name, lang, { exclude = [], sets = [name], plan = 'paid', brief = [] } = {}) {
   const D = langOf(data, lang);
   if (!D.sets[name]) throw new Error(`llm-pack: unknown part set "${name}"`);
   const gone = goneParts(data, lang, exclude, [...new Set([name, ...sets])]);
-  return tidy(partSpans(planSpans(D.sets[name], plan), exclude).replace('{{CATALOG}}', () => catalog(D, membersOf(D, name).filter((n) => !exclude.includes(n)), gone, [], { freeRows: planName(plan) === 'free' })).replace('{{EXTENSIONS}}', () => extensions(D, name, exclude, gone)));
+  return tidy(partSpans(planSpans(D.sets[name], plan), exclude).replace('{{CATALOG}}', () => catalog(D, membersOf(D, name).filter((n) => !exclude.includes(n)), gone, brief, { freeRows: planName(plan) === 'free' })).replace('{{EXTENSIONS}}', () => extensions(D, name, exclude, gone)));
 }
 
 // 利用者が埋める「頼みたいこと」（記入欄の付いた頼み方。新しく作る／渡した資料と話し合いの内容で）。いちばん最後に付く
 export const requestOf = (data, lang) => tidy(langOf(data, lang).request || '');
 
 // sets：選んだ束（'a,b'・配列・'all'）。plan：'free'（既定）| 'paid'（詳しさだけが変わる）
-export function packParts(data, { sets = [], lang = 'en', exclude = [], off = [], plan = 'free', short = false, full = null, named = null } = {}) {
+// briefSet：一覧の 1 行だけにする専門のパーツ（無料のプランだけ。fitPlan の束の専門のパーツを縮める段）
+export function packParts(data, { sets = [], lang = 'en', exclude = [], off = [], plan = 'free', short = false, full = null, named = null, briefSet = [] } = {}) {
   const ss = normalizeSets(sets, data);
-  return [commonOf(data, lang, { exclude, sets: ss, off, plan, short, full, named }), ...ss.map((s) => partOf(data, s, lang, { exclude, sets: ss, plan: planName(plan) }))];
+  const brief = planName(plan) === 'free' ? briefSet : [];
+  return [commonOf(data, lang, { exclude, sets: ss, off, plan, short, full, named }), ...ss.map((s) => partOf(data, s, lang, { exclude, sets: ss, plan: planName(plan), brief }))];
 }
-export function assemble(data, { sets = [], lang = 'en', exclude = [], off = [], plan = 'free', short = false, full = null, named = null } = {}) {
-  const parts = [...packParts(data, { sets, lang, exclude, off, plan, short, full, named }), requestOf(data, lang)].filter(Boolean);
+export function assemble(data, { sets = [], lang = 'en', exclude = [], off = [], plan = 'free', short = false, full = null, named = null, briefSet = [] } = {}) {
+  const parts = [...packParts(data, { sets, lang, exclude, off, plan, short, full, named, briefSet }), requestOf(data, lang)].filter(Boolean);
   return parts.join('\n\n') + '\n';
 }
 
 // 選んだパーツ（タグ）だけの組み立ての引数 {sets, exclude, plan, short?}：選んだ専門のパーツの束を入れ、選ばないパーツは除く（新規作成と同じ。
 // kit/core/llm-pack.mjs の partsPackOpts はこの指示の材料で）
-export function packOptsOf(data, tags, plan = 'free', { short = false, full = null } = {}) {
+export function packOptsOf(data, tags, plan = 'free', { short = false, full = null, brief = [] } = {}) {
   const want = new Set(tags || []), all = Object.keys(data.en.components);
   const on = all.filter((t) => want.has(t));
   return {
@@ -154,6 +160,7 @@ export function packOptsOf(data, tags, plan = 'free', { short = false, full = nu
     plan: planName(plan),
     ...(short && planName(plan) === 'free' ? { short: true } : {}),
     ...(Array.isArray(full) && planName(plan) === 'free' ? { full: [...new Set(full)].sort() } : {}),
+    ...(brief.length && planName(plan) === 'free' ? { briefSet: [...new Set(brief)].filter((t) => want.has(t)).sort() } : {}),
   };
 }
 
@@ -199,12 +206,46 @@ export function trimCandidates(ticked, { sizeOf, capBytes, keep = new Set() }) {
 // それでも越えるなら、束が 1 つのときは中核の 4 つのほかの標準のパーツを、その束の外す順（dropOrderOf。ふつうは SINGLE_SET_DROP_ORDER）に（選んだ束のパーツは外さない）、
 // 束が 2 つ以上のときは印の付いた専門のパーツだけ（外したときに減る大きさの大きい順。標準のパーツは候補にしない）。
 // sizeOf(tags, short) は選んだパーツで組んだ指示のバイト数。keep：ほかに候補にしないパーツ（サンプルから引き継いだパーツ。backlog #130。束が 1 つのときも外さない）。→ {short, candidates}
+// 束が 1 つの無料のプランでは、標準のパーツを外す前に、その束の専門のパーツの説明を一覧の 1 行に縮める（brief。SET_BRIEF_ORDER の順に、収まったところで止める。
+// どのパーツも名前と形は残る。handoff #170、規格化の案 2026-12-11）。sizeOf(tags, short, brief) の brief は 1 行にする専門のパーツ。→ {short, brief, candidates}
 export function fitPlan(data, ticked, plan, { sizeOf, capBytes, keep: also = [] }) {
-  const short = planName(plan) === 'free' && sizeOf(ticked, false) > capBytes;
+  const short = planName(plan) === 'free' && sizeOf(ticked, false, []) > capBytes;
   const sets = new Set(ticked.filter((t) => data.en.components[t] && data.en.components[t].set !== STANDARD).map((t) => data.en.components[t].set));
-  if (planName(plan) === 'free' && sets.size === 1) return { short, candidates: singleSetCandidates(ticked, { sizeOf: (tags) => sizeOf(tags, short), capBytes, keep: also, order: dropOrderOf([...sets][0]) }) };
+  if (planName(plan) === 'free' && sets.size === 1) {
+    const set = [...sets][0];
+    const brief = briefCandidates(ticked, { sizeOf: (b) => sizeOf(ticked, short, b), capBytes, keep: also, order: briefOrderOf(set) });
+    return { short, brief, candidates: singleSetCandidates(ticked, { sizeOf: (tags) => sizeOf(tags, short, brief), capBytes, keep: also, order: dropOrderOf(set) }) };
+  }
   const keep = new Set(ticked.filter((t) => !data.en.components[t] || data.en.components[t].set === STANDARD || also.includes(t)));
-  return { short, candidates: trimCandidates(ticked, { sizeOf: (tags) => sizeOf(tags, short), capBytes, keep }) };
+  return { short, brief: [], candidates: trimCandidates(ticked, { sizeOf: (tags) => sizeOf(tags, short, []), capBytes, keep }) };
+}
+
+// 束ごとの、専門のパーツの説明を一覧の 1 行に縮める順（使われにくいものから。ここにない束・パーツは縮めない）。
+// 規格化の表（2026-12-11）：毎晩の評価の最初の生成 12,895 本で、そのパーツを使ったスライドの数の少ない順。同じ数なら説明の長い順（縮めて減る量が多い）。
+// 数は評価の題材の数を映していて、利用者の使い方ではない（0 は題材がまだないだけ）。題材が増えたら数え直す。
+// パーツが 1 つだけの束（algo の m-network・english の m-syntax）は、縮めるとその束を選んだ意味が薄れるので載せない
+export const SET_BRIEF_ORDER = Object.freeze({
+  tools: Object.freeze(['m-fieldmap', 'm-focus', 'm-order', 'm-numeric', 'm-scroll', 'm-timer', 'm-checklist', 'm-callout']),
+  math: Object.freeze(['m-construct', 'm-numberline', 'm-hissan', 'm-tape', 'm-sweep']),
+  stats: Object.freeze(['m-seq', 'm-heatmap', 'm-boxplot', 'm-hist']),
+  data: Object.freeze(['m-mapping', 'm-sampling', 'm-balance', 'm-ci', 'm-folds', 'm-code']),
+  ml: Object.freeze(['m-contour', 'm-classify2d', 'm-nnet']),
+  maps: Object.freeze(['m-map-world', 'm-map-japan']),
+  kokugo: Object.freeze(['m-gendai', 'm-kobun', 'm-kanbun']),
+  music: Object.freeze(['m-score', 'm-keyboard']),
+  business: Object.freeze(['m-diverge', 'm-market']),
+  science: Object.freeze(['m-orbit', 'm-particles']),
+});
+export const briefOrderOf = (set) => (Object.prototype.hasOwnProperty.call(SET_BRIEF_ORDER, set) ? SET_BRIEF_ORDER[set] : []);
+function briefCandidates(ticked, { sizeOf, capBytes, keep = [], order = [] }) {
+  const out = [];
+  if (sizeOf(out) <= capBytes) return out;
+  for (const t of order) {
+    if (!ticked.includes(t) || keep.includes(t)) continue;
+    out.push(t);
+    if (sizeOf(out) <= capBytes) break;
+  }
+  return out;
 }
 
 // 束を 1 つだけ選んだ無料のプランの指示で、中核の 4 つを短くしても越えるときに外す標準のパーツと、その順（maintainers の決定、2026-11-06）。
@@ -239,7 +280,7 @@ function singleSetCandidates(ticked, { sizeOf, capBytes, keep = [], order = SING
 export function fitPack(data, ticked, plan, { sizeOf, capBytes, keep = [] }) {
   const first = fitPlan(data, ticked, plan, { sizeOf, capBytes, keep });
   const tags = ticked.filter((t) => !first.candidates.includes(t));
-  const { short } = first.candidates.length ? fitPlan(data, tags, plan, { sizeOf, capBytes, keep }) : first;
-  const bytes = sizeOf(tags, short);
-  return { tags, short, dropped: first.candidates, bytes, over: bytes > capBytes };
+  const { short, brief } = first.candidates.length ? fitPlan(data, tags, plan, { sizeOf, capBytes, keep }) : first;
+  const bytes = sizeOf(tags, short, brief);
+  return { tags, short, brief, dropped: first.candidates, bytes, over: bytes > capBytes };
 }

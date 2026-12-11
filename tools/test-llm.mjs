@@ -96,14 +96,15 @@ ok('組み立て：docs と同じ文章・束の指定（配列・"a,b"・all・
   const old = node('kit/llm-pack.mjs', '--series', 'academic,social', '--tools', 'timer', '--lang', 'ja', '--no-fit');
   assert.ok(old.status === 0 && old.stdout === buildPack({ sets: ['stats', 'math', 'maps', 'tools'], lang: 'ja' }) && /read as --sets/.test(old.stderr), old.stderr);
   assert.equal(node('kit/llm-pack.mjs', '--series', 'info', '--no-fit').stdout, buildPack({ sets: [], lang: 'en' }), 'info is extra now: the standard pack');
-  // 無料のプランは、編集アプリの新規作成で同じパーツを選んで［候補を外す］を押したときと同じ指示（同じ fitPlan。backlog #125）。何をしたかは stderr
+  // 無料のプランは fitPlan で目安に収めた指示（backlog #125。前は編集アプリの［候補を外す］と同じだった。今の新規作成は順位で組む #43 ④）。
+  // 束が 1 つなら、標準のパーツを外す前に束の専門のパーツを一覧の 1 行に縮める（handoff #170）。何をしたかは stderr
   const editorFitted = (sets, lang) => {
-    const sizeOf = (t, short) => fitSize(packWithRequest({ ...partsPackOpts(t, 'free', { short }), lang }), 'free');
+    const sizeOf = (t, short, brief = []) => fitSize(packWithRequest({ ...partsPackOpts(t, 'free', { short, brief }), lang }), 'free');
     const cap = capKb('free') * 1024, tags = initialParts(sets.map((x) => ({ set: x })));
     const first = fitPlan(tags, 'free', { sizeOf, capBytes: cap });
     const rest = tags.filter((t) => !first.candidates.includes(t));
-    const { short } = fitPlan(rest, 'free', { sizeOf, capBytes: cap });
-    return { text: packWithRequest({ ...partsPackOpts(rest, 'free', { short }), lang }), dropped: first.candidates, short };
+    const { short, brief } = first.candidates.length ? fitPlan(rest, 'free', { sizeOf, capBytes: cap }) : first;
+    return { text: packWithRequest({ ...partsPackOpts(rest, 'free', { short, brief }), lang }), dropped: first.candidates, short, brief };
   };
   for (const lang of ['ja', 'en']) {
     const fitCli = node('kit/llm-pack.mjs', '--sets', 'stats,math', '--lang', lang);
@@ -129,7 +130,7 @@ ok('組み立て：docs と同じ文章・束の指定（配列・"a,b"・all・
   assert.ok(list.stdout.includes(`standard\t${fit([], 'en')}\t${fit([], 'ja')}\t${raw([], 'en')}\t${raw([], 'ja')}\tm-bars, m-cards, m-compare`), list.stdout);
   // 国語の括弧書き（中核の 4 つの短縮だけで収まるか）は言語ごとに違ってよい。m-kakijun は 2.2.0 候補で extra に移り（README だけの
   // リンクに。backlog #170）、国語の束は m-gendai・m-kanbun・m-kobun の 3 つ
-  const kokugoNote = (lang) => { const e = editorFitted(['kokugo'], lang); return e.dropped.length ? ` (core four shortened; left out ${e.dropped.join(', ')})` : e.short ? ' (core four shortened)' : ''; };
+  const kokugoNote = (lang) => { const e = editorFitted(['kokugo'], lang); return e.short ? ` (core four shortened${e.brief && e.brief.length ? `; one line only: ${e.brief.join(', ')}` : ''}${e.dropped.length ? `; left out ${e.dropped.join(', ')}` : ''})` : ''; };
   assert.ok(list.stdout.includes(`kokugo\t${fit(['kokugo'], 'en')}${kokugoNote('en')}\t${fit(['kokugo'], 'ja')}${kokugoNote('ja')}\t${raw(['kokugo'], 'en')}\t${raw(['kokugo'], 'ja')}\tm-gendai, m-kanbun, m-kobun\n`), list.stdout);
   // 無料のプランのどの束も、収めた大きさは 45 KB まで
   for (const s of SETS) {
@@ -484,7 +485,7 @@ ok('スライドにない段階（orphanSteps）', () => {
 });
 
 // ---------------------------------------------------------------- 6. 見本の返事を取り込んで組み、検査
-for (const name of ['common', 'academic', 'business', 'kokugo']) {
+for (const name of ['common', 'common-ja', 'academic', 'business', 'kokugo']) {
   ok(`取り込み → 検査（${name}）：エラー 0、どのスライドにも id`, () => {
     const r = extractBlocks(replyOf(worked(name, 'deck.html'), worked(name, 'narration.md'), { crlf: name === 'kokugo' }));
     assert.equal(r.error, null);

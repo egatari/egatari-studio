@@ -243,11 +243,19 @@ ok(`ja packs byte-identical to v0.6.6 (${V066.slice(0, 8)}) apart from the versi
       ['`spot`（対象のまわり以外を背景色で薄くする）', '`spot`（本文のうち対象のまわり以外を背景色で薄くする）'],
     ];
     const follow = (x) => FOLLOW.reduce((t, [from, to]) => t.replaceAll(from, to), x);
+    // v0.7.0-rc.2：R-style を語と句の決まりに（handoff #170。有料は全文、無料は <!--free--> の短い形）、台本の言語の囲み `{lang:…}` の行（有料、#169）、
+    // §6 の共通の例を日本語の短い例に替えた。この比べはそれより前の変化を見るので、その 3 つを v0.6.6 のものに戻して比べる（新しい形は tools/test-new-deck.mjs・tools/test-llm.mjs）
+    const RSTYLE_066 = follow(norm(oldData.ja.common.match(/- \*\*R-style\*\* [^\n]*/)[0]));
+    assert.ok(/- \*\*R-style\*\* [\s\S]*?<!--\/free-->/.test(cur.ja.common), 'the ja R-style with its free short form');
+    cur.ja.common = cur.ja.common.replace(/- \*\*R-style\*\* [\s\S]*?<!--\/free-->/, RSTYLE_066).replace(/- `\{lang:[^\n]*\n/, '');
+    // §6 は v0.6.6 のものを入れ、古い側と同じ言い換え（FOLLOW）を §6 から後に掛ける（例の文はパーツの印を外した後でないと FOLLOW に合わない）
+    cur.ja.common = cur.ja.common.slice(0, cur.ja.common.indexOf('## 6.')) + oldData.ja.common.slice(oldData.ja.common.indexOf('## 6.'));
+    const curSide = (x) => { const i = x.indexOf('\n## 6. '); return i < 0 ? norm(x) : norm(x.slice(0, i)) + follow(norm(x.slice(i))); };
     // 部品庫から来る字の言い換え（make-llm-guide の JA_WORDS。#223）は、古い側にも掛けて比べる（新しい側に掛け直しても変わらない）
     for (const D of [cur, oldData]) for (const [tag, c] of Object.entries(D.ja.components)) for (const k of ['row', 'entry', 'free']) if (typeof c[k] === 'string') c[k] = jaWords(tag, c[k]).replace('）の見本: ', '）の例: ').replace('書き方の見本: ', '書き方の例: ');
     // v0.6.19：写真が要る所は図の枠と説明（handoff #85）。R-components の次の 1 行で、有料のプランだけ（jaDump の並びの 3 つ目ごと）
     const PAID_ONLY = ['動きが説明になる所だけに使う（たいていのスライドには要らない）\n', '動きが説明になる所だけに使う（たいていのスライドには要らない）\n- 写真が要る所は、図の枠（テンプレートの「図」）と内容の説明を書き、画像は作成者が後で入れる\n'];
-    const r = jaCompare(jaDump(cur), jaDump(oldData), (x) => norm(x), (x, i) => { const y = follow(norm(x)); return i % 3 === 2 ? y.replaceAll(...PAID_ONLY) : y; }, (x) => x.includes('<version>') && x.includes('<partsSrc>'));
+    const r = jaCompare(jaDump(cur), jaDump(oldData), curSide, (x, i) => { const y = follow(norm(x)); return i % 3 === 2 ? y.replaceAll(...PAID_ONLY) : y; }, (x) => x.includes('<version>') && x.includes('<partsSrc>'));
     assert.ok(!r.diff.startsWith('lengths'), r.diff);
     assert.equal(r.diff, '', `ja packs differ from v0.6.6 (${r.diff})`);
     assert.ok(r.saw);
