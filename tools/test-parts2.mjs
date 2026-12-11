@@ -801,9 +801,14 @@ for (const [code, what] of [
     `2.27.0: nothing removed since 2.26.1; unchanged: ${same2270}; shape@${v2270.parts.shape}, base@${v2270.parts.base}`);
   // 2.27.1：m-flow 2.2.1 の README だけ（前のスキル名の行を消した。版は同じで index.js も同じ）。既定
   const v2271 = lock2.catalogues['2.27.1'];
-  ok(lock2.default === '2.27.1' && v2271 && v2271.tag === 'v2.27.1' && v2271.tarballSha256 === '4470d64c50ccf3d0d527c30a25dd862f61819c30513006b5f7d9e8a0b59d356a' && v2271.manifestSha256 === 'd93b261783430daae90e5e6d95515103b840a84a3b195d3de1f69a20da26afed',
-    '2.27.1: the default; pinned to the released tarball and manifest (v2.27.1)');
+  ok(v2271 && v2271.tag === 'v2.27.1' && v2271.tarballSha256 === '4470d64c50ccf3d0d527c30a25dd862f61819c30513006b5f7d9e8a0b59d356a' && v2271.manifestSha256 === 'd93b261783430daae90e5e6d95515103b840a84a3b195d3de1f69a20da26afed',
+    '2.27.1: pinned to the released tarball and manifest (v2.27.1)');
   ok(JSON.stringify(v2271.parts) === JSON.stringify(v2270.parts), '2.27.1: the same part versions as 2.27.0 (a README-only release)');
+  // 2.27.2：束 tools の README 4 つ（callout・checklist・fieldmap・order）を縮めた。版は同じで index.js も同じ。無料の束の上限に収める。既定
+  const v2272 = lock2.catalogues['2.27.2'];
+  ok(lock2.default === '2.27.2' && v2272 && v2272.tag === 'v2.27.2' && v2272.tarballSha256 === '00a319b066a48e134c2cc4b14b6c7083d12c2dda09143abb9747c71381aa7f75' && v2272.manifestSha256 === 'e0ee958cb9ba5abd91f06908263cdea2520de8edf3e27b19861b2c95b3afac2c',
+    '2.27.2: the default; pinned to the released tarball and manifest (v2.27.2)');
+  ok(JSON.stringify(v2272.parts) === JSON.stringify(v2270.parts), '2.27.2: the same part versions as 2.27.0 (a README-only release)');
   // 2.0 のパーツは再生器のグローバル（DECK）を使わない（注釈の外）
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'\\])\/\/.*$/gm, '$1');
   const uses = Object.entries(rc.parts).filter(([n, v]) => /\bDECK\s*\./.test(strip(fs.readFileSync(partFile(n, v), 'utf8')))).map(([n]) => n);

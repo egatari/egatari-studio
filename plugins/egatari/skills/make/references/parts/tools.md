@@ -1,16 +1,16 @@
 <!-- generated; do not edit by hand -->
 # tools のパーツ
 
-指示のバージョン：ded6edce
+指示のバージョン：0dfc7648
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|
-| `<m-callout>` | 画面の画像に番号の丸を置き、引き出し線で横の説明につなぐ。ステップごとに 1 つずつ（研修・手引き・操作の説明） | 説明の step の最大（既定は説明 1 つ = 1 ステップ。per-step で n 個ずつ） | `{callouts:{x:num,y:num,text:str,box?:[num,num,num,num],step?,at?,gesture?:str}[]}` |
+| `<m-callout>` | 画面の画像に番号の丸を置き、引き出し線で横の説明につなぐ。ステップごとに 1 つずつ | 説明の step の最大（既定は説明 1 つ = 1 ステップ。per-step で n 個ずつ） | `{callouts:{x:num,y:num,text:str,box?:[num,num,num,num],step?,at?,gesture?:str}[]}` |
 | `<m-checklist>` | 確かめる項目を並べ、ステップごとに 1 つずつ印（✓・×）を描く。印はスライドの中身で、見ている人の操作を保存しない | 項目の step の最大（既定は項目 1 つ = 1 ステップ。per-step で n 個ずつ） | `{items:{label,note?,mark?:"check"\|"cross"\|"none",step?,at?}[]}` |
 | `<m-fieldmap>` | 書類（源泉徴収票など）の欄と入力の画面の欄を、番号の付いた枠と線で 1 組ずつ結ぶ（手続きの手引き・操作の説明） | 組の step の最大（既定は組 1 つ = 1 ステップ。per-step で n 組ずつ） | `{pairs:{from:[num,num,num,num],to:[num,num,num,num],text?:str,step?,at?}[],labels?:str[]}` |
 | `<m-focus>` | スクリーンショットや大きな図の一部へ、ステップごとに寄る。最初は全体、寄っている間は右に全体の小さな図と今の場所。下に場所の名前 | views の step の最大（既定は場所 1 つ = 1 ステップ。ステップ 0 は全体） | `{views:{box:[num,num,num,num],mark?:[num,num,num,num],label?,step?}[]}` |
 | `<m-numeric>` | 問いに数で答える。学習者が数を打ち込み、答えのステップで正しい答え・正誤の印・注を出す | 0 問いと答えの欄、1 答え | `{question:str,answer:num,tolerance?:num,unit?:str,note?,labels?:{correct?:str}}` — answer は数（字の並びではない）。tolerance（省略可、既定 0）は ± その幅までを正解にする。unit は欄の横に出し、打ち込んでもよい |
-| `<m-order>` | カードを正しい順に並べる問い。学習者がカードを動かし、答えのステップでカードが正しい順に動き、合っていたカードに ✓ | 0 問いとカード、1 答え | `{question?:str,items:(str\|{label,tone?})[],start?:int[],note?,labels?:{correct?:str}}` — items は正しい順に書く（2〜8 個。字か {"label", "tone"}）。start（省略可）は始めの並びを items の番号で書く（正しい順はだめ） |
+| `<m-order>` | 学習者がカードを正しい順に並べる問い。答えのステップでカードが正しい順に動き、合っていたカードに ✓ | 0 問いとカード、1 答え | `{question?:str,items:(str\|{label,tone?})[],start?:int[],note?,labels?:{correct?:str}}` — items は正しい順に書く（2〜8 個。字か {"label", "tone"}）。start（省略可）は始めの並びを items の番号で書く（正しい順はだめ） |
 | `<m-scroll>` | 縦に長い図（インライン SVG・HTML）を高さの決まった枠に入れ、ステップごとに決めた所まで送る。参加者は枠の中を手でスクロールできる | 子の data-scroll-step の最大（k 番目のステップでその要素の所まで送る） | 属性だけ（JSON の子なし） |
 | `<m-timer>` | グループワークの進行タイマー。区切りごとに残り時間を大きく数え、区切りの一覧で今の区切りを示す | 0 準備の画面、区切り 1 つが 1 ステップ（その長さ = sec 秒） | `{ready?:{title?:str,text?:str},phases:{title:str,short?:str,text?:str,sec:int,bells?:{left:int,count?:int}[]}[],bells?:{left:int,count?:int}[],done?:str,labels?:{ready?:str,total?:str,remaining?:str,done?:str,start?:str,next?:str,end?:str,min?:str,sec?:str,plus?:str,minus?:str}}` — phases は {"title", "sec"} の並び（sec は秒の整数。"3分" のような字ではない）。区切り 1 つが 1 ステップ |
 
@@ -56,7 +56,6 @@
 
 - item：`label`（`\n` で 2 行）、`note`（項目の下に小さく書くメモ）、`mark`（`check`（既定）・`cross`・`none`）、`step`、`at`
 - `reveal="false"`（既定）：項目はステップ 0 から全部見え、ステップごとに次の項目の箱に印を描く。`reveal="true"`：項目もそのステップで現れ、続けて印を描く
-- 印はスライドの中身（作者が決めた ✓ と ×）。見ている人が押しても変わらず、何も保存しない（学習者のデータを持たない）
 
 注意
 
@@ -73,7 +72,7 @@
 | `per-step` | number | `1` | 1 ステップに出す組の数（0 = 全部をステップ 1 で） |
 | `size` | number | `28` | 下の帯の説明の字の大きさ（px、24 以上） |
 
-手続きの手引きで、手持ちの書類のどの数を、画面のどの欄に入力するかを 1 組ずつ見せる（確定申告の源泉徴収票と入力の画面など）。
+手続きの手引きで、手持ちの書類のどの数を、画面のどの欄に入力するかを 1 組ずつ見せる。
 
 画像は子の `<img>` 2 枚：1 枚目が数の出どころ（書類）、2 枚目が入力する先（画面）。`src`・`alt`・`width`・`height`（画像の px）を必ず書く（ないと data）。作業フォルダの figs/ の画像はビルドのときにファイルに埋め込む。
 
