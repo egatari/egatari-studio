@@ -248,9 +248,17 @@ ok(`ja packs byte-identical to v0.6.6 (${V066.slice(0, 8)}) apart from the versi
     const RSTYLE_066 = follow(norm(oldData.ja.common.match(/- \*\*R-style\*\* [^\n]*/)[0]));
     assert.ok(/- \*\*R-style\*\* [\s\S]*?<!--\/free-->/.test(cur.ja.common), 'the ja R-style with its free short form');
     cur.ja.common = cur.ja.common.replace(/- \*\*R-style\*\* [\s\S]*?<!--\/free-->/, RSTYLE_066).replace(/- `\{lang:[^\n]*\n/, '');
-    // §6 は v0.6.6 のものを入れ、古い側と同じ言い換え（FOLLOW）を §6 から後に掛ける（例の文はパーツの印を外した後でないと FOLLOW に合わない）
+    // §6 は v0.6.6 のものを入れ、古い側と同じ言い換え（FOLLOW）を組み立てた後の §6 に掛ける（例の文はパーツの印を外した後でないと FOLLOW に合わない）
     cur.ja.common = cur.ja.common.slice(0, cur.ja.common.indexOf('## 6.')) + oldData.ja.common.slice(oldData.ja.common.indexOf('## 6.'));
-    const curSide = (x) => { const i = x.indexOf('\n## 6. '); return i < 0 ? norm(x) : norm(x.slice(0, i)) + follow(norm(x.slice(i))); };
+    // 言い換えを掛けるのは §6 だけ（セットの指示と「# 頼みたいこと」には掛けない。掛けると、新しい側が古い言い方に戻っても見逃す）
+    const S6_END = ['\n## パーツのセット：', '\n# 頼みたいこと'];
+    const curSide = (x) => {
+      const i = x.indexOf('\n## 6. ');
+      if (i < 0) return norm(x);
+      const j = Math.min(...S6_END.map((m) => x.indexOf(m, i)).filter((k) => k > 0));
+      assert.ok(Number.isFinite(j), 'the end of §6 in the ja pack');
+      return norm(x.slice(0, i)) + follow(norm(x.slice(i, j))) + norm(x.slice(j));
+    };
     // 部品庫から来る字の言い換え（make-llm-guide の JA_WORDS。#223）は、古い側にも掛けて比べる（新しい側に掛け直しても変わらない）
     for (const D of [cur, oldData]) for (const [tag, c] of Object.entries(D.ja.components)) for (const k of ['row', 'entry', 'free']) if (typeof c[k] === 'string') c[k] = jaWords(tag, c[k]).replace('）の見本: ', '）の例: ').replace('書き方の見本: ', '書き方の例: ');
     // v0.6.19：写真が要る所は図の枠と説明（handoff #85）。R-components の次の 1 行で、有料のプランだけ（jaDump の並びの 3 つ目ごと）
