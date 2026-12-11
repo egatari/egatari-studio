@@ -25,18 +25,18 @@ This file and the part set packs together are the **full pack**: the standards, 
 | Pack | Size | Cap | Paste length | Cap |
 |---|---:|---:|---:|---:|
 | Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.4 KB | 45 KB | 30,103 | 31,000 |
-| Light instructions: standard + stats (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-tree, m-timeline left out) | 32.0 KB | 45 KB | 30,245 | 31,000 |
+| Light instructions: standard + stats (the core four shortened too; m-seq, m-heatmap shortened to one catalogue line) | 31.6 KB | 45 KB | 30,716 | 31,000 |
 | Light instructions: standard + data (the core four shortened too) | 29.6 KB | 45 KB | 30,373 | 31,000 |
 | Light instructions: standard + algo (the core four shortened too) | 26.8 KB | 45 KB | 27,448 | 31,000 |
 | Light instructions: standard + ml (the core four shortened too) | 28.5 KB | 45 KB | 29,182 | 31,000 |
-| Light instructions: standard + math (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-timeline, m-kpi, m-tree, m-cards, m-pie, m-scatter left out) | 32.4 KB | 45 KB | 30,531 | 31,000 |
+| Light instructions: standard + math (the core four shortened too; m-construct, m-numberline, m-hissan, m-tape shortened to one catalogue line) | 31.1 KB | 45 KB | 30,594 | 31,000 |
 | Light instructions: standard + maps (the core four shortened too) | 31.9 KB | 45 KB | 30,889 | 31,000 |
-| Light instructions: standard + kokugo (the core four shortened too; m-fishbone left out) | 33.9 KB | 45 KB | 30,866 | 31,000 |
+| Light instructions: standard + kokugo (the core four shortened too; m-gendai shortened to one catalogue line) | 32.8 KB | 45 KB | 30,565 | 31,000 |
 | Light instructions: standard + english (the core four shortened too) | 26.8 KB | 45 KB | 26,987 | 31,000 |
 | Light instructions: standard + music (the core four shortened too) | 28.4 KB | 45 KB | 28,117 | 31,000 |
 | Light instructions: standard + business (the core four shortened too) | 29.5 KB | 45 KB | 29,297 | 31,000 |
-| Light instructions: standard + tools (the core four shortened too; m-fishbone, m-quad, m-cycle, m-venn, m-tree, m-timeline, m-kpi left out) | 30.7 KB | 45 KB | 30,842 | 31,000 |
-| Light instructions: standard + science (the core four shortened too; m-fishbone, m-quad, m-cycle left out) | 36.0 KB | 45 KB | 30,906 | 31,000 |
+| Light instructions: standard + tools (the core four shortened too; m-fieldmap, m-focus, m-order, m-numeric, m-scroll, m-timer shortened to one catalogue line) | 29.8 KB | 45 KB | 30,376 | 31,000 |
+| Light instructions: standard + science (the core four shortened too; m-orbit shortened to one catalogue line) | 32.4 KB | 45 KB | 29,840 | 31,000 |
 | Detailed instructions: every standard part | 54.7 KB | 150 KB | — | — |
 | Detailed instructions: every part set (this file and every set pack) | 134.8 KB | 150 KB | — | — |
 

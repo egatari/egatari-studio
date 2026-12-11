@@ -974,17 +974,17 @@ export function generate(opts = {}) {
     // 無料のプラン：新規作成とコマンド（kit/llm-pack.mjs）が写すのと同じ、目安に収めた指示（llm-pack-assemble.mjs の fitPack：越えたら中核の 4 つを短く、
     // それでも越えれば専門のパーツを外す）。目安は 45 KB と貼り付けの長さ 31,000 の小さいほう（fitSize）。freeFit は束ごとの {short, dropped}。
     // 大きさ（KB）と貼り付けの長さ（freePaste…）は、収めた指示そのものを測る
-    const textOf = (tags, short) => assemble(data, { ...packOptsOf(data, tags, 'free', { short }), lang });
+    const textOf = (tags, short, brief = []) => assemble(data, { ...packOptsOf(data, tags, 'free', { short, brief }), lang });
     const fitted = (sets) => {
-      const f = fitPack(data, [...membersOf(data[lang], STANDARD).filter((t) => !data[lang].components[t].paidOnly), ...sets.flatMap((s) => membersOf(data[lang], s))], 'free', { sizeOf: (tags, short) => fitSize(textOf(tags, short), 'free'), capBytes: LIMITS.free * 1024 });
-      const text = textOf(f.tags, f.short);
+      const f = fitPack(data, [...membersOf(data[lang], STANDARD).filter((t) => !data[lang].components[t].paidOnly), ...sets.flatMap((s) => membersOf(data[lang], s))], 'free', { sizeOf: (tags, short, brief) => fitSize(textOf(tags, short, brief), 'free'), capBytes: LIMITS.free * 1024 });
+      const text = textOf(f.tags, f.short, f.brief);
       return { ...f, kb: Buffer.byteLength(text, 'utf8') / 1024, paste: pasteUnits(text) };
     };
     const std = fitted([]);
     const fits = Object.fromEntries(SETS.map((s) => [s, fitted([s])]));
     sizes[lang] = {
       free: std.kb, freePaste: std.paste, freeStandardShort: std.short || std.dropped.length > 0,
-      freeSets: Object.fromEntries(SETS.map((s) => [s, fits[s].kb])), freeSetsPaste: Object.fromEntries(SETS.map((s) => [s, fits[s].paste])), freeFit: Object.fromEntries(SETS.map((s) => [s, { short: fits[s].short, dropped: fits[s].dropped }])),
+      freeSets: Object.fromEntries(SETS.map((s) => [s, fits[s].kb])), freeSetsPaste: Object.fromEntries(SETS.map((s) => [s, fits[s].paste])), freeFit: Object.fromEntries(SETS.map((s) => [s, { short: fits[s].short, brief: fits[s].brief || [], dropped: fits[s].dropped }])),
       freeShort: SETS.filter((s) => fits[s].short),
       paid: kb([], 'paid'), paidSets: Object.fromEntries(SETS.map((s) => [s, kb([s], 'paid')])),
       paidPairs: Object.fromEntries(PAIRS.map((p) => [p.join('+'), kb(p, 'paid')])), paidAll: kb('all', 'paid'),
@@ -1003,8 +1003,8 @@ export function generate(opts = {}) {
     // 無料のプランの行は貼り付けの長さ（UTF-16 の単位の数＋改行の数）とその上限も。有料のプランはファイルで渡せるので —
     const n0 = (n) => n.toLocaleString('en-US');
     const rows = ja
-      ? [[`軽量の指示：標準のパーツすべて（${core} のほかは一覧の 1 行だけ）`, z.free, LIMITS.free, z.freePaste], ...SETS.map((s) => [`軽量の指示：標準＋${s}${z.freeShort.includes(s) ? '（中核の 4 つも一覧の 1 行だけ' + (z.freeFit[s].dropped.length ? `、${z.freeFit[s].dropped.join('・')} を外す` : '') + '）' : ''}`, z.freeSets[s], LIMITS.free, z.freeSetsPaste[s]]), ['詳細の指示：標準のパーツすべて', z.paid, LIMITS.paid], [`詳細の指示：すべてのセット（このファイルとすべてのセットの指示）${z.paidAll > LIMITS.paid ? '。上限を越えても知らせるだけ' : ''}`, z.paidAll, LIMITS.paid]]
-      : [[`Light instructions: every standard part (only one catalogue line each, except ${core})`, z.free, LIMITS.free, z.freePaste], ...SETS.map((s) => [`Light instructions: standard + ${s}${z.freeShort.includes(s) ? ' (the core four shortened too' + (z.freeFit[s].dropped.length ? `; ${z.freeFit[s].dropped.join(', ')} left out` : '') + ')' : ''}`, z.freeSets[s], LIMITS.free, z.freeSetsPaste[s]]), ['Detailed instructions: every standard part', z.paid, LIMITS.paid], [`Detailed instructions: every part set (this file and every set pack)${z.paidAll > LIMITS.paid ? '; over the cap it is a warning only' : ''}`, z.paidAll, LIMITS.paid]];
+      ? [[`軽量の指示：標準のパーツすべて（${core} のほかは一覧の 1 行だけ）`, z.free, LIMITS.free, z.freePaste], ...SETS.map((s) => [`軽量の指示：標準＋${s}${z.freeShort.includes(s) ? '（中核の 4 つも一覧の 1 行だけ' + (z.freeFit[s].brief.length ? `、${z.freeFit[s].brief.join('・')} も一覧の 1 行だけ` : '') + (z.freeFit[s].dropped.length ? `、${z.freeFit[s].dropped.join('・')} を外す` : '') + '）' : ''}`, z.freeSets[s], LIMITS.free, z.freeSetsPaste[s]]), ['詳細の指示：標準のパーツすべて', z.paid, LIMITS.paid], [`詳細の指示：すべてのセット（このファイルとすべてのセットの指示）${z.paidAll > LIMITS.paid ? '。上限を越えても知らせるだけ' : ''}`, z.paidAll, LIMITS.paid]]
+      : [[`Light instructions: every standard part (only one catalogue line each, except ${core})`, z.free, LIMITS.free, z.freePaste], ...SETS.map((s) => [`Light instructions: standard + ${s}${z.freeShort.includes(s) ? ' (the core four shortened too' + (z.freeFit[s].brief.length ? `; ${z.freeFit[s].brief.join(', ')} shortened to one catalogue line` : '') + (z.freeFit[s].dropped.length ? `; ${z.freeFit[s].dropped.join(', ')} left out` : '') + ')' : ''}`, z.freeSets[s], LIMITS.free, z.freeSetsPaste[s]]), ['Detailed instructions: every standard part', z.paid, LIMITS.paid], [`Detailed instructions: every part set (this file and every set pack)${z.paidAll > LIMITS.paid ? '; over the cap it is a warning only' : ''}`, z.paidAll, LIMITS.paid]];
     const table = (ja ? '| 指示 | 大きさ | 上限 | 貼り付けの長さ | 上限 |\n|---|---:|---:|---:|---:|\n' : '| Pack | Size | Cap | Paste length | Cap |\n|---|---:|---:|---:|---:|\n')
       + rows.map(([w, kb, cap, paste]) => `| ${w} | ${f1(kb)} | ${cap} KB | ${paste === undefined ? '—' : n0(paste)} | ${paste === undefined ? '—' : n0(LIMITS.paste)} |`).join('\n');
     const preamble = pre[lang].replace('{{SIZE_TABLE}}', table).replace('{{SETS_LIST}}', list);
@@ -1044,7 +1044,7 @@ export function sizeReport(sizes) {
     // 貼り付けの長さ（paste）も無料のプランの上限（LIMITS.paste）。標準すべてが越えれば失敗（収めるために短くしても失敗）
     const pasteOver = (n) => n !== undefined && n > LIMITS.paste;
     out.push({ lang, what: 'free standard', plan: 'free', sets: [], kb: z.free, paste: z.freePaste, max: LIMITS.fail, level: z.free > LIMITS.fail || pasteOver(z.freePaste) || z.freeStandardShort ? 'fail' : z.free > LIMITS.warn ? 'warn' : 'ok' });
-    for (const [s, kb] of Object.entries(z.freeSets)) { const paste = (z.freeSetsPaste || {})[s]; out.push({ lang, what: 'free standard+' + s, plan: 'free', sets: [s], freeSet: true, short: (z.freeShort || []).includes(s), dropped: ((z.freeFit || {})[s] || {}).dropped || [], kb, paste, max: LIMITS.free, level: kb > LIMITS.free || pasteOver(paste) ? 'over' : 'ok' }); }
+    for (const [s, kb] of Object.entries(z.freeSets)) { const paste = (z.freeSetsPaste || {})[s]; out.push({ lang, what: 'free standard+' + s, plan: 'free', sets: [s], freeSet: true, short: (z.freeShort || []).includes(s), brief: ((z.freeFit || {})[s] || {}).brief || [], dropped: ((z.freeFit || {})[s] || {}).dropped || [], kb, paste, max: LIMITS.free, level: kb > LIMITS.free || pasteOver(paste) ? 'over' : 'ok' }); }
     out.push({ lang, what: 'paid standard', plan: 'paid', sets: [], kb: z.paid, max: LIMITS.paid, level: z.paid > LIMITS.paid ? 'fail' : 'ok' });
     for (const [p, kb] of Object.entries(z.paidPairs)) out.push({ lang, what: 'paid standard+' + p, plan: 'paid', sets: p.split('+'), paidPair: true, kb, max: LIMITS.paid, level: kb > LIMITS.paid ? 'fail' : 'ok' });
     out.push({ lang, what: 'paid every set', plan: 'paid', sets: 'all', worst: true, kb: z.paidAll, max: LIMITS.paid, level: z.paidAll > LIMITS.paid ? 'warn' : 'ok' });
@@ -1130,7 +1130,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // 有料のプランの 2 つの束の組はどれも確かめ、越えたものは全部出す。越えていなければ、言語ごとにいちばん大きい組だけを出す
   const shownPaid = Object.fromEntries(Object.entries(sizes).map(([lang, z]) => [lang, 'paid standard+' + largestPair(z.paidPairs)[0]]));
   for (const r of sizeReport(sizes)) {
-    const line = `size ${r.lang} ${r.what}: ${r.kb.toFixed(1)} KB${r.paste !== undefined ? `, paste length ${r.paste} (cap ${LIMITS.paste})` : ''}${r.paidPair ? ` (largest pair; cap ${r.max} KB)` : r.worst ? ` (every set at once on the paid plan; cap ${r.max} KB, a warning only, never a failure)` : r.freeSet ? ` (fitted to ${r.max} KB and ${LIMITS.paste} paste length as New… and kit/llm-pack.mjs copy it${r.short ? ': the core four shortened too' : ''}${r.dropped.length ? `; left out ${r.dropped.join(', ')}` : ''})` : ''}`;
+    const line = `size ${r.lang} ${r.what}: ${r.kb.toFixed(1)} KB${r.paste !== undefined ? `, paste length ${r.paste} (cap ${LIMITS.paste})` : ''}${r.paidPair ? ` (largest pair; cap ${r.max} KB)` : r.worst ? ` (every set at once on the paid plan; cap ${r.max} KB, a warning only, never a failure)` : r.freeSet ? ` (fitted to ${r.max} KB and ${LIMITS.paste} paste length as New… and kit/llm-pack.mjs copy it${r.short ? ': the core four shortened too' : ''}${r.brief.length ? `; ${r.brief.join(', ')} shortened to one line` : ''}${r.dropped.length ? `; left out ${r.dropped.join(', ')}` : ''})` : ''}`;
     if (r.paidPair && r.level !== 'fail' && r.what !== shownPaid[r.lang]) continue;
     if (r.level === 'fail') { fail++; console.error(`${line} — over the limit (${r.max} KB${r.paste !== undefined ? `, paste length ${LIMITS.paste}` : ''})`); console.error('  ' + overMessage(r, data)); }
     else if (r.level === 'warn' && r.worst) { console.warn(`warning: ${line} — over ${r.max} KB`); console.warn('  ' + overMessage(r, data)); }

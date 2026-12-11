@@ -99,10 +99,10 @@ const FULL = freeFull({ category: categoryArg || null, purposes: purposesArg });
 // 無料のプランの指示を目安に収める（編集アプリと同じ fitPack。頼みたいことは記入欄のまま）→ {text, fit}。
 // full：詳しく書く標準の部品（既定は中核の 4 つ。授業なら m-predict も。short のときは中核の 4 つと一緒に短くする）
 function fittedPack(sets, lang, full = null) {
-  const opts = (tags, short) => partsPackOpts(tags, 'free', short || !full ? { short } : { full });
-  const sizeOf = (tags, short) => fitSize(buildPack({ ...opts(tags, short), lang }), 'free');
+  const opts = (tags, short, brief = []) => partsPackOpts(tags, 'free', short || !full ? { short, brief } : { full, brief });
+  const sizeOf = (tags, short, brief) => fitSize(buildPack({ ...opts(tags, short, brief), lang }), 'free');
   const fit = fitPack(loadedParts(sets), 'free', { sizeOf, capBytes: PACK_CAP_KB.free * 1024 });
-  return { text: buildPack({ ...opts(fit.tags, fit.short), lang }), fit };
+  return { text: buildPack({ ...opts(fit.tags, fit.short, fit.brief), lang }), fit };
 }
 
 // 「このサンプルを参考に作る」の指示（編集アプリの新規作成 ④ と同じ組み立て）
@@ -138,7 +138,7 @@ if (argv.includes('--from-sample')) {
 } else if (argv.includes('--list')) {
   const langs = langArg ? [langArg] : ['en', 'ja'];
   const cols = (f) => langs.map((lang) => f(lang)).join('\t');
-  const fitted = (sets) => cols((lang) => { const { text, fit } = fittedPack(sets, lang); return packKb(text) + ' KB, ' + pasteUnits(text) + ' paste' + (fit.dropped.length ? ` (core four shortened; left out ${fit.dropped.join(', ')})` : fit.short ? ' (core four shortened)' : ''); });
+  const fitted = (sets) => cols((lang) => { const { text, fit } = fittedPack(sets, lang); return packKb(text) + ' KB, ' + pasteUnits(text) + ' paste' + (fit.short ? ` (core four shortened${fit.brief && fit.brief.length ? `; one line only: ${fit.brief.join(', ')}` : ''}${fit.dropped.length ? `; left out ${fit.dropped.join(', ')}` : ''})` : ''); });
   const raw = (sets, plan = 'free') => cols((lang) => packKb(buildPack({ sets, lang, plan })) + ' KB');
   console.log(['set', ...langs.map((l) => `${l} free, fitted to ${PACK_CAP_KB.free} KB and ${FREE_PASTE_UNITS} paste`), ...langs.map((l) => `${l} free, before fitting`), 'components'].join('\t'));
   console.log(`${STANDARD}\t${fitted([])}\t${raw([])}\t${membersOfSet(STANDARD).join(', ')}`);
@@ -172,6 +172,7 @@ if (argv.includes('--from-sample')) {
       const limit = `${PACK_CAP_KB.free} KB or a paste length of ${FREE_PASTE_UNITS} (UTF-16 code units + line feeds)`;
       if (fit.short) console.error(`note: light instructions: over ${limit}, so the core four (${FREE_CORE.join(', ')})${FULL.length > FREE_CORE.length ? ` and ${FULL.filter((t) => !FREE_CORE.includes(t)).join(', ')}` : ''} get only their catalogue line too (--no-fit for the pack as assembled)`);
       // 束が 1 つなら中核の 4 つのほかの標準のパーツを決まった順に、2 つ以上なら専門のパーツを大きい順に（kit/core/llm-pack-assemble.mjs の fitPlan）
+      if (fit.brief && fit.brief.length) console.error(`note: light instructions: still over ${limit}, so these ${normalizeSets(sets)[0]} parts get only their catalogue line, least used first: ${fit.brief.join(', ')} (--no-fit keeps their descriptions)`);
       if (fit.dropped.length) console.error(normalizeSets(sets).length === 1
         ? `note: light instructions: still over ${limit}, so these standard parts were left out, in the fixed order: ${fit.dropped.join(', ')} (the ${normalizeSets(sets)[0]} parts and the core four are kept; --no-fit keeps them all)`
         : `note: light instructions: still over ${limit}, so these specialized parts were left out, largest first: ${fit.dropped.join(', ')} (--no-fit keeps them)`);
