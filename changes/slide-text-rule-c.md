@@ -4,3 +4,7 @@
 - The detailed instructions show how to write a narration language span `{lang:<tag>|<text>}` (handoff #169).
 - The Japanese instructions' common example is now a short Japanese lesson written in the new style (two slides, a three-box `m-flow`) instead of the English one.
 - When light instructions with one part set are over the size limit, the set's least-used specialized parts first get only their catalogue line, before any standard part is left out (`egatari llm-pack` names them). Every part keeps its name and data shape in the pack.
+
+### Changed (API)
+
+- `assemble` in `kit/core/llm-pack-assemble.mjs` (called by `buildPack`) takes `briefSet`: the parts that get only their catalogue line (light instructions only)
