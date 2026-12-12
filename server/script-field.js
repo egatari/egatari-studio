@@ -4,8 +4,10 @@
 // - 読みのかたまりは contenteditable=false（カーソルは飛び越え、Backspace・Delete はかたまりごと消す）
 // - 元に戻すは欄が自分で持つ（⌘/Ctrl+Z・⌘/Ctrl+Shift+Z・Ctrl+Y・beforeinput の historyUndo/historyRedo）。打った字は 0.8 秒ごとにまとめる
 // - コピー・切り取りは原稿の文字列（{x|y}）を text/plain に。貼り付けは文字だけ（改行は詰める）、{x|y} はルビにする
+// - 言語の区切り {lang:タグ|文}（format spec §8.2、handoff #169 の 3）は読みではないので、ルビにしない：文に言語の札を添えた 1 つのかたまり（<span class="dv-rb dv-lang">）。
+//   押すと、そのかたまりを原稿の字（{lang:タグ|文}）に戻して文を選ぶ（その場で直せる。次に欄を描き直すとき、またかたまりになる）。読み方の欄は開かない
 // - Enter は何もしない（発言は 1 行。日本語入力の確定は妨げない：beforeinput の insertParagraph / insertLineBreak だけを止める）
-//   const f = createScriptField(doc, {value, label, placeholder, lang, onInput(value), onKeydown(e), onReading(info)})
+//   const f = createScriptField(doc, {value, label, placeholder, lang, langTitle(tag), onInput(value), onKeydown(e), onReading(info)})
 //   f.el（要素。el.value でも読み書きできる）・f.value・f.set(value, caret?)・f.selection() → {start, end, text, atom?} | null（原稿の文字列の位置）
 //   f.replace(start, end, text, caretAt?)（1 つの元に戻す単位）・f.undo()・f.redo()・f.select(start, end)
 import { splitReadings } from '../kit/core/readings.mjs';
@@ -34,10 +36,21 @@ export function createScriptField(doc, o = {}) {
     const rt = doc.createElement('rt'); rt.textContent = y; r.appendChild(rt);
     return r;
   }
+  // 言語の区切りのかたまり：文と、その後ろに小さな言語の札（字にはならない。data-tag を CSS が出す）
+  function langAtom(x, y, tag) {
+    const s = doc.createElement('span');
+    s.className = 'dv-rb dv-lang';
+    s.setAttribute('contenteditable', 'false');
+    s.dataset.x = x; s.dataset.y = y; s.dataset.tag = tag;
+    if (tag) s.setAttribute('lang', tag);
+    if (o.langTitle) s.title = o.langTitle(tag);
+    s.appendChild(doc.createTextNode(y));
+    return s;
+  }
   const srcLen = (r) => r.dataset.x.length + r.dataset.y.length + 3;
   function render(v) {
     el.textContent = '';
-    for (const p of splitReadings(v)) el.appendChild(p.text !== undefined ? doc.createTextNode(p.text) : atom(p.x, p.y));
+    for (const p of splitReadings(v)) el.appendChild(p.text !== undefined ? doc.createTextNode(p.text) : p.lang !== undefined ? langAtom(p.x, p.y, p.lang) : atom(p.x, p.y));
     // 最後が読みのかたまりなら、その後ろにカーソルを置ける所を作る（字にはならない）
     if (el.lastChild && el.lastChild.nodeType === 1) el.appendChild(doc.createElement('br'));
     el.classList.toggle('dv-empty', !v);
@@ -180,6 +193,14 @@ export function createScriptField(doc, o = {}) {
     if (!r || !el.contains(r)) return;
     const i = [...el.childNodes].indexOf(r);
     let start = 0; for (let j = 0; j < i; j++) start += lenOf(el.childNodes[j]);
+    // 言語の区切り：原稿の字に戻して、文を選ぶ（値は変わらない）
+    if (r.classList.contains('dv-lang')) {
+      const t = doc.createTextNode('{' + r.dataset.x + '|' + r.dataset.y + '}');
+      r.replaceWith(t);
+      const from = start + r.dataset.x.length + 2;
+      select(from, from + r.dataset.y.length);
+      return;
+    }
     const range = doc.createRange(); range.selectNode(r);
     const sel = doc.defaultView.getSelection(); sel.removeAllRanges(); sel.addRange(range);
     if (o.onReading) o.onReading({ start, end: start + srcLen(r), x: r.dataset.x, y: r.dataset.y });
@@ -189,12 +210,12 @@ export function createScriptField(doc, o = {}) {
   return {
     el, set, replace, select, selection, undo: () => go(-1), redo: () => go(1),
     get value() { return value; },
-    // 原稿の位置 start..end を含む読みのかたまり（{x|y}）
+    // 原稿の位置 start..end を含む読みのかたまり（{x|y}。言語の区切りは読みではないので含めない）
     atomAt(start, end) {
       let n = 0;
       for (const p of splitReadings(value)) {
         const l = p.text !== undefined ? p.text.length : p.x.length + p.y.length + 3;
-        if (p.text === undefined && start >= n && end <= n + l && (start < n + l || start === end)) return { start: n, end: n + l, x: p.x, y: p.y };
+        if (p.text === undefined && p.lang === undefined && start >= n && end <= n + l && (start < n + l || start === end)) return { start: n, end: n + l, x: p.x, y: p.y };
         n += l;
       }
       return null;
