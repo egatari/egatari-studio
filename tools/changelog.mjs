@@ -8,6 +8,7 @@
 //   どれも [--root <dir>]（既定はリポジトリ。試験用）
 // 断片の形：見出しの行「### <節>」（節は SECTIONS のどれか）と、その下の「- 」で始まる 1〜2 行の項目。1 つの断片に節がいくつあってもよい。
 // 項目の続きの行は空白で始める。空行はかまわない。それ以外の行は間違い
+// 公開の変更履歴なので、非公開の作業の列の番号（handoff #NNN・backlog #NNN）は書かない（v0.7.0 から。handoff #176 の 3）。参照は形式の仕様の節（format §…）で
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -40,6 +41,8 @@ function readFragments(dir = DIR) {
     lines.forEach((ln, i) => {
       const at = `changes/${f}:${i + 1}`;
       if (!ln.trim()) { cur = null; return; }
+      const priv = ln.match(/\b(?:handoff|backlog)\s*#\d+/i);
+      if (priv) errors.push(`${at}: "${priv[0]}" refers to the private work queue; the changelog is public, so leave it out (refer to the format spec's section instead, e.g. format §8.5)`);
       const h = ln.match(/^###\s+(.+?)\s*$/);
       if (h) {
         if (!SECTIONS.includes(h[1])) errors.push(`${at}: unknown section "${h[1]}" (use one of: ${SECTIONS.join(', ')})`);

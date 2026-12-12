@@ -59,6 +59,15 @@ ok('bad fragments fail --check with the file and line', () => {
   assert.match(r.out, /changes\/e\.md: no entries/);
 });
 
+ok('a fragment that names the private work queue (handoff #NNN, backlog #NNN) fails --check; format § references pass', () => {
+  const root = repo('private', { 'h.md': '### Fixed\n- a fix (handoff #189)\n', 'b.md': '### Added\n- a thing\n  more, Backlog #12.\n', 'ok.md': '### Changed\n- per format §8.5 and issue #1 of the spec\n' });
+  const r = run(root, '--check');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /changes\/h\.md:2: "handoff #189" refers to the private work queue/);
+  assert.match(r.out, /changes\/b\.md:3: "Backlog #12" refers to the private work queue/);
+  assert.doesNotMatch(r.out, /ok\.md/);
+});
+
 ok('--preview prints sections in the fixed order and writes nothing', () => {
   const root = repo('preview', { 'b.md': '### Fixed\n- f\n', 'a.md': '### Changed\n- c\n\n### Added\n- a\n' });
   const before = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
