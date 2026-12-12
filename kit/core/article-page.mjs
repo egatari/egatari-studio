@@ -172,11 +172,14 @@ ${r.html}
 }
 // 組んだデッキの :root の色の変数（--fg・--bg・--muted・--line・--accent2・--term・--emph）だけを写す（色を直接書かない）。
 // 値は色の書き方に使う文字（英数字・# % . , ( ) / + * - と空白）だけで、かっこが釣り合い、200 文字までのものだけ。
-// それ以外（< > " ' \ ; { } ! など）は写さない：読むための頁の <style> から抜けて HTML やスクリプトを差し込めないように
+// それ以外（< > " ' \ ; { } ! など）は写さない：読むための頁の <style> から抜けて HTML やスクリプトを差し込めないように。
+// 関数は色と計算のもの（COLOR_FUNCS）だけ：url( や image-set( は背景の画像として外へ読みに行く（学習者を数えられる。Windows の //host は SMB の接続）
+const COLOR_FUNCS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color', 'color-mix', 'var', 'calc', 'min', 'max', 'clamp']);
 const TOKEN_NAME = /^\s*--(fg|bg|muted|line|accent2|term|emph|emph-from-hue|base|complement)\s*:([\s\S]*)$/;
 export function safeTokenValue(v) {
   const s = String(v).trim();
   if (!s || s.length > 200 || !/^[A-Za-z0-9#%.,()\/+* \t-]+$/.test(s)) return null;
+  for (const f of s.matchAll(/([A-Za-z0-9-]*)\(/g)) if (!COLOR_FUNCS.has(f[1].toLowerCase())) return null;
   let depth = 0;
   for (const c of s) { if (c === '(') depth++; else if (c === ')' && --depth < 0) return null; }
   return depth === 0 ? s : null;

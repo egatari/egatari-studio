@@ -310,9 +310,9 @@ try {
     //      （kit/core/article-page.mjs の themeTokens。配った先の学習者の端末で開かれる頁なので、色の書き方に使う文字だけを写す）
     {
       const { themeTokens } = await import('../kit/core/article-page.mjs');
-      const evil = ':root{--fg: red</style><script>alert(1)</script>; --bg: #fff; --muted: x"onload=1; --line: url(javascript:1)\\; --emph: oklch(0.52 0.21 var(--emph-hue))}';
+      const evil = ':root{--fg: red</style><script>alert(1)</script>; --bg: #fff; --muted: x"onload=1; --line: url(javascript:1)\\; --term: url(//evil.example/t.png); --base: #fff url(//10.0.0.1/s/a); --complement: image-set(x 1x); --accent2: (#fff); --emph: oklch(0.52 0.21 var(--emph-hue))}';
       ok(themeTokens(evil) === ':root{--bg:#fff;--emph:oklch(0.52 0.21 var(--emph-hue))}' && themeTokens(':root{--fg: #222; --accent2: oklch(from var(--complement) min(l, 0.55) c h)}') === ':root{--fg:#222;--accent2:oklch(from var(--complement) min(l, 0.55) c h)}',
-        'themeTokens: copies colour values only (hex, oklch, var, calc), drops values with < > " \\ ; or unbalanced parentheses');
+        'themeTokens: copies colour values only (hex, oklch, var, calc), drops values with < > " \\ ; unbalanced parentheses, or a function other than a colour or calc one (url(, image-set(, a bare parenthesis)');
       const ad = path.join(tmp, 'article-theme'); fs.mkdirSync(ad, { recursive: true });
       fs.writeFileSync(path.join(ad, 'deck.html'), '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>T</title><style>:root{--fg: red</style><script>fetch("/canary")</script><style>}</style></head><body><div id="stage"><section class="slide" id="s1"><h2>A</h2></section></div></body></html>\n');
       fs.writeFileSync(path.join(ad, 'article.md'), '## A\n\nText.\n');
