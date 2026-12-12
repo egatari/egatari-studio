@@ -98,7 +98,8 @@ async function walk(file, label) {
   const markShots = [];
   for (const s of seq) {
     const [i, k] = s.split(':').map(Number);
-    const ms = await p.evaluate(([i, k]) => DECK.marks(i, k), [i, k]);
+    // スライドの外の位置（終わりの画面など）は強調の予定がない
+    const ms = await p.evaluate(([i, k]) => (i >= 0 && i < document.querySelectorAll('#stage > section.slide, #stage section.slide').length ? DECK.marks(i, k) : []), [i, k]);
     for (const m of ms) {
       await p.evaluate(([i, k, t]) => DECK.seek(i, k, t), [i, k, (m.start + m.end) / 2]);
       await p.waitForTimeout(200);
