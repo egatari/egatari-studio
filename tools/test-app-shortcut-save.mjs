@@ -1,4 +1,5 @@
 // ⌘S・Ctrl+S がブラウザの「ページを保存」でなく、ファイル ▾ → 保存と同じになる（handoff #100 の 2）
+//   プレビューの中で押したときは保存せず、編集アプリに focus を戻して「もう一度押すと保存」（文書のスクリプトが送る知らせでは保存しない）
 //   node tools/test-app-shortcut-save.mjs [作業用のフォルダ]
 //   文書を開く前：既定の動き（ページの保存）を止めるだけ・スライドを直して ⌘S で保存される・入力の欄（検索の欄）の中でも・窓が開いている間は保存しない
 // 保存先を選べないブラウザ（showSaveFilePicker がない）：最初の保存のときに一度だけ「保存はダウンロードになります」（handoff #100 の 6）。キャンセルなら保存しない
@@ -117,13 +118,24 @@ try {
   await saveDance(a, () => a.keyboard.press(`${MOD}+s`));
   const size1 = await a.evaluate(async () => { const root = await navigator.storage.getDirectory(); return (await (await root.getFileHandle('saved-shortcut.html')).getFile()).size; });
   ok(size1 > 1000, `⌘S / Ctrl+S saves the file (${size1} bytes)`);
-  // 1b. フォーカスがプレビューの中（直した後、読み込み直したプレビューが focus を取る）：中の仲立ちが知らせ、同じ保存になる（handoff #80）
+  // 1b. フォーカスがプレビューの中（直した後、読み込み直したプレビューが focus を取る。handoff #80）：枠の知らせは文書のスクリプトでも送れるので
+  //     保存しない（#189 の 2）。focus を編集アプリに戻して「もう一度押すと保存」と知らせ、次の ⌘S・Ctrl+S（このページの keydown）で保存になる
   ok(await editText(a, '（一b）'), 'edit, and the focus is in the preview');
   await settled(a);
   await a.focus('#preview');
   ok(await a.evaluate(() => document.activeElement && document.activeElement.id === 'preview'), 'the preview has the focus');
+  const frameOf = () => a.frames().find((x) => x.parentFrame() === a.mainFrame() && x.name() !== 'sl-thumbs');
+  // 文書のスクリプトが押さずに送る知らせ：保存しない
+  await frameOf().evaluate(() => { for (let i = 0; i < 3; i++) parent.postMessage({ type: 'app-save-key' }, '*'); });
+  await a.waitForTimeout(scaled(1500));
+  ok((await state(a)).portable.dirty, 'a script in the preview that posts the save message does not save the file');
+  await a.focus('#preview');
+  await a.keyboard.press(`${MOD}+s`);
+  await a.waitForFunction(() => /S/.test((document.getElementById('toast') || {}).textContent || '') && document.activeElement && document.activeElement.id !== 'preview', null, { timeout: scaled(10000) }).catch(() => {});
+  const after = await a.evaluate(() => ({ toast: (document.getElementById('toast') || {}).textContent, active: document.activeElement && (document.activeElement.id || document.activeElement.tagName) }));
+  ok((await state(a)).portable.dirty && /(again|もう一度)/.test(after.toast || '') && after.active !== 'preview', `⌘S / Ctrl+S in the preview does not save: the focus returns to the editor with “press again to save” (${JSON.stringify(after)})`);
   await saveDance(a, () => a.keyboard.press(`${MOD}+s`));
-  ok(!(await state(a)).portable.dirty, '⌘S / Ctrl+S in the preview saves the file');
+  ok(!(await state(a)).portable.dirty, 'the second ⌘S / Ctrl+S saves the file');
   // 2. 入力の欄（検索と置換の欄）の中
   ok(await editText(a, '（二）'), 'edit again');
   await a.keyboard.press(`${MOD}+f`);

@@ -1248,6 +1248,15 @@ const histStep = (dir) => { if (S.ws && !$('deck').hidden) slidesPanel.step(dir)
 // 窓が開いている間・文書を開いていないときは何もしない（ページの保存も出さない）
 // プレビューの中で押したときも同じ（app/frame-shim.js が知らせる）
 function saveKey() { if (!S.ws || $('deck').hidden || $('dlg').open) return; $('b-save').click(); }
+// プレビューの枠から頼まれたとき：保存せず、focus を編集アプリに戻して知らせる。枠が何度送っても、知らせは 2 秒に 1 回まで
+let saveAskedAt = 0;
+function saveKeyFromPreview() {
+  if (!S.ws || $('deck').hidden || $('dlg').open || document.activeElement !== $('preview')) return;
+  $('preview').blur();
+  if (Date.now() - saveAskedAt < 2000) return;
+  saveAskedAt = Date.now();
+  toast(T.saveKeyAgain(IS_MAC ? '⌘S' : 'Ctrl+S'));
+}
 window.addEventListener('keydown', (e) => {
   const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
   if (!mod || e.altKey || e.defaultPrevented) return;
@@ -1275,8 +1284,9 @@ window.addEventListener('message', (e) => {
     // デッキの p：開いていれば閉じる（kit/deck.js と同じ入り切り。発表者ビューから抜けられないとき、本体の窓に戻って p）
     if (m.type === 'app-layout-changed' && /^(slides|split|book)$/.test(String(m.layout))) { if (book.present() && m.layout !== (S.view || 'slides')) setView(m.layout, false); }
     else if (m.type === 'app-open-presenter') { if (S.presWin && !S.presWin.closed) closePresenter(); else openPresenter(); }
-    // プレビューの中の ⌘S・Ctrl+S（app/frame-shim.js）：このページで押したときと同じ決まりで保存する
-    else if (m.type === 'app-save-key') saveKey();
+    // プレビューの中の ⌘S・Ctrl+S（app/frame-shim.js）：枠の知らせは文書のスクリプトでも送れるので、保存はしない（#189 の 2）。
+    // 編集アプリの側に focus を戻して「もう一度押すと保存」と知らせるだけ。次の ⌘S・Ctrl+S はこのページの keydown（信頼する操作）で保存になる
+    else if (m.type === 'app-save-key') saveKeyFromPreview();
     else if ((m.type === 'app-check-result' || m.type === 'app-steps-result' || m.type === 'app-readable-result' || m.type === 'app-shot-result') && S.checks.has(m.id)) {
       const w = S.checks.get(m.id);
       if (m.load === w.load && w.load === S.loads) {
