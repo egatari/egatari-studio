@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://egatari.org/schema/deck-attachments.schema.json",
+  "title": "Egatari runtime attachments for learners (#deck-attachments) — draft",
+  "description": "Draft with §3.8: not part of Egatari 1.0 conformance (Appendix A 14). [{path, role, title, description?, mime, bytes, src}]: the attachments the author chose to offer to learners.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "path",
+      "role",
+      "title",
+      "mime",
+      "bytes",
+      "src"
+    ],
+    "properties": {
+      "path": {
+        "$ref": "egatari-index.schema.json#/$defs/archivePath"
+      },
+      "role": {
+        "type": "string",
+        "minLength": 1
+      },
+      "title": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "mime": {
+        "type": "string",
+        "pattern": "^[a-z0-9.+-]+/[a-z0-9.+-]+$"
+      },
+      "bytes": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "src": {
+        "type": "string",
+        "pattern": "^egatari:[A-Za-z0-9_]{1,32}$"
+      }
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://egatari.org/schema/deck-narration.schema.json",
+  "title": "Egatari 1.0 runtime narration (#deck-narration)",
+  "description": "{slideKey: {step: [turn]}} (§4). The display text of each turn, and the spoken pieces a player reads with the device voice (§5.6).",
+  "type": "object",
+  "propertyNames": {
+    "minLength": 1,
+    "maxLength": 195,
+    "not": {
+      "pattern": ":"
+    }
+  },
+  "additionalProperties": {
+    "type": "object",
+    "propertyNames": {
+      "pattern": "^(0|[1-9][0-9]{0,2}|concl)$"
+    },
+    "additionalProperties": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/turn"
+      }
+    }
+  },
+  "$defs": {
+    "turn": {
+      "type": "object",
+      "required": [
+        "role",
+        "text"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "expert",
+            "novice"
+          ],
+          "description": "§1.3: single-speaker files use expert only; a player treats an unknown role as expert. The role enters inputHash (§5.4)."
+        },
+        "text": {
+          "type": "string",
+          "description": "Display text: readings shown as written, boundaries removed (§8.2)."
+        },
+        "ttsParts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "OPTIONAL; producers SHOULD include it. The spoken pieces of §5.4 with readings applied, split at the turn's boundaries; the same value that enters inputHash."
+        },
+        "ttsSegments": {
+          "type": "array",
+          "description": "Present only for a turn with language spans (§8.2), and then REQUIRED when ttsParts is present: for each piece, its segments in order.",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "lang": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "BCP 47 tag of a language span; omitted for text outside spans."
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "dependentRequired": {
+        "ttsSegments": [
+          "ttsParts"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://egatari.org/schema/deck-marks.schema.json",
+  "title": "Egatari 1.0 runtime boundaries (#deck-marks)",
+  "description": "{stepKey: [boundary]} (§4, §8.5): the boundaries of a step's narration in order, across its turns. Present only for steps with at least one mark or clear; a step with cues only has no entry.",
+  "type": "object",
+  "propertyNames": {
+    "$ref": "egatari-index.schema.json#/$defs/stepKey"
+  },
+  "additionalProperties": {
+    "type": "array",
+    "minItems": 1,
+    "items": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "cue"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "clear"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "effect",
+            "hold"
+          ],
+          "properties": {
+            "type": {
+              "const": "mark"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^{}|]+$",
+              "description": "The target: an element with this id or data-mark on the step's slide (§8.5)."
+            },
+            "effect": {
+              "enum": [
+                "underline",
+                "circle",
+                "box",
+                "spot",
+                "laser"
+              ],
+              "description": "The vocabulary of §8.5 (default underline); a player draws an unknown effect as underline."
+            },
+            "hold": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Seconds the mark stays; null: until the end of the step."
+            }
+          }
+        }
+      ]
+    }
+  }
+}

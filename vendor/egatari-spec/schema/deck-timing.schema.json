@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://egatari.org/schema/deck-timing.schema.json",
+  "title": "Egatari 1.0 runtime timing overrides (#deck-timing)",
+  "description": "{stepKey: {dur?, hold?, lead?, pad_after?}} (§4, §5.5): the explicit overrides from timeline.json, in seconds. The durations themselves are computed by the player (§5.5); an empty object means no overrides.",
+  "type": "object",
+  "propertyNames": {
+    "$ref": "egatari-index.schema.json#/$defs/stepKey"
+  },
+  "additionalProperties": {
+    "type": "object",
+    "properties": {
+      "dur": {
+        "type": "number",
+        "minimum": 0
+      },
+      "hold": {
+        "type": "number",
+        "minimum": 0
+      },
+      "lead": {
+        "type": "number",
+        "minimum": 0
+      },
+      "pad_after": {
+        "type": "number",
+        "minimum": 0
+      }
+    }
+  }
+}
