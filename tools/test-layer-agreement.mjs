@@ -6,12 +6,18 @@
 // 1. 組んだままのファイル：違いなし、sourceMatches は true、段 A は通る
 // 2. deck-meta の 1 項目ずつを変えたファイル：その項目の名前の知らせ、sourceMatches は false、段 A は source-mismatch
 // 3. 片方にだけある知らない項目（後のバージョンの足し分、§7.1）は違いにしない。前の草案（player なし）は player を比べない
+// 4. metadata から deck-meta に写す項目（license・copyright・attribution・creators・primary）：値の違いも片方にだけあるのも違い
+//    （primary は v0.7.0-rc.2 から写す。deck-meta に無いだけの前のファイルは違いにしない）
+// 5. 索引の extensions から deck-extensions に写す拡張（§9A。embed）：違えば違い。写していない（deck-extensions が無い）のも違い
 // ブラウザは使わない（組み立ては Node だけ）
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { makeDeck } from './portable-fixtures.mjs';
+import { FORMAT } from '../kit/core/format.mjs';
 import { buildPortable } from '../kit/build.mjs';
 import { readPortable, scanDocument, htmlSafeJson, layerDifferences, LAYER_KEYS } from '../kit/core/portable.mjs';
 import { tierA } from '../kit/core/tier-a.mjs';
@@ -19,8 +25,24 @@ import { tierA } from '../kit/core/tier-a.mjs';
 let n = 0, fail = 0;
 const t = async (name, fn) => { n++; try { await fn(); console.log('ok   ' + name); } catch (e) { fail++; console.log('FAIL ' + name + '\n     ' + String(e.stack || e.message).split('\n').slice(0, 6).join('\n     ')); } };
 
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'test-layer-agreement-'));
 const base = (await buildPortable(path.join(makeDeck(path.join(work, 'base'), {}), 'deck.html'), { out: path.join(work, 'base', 'out.html') })).html;
+// 権利の表示・作成者・主な見せ方と拡張 embed を設定のファイルに書いて 1 ファイルにする（tools/portable.mjs pack。Node だけ）
+const EMBED = { v: 1, items: { video: { src: 'https://www.youtube-nocookie.com/embed/example', title: 'Example' } } };
+const richDir = makeDeck(path.join(work, 'rich'), {});
+fs.writeFileSync(path.join(richDir, 'narration.md'), fs.readFileSync(path.join(richDir, 'narration.md'), 'utf8').replace(/^@x-.*\n/gm, ''));
+const cfgPath = path.join(richDir, FORMAT.CONFIG_FILE);
+const cfg0 = fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, 'utf8')) : {};
+fs.writeFileSync(cfgPath, JSON.stringify({ ...cfg0, metadata: { ...(cfg0.metadata || {}), license: 'CC-BY-4.0', copyright: '© 2026 Example', attribution: 'Example', creators: ['A. Author'], primary: 'talk' }, extensions: { embed: EMBED } }, null, 2) + '\n');
+const packed = path.join(work, 'rich.ega.html');
+const pk = spawnSync(process.execPath, ['tools/portable.mjs', 'pack', richDir, '-o', packed], { cwd: ROOT, encoding: 'utf8' });
+if (pk.status !== 0) throw new Error(pk.stderr || pk.stdout);
+const rich = fs.readFileSync(packed, 'utf8');
+const withExt = (html, fn) => html.replace(/(<script type="application\/json" id="deck-extensions">)([^<]*)(<\/script>)/, (m, a, body, c) => {
+  const v = fn(JSON.parse(body));
+  return v === null ? '' : a + htmlSafeJson(JSON.stringify(v)) + c;
+});
 const withMeta = (html, fn) => {
   const meta = scanDocument(html).byId.get('deck-meta');
   const m = fn(JSON.parse(meta.text));
@@ -74,6 +96,43 @@ await t('片方にだけある知らない項目（§7.1）は違いにしない
   const { player, ...noPlayer } = ix;
   assert.deepEqual(layerDifferences(ix, noPlayer), ['player']);
   assert.deepEqual(layerDifferences(ix, noPlayer, { preDraft: true }), []);
+});
+
+await t('写す項目と拡張を持つファイル：組んだままなら違いなし（deck-meta に license・copyright・attribution・creators・primary、deck-extensions に embed）', async () => {
+  const r = await readPortable(rich);
+  assert.equal(r.deckMeta.license, 'CC-BY-4.0');
+  assert.deepEqual(r.deckMeta.creators, ['A. Author']);
+  assert.equal(r.deckMeta.primary, 'talk');
+  assert.match(rich, /id="deck-extensions"/);
+  assert.equal(r.sourceMatches, true, r.warnings.join('\n'));
+  assert.ok(!r.warnings.some((w) => /two layers disagree/.test(w)), r.warnings.join('\n'));
+});
+
+const CASES = [
+  ['deck-meta.license だけが違う', (h) => withMeta(h, (m) => ({ ...m, license: 'CC0-1.0' })), 'metadata.license'],
+  ['deck-meta.creators だけが違う', (h) => withMeta(h, (m) => ({ ...m, creators: ['B. Other'] })), 'metadata.creators'],
+  ['deck-meta に copyright が無い（写していない）', (h) => withMeta(h, ({ copyright, ...m }) => m), 'metadata.copyright'],
+  ['deck-meta.primary だけが違う', (h) => withMeta(h, (m) => ({ ...m, primary: 'read' })), 'metadata.primary'],
+  ['deck-extensions.embed だけが違う', (h) => withExt(h, (x) => ({ ...x, embed: { ...x.embed, items: { video: { ...x.embed.items.video, src: 'https://www.youtube-nocookie.com/embed/other' } } } })), 'extensions.embed'],
+  ['deck-extensions が無い（embed を写していない）', (h) => withExt(h, () => null), 'extensions.embed'],
+];
+for (const [name, edit, key] of CASES) {
+  await t(`${name}：${key} の違い、sourceMatches は false、段 A は source-mismatch`, async () => {
+    const html = edit(rich);
+    assert.notEqual(html, rich);
+    const r = await readPortable(html);
+    assert.equal(r.sourceMatches, false);
+    const want = key.startsWith('extensions.') ? `deck-extensions.${key.slice(11)} differs from the index ${key}` : `deck-meta.${key.slice(9)} differs from the index ${key}`;
+    assert.ok(r.warnings.some((w) => w.includes(`two layers disagree (${want}, §3.4)`)), r.warnings.join('\n'));
+    const a = await tierA(html, r.files);
+    assert.equal(a.code, 'source-mismatch');
+  });
+}
+
+await t('primary を写していない前のファイル（deck-meta に primary が無い）は違いにしない', async () => {
+  const r = await readPortable(withMeta(rich, ({ primary, ...m }) => m));
+  assert.ok(!r.warnings.some((w) => /two layers disagree/.test(w)), r.warnings.join('\n'));
+  assert.equal(r.sourceMatches, true);
 });
 
 fs.rmSync(work, { recursive: true, force: true });
