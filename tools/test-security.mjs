@@ -18,6 +18,7 @@ import { build, buildPortable } from '../kit/build.mjs';
 import { spawnSync } from 'node:child_process';
 import { safeWriteFile, readContained, pruneBackups, backupFile } from '../kit/safe-fs.mjs';
 import { unpack } from './portable.mjs';
+import { scanDocument, replaceIndexText, readPortable, vcsPathProblem } from '../kit/core/portable.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { markupReasons, documentReasons } from '../kit/core/code-scan.mjs';
 import { scaled } from './wait-scale.mjs';
@@ -286,6 +287,24 @@ try {
     const u2 = path.join(sy, 'un-ok');
     const ur = await unpack(path.join(sy, 'p.ega.html'), u2);
     ok(ur.written.includes('deck.html') && fs.existsSync(path.join(u2, 'deck.html')), 'portable unpack: a normal unpack still works');
+    // 版管理の制御のフォルダ（.git など。handoff #189 の 1）：索引に .git/hooks/post-checkout と .Git/config を足したファイルを、既にある checkout に --force で展開しても、
+    // 何も書かずに断る（フックや設定が書き換わると、後の git の操作でコードが走る）。読むことは断らない。パスの判定は大文字小文字を畳む
+    {
+      const ixEl = scanDocument(pr.html).byId.get(FORMAT.INDEX_ID), ix = JSON.parse(ixEl.text);
+      const blob = ix.files['data/d.json'];
+      ix.files['.git/hooks/post-checkout'] = blob; ix.files['sub/.Git/config'] = blob;
+      const evil = await replaceIndexText(pr.html, JSON.stringify(ix));
+      fs.writeFileSync(path.join(sy, 'vcs.ega.html'), evil);
+      const read = await readPortable(evil);
+      ok(Object.keys(read.files).includes('.git/hooks/post-checkout'), 'portable: a file with a .git/ path still reads (only writing it to disk is refused)');
+      const repo = path.join(sy, 'checkout'); fs.mkdirSync(path.join(repo, '.git', 'hooks'), { recursive: true });
+      fs.writeFileSync(path.join(repo, '.git', 'config'), '[core]\n'); fs.writeFileSync(path.join(repo, 'README.md'), 'mine\n');
+      let code = null, msg = ''; try { await unpack(path.join(sy, 'vcs.ega.html'), repo, { force: true }); } catch (e) { code = e.code; msg = e.message; }
+      ok(code === 'bad-path' && /version control folder/.test(msg) && !fs.existsSync(path.join(repo, '.git', 'hooks', 'post-checkout')) && fs.readFileSync(path.join(repo, '.git', 'config'), 'utf8') === '[core]\n' && !fs.existsSync(path.join(repo, 'deck.html')),
+        `portable unpack --force into a checkout: a .git/ path in the file -> refused before writing anything (${code}: ${msg.slice(0, 120)})`);
+      ok(['.git/x', 'a/.hg/x', '.SVN/x', '_darcs/x', 'CVS/Entries', '.jj/repo', 'GIT~1/config', 'a/git~2/hooks/x'].every((p) => vcsPathProblem(p)) && ['.cache/x', 'git/x', '.gitignore', 'a/.github/x', 'deck.html'].every((p) => !vcsPathProblem(p)),
+        'vcsPathProblem: .git, .hg, .svn, _darcs, CVS and .jj in any segment and any case, and the Windows short name GIT~1; not .cache, .gitignore or .github');
+    }
 
     // ---- 組み立てが読むもの（部品・テーマの設定・字の変数・ロゴ・親のテーマ）：外を指すリンクは読まない（組んだ文書に外のバイトが入らない）
     const SECRET = 'OUTSIDE-SECRET-BYTES-7f3a';

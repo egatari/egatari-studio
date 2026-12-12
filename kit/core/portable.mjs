@@ -200,6 +200,15 @@ export function pathProblem(p, limits = LIMITS) {
   }
   return null;
 }
+// 版管理の制御のフォルダ（.git・.hg・.svn など）。ディスクに書く口（CLI の unpack・編集アプリの「フォルダに書き出す」）は、これを含むパスを書かない：
+// 既にある checkout に展開すると、Git の設定やフックが書き換わり、後の git の操作でコードが走る（handoff #189 の 1）。読むこと（ファイルを開く）は断らない
+const VCS_DIRS = new Set(['.git', '.hg', '.svn', '.bzr', '_darcs', 'cvs', '.jj', '.pijul']);
+export function vcsPathProblem(p) {
+  if (typeof p !== 'string') return null;
+  // Windows の 8.3 の短い名前 GIT~1 も既存の .git を指す（Git も core.protectNTFS で断る）
+  for (const s of p.split('/')) if (VCS_DIRS.has(foldPath(s)) || /^git~\d+$/i.test(s)) return `version control folder "${s}"`;
+  return null;
+}
 // パスの集合の問題：1 つずつの規則、大文字小文字を畳んだ重なり、ファイルとフォルダの重なり
 export function checkArchivePaths(paths, limits = LIMITS) {
   const errors = [];
