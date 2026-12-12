@@ -205,7 +205,8 @@ export function pathProblem(p, limits = LIMITS) {
 const VCS_DIRS = new Set(['.git', '.hg', '.svn', '.bzr', '_darcs', 'cvs', '.jj', '.pijul']);
 export function vcsPathProblem(p) {
   if (typeof p !== 'string') return null;
-  for (const s of p.split('/')) if (VCS_DIRS.has(foldPath(s))) return `version control folder "${s}"`;
+  // Windows の 8.3 の短い名前 GIT~1 も既存の .git を指す（Git も core.protectNTFS で断る）
+  for (const s of p.split('/')) if (VCS_DIRS.has(foldPath(s)) || /^git~\d+$/i.test(s)) return `version control folder "${s}"`;
   return null;
 }
 // パスの集合の問題：1 つずつの規則、大文字小文字を畳んだ重なり、ファイルとフォルダの重なり

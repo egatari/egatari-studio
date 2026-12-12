@@ -302,8 +302,8 @@ try {
       let code = null, msg = ''; try { await unpack(path.join(sy, 'vcs.ega.html'), repo, { force: true }); } catch (e) { code = e.code; msg = e.message; }
       ok(code === 'bad-path' && /version control folder/.test(msg) && !fs.existsSync(path.join(repo, '.git', 'hooks', 'post-checkout')) && fs.readFileSync(path.join(repo, '.git', 'config'), 'utf8') === '[core]\n' && !fs.existsSync(path.join(repo, 'deck.html')),
         `portable unpack --force into a checkout: a .git/ path in the file -> refused before writing anything (${code}: ${msg.slice(0, 120)})`);
-      ok(['.git/x', 'a/.hg/x', '.SVN/x', '_darcs/x', 'CVS/Entries', '.jj/repo'].every((p) => vcsPathProblem(p)) && ['.cache/x', 'git/x', '.gitignore', 'a/.github/x', 'deck.html'].every((p) => !vcsPathProblem(p)),
-        'vcsPathProblem: .git, .hg, .svn, _darcs, CVS and .jj in any segment and any case; not .cache, .gitignore or .github');
+      ok(['.git/x', 'a/.hg/x', '.SVN/x', '_darcs/x', 'CVS/Entries', '.jj/repo', 'GIT~1/config', 'a/git~2/hooks/x'].every((p) => vcsPathProblem(p)) && ['.cache/x', 'git/x', '.gitignore', 'a/.github/x', 'deck.html'].every((p) => !vcsPathProblem(p)),
+        'vcsPathProblem: .git, .hg, .svn, _darcs, CVS and .jj in any segment and any case, and the Windows short name GIT~1; not .cache, .gitignore or .github');
     }
 
     // ---- 組み立てが読むもの（部品・テーマの設定・字の変数・ロゴ・親のテーマ）：外を指すリンクは読まない（組んだ文書に外のバイトが入らない）
