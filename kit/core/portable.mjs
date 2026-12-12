@@ -707,14 +707,26 @@ function runtimeCopyOf(ix) {
   if (isObj(x.cast) && castImagePaths(x.cast).every((p) => isObj(ix.files) && typeof ix.files[p] === 'string')) out.cast = castImages(x.cast, (p) => SCHEME + ix.files[p]);
   return out;
 }
+// Studio の v0.7.0-rc.1 まで（primary を deck-meta に写す前）の作り手か。X.Y.Z と -rc.N（+… の build の印は見ない）
+export function primaryNotCopiedYet(generator) {
+  if (!isObj(generator) || generator.name !== GENERATOR) return false;
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(generator.version ?? ''));
+  if (!m) return false;
+  const core = [+m[1], +m[2], +m[3]], pre = m[4];
+  const cmp = core[0] - 0 || core[1] - 7 || core[2] - 0;
+  if (cmp !== 0) return cmp < 0;
+  const rc = pre && /^rc\.(\d+)$/.exec(pre);
+  return !!rc && +rc[1] <= 1;
+}
 // 違う項目の名前の一覧（LAYER_KEYS・metadata.<写す項目>・extensions.<拡張> の順）。前の草案（preDraft）の deck-meta には player がないので、player は比べない。
 // runtimeExt：実行系の deck-extensions（なければ null）
 export function layerDifferences(ix, deckMeta, { preDraft = false, runtimeExt } = {}) {
   const out = LAYER_KEYS.filter((k) => !(preDraft && k === 'player') && !layerSame(ix[k], deckMeta[k]));
   const md = isObj(ix.metadata) ? ix.metadata : {};
-  // primary は Studio が v0.7.0-rc.2 まで deck-meta に写していなかったので、deck-meta に無いだけなら違いにしない（値が違えば違い）
+  // primary は Studio が v0.7.0-rc.1 まで deck-meta に写していなかったので、その Studio が作ったファイルは deck-meta に無いだけなら違いにしない
+  // （値が違えば違い。rc.2 から後と、ほかの作り手のファイルは無いのも違い）
   for (const k of LAYER_COPIED) {
-    if (k === 'primary' && own(md, k) && !own(deckMeta, k)) continue;
+    if (k === 'primary' && own(md, k) && !own(deckMeta, k) && primaryNotCopiedYet(ix.generator)) continue;
     if (own(md, k) !== own(deckMeta, k) || !layerSame(md[k], deckMeta[k])) out.push('metadata.' + k);
   }
   if (runtimeExt !== undefined) {

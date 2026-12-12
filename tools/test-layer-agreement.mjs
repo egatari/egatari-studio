@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { makeDeck } from './portable-fixtures.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { buildPortable } from '../kit/build.mjs';
-import { readPortable, scanDocument, htmlSafeJson, layerDifferences, LAYER_KEYS } from '../kit/core/portable.mjs';
+import { readPortable, scanDocument, htmlSafeJson, layerDifferences, primaryNotCopiedYet, LAYER_KEYS } from '../kit/core/portable.mjs';
 import { tierA } from '../kit/core/tier-a.mjs';
 
 let n = 0, fail = 0;
@@ -129,10 +129,23 @@ for (const [name, edit, key] of CASES) {
   });
 }
 
-await t('primary を写していない前のファイル（deck-meta に primary が無い）は違いにしない', async () => {
+await t('primary：Studio の v0.7.0-rc.1 までのファイルは deck-meta に無いだけなら違いにしない。rc.2 から後とほかの作り手は違い', async () => {
+  const S = 'egatari-studio';
+  for (const v of ['0.6.26', '0.7.0-rc.1', '0.7.0-rc.1+dev.abc1234', '0.6.0']) assert.equal(primaryNotCopiedYet({ name: S, version: v }), true, v);
+  for (const v of ['0.7.0-rc.2', '0.7.0', '0.7.1', '1.0.0', '0.7.0-rc.10', 'x']) assert.equal(primaryNotCopiedYet({ name: S, version: v }), false, v);
+  assert.equal(primaryNotCopiedYet({ name: 'other-tool', version: '0.1.0' }), false);
+  // 組んだファイル（今の Studio）で deck-meta から primary を抜く：違い
   const r = await readPortable(withMeta(rich, ({ primary, ...m }) => m));
-  assert.ok(!r.warnings.some((w) => /two layers disagree/.test(w)), r.warnings.join('\n'));
-  assert.equal(r.sourceMatches, true);
+  const cur = r.index.generator.version;
+  if (primaryNotCopiedYet(r.index.generator)) {
+    // 枝の版がまだ 0.7.0-rc.1 のとき：今の Studio も「前」に当たる。書き出しは写しているので、版の行を rc.2 にしたものでも確かめる
+    const g = { ...r.index.generator, version: '0.7.0-rc.2' };
+    assert.deepEqual(layerDifferences({ ...r.index, generator: g }, { ...r.deckMeta, generator: g }), ['metadata.primary'], cur);
+    assert.deepEqual(layerDifferences(r.index, r.deckMeta), [], cur);
+  } else {
+    assert.equal(r.sourceMatches, false, cur);
+    assert.ok(r.warnings.some((w) => w.includes('deck-meta.primary differs from the index metadata.primary')), r.warnings.join('\n'));
+  }
 });
 
 fs.rmSync(work, { recursive: true, force: true });
