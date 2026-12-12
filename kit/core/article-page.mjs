@@ -170,10 +170,24 @@ ${r.html}
     stats: { files: L.article.files.length, sections: count((x) => x.type === 'heading' && x.depth === 2), figures: count((x) => x.type === 'container' && x.kind === 'figure' && !x.subcontainer), tables: count((x) => x.type === 'container' && x.kind === 'table'), equations: count((x) => x.type === 'math' && x.label) },
   };
 }
-// 組んだデッキの :root の色の変数（--fg・--bg・--muted・--line・--accent2・--term・--emph）だけを写す（色を直接書かない）
+// 組んだデッキの :root の色の変数（--fg・--bg・--muted・--line・--accent2・--term・--emph）だけを写す（色を直接書かない）。
+// 値は色の書き方に使う文字（英数字・# % . , ( ) / + * - と空白）だけで、かっこが釣り合い、200 文字までのものだけ。
+// それ以外（< > " ' \ ; { } ! など）は写さない：読むための頁の <style> から抜けて HTML やスクリプトを差し込めないように
+const TOKEN_NAME = /^\s*--(fg|bg|muted|line|accent2|term|emph|emph-from-hue|base|complement)\s*:([\s\S]*)$/;
+export function safeTokenValue(v) {
+  const s = String(v).trim();
+  if (!s || s.length > 200 || !/^[A-Za-z0-9#%.,()\/+* \t-]+$/.test(s)) return null;
+  let depth = 0;
+  for (const c of s) { if (c === '(') depth++; else if (c === ')' && --depth < 0) return null; }
+  return depth === 0 ? s : null;
+}
 export function themeTokens(css) {
   const decl = [];
-  for (const m of String(css).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/:root\s*\{([^{}]*)\}/g)) for (const d of m[1].split(';')) if (/^\s*--(fg|bg|muted|line|accent2|term|emph|emph-from-hue|base|complement)\s*:/.test(d)) decl.push(d.trim());
+  for (const m of String(css).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/:root\s*\{([^{}]*)\}/g)) for (const d of m[1].split(';')) {
+    const t = d.match(TOKEN_NAME);
+    const v = t && safeTokenValue(t[2]);
+    if (v) decl.push(`--${t[1]}:${v}`);
+  }
   return decl.length ? `:root{${decl.join(';')}}` : '';
 }
 // 本文の頁の既定の書き出し先：デッキの出力の横に <名前>.article.html

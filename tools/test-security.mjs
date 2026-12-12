@@ -306,6 +306,24 @@ try {
         'vcsPathProblem: .git, .hg, .svn, _darcs, CVS and .jj in any segment and any case, and the Windows short name GIT~1; not .cache, .gitignore or .github');
     }
 
+    // ---- 本だけの HTML（<名前>.article.html）：組んだデッキの :root の色の変数を写すとき、値から <style> を抜けて HTML やスクリプトを差し込めない
+    //      （kit/core/article-page.mjs の themeTokens。配った先の学習者の端末で開かれる頁なので、色の書き方に使う文字だけを写す）
+    {
+      const { themeTokens } = await import('../kit/core/article-page.mjs');
+      const evil = ':root{--fg: red</style><script>alert(1)</script>; --bg: #fff; --muted: x"onload=1; --line: url(javascript:1)\\; --emph: oklch(0.52 0.21 var(--emph-hue))}';
+      ok(themeTokens(evil) === ':root{--bg:#fff;--emph:oklch(0.52 0.21 var(--emph-hue))}' && themeTokens(':root{--fg: #222; --accent2: oklch(from var(--complement) min(l, 0.55) c h)}') === ':root{--fg:#222;--accent2:oklch(from var(--complement) min(l, 0.55) c h)}',
+        'themeTokens: copies colour values only (hex, oklch, var, calc), drops values with < > " \\ ; or unbalanced parentheses');
+      const ad = path.join(tmp, 'article-theme'); fs.mkdirSync(ad, { recursive: true });
+      fs.writeFileSync(path.join(ad, 'deck.html'), '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>T</title><style>:root{--fg: red</style><script>fetch("/canary")</script><style>}</style></head><body><div id="stage"><section class="slide" id="s1"><h2>A</h2></section></div></body></html>\n');
+      fs.writeFileSync(path.join(ad, 'article.md'), '## A\n\nText.\n');
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'kit/build.mjs'), path.join(ad, 'deck.html'), '--no-subset'], { cwd: ROOT, encoding: 'utf8' });
+      const ap = path.join(ad, 'out', 'deck.article.html');
+      const page = fs.existsSync(ap) ? fs.readFileSync(ap, 'utf8') : '';
+      const head = page.slice(0, page.indexOf('</head>'));
+      ok(r.status === 0 && page && !/<script/i.test(page) && (head.match(/<\/style/gi) || []).length === 1 && !/fetch\(/.test(head),
+        `build with article.md: a theme value with </style><script> does not reach ${path.basename(ap)} (status ${r.status}${r.status ? ': ' + (r.stderr || r.stdout).slice(0, 200) : ''})`);
+    }
+
     // ---- 組み立てが読むもの（部品・テーマの設定・字の変数・ロゴ・親のテーマ）：外を指すリンクは読まない（組んだ文書に外のバイトが入らない）
     const SECRET = 'OUTSIDE-SECRET-BYTES-7f3a';
     const outB = path.join(sy, 'outside-b'); fs.mkdirSync(outB);
