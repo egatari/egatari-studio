@@ -190,6 +190,7 @@ const TX = {
     revised: (kb, n, c) => `コピーしました（${kb} KB。指摘 ${n} 件${c ? `・コメント ${c} 件` : ''}）。対話型 AI に貼り付けて送信してください。AI が書き終えたら ③ へ`,
     wishHead: '## 修正したいこと', notesHead: '## 開いているメモ（コメント）', noteLine: (c) => commentNoteLine(c, 'ja'),
     err: {
+      'too-large': '貼り付けたものが大きすぎます（800 万字まで）。AI の出力のコードブロックだけを貼り付けてください',
       'no-blocks': 'スライドも台本も見つかりません。AI の出力のコードブロックを、枠の右上のボタンでコピーして貼り付けてください',
       ambiguous: 'スライドと台本の両方が入っていますが、コードブロックの区切り（```）がないので分けられません。2 つのコードブロックを 1 つずつコピーして、それぞれの欄に貼り付けてください',
       'cut-deck': 'スライドが途中で切れています（</html> で終わっていません）。コードブロックの右上のボタンでコピーし直してください',
@@ -348,6 +349,7 @@ const TX = {
     revised: (kb, n, c) => `Copied (${kb} KB; ${n} ${plural(n, 'finding')}${c ? `, ${c} ${plural(c, 'comment')}` : ''}). Paste it into your AI chatbot and send. When the AI has finished, go to step 3.`,
     wishHead: '## What I want changed', notesHead: '## Open notes (comments)', noteLine: (c) => commentNoteLine(c, 'en'),
     err: {
+      'too-large': 'What you pasted is too large (up to 8 million characters). Paste only the code blocks of the AI’s output.',
       'no-blocks': 'No slides or script found. Copy the code blocks of the AI’s output with the copy button at the top right of each box, and paste them.',
       ambiguous: 'This has both slides and script but no code block lines (```), so they cannot be separated. Copy the two code blocks one at a time into their fields.',
       'cut-deck': 'The slides are cut off (they do not end with </html>). Copy them again with the copy button at the top right of the code block.',

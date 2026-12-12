@@ -306,6 +306,54 @@ try {
         'vcsPathProblem: .git, .hg, .svn, _darcs, CVS and .jj in any segment and any case, and the Windows short name GIT~1; not .cache, .gitignore or .github');
     }
 
+    // ---- 重くする入力（#189 の 5・6・7）
+    {
+      // 5. ZIP（テーマ・Colab の取り込み）：中央の目録の 2 つの項目が同じ圧縮データを指す・局所の見出しと名前が違う → 読まずに断る
+      const { readZip, writeZip } = await import('../kit/core/zip-read.mjs');
+      const zlib = await import('node:zlib');
+      const body = new Uint8Array(200000), comp = zlib.deflateRawSync(body);
+      const one = writeZip([['a.bin', body, { comp }]]);
+      const dv = new DataView(one.buffer, one.byteOffset, one.byteLength);
+      const cdSize = dv.getUint32(one.length - 22 + 12, true), cdOff = dv.getUint32(one.length - 22 + 16, true);
+      const cen = one.slice(cdOff, cdOff + cdSize);
+      const twice = (rename) => {   // 同じ局所の見出しを指す中央の項目を 2 つ（2 つめは名前だけ b.bin）
+        const c2 = cen.slice(); c2[46] = 'b'.charCodeAt(0);
+        const out = new Uint8Array(cdOff + cdSize * 2 + 22);
+        out.set(one.subarray(0, cdOff)); out.set(cen, cdOff); out.set(rename ? c2 : cen, cdOff + cdSize);
+        const end = one.slice(one.length - 22), e = new DataView(end.buffer);
+        e.setUint16(8, 2, true); e.setUint16(10, 2, true); e.setUint32(12, cdSize * 2, true);
+        out.set(end, cdOff + cdSize * 2); return out;
+      };
+      const code = async (bytes) => { try { await readZip(bytes, { maxMembers: 10, maxMemberBytes: () => 1 << 20, maxTotalBytes: 1 << 24 }); return 'read'; } catch (e) { return e.code; } };
+      const c1 = await code(twice(true));
+      ok(c1 === 'zip-corrupt' || c1 === 'zip-overlap', `zip: two central entries pointing at the same compressed data are refused (${c1})`);
+      const renamed = writeZip([['a.bin', body, { comp }]]); renamed[cdOff + 46] = 'z'.charCodeAt(0);
+      ok(await code(renamed) === 'zip-corrupt', 'zip: a central entry whose local header has another name is refused');
+      ok(await code(one) === 'read', 'zip: the same member once is read');
+      // 6. 正規表現のバックトラック：細工した長い入力でも、索引の無いファイルの判定と貼り付けの判定は入力の長さに比例して終わる
+      const { pastePart, PASTE_MAX } = await import('../kit/core/llm-import.mjs');
+      const evil = ['<section '.repeat(400000), '<section class="' + ' '.repeat(1000000), ' \n'.repeat(1000000) + 'x', '<!--'.repeat(500000)];
+      let t0 = Date.now();
+      for (const x of evil) pastePart(x);
+      const tPaste = Date.now() - t0;
+      t0 = Date.now();
+      for (const x of evil) { try { await readPortable('<!DOCTYPE html>' + x); } catch { /* no-source */ } }
+      const tRead = Date.now() - t0;
+      ok(tPaste < scaled(3000) && tRead < scaled(6000), `crafted pastes and index-less files are judged in time linear in their length (paste ${tPaste} ms, read ${tRead} ms)`);
+      ok(pastePart('x'.repeat(PASTE_MAX + 1)).error.code === 'too-large', `a paste longer than ${PASTE_MAX} characters is refused before it is read`);
+      // 7. 文献：長すぎる記録は使わない。引用の数と組んだ HTML の長さの予算を超えたら、書式で組むのをやめて鍵の字のまま
+      const { referenceKeys, readArticle } = await import('../kit/core/article.mjs');
+      const { renderCitations } = await import('../kit/core/article-cite.mjs');
+      const refs = referenceKeys(JSON.stringify([{ id: 'ok1', type: 'book', title: 'T' }, { id: 'huge', type: 'book', title: 'x'.repeat(5000) }, { id: 'deep', type: 'book', note: [[[[[[[['x']]]]]]]] }]));
+      ok(refs.keys.has('ok1') && !refs.keys.has('huge') && !refs.keys.has('deep') && refs.problem, 'references.json: a record with a field over 4000 characters or nested too deep is an error and not used');
+      const { nodeEnv } = await import('../kit/build.mjs');
+      const items = [{ id: 'k1', type: 'book', title: 'A long title '.repeat(100), author: [{ family: 'F', given: 'G' }], issued: { 'date-parts': [[2020]] } }];
+      const art = readArticle({ path: 'article.md' }, () => Array.from({ length: 300 }, (_, i) => `## S${i}\n\nText [@k1].\n`).join('\n'), { lang: 'en' });
+      const r = renderCitations(art, items, { csl: nodeEnv.csl(), lang: 'en', style: 'apa', list: 'end', budget: { cites: 50, html: 1 << 20 } });
+      const formatted = [...r.groups.values()].filter((h) => !/egatari-cite-missing|>k1</.test(h)).length;
+      ok(formatted === 50 && r.problems.some((p) => p.code === 'articleCiteEngine' && /over the limit/.test(p.data.why)), `citations: formatting stops at the budget (${formatted} of 300 formatted) and says so`);
+    }
+
     // ---- 組み立てが読むもの（部品・テーマの設定・字の変数・ロゴ・親のテーマ）：外を指すリンクは読まない（組んだ文書に外のバイトが入らない）
     const SECRET = 'OUTSIDE-SECRET-BYTES-7f3a';
     const outB = path.join(sy, 'outside-b'); fs.mkdirSync(outB);

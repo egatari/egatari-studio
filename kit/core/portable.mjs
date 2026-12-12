@@ -10,6 +10,7 @@
 //   parseJsonStrict(text, opts)        同じ名前の重複を断る JSON の解析（原型のない object を作る）
 //
 // 鍵で引く表はすべて原型のない object か Map（__proto__ などの鍵で取り違えない）
+import { hasSlideSection, startsAsHtml } from './slide-sniff.mjs';
 import { boundedParse, PARSE_LIMITS } from './bounded-html.mjs';
 import { plural } from './plural.mjs';
 import { codeReasons } from './code-scan.mjs';
@@ -1850,12 +1851,10 @@ export function readDeckMeta(scan) {
 // 持ち運べる 1 ファイルでない文書（索引がない）が何か（読み手の知らせを分けるため。何も実行しない）：
 //   'play-only'（再生専用の派生：deck-meta の format が形式の id）・'built'（組んだ発表の HTML：deck-meta はあるが形式の id でない）・
 //   'source'（デッキの原稿 deck.html：deck-meta がなく、<section class="slide"> がある）・'other'
-const SLIDE_SECTION = /<section\b[^>]*?\bclass\s*=\s*(?:"(?:[^"]*\s)?slide(?:\s[^"]*)?"|'(?:[^']*\s)?slide(?:\s[^']*)?'|slide(?=[\s>]))/i;
-const HTML_START = /^\uFEFF?\s*(?:<!--[\s\S]*?-->\s*)*<(?:!doctype\s+html|html)\b/i;
 export function sourceKind(text, scan, deckMeta = readDeckMeta(scan)) {
   if (deckMeta && deckMeta.format === FID) return 'play-only';
   if (scan.byId.has('deck-meta')) return 'built';
-  return HTML_START.test(text) && SLIDE_SECTION.test(text) ? 'source' : 'other';
+  return startsAsHtml(text) && hasSlideSection(text) ? 'source' : 'other';   // 一度の走査（#189 の 6。kit/core/slide-sniff.mjs）
 }
 // input：文字列か UTF-8 のバイト列。opts.limits で上限を変えられる（試験用）
 // opts.extract：取り出すだけ（§7.1・§3.5・Player P7）。知らない major の版や知らない必須の機能（requires）の文書でも、1.x の規則で索引と塊の検査が

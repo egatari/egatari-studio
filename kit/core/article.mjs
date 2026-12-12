@@ -220,6 +220,21 @@ export function parseStep(value) {
   m = v.match(/^([\s\S]*?\S)\s*<([A-Za-z][A-Za-z0-9_-]{0,63}):(0|[1-9][0-9]{0,2}|concl)>$/);
   return m ? { text: m[1], slideKey: m[2], stepKey: m[3] } : null;
 }
+// 文献の記録の形の上限（#189 の 7）：入れ子の深さ・1 つの欄の字数・記録の全体の字数。超えた記録は誤り（組むときは使わない）
+export const REFERENCE_LIMITS = Object.freeze({ items: 10000, depth: 6, field: 4000, record: 32000 });
+function recordTooLarge(it) {
+  let n = 0, why = null;
+  const go = (x, d) => {
+    if (why) return;
+    if (d > REFERENCE_LIMITS.depth) { why = 'nested too deep'; return; }
+    if (typeof x === 'string') { if (x.length > REFERENCE_LIMITS.field) why = `a field longer than ${REFERENCE_LIMITS.field} characters`; n += x.length; }
+    else if (x && typeof x === 'object') for (const k of Object.keys(x)) { n += k.length + 4; go(x[k], d + 1); if (why) return; }
+    else n += 8;
+    if (!why && n > REFERENCE_LIMITS.record) why = `longer than ${REFERENCE_LIMITS.record} characters`;
+  };
+  go(it, 0);
+  return why;
+}
 // references.json（CSL-JSON の配列）の鍵と項目。読めなければ {keys: 空, items: [], problem}。
 // 項目の id は重ならず、鍵の書式（§9C.4）に合うこと（合わないものは誤り。組むときは使わない）
 export function referenceKeys(text, file = REFERENCES_FILE) {
@@ -227,8 +242,11 @@ export function referenceKeys(text, file = REFERENCES_FILE) {
   try { j = JSON.parse(text); } catch (e) { return { keys: new Set(), items: [], problem: D('error', 'articleReferences', '§9C.4', file, null, { why: 'not JSON' }) }; }
   if (!Array.isArray(j)) return { keys: new Set(), items: [], problem: D('error', 'articleReferences', '§9C.4', file, null, { why: 'not an array' }) };
   const keys = new Set(), items = [], bad = [];
+  if (j.length > REFERENCE_LIMITS.items) return { keys, items, problem: D('error', 'articleReferences', '§9C.4', file, null, { why: `more than ${REFERENCE_LIMITS.items} items` }) };
   for (const it of j) {
     if (!it || typeof it !== 'object' || Array.isArray(it) || typeof it.id !== 'string') { bad.push('(no id)'); continue; }
+    const big = recordTooLarge(it);
+    if (big) { bad.push(`${String(it.id).slice(0, 40)} (${big})`); continue; }
     if (!CITE_KEY_RE.test(it.id) || it.id.length > 64) { bad.push(it.id.slice(0, 40)); continue; }
     if (keys.has(it.id)) { bad.push(`${it.id} (twice)`); continue; }
     keys.add(it.id); items.push(it);

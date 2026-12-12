@@ -65,9 +65,22 @@ export function citationSettings(citations, { book = false, styles = Object.keys
 // 引用の字と一覧を作る。article：readArticle の結果。items：references.json の配列。
 // opts：csl（上）・lang・style・list（citationSettings の結果）・tokens（ファイルごとの章の印。numberArticle の files[].chapterAttr）
 // 返すもの：{groups: Map(citeGroup → HTML), narratives: Map(cite → HTML), end: 一覧の HTML か ''、chapters: Map(ファイルの番号 → HTML), problems}
+// 仕事と出力の共通の予算（#189 の 7）：書式で組む引用の数と、組んだ HTML（引用の字と一覧）の合計の長さ。長い文献を多くの短い章で引いても、
+// 出力が予算を超えたところで書式で組むのをやめ、残りは引用キーの字のまま（点検が知らせる）。一覧も予算の中だけ
+export const CITE_BUDGET = Object.freeze({ cites: 20000, html: 4 << 20 });
 export function renderCitations(article, items, opts) {
-  const { csl, lang = '', style = DEFAULT_CITATION_STYLE, list = 'end', tokens = [] } = opts;
+  const { csl, lang = '', style = DEFAULT_CITATION_STYLE, list = 'end', tokens = [], budget = CITE_BUDGET } = opts;
   const groups = new Map(), narratives = new Map(), chapters = new Map(), problems = [];
+  let spentCites = 0, spentHtml = 0, over = false;
+  const spend = (cites, html) => {
+    if (over) return false;
+    if (spentCites + cites > budget.cites || spentHtml + html > budget.html) {
+      over = true;
+      problems.push(D('warn', 'articleCiteEngine', '§9C.4', { why: `over the limit of ${budget.cites} formatted citations or ${budget.html} bytes of formatted citations and lists` }));
+      return false;
+    }
+    spentCites += cites; spentHtml += html; return true;
+  };
   let end = '', engineUsed = false;
   const byId = new Map();
   for (const it of Array.isArray(items) ? items : []) if (it && typeof it === 'object' && typeof it.id === 'string' && !byId.has(it.id)) byId.set(it.id, it);
@@ -105,15 +118,16 @@ export function renderCitations(article, items, opts) {
     for (const u of uses) {
       const known = u.cites.filter((c) => byId.has(c.key));
       let html = null;
-      if (engine && known.length === u.cites.length) {
+      if (engine && known.length === u.cites.length && !over) {
         try { html = u.narrative ? narrative(engine, u.cites[0], numeric, wrap) : cluster(engine, u.cites, wrap); } catch (e) { problems.push(D('warn', 'articleCiteEngine', '§9C.4', { why: String(e && e.message || e).split('\n')[0].slice(0, 120) })); html = null; }
+        if (html !== null && !spend(u.cites.length, html.length)) html = null;
       }
       // 書式で組めないとき（鍵が文献にない・citeproc がない・失敗）：鍵の字のまま（点検が誤りを知らせる）
       if (html === null) html = u.narrative ? wrap(u.cites[0].key, esc(u.cites[0].key)) : `(${u.cites.map((c) => wrap(c.key, esc(c.key) + (c.suffix ? `, ${esc(c.suffix)}` : ''))).join('; ')})`;
       (u.narrative ? narratives : groups).set(u.node, html);
     }
     // 一覧（§9C.6：<section data-egatari-references> の <li id="ref-…">。書式の順）
-    if (list !== 'none' && engine) {
+    if (list !== 'none' && engine && !over) {
       let bib = null;
       try { bib = engine.makeBibliography(); } catch (e) { problems.push(D('warn', 'articleCiteEngine', '§9C.4', { why: String(e && e.message || e).split('\n')[0].slice(0, 120) })); }
       if (bib && Array.isArray(bib[1])) {
@@ -125,7 +139,7 @@ export function renderCitations(article, items, opts) {
         });
         const words = LIST_TITLE[/^ja\b/i.test(lang) ? 'ja' : 'en'];
         const sec = `<section data-egatari-references=""><h2>${words}</h2>\n<ul class="egatari-references egatari-references-${numeric ? 'numeric' : 'author-date'}">\n${lis.join('\n')}\n</ul></section>`;
-        if (perChapter) chapters.set(scope[0], sec); else end = sec;
+        if (spend(0, sec.length)) { if (perChapter) chapters.set(scope[0], sec); else end = sec; }
       }
     }
   }
