@@ -439,6 +439,7 @@ const ja = {
   mismatchNotice: 'このファイルは、ビルドしたスライドと元のスライドが食い違っています。保存するとスライドを再ビルドします。',
   exportedNotice: 'このファイルは、作業フォルダ（スライドと台本のファイルを入れたフォルダ）からエクスポートしたものです。ここで編集しても、作業フォルダのファイルは変わりません。作業フォルダを持っていなければ、気にせずこのまま編集して保存できます。',
   exportedEdited: 'エクスポートしたあと、このファイルで編集した所があります。',
+  saveKeyAgain: (k) => `${k} をもう一度押すと保存します`,
   savedToast: (n) => `${n} に保存しました`, downloadedToast: (n) => `${n} をダウンロードしました（このブラウザでは保存のたびに新しいファイルになります。次はいちばん新しいものを開いてください）`,
   saveWarned: (n) => `（保存の警告 ${n} 件。「品質チェック」で見られます）`,
   // 段 A の保存で、新しい字をファイルの字体に足せなかった（字体のファイルを持たない・どの字体にもない字。kit/core/tier-a.mjs の changes.uncovered）
@@ -1006,6 +1007,7 @@ const en = {
   mismatchNotice: 'The built slides and the original slides disagree in this file. Saving rebuilds the slides.',
   exportedNotice: "This file was exported from a working folder (the folder that holds the slide and script files). Editing it here does not change the files in that folder. If you don't have the folder, you can edit and save this file as usual.",
   exportedEdited: 'This file has been edited since it was exported.',
+  saveKeyAgain: (k) => `Press ${k} again to save`,
   savedToast: (n) => `Saved to ${n}`, downloadedToast: (n) => `Downloaded ${n} (in this browser each save makes a new file; next time, open the newest one)`,
   saveWarned: (n) => ` (${n} save warning${n === 1 ? '' : 's'}; see Quality check)`,
   fontFallback: (chars) => `The new characters (${chars}) could not be added to the file's fonts, so they show in the font of the device that opens the file. To make them look the same everywhere, use other characters or save again in Studio at studio.egatari.org`,

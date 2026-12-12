@@ -306,6 +306,16 @@ try {
         'vcsPathProblem: .git, .hg, .svn, _darcs, CVS and .jj in any segment and any case, and the Windows short name GIT~1; not .cache, .gitignore or .github');
     }
 
+    // ---- プレビューの枠からの保存（#189 の 2）：枠の知らせ app-save-key は文書のスクリプトでも送れるので、本物の保存（ファイル ▾ › 保存）を呼ばない。
+    //      編集アプリに focus を戻して「もう一度押すと保存」と知らせるだけ（押した動きは tools/test-app-shortcut-save.mjs が確かめる）
+    {
+      const main = fs.readFileSync(path.join(ROOT, 'app/main.js'), 'utf8');
+      const fn = main.slice(main.indexOf('function saveKeyFromPreview()'), main.indexOf('\n}', main.indexOf('function saveKeyFromPreview()')));
+      const handlers = [...main.matchAll(/m\.type === 'app-save-key'\)\s*([^;]+);/g)].map((x) => x[1].trim());
+      ok(handlers.length === 1 && handlers[0] === 'saveKeyFromPreview()' && fn.length > 0 && !/saveKey\(\)|b-save|\.click\(/.test(fn),
+        `the preview's save message only returns the focus to the editor and asks to press again; it does not save (${JSON.stringify(handlers)})`);
+    }
+
     // ---- 組み立てが読むもの（部品・テーマの設定・字の変数・ロゴ・親のテーマ）：外を指すリンクは読まない（組んだ文書に外のバイトが入らない）
     const SECRET = 'OUTSIDE-SECRET-BYTES-7f3a';
     const outB = path.join(sy, 'outside-b'); fs.mkdirSync(outB);
