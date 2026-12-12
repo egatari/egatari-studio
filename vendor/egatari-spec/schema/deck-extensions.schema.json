@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://egatari.org/schema/deck-extensions.schema.json",
+  "title": "Egatari 1.0 runtime extension data (#deck-extensions)",
+  "description": "{<extension name>: <data>} (§4, §9A): the extension data players consume, copied from the index's extensions for the extensions whose definition says so. Each extension's definition (extensions/*.md) gives the shape of its data; a player ignores an extension it does not implement.",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^[a-z][a-z0-9]{0,31}$"
+  },
+  "additionalProperties": {
+    "type": "object",
+    "required": [
+      "v"
+    ],
+    "properties": {
+      "v": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "description": "The same members as the index's extensions entry (§9A), as far as the definition copies them."
+  }
+}
