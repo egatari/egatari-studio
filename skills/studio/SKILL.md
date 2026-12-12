@@ -11,7 +11,7 @@ Always reply in the language the user writes in. Write slides and narration in t
 
 <!-- generated: instruction-version -->
 **指示のバージョン：cb6b1e5d**
-**スキルのバージョン：0.7.0-rc.1**
+**スキルのバージョン：0.7.0-rc.2**
 <!-- /generated: instruction-version -->
 
 make の「スキルのバージョン」の行（前のバージョンでは「スキルの版」）と違えば、両方のプラグインを更新するよう利用者に伝える。
@@ -103,7 +103,7 @@ CLI では R-output の灰色の枠（コードブロック）の代わりに作
    - ファイルの情報は構成案で聞いたものを使い、ここで止めて聞かない
    - 「再生専用」「生徒に配る」と言われたら、`npx egatari@~0.7.0-0 build <deck> --play-only` → `<deck>/<題名>.play.ega.html` も作る：編集できるスライドと台本を含まない再生専用。参加者（生徒など）に配布するのはこちら
    - 「LMS 用」「SCORM」「Moodle」と言われたら、`npx egatari@~0.7.0-0 build <deck> --scorm` → `<題名>.scorm.zip`（LMS に入れる SCORM 1.2 のパッケージ。中身は再生専用で、LMS が参加者の進み具合を記録する）
-   - いくつかの言語を 1 つのパッケージにするときは、翻訳の作業フォルダを言語のボタンの順に並べて渡す：`npx egatari@~0.7.0-0 build ja/ en/ --scorm`（翻訳は同じ docId。同じ言語が 2 つあるときやフォルダが 1 つだけのときは断られる）。詳しくは <!-- generated: doc distributing.ja.md#lms-で進み具合を取るscorm -->https://github.com/egatari/egatari-studio/blob/v0.7.0-rc.1/docs/distributing.ja.md#lms-で進み具合を取るscorm<!-- /generated: doc --> の「いくつかの言語を 1 つのパッケージに」
+   - いくつかの言語を 1 つのパッケージにするときは、翻訳の作業フォルダを言語のボタンの順に並べて渡す：`npx egatari@~0.7.0-0 build ja/ en/ --scorm`（翻訳は同じ docId。同じ言語が 2 つあるときやフォルダが 1 つだけのときは断られる）。詳しくは <!-- generated: doc distributing.ja.md#lms-で進み具合を取るscorm -->https://github.com/egatari/egatari-studio/blob/v0.7.0-rc.2/docs/distributing.ja.md#lms-で進み具合を取るscorm<!-- /generated: doc --> の「いくつかの言語を 1 つのパッケージに」
    - 「ただの HTML にして」と言われたときだけ、`npx egatari@~0.7.0-0 build <deck>/deck.html` → `<deck>/out/deck.html`（単一の HTML）
 10. **終わりの報告**：`.ega.html` のパス（再生専用も作ったならそのパスも）を書き、<https://studio.egatari.org/> で開くと編集や音声の追加ができると添える。ライセンスと著作権を聞いて答えがなかったときは、書かずに作ったことと、`egatari.json` の `metadata` に書いて作り直せば含まれることを添える
 
@@ -144,7 +144,7 @@ CLI では R-output の灰色の枠（コードブロック）の代わりに作
      logos/cover.png
      LICENSE      ロゴ・フォントの使用の条件（Egatari ファイルに一緒に含まれる）
    ```
-   - 色は変数だけで決める（`docs/reference.ja.md`「テーマ」の変数の表：<!-- generated: doc reference.ja.md#テーマ -->https://github.com/egatari/egatari-studio/blob/v0.7.0-rc.1/docs/reference.ja.md#テーマ<!-- /generated: doc -->）。箱の位置を動かす CSS は書かない（書くなら `metrics` を宣言する）。
+   - 色は変数だけで決める（`docs/reference.ja.md`「テーマ」の変数の表：<!-- generated: doc reference.ja.md#テーマ -->https://github.com/egatari/egatari-studio/blob/v0.7.0-rc.2/docs/reference.ja.md#テーマ<!-- /generated: doc -->）。箱の位置を動かす CSS は書かない（書くなら `metrics` を宣言する）。
    - フォントを替えるなら `theme.json` の `fonts`（Studio が含められる一覧から）。
    - 表紙の背景に画像を敷くには、画像をテーマのフォルダに置き、`tokens.css` で相対の `url()` を書く（例：`--cover-bg: url(cover.png) center/cover no-repeat;`）。ビルドが画像を埋め込み、テーマの hash と Egatari ファイルにも含まれる。テーマのフォルダの外のファイルは使えない（警告が出て拒まれる）。ないファイルは警告が出て `url()` のまま残る。ロゴは `theme.json` の `logos`。
 3. **確認する**：サンプルを `--theme <名前>` でビルドし、`npx egatari@~0.7.0-0 check` の `textContrast` が出ないこと（役割の色と地のコントラスト 4.5:1）、表紙のロゴの大きさを目で見る。
