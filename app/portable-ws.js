@@ -1,5 +1,5 @@
 // 持ち運べる 1 ファイルから取り出した原稿の作業場所と、その確かめ（Worker もブラウザの API も使わない。Node の単体の試験でも動く）。説明は portable.js
-import { manifestFromAudio, excludedReason, folderConfig, UNPACKED_RECORD, unpackedRecordText } from '../kit/core/portable.mjs';
+import { manifestFromAudio, excludedReason, folderConfig, UNPACKED_RECORD, unpackedRecordText, vcsPathProblem } from '../kit/core/portable.mjs';
 import { audioState } from '../kit/core/audio-core.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
@@ -60,6 +60,8 @@ export function folderFiles(ws) {
 }
 export async function writeToDirectory(dir, files) {
   if (!(await dir.keys().next()).done) throw Object.assign(new Error(`${dir.name} is not empty`), { code: 'not-empty' });
+  // 版管理の制御のフォルダ（.git など）は書かない（CLI の unpack と同じ。handoff #189 の 1）。書く前にすべて照らす
+  for (const rel of files.keys()) { const why = vcsPathProblem(rel); if (why) throw Object.assign(new Error(`refusing to write "${rel}": ${why}`), { code: 'bad-path' }); }
   let n = 0;
   for (const rel of [...files.keys()].sort()) {
     const why = badRel(rel);

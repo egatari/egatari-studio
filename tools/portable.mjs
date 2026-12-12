@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { readPortable, manifestFromAudio, FormatError, RE, LIMITS, folderConfig, parseJsonStrict, exportPortable, exportedState, UNPACKED_RECORD, unpackedRecordText } from '../kit/core/portable.mjs';
+import { readPortable, manifestFromAudio, FormatError, RE, LIMITS, vcsPathProblem, folderConfig, parseJsonStrict, exportPortable, exportedState, UNPACKED_RECORD, unpackedRecordText } from '../kit/core/portable.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { updateConfig } from '../kit/core/config-file.mjs';
 import { LOCK_FILE, VENDOR_COMPONENTS, VERSION_RE, resolveComponent, parseLock, versionForSha } from '../kit/core/components-lock.mjs';
@@ -92,6 +92,9 @@ export async function unpack(file, dir, { force = false } = {}) {
   const written = [];
   // 書く先は <dir> の中だけで、途中のフォルダも書く先もシンボリックリンクでないこと（壊れたリンクも。kit/safe-fs.mjs）。
   // どれか 1 つでも断るなら、何も書かないうちに断る
+  // 版管理の制御のフォルダ（.git など）は書かない（handoff #189 の 1）。1 つでもあれば何も書かない
+  const vcs = Object.keys(files).sort().filter((rel) => vcsPathProblem(rel));
+  if (vcs.length) throw new FormatError('bad-path', `refusing to unpack: ${vcs.length} path${vcs.length === 1 ? '' : 's'} inside a version control folder (${vcs.slice(0, 3).join(', ')}): ${vcsPathProblem(vcs[0])}`);
   const targets = Object.keys(files).sort().map((rel) => {
     const target = path.resolve(real, ...rel.split('/'));
     if (!target.startsWith(real + path.sep)) throw new FormatError('bad-path', `refusing to write outside ${dir}: ${rel}`);
