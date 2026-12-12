@@ -306,6 +306,16 @@ try {
         'vcsPathProblem: .git, .hg, .svn, _darcs, CVS and .jj in any segment and any case, and the Windows short name GIT~1; not .cache, .gitignore or .github');
     }
 
+    // ---- ファイルに入っているプレーヤー（取り込んだ実行系）でのプレビュー（#189 の 4。format spec §7.2）：前のバージョンのファイルと、
+    //      このバージョンに無いパーツを使うファイルは、作り直さずにファイルそのもの（S.base = 元のバイト）をプレビューで再生する。どちらも、その前にいつも聞く
+    //      （押した動きは tools/test-app-earlier.mjs と tools/test-app.mjs が確かめる）
+    {
+      const main = fs.readFileSync(path.join(ROOT, 'app/main.js'), 'utf8');
+      const sites = [...main.matchAll(/S\.base = (?:P\.)?original\b/g)].map((m) => main.slice(Math.max(0, m.index - 1600), m.index));
+      ok(sites.length === 2 && sites.every((before) => /ownPlayerDialog\(\)/.test(before.slice(before.lastIndexOf('\nasync function ') >= 0 ? before.lastIndexOf('\nasync function ') : 0))),
+        `the file's own player plays in the preview only after asking: every place that loads the file's own bytes into the preview asks first (${sites.length} places)`);
+    }
+
     // ---- 組み立てが読むもの（部品・テーマの設定・字の変数・ロゴ・親のテーマ）：外を指すリンクは読まない（組んだ文書に外のバイトが入らない）
     const SECRET = 'OUTSIDE-SECRET-BYTES-7f3a';
     const outB = path.join(sy, 'outside-b'); fs.mkdirSync(outB);

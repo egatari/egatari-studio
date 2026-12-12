@@ -1892,11 +1892,21 @@ async function ensureRights() {
 function jsFiles(listing) {
   return [...listing.files.keys()].filter((rel) => /\.(m|c)?js$/i.test(rel) && !rel.split('/').some((x) => x.startsWith('.'))).slice(0, 5).map((rel) => 'script file ' + rel);
 }
-function codeDialog(lead, reasons, mislabelled) {
+// ownPlayer：ファイルに入っているプレーヤー（取り込んだ実行系）でプレビューするときは、そのことも書く（#189 の 4）
+function codeDialog(lead, reasons, mislabelled, ownPlayer = false) {
   return ask({ title: T.codeTitle, kind: 'warn', body: [
     el('p', { id: 'code-lead', text: lead }),
+    ownPlayer ? el('p', { id: 'own-player-lead', text: T.ownPlayerLead }) : null,
     mislabelled ? el('p', { id: 'code-mislabel', cls: 'note bad', text: T.codeMislabelled }) : null,
     reasons && reasons.length ? el('p', { id: 'code-why', cls: 'hint', text: T.codeWhy(reasons.slice(0, 5).join(', ') + (reasons.length > 5 ? ' …' : '')) }) : null,
+    el('p', { cls: 'hint', text: T.codeSandbox })],
+  buttons: [{ id: 'cancel', label: T.cancel }, { id: 'run', label: T.codeRun, pri: true }] });
+}
+// ファイルに入っているプレーヤー（取り込んだ実行系。前のバージョンのファイル・このバージョンに無いパーツを使うファイル）でプレビューする前に、
+// いつも聞く（#189 の 4。format spec §7.2：編集アプリは文書の実行系を自分では走らせない。枠の中でも、走らせる前に許しを取る）
+function ownPlayerDialog() {
+  return ask({ title: T.ownPlayerTitle, kind: 'warn', body: [
+    el('p', { id: 'own-player-lead', text: T.ownPlayerLead }),
     el('p', { cls: 'hint', text: T.codeSandbox })],
   buttons: [{ id: 'cancel', label: T.cancel }, { id: 'run', label: T.codeRun, pri: true }] });
 }
@@ -2072,12 +2082,17 @@ async function openPortableNow(input) {
   if (noteKeeper && S.portable === P) { try { const n = await noteKeeper.restore(); if (n) toast(T.notesKept.restored(n)); } catch (e) { console.warn('[editor] cannot restore the comments', e); } }
   showDeck(name, name);
   if (P.requiresMissing) {
-    // 依存不足は新しく組むときだけ断る。既存のファイルは自分の再生器で、残るパーツを再生する。
-    S.base = P.original; S.baseAudio = []; S.slides = analyzeSlideIds(P.original).slides; S.warn = [...r.warnings]; S.preview = true; S.allowed = true;
+    // 依存不足は新しく組むときだけ断る。既存のファイルは自分の再生器で、残るパーツを再生する。再生器を動かす前に聞く（#189 の 4）。
+    // 断ったら、開いたまま（読むだけ・直せる所だけ）でプレビューと縮図と発表者ビューを読み込まない
+    blankPreview();
+    const go = (await ownPlayerDialog()) === 'run' && S.portable === P;
+    if (S.portable !== P) return false;
+    S.base = P.original; S.baseAudio = []; S.slides = analyzeSlideIds(P.original).slides; S.warn = [...r.warnings]; S.preview = true; S.allowed = go;
+    if (!go) { S.codeOk = false; toast(T.ownPlayerDeclined, true); }
     showWarn();
     slidesPanel.refresh();
     status('');
-    loadFrame();
+    if (go) loadFrame();
   } else await rebuild('open');
   if (!input.noDraftOffer) await offerDraft(P, ws);
   return true;
@@ -2145,7 +2160,7 @@ async function applyDraft(d, P, ws) {
 
 // ---------------------------------------------------------------- 旧形式のファイル・作業フォルダ（app/earlier-draft.js。format spec §7.1）
 // ファイル：組み直さない（この版の組み立てで作り直すと、別のプレーヤーの別の教材になる）。ファイルそのもの（自分のプレーヤー）を
-// プレビューで再生し、編集・保存は断る（P.readOnly）。教材独自のコード（取り出した原稿の中身から。§6）があれば、再生の前に聞く。
+// プレビューで再生し、編集・保存は断る（P.readOnly）。ファイルのプレーヤーで再生してよいかを、再生の前にいつも聞く（#189 の 4。独自のコードもあれば同じ確かめに書く）。
 // ファイルのプレーヤーそのものは、ほかの教材のコードと同じく sandbox の枠の中で、この版の決まり（CSP）の下で動く
 async function openEarlierFile(name, bytes, r, early, handle) {
   let reasons;
@@ -2157,11 +2172,10 @@ async function openEarlierFile(name, bytes, r, early, handle) {
   }
   const mislabelled = r.index.profile !== 'extended' && reasons.length > 0;
   const extended = r.index.profile === 'extended' || reasons.length > 0;
-  if (extended) {
-    blankPreview();
-    const v = await codeDialog(T.codeLeadFile, reasons, mislabelled);
-    if (v !== 'run') { status(''); toast(T.codeDeclined, true); if (S.ws && S.base && S.codeOk !== false) loadFrame(); return false; }
-  }
+  // ファイルのプレーヤーで再生する：独自のコードがあってもなくても、始める前にいつも聞く（#189 の 4）。コードもあれば 1 つの確かめにまとめる
+  blankPreview();
+  const v = extended ? await codeDialog(T.codeLeadFile, reasons, mislabelled, true) : await ownPlayerDialog();
+  if (v !== 'run') { status(''); toast(extended ? T.codeDeclined : T.ownPlayerDeclined, true); if (S.ws && S.base && S.codeOk !== false) loadFrame(); return false; }
   const links = await draftLinks(early.made, EN ? 'en' : 'ja');
   stopPoll();
   const original = new TextDecoder().decode(bytes);
