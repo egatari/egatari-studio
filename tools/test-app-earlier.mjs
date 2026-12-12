@@ -5,7 +5,7 @@
 //    開く Studio の版（versions.json にあればその版、なければ 1.0 より前の最も新しい版、読めなければ凍結した写しの範囲か v0.4.8）・作業フォルダ（egatari.json があり、どのスライドにも id がない。手で足した id のないスライドだけでは前の版にしない）
 // 2. 編集アプリ（tools/build-app.mjs で組んで 127.0.0.1 で配る。versions.json のあるサイト /site/ とないところ /nosite/）：
 //    仕様の試験用のファイル（vendor/egatari-spec/fixtures/documents の legacy-heading-keys。仕様が 1.0 より前の例として残す、player のない草案のファイル）を開くと知らせと 2 つのボタン（正しい URL）が出て、
-//    ファイルそのものがプレビューで再生され、編集・保存は断る。player を足した写し（1.0 のファイルのつもり）と、この Studio が書き出したものは知らせなし。
+//    ファイルそのものがプレビューで再生され（再生の前に、ファイルのプレーヤーで再生してよいかを聞く。#189 の 4）、編集・保存は断る。player を足した写し（1.0 のファイルのつもり）と、この Studio が書き出したものは知らせなし。
 //    player がなく generator がこの Studio の版のもの（0.6.0 より前のリリースが同じ版の番号で書いたもの）は知らせあり。
 //    英語の画面。作業フォルダ：egatari.json と id のないスライド → 知らせ（npm run ids。編集は断らない）→ id を付けて組み直すと知らせが消える。id のあるフォルダに id のないスライドを手で足しても知らせなし。egatari.json のないフォルダは知らせなし
 import fs from 'node:fs';
@@ -105,10 +105,18 @@ async function newPage(where, lang = 'ja') {
   await page.waitForFunction(() => !!window.__APP_TEST);
   return page;
 }
-const openFile = (page, key) => page.evaluate(([b64, name]) => {
-  const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  return window.__APP_TEST.openFile({ bytes: u, name });
-}, [Buffer.from(FILES[key]).toString('base64'), key + FORMAT.FILE_EXT]);
+// ファイルのプレーヤーで再生する前の確かめ（#189 の 4）：出たら answer（'run' か 'cancel'）を押し、出たかを asked に残す
+const asked = {};
+const openFile = async (page, key, answer = 'run') => {
+  const call = page.evaluate(([b64, name]) => {
+    const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return window.__APP_TEST.openFile({ bytes: u, name });
+  }, [Buffer.from(FILES[key]).toString('base64'), key + FORMAT.FILE_EXT]);
+  const seen = await Promise.race([call.then(() => false), page.waitForSelector('#dlg[open] #own-player-lead', { timeout: scaled(30000) }).then(() => true, () => false)]);
+  asked[key] = seen;
+  if (seen) await page.click(`#dlg[open] #dlg-${answer}`);
+  return call;
+};
 const state = (page) => page.evaluate(() => window.__APP_TEST.state());
 const notice = (page) => page.evaluate(() => {
   const n = document.getElementById('notice-earlier');
@@ -137,7 +145,9 @@ async function toastAfter(page, fn) {
 try {
   // 2a. サイト（versions.json あり）・日本語
   const page = await newPage('site');
-  ok(await openFile(page, 'draft') === true, 'file: a pre-1.0 file opens (not refused)');
+  // 確かめで断る：開かず、プレビューに何も読み込まない
+  ok(await openFile(page, 'draft', 'cancel') === false && asked.draft && (await state(page)).earlier == null && await previewSlides(page, 2000) === 0, 'file: before playing with the file\'s own player, Studio asks; Cancel → not opened, nothing runs');
+  ok(await openFile(page, 'draft') === true && asked.draft, 'file: a pre-1.0 file opens (not refused) after “Start the preview” in the own-player prompt');
   let n = await notice(page);
   ok(n && n.kind === 'file' && n.visible && !n.readonly, 'file: the earlier-version notice is shown (instead of the generic read-only line)');
   ok(n && n.lead === '旧形式のファイルです（Egatari Studio v0.3.1 で作成）。 このまま再生できますが、このバージョンの Studio では編集・保存はできません。以前のバージョンの Studio で開けば、これまでどおり編集できます。このバージョンで編集するには、移行の手引きに沿って移行してください。', 'file: notice names the situation and what to do ' + JSON.stringify(n && n.lead));
@@ -152,7 +162,7 @@ try {
 
   ok(await openFile(page, 'v047') === true && (n = await notice(page)) && n.studio.href === HOST + 'site/v0.4.7/' && n.lead.includes('v0.4.7 で作成'), 'file: made with 0.4.7 (listed) → v0.4.7/ ' + JSON.stringify(n && n.studio));
 
-  ok(await openFile(page, 'v10') === true, 'file: a 1.0 file (player added) opens');
+  ok(await openFile(page, 'v10') === true && !asked.v10, 'file: a 1.0 file (player added) opens, without the own-player prompt');
   st = await state(page);
   ok(!(await notice(page)) && st.earlier === null, 'file: a 1.0 file has no earlier-version notice');
   ok(await openFile(page, 'mine') === true && (n = await notice(page)) && n.kind === 'file' && n.lead.includes(`v${VERSION} で作成`), `file: no player, generator this Studio's version (${VERSION}) → the notice (preDraft decides) ` + JSON.stringify(n && n.lead));

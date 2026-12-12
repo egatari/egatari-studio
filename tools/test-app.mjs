@@ -679,10 +679,17 @@ try {
       const openFile = async (name, run = true) => {
         const n0 = await loads();
         const p = page.evaluate((name) => window.__APP_TEST.openFile({ handle: window.__pf[name] }), name);
-        const asked = await Promise.race([p.then(() => false), page.waitForSelector('#dlg[open] #dlg-run', { timeout: scaled(30000) }).then(() => true)]);
-        let blank = null;
-        if (asked) { if ((await loads()) !== n0) throw new Error('preview loaded before the code notice'); blank = await previewBlank(); await clickDlg(page, run ? '#dlg-run' : '#dlg-cancel'); }
-        return { r: await p, n0, asked, blank };
+        // 確かめは 2 つまで：独自のコード（#code-lead）と、ファイルのプレーヤーで再生する（#own-player-lead。#189 の 4。依存不足のファイル）
+        let asked = false, ownPlayer = false, blank = null;
+        for (let i = 0; i < 2; i++) {
+          const lead = await Promise.race([p.then(() => null), page.waitForSelector('#dlg[open] #code-lead, #dlg[open] #own-player-lead', { timeout: scaled(30000) })]);
+          if (!lead) break;
+          if ((await loads()) !== n0) throw new Error('preview loaded before the question');
+          if (await lead.getAttribute('id') === 'code-lead') { asked = true; blank = await previewBlank(); } else { ownPlayer = true; if (blank === null) blank = await previewBlank(); }
+          await clickDlg(page, run ? '#dlg-run' : '#dlg-cancel');
+          await lead.waitForElementState('hidden').catch(() => {});
+        }
+        return { r: await p, n0, asked, ownPlayer, blank };
       };
       const pstate = () => page.evaluate(() => window.__APP_TEST.state());
       const dlgOpen = () => page.evaluate(() => document.getElementById('dlg').open);
@@ -713,7 +720,7 @@ try {
       // 依存不足の既存ファイル：元の再生器で再生し、段 A だけを編集・保存できる。
       await putFile('missing-parts' + FORMAT.FILE_EXT, missingParts);
       o = await openFile('missing-parts' + FORMAT.FILE_EXT);
-      ok(o.r === true, 'portable: existing file with unavailable part requirements still opens');
+      ok(o.r === true && o.ownPlayer && o.blank, 'portable: existing file with unavailable part requirements still opens, after asking before its own player runs (the preview is blank behind the question)');
       f = await waitLoads(o.n0);
       const missingState = await f.evaluate(() => ({ status: egatariParts.status(), bars: !!document.querySelector('m-bars svg rect, m-bars svg path') }));
       ok(missingState.status.failed.some((p) => p.name === 'probe' && p.reason === 'missing') && missingState.bars,
