@@ -688,6 +688,56 @@ export async function isStale(record, seg) {
   return record.inputHash !== await inputHash(seg);
 }
 // fileShas：{path: sha256}（audio/ の下は入れない）
+// §3.4「2 つの層の一致」：索引と deck-meta の両方に書く項目
+export const LAYER_KEYS = ['format', 'version', 'contracts', 'generator', 'docId', 'sourceSha256', 'player'];
+// 値が同じか。object は両方にある鍵だけを比べる（片方にだけある知らない項目は、後のバージョンの足し分として読み飛ばす。§7.1）。配列と値はそのまま
+const layerSame = (a, b) => {
+  if (isObj(a) && isObj(b)) return Object.keys(a).every((k) => !Object.hasOwn(b, k) || layerSame(a[k], b[k]));
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => layerSame(x, b[i]));
+  return a === b;
+};
+// metadata から deck-meta に写す項目（§3.4・§4）。写すのは MUST なので、片方にだけあるのも違い
+export const LAYER_COPIED = ['license', 'copyright', 'attribution', 'creators', 'primary'];
+// 索引の extensions から deck-extensions に写す拡張（§9A。定義が写せというもの）：embed はそのまま、cast は画像のパスを egatari:<blobId> にしたもの
+// （facePart は実行系だけ）。live は版 1 を書き出しのとき実行系に足すので、両方にあるときだけ比べる
+function runtimeCopyOf(ix) {
+  const x = isObj(ix.extensions) ? ix.extensions : {}, out = {};
+  if (isObj(x.embed)) out.embed = x.embed;
+  // 画像がファイルに無い cast は、書き手が写さない（知らせだけ）ので比べない
+  if (isObj(x.cast) && castImagePaths(x.cast).every((p) => isObj(ix.files) && typeof ix.files[p] === 'string')) out.cast = castImages(x.cast, (p) => SCHEME + ix.files[p]);
+  return out;
+}
+// Studio の v0.7.0-rc.1 まで（primary を deck-meta に写す前）の作り手か。X.Y.Z と -rc.N（+… の build の印は見ない）
+export function primaryNotCopiedYet(generator) {
+  if (!isObj(generator) || generator.name !== GENERATOR) return false;
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(generator.version ?? ''));
+  if (!m) return false;
+  const core = [+m[1], +m[2], +m[3]], pre = m[4];
+  const cmp = core[0] - 0 || core[1] - 7 || core[2] - 0;
+  if (cmp !== 0) return cmp < 0;
+  const rc = pre && /^rc\.(\d+)$/.exec(pre);
+  return !!rc && +rc[1] <= 1;
+}
+// 違う項目の名前の一覧（LAYER_KEYS・metadata.<写す項目>・extensions.<拡張> の順）。前の草案（preDraft）の deck-meta には player がないので、player は比べない。
+// runtimeExt：実行系の deck-extensions（なければ null）
+export function layerDifferences(ix, deckMeta, { preDraft = false, runtimeExt } = {}) {
+  const out = LAYER_KEYS.filter((k) => !(preDraft && k === 'player') && !layerSame(ix[k], deckMeta[k]));
+  const md = isObj(ix.metadata) ? ix.metadata : {};
+  // primary は Studio が v0.7.0-rc.1 まで deck-meta に写していなかったので、その Studio が作ったファイルは deck-meta に無いだけなら違いにしない
+  // （値が違えば違い。rc.2 から後と、ほかの作り手のファイルは無いのも違い）
+  for (const k of LAYER_COPIED) {
+    if (k === 'primary' && own(md, k) && !own(deckMeta, k) && primaryNotCopiedYet(ix.generator)) continue;
+    if (own(md, k) !== own(deckMeta, k) || !layerSame(md[k], deckMeta[k])) out.push('metadata.' + k);
+  }
+  if (runtimeExt !== undefined) {
+    const want = runtimeCopyOf(ix), got = isObj(runtimeExt) ? runtimeExt : {};
+    const strip = (c) => { if (!isObj(c)) return c; const { facePart, ...rest } = c; return rest; };
+    for (const k of Object.keys(want)) if (!own(got, k) || !layerSame(want[k], k === 'cast' ? strip(got[k]) : got[k]) || !layerSame(k === 'cast' ? strip(got[k]) : got[k], want[k])) out.push('extensions.' + k);
+    const ixLive = isObj(ix.extensions) ? ix.extensions.live : undefined;
+    if (own(got, 'live') && ixLive !== undefined && !layerSame(ixLive, got.live)) out.push('extensions.live');
+  }
+  return out;
+}
 export function sourceSha256(fileShas) {
   const paths = Object.keys(fileShas).filter((p) => !p.startsWith('audio/')).sort(cmpCodePoint);
   return sha256Hex(paths.map((p) => `${p}\t${fileShas[p]}\n`).join(''));
@@ -1464,6 +1514,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
     ...(metadata.completion ? { completion: metadata.completion } : {}),
     // 権利の表示と作成者（format spec §4・§7.3）：再生専用の派生は索引を持たないので、ここに写したものだけが残る
     ...Object.fromEntries(DECK_META_RIGHTS.filter((k) => own(metadata, k)).map((k) => [k, k === 'creators' ? [...metadata[k]] : metadata[k]])),
+    // 主な見せ方（§1.2）も写す（§3.4 の写す項目、§4 の deck-meta.primary）
+    ...(own(metadata, 'primary') ? { primary: metadata.primary } : {}),
     // 編集の記録（§3.6.1・§7.3）：再生専用の派生にも「編集」が残るように
     ...(metadata.edits ? { edits: metadata.edits.map((x) => ({ ...x })) } : {}),
     // 見せるモードと見え方（§1.2）：再生専用の派生にも残るように deck-meta に写す（Player P1 が読む）
@@ -1927,12 +1979,21 @@ export async function readPortable(input, opts = {}) {
   const computed = await sourceSha256(shas);
   // §3.4：索引の値・計算し直した値・deck-meta の値のどれか 2 つが違えば「組んだ教材と原稿が食い違う」（段 A の編集はしない）
   if (computed !== ix.sourceSha256) warnings.push('the built slides and their source disagree (the index sourceSha256 does not match its files): tier A edits are not allowed');
-  const sourceMatches = !!deckMeta && deckMeta.sourceSha256 === ix.sourceSha256 && computed === ix.sourceSha256;
+  // §3.4「2 つの層の一致」：索引と deck-meta の両方にある項目（LAYER_KEYS）は同じ値。どれかが違えば sourceSha256 の食い違いと同じに扱う（知らせて段 A の編集をしない。編集では索引が正）
+  const runtimeExtEl = scan.byId.get(RUNTIME_EXT_ID);
+  let runtimeExt = null;
+  if (runtimeExtEl) { try { runtimeExt = parseJsonStrict(runtimeExtEl.text); } catch { runtimeExt = { unreadable: true }; } }
+  const layerDiff = deckMeta ? layerDifferences(ix, deckMeta, { preDraft, runtimeExt }) : [];
+  const sourceMatches = !!deckMeta && deckMeta.sourceSha256 === ix.sourceSha256 && computed === ix.sourceSha256 && !layerDiff.length;
   if (!deckMeta) warnings.push('no deck-meta in the runtime layer');
   else {
     for (const e of validateDeckMeta(deckMeta, { preDraft })) warnings.push(e);
     if (deckMeta.sourceSha256 !== ix.sourceSha256) warnings.push('the built slides and their source disagree (deck-meta.sourceSha256 differs from the index): tier A edits are not allowed');
-    if (deckMeta.docId !== ix.docId) warnings.push('deck-meta.docId differs from the index docId');
+    for (const k of layerDiff) {
+      if (k === 'sourceSha256') continue;
+      const where = k.startsWith('extensions.') ? `deck-extensions.${k.slice(11)} differs from the index ${k}` : k.startsWith('metadata.') ? `deck-meta.${k.slice(9)} differs from the index ${k}` : `deck-meta.${k} differs from the index`;
+      warnings.push(`the two layers disagree (${where}, §3.4): tier A edits are not allowed`);
+    }
   }
   // ファイルの決まり（§4.2）：置き場所と中身（基準と、実行系が宣言した拡張の行き先だけ）。合わなければ知らせる（再生はできる。前の草案には決まりがない）
   if (preDraft) warnings.push(`the file was made with a draft of ${FORMAT.DISPLAY_NAME} before the 1.0 file shape (no player, §7.1)`);

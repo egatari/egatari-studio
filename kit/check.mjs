@@ -48,7 +48,7 @@ import { referenceVoices, matchReference } from './core/ref-voice.mjs';
 import { excludedReason } from './core/portable.mjs';
 import { FORMAT } from './core/format.mjs';
 import { planAttachments, inspectAttachment, ATTACH_LIMITS } from './core/attachments.mjs';
-import { normalizeKey, noteProblems, faceProblems, langSpanProblems } from './narration.mjs';
+import { normalizeKey, noteProblems, faceProblems, langSpanProblems, MARK_EFFECTS } from './narration.mjs';
 import { readingProblems, readingGaps, orphanSteps, orphanDetail, formulaLike, formulaText, narrationLang, textLang } from './core/narration-lint.mjs';
 import { cleanErrorText, componentError } from './core/error-text.mjs';
 import { partReportFinding, message, where, ruleOf, renderNoiseMessage } from './check-messages.mjs';
@@ -164,6 +164,8 @@ for (const w of withoutSwallowed(built.stats.warn, unclosed)) {
   if (w.startsWith(FONTS_EXTRA_WARN)) { const m = w.match(/「([^」]+)」/); if (m) extraMissing.push(m[1]); continue; }
   // 目印の有無は F で、部品が作った要素も含めて実際の画面で調べる（build は原稿の文字列だけを見る）
   if (/^mark: 目印/.test(w)) continue;
+  // 知らない効果は台本の検査の markEffect（エラー）が知らせる。ブラウザなしではその検査を飛ばすので、組み立ての知らせを残す
+  if (!noBrowser && /^mark: 効果/.test(w)) continue;
   // 読めない寸法の宣言は、デッキに 1 回の themeMetricsInvalid にまとめる
   if (/^theme-metrics: /.test(w)) { metricsWarn.push(w.replace(/^theme-metrics: /, '')); continue; }
   // 鍵の重なりは I でエラーにする（build は「#n」を付けて組めるようにしただけ）
@@ -658,6 +660,8 @@ for (const seg of built.segs) {
   for (const t of seg.turns) for (const p of noteProblems(t.raw)) {
     report(i, 'error', 'narrNote', { t: p.text, line: seg.line }, seg.stepKey);
   }
+  // 強調の効果 {mark:…|効果}（format spec §8.2。5 つのほかはエラー。kit/core/check-source.mjs と同じ）
+  for (const b of seg.bounds || []) if (b.type === 'mark' && !MARK_EFFECTS.includes(b.effect)) report(i, 'error', 'markEffect', { id: b.id, effect: b.effect, line: seg.line }, seg.stepKey);
   // 表情 {face:…}（format spec §8.2。kit/core/check-source.mjs と同じ）
   for (const t of seg.turns) for (const p of faceProblems(t.raw)) {
     report(i, p.kind === 'form' ? 'error' : 'warn', p.kind === 'form' ? 'narrFace' : 'narrFaceUnknown', { t: p.text, line: seg.line, ...(p.kind === 'form' ? {} : { expr: p.expr }) }, seg.stepKey);

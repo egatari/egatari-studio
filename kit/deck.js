@@ -1245,10 +1245,12 @@ function markPlan(i, k){
   }
   b.forEach(function(x, j){
     if (x.type !== "mark") return;
+    // 知らない効果（後のマイナーバージョンが足すもの）は underline として描く（format spec §8.5。線の太さ・濃さも underline と同じ）
+    if (MARK_EFFECT_NAMES.indexOf(x.effect) < 0) x = {type: x.type, id: x.id, effect: "underline", hold: x.hold};
     var st = times[j], hold = x.hold != null ? x.hold : x.effect === "laser" ? MK.laserHold : null;
     var en = hold != null ? st + Math.max(hold, MK.draw) : Infinity;
     for (var c = j + 1; c < b.length; c++) if (b[c].type === "clear" && times[c] < en){ en = Math.max(st, times[c]); break; }
-    out.marks.push({id: x.id, effect: x.effect || "underline", start: st, end: en, n: j});
+    out.marks.push({id: x.id, effect: x.effect, start: st, end: en, n: j});
   });
   // スポットとレーザーは 1 つずつ：次のものが出たら前のものはそこから動いていく
   ["spot", "laser"].forEach(function(ef){
@@ -1294,6 +1296,7 @@ function boxOf(e, sr, sc){
 }
 function f1(x){ return x.toFixed(1); }
 // 形（スライドの座標、1280×720）
+var MARK_EFFECT_NAMES = ["underline", "circle", "box", "spot", "laser"];   // format spec §8.5（kit/core/narration-parse.mjs の MARK_EFFECTS と同じ）
 var SHAPE = {
   underline: function(r, R){
     var x0 = r.x - 4, x1 = r.x + r.w + 4, y = r.y + r.h + 6, w = x1 - x0;

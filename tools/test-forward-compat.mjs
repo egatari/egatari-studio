@@ -6,6 +6,8 @@
 //   - 知らないランタイムの塊（<script type="application/json" id="deck-future">）
 //   - スライドの知らない class と data- 属性、パーツ（m-sweep）の知らない data- 属性
 // 確かめること：ページのエラーがない・DECK.ready になる・パーツの失敗がない・最初から最後まで送った位置の並びが同じ・各スライドの最後の段階の画面が画素まで同じ
+// 知らない役と知らない強調の効果（§1.3・§8.5、handoff #185 の 3）：deck-narration の役（expert）を知らない役に、deck-marks の underline を知らない効果に
+// 替えたファイルが、替える前と同じに再生される（知らない役は expert、知らない効果は underline）。強調を描いている途中の画面も画素まで同じ
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -58,6 +60,22 @@ function futureHtml(html) {
   return { html, blocks, blockAdded, slides, parts };
 }
 
+// 後のマイナーバージョンが足す役と効果：プレーヤーは expert と underline として扱う（§1.3・§8.5）
+function futureRolesEffects(html) {
+  let roles = 0, effects = 0;
+  html = html.replace(/(<script type="application\/json" id="deck-narration">)([\s\S]*?)(<\/script>)/, (m, open, body, close) => {
+    const j = JSON.parse(body);
+    for (const steps of Object.values(j)) for (const turns of Object.values(steps)) for (const t of turns) if (t.role === 'expert') { t.role = 'x-future-role'; roles++; }
+    return open + JSON.stringify(j).replace(/</g, '\\u003c') + close;
+  });
+  html = html.replace(/(<script type="application\/json" id="deck-marks">)([\s\S]*?)(<\/script>)/, (m, open, body, close) => {
+    const j = JSON.parse(body);
+    for (const list of Object.values(j)) for (const b of list) if (b.type === 'mark' && b.effect === 'underline') { b.effect = 'x-future-effect'; effects++; }
+    return open + JSON.stringify(j).replace(/</g, '\\u003c') + close;
+  });
+  return { html, roles, effects };
+}
+
 const browser = await launch();
 const errs = [];
 async function walk(file, label) {
@@ -76,6 +94,18 @@ async function walk(file, label) {
     await p.evaluate(() => DECK.next());
     await p.waitForTimeout(30);
   }
+  // 強調のある段階を、強調を描いている途中で撮る（DECK.marks の予定の真ん中）
+  const markShots = [];
+  for (const s of seq) {
+    const [i, k] = s.split(':').map(Number);
+    // スライドの外の位置（終わりの画面など）は強調の予定がない
+    const ms = await p.evaluate(([i, k]) => (i >= 0 && i < document.querySelectorAll('#stage > section.slide, #stage section.slide').length ? DECK.marks(i, k) : []), [i, k]);
+    for (const m of ms) {
+      await p.evaluate(([i, k, t]) => DECK.seek(i, k, t), [i, k, (m.start + m.end) / 2]);
+      await p.waitForTimeout(200);
+      markShots.push(await stableCapture(p, { clip: { x: 0, y: 0, width: 1280, height: 720 } }));
+    }
+  }
   // 各スライドの最後の段階を、動きの終わりで撮る
   const ends = new Map();
   for (const s of seq) { const [i, k] = s.split(':').map(Number); ends.set(i, Math.max(ends.get(i) ?? 0, k)); }
@@ -85,7 +115,7 @@ async function walk(file, label) {
     shots.push(await stableCapture(p, { clip: { x: 0, y: 0, width: 1280, height: 720 } }));   // 操作の帯を隠し、動きを止めて撮る
   }
   await ctx.close();
-  return { compErr, seq, shots };
+  return { compErr, seq, shots, markShots };
 }
 
 try {
@@ -102,6 +132,16 @@ try {
     ok(a.seq.length > 6 && JSON.stringify(a.seq) === JSON.stringify(b.seq), `${label}: → through the whole file visits the same positions (${a.seq.length} / ${b.seq.length})`);
     const diff = a.shots.map((s, n) => (b.shots[n] && Buffer.compare(s, b.shots[n]) === 0 ? null : n)).filter((n) => n !== null);
     ok(a.shots.length > 0 && diff.length === 0, `${label}: the last step of every slide looks the same, pixel for pixel${diff.length ? ` (differs on slide index ${diff.join(', ')})` : ''}`);
+    // 知らない役と知らない効果（§1.3・§8.5）
+    const r = futureRolesEffects(fs.readFileSync(base, 'utf8'));
+    ok(r.roles > 0 && r.effects > 0, `${label}: ${r.roles} turn(s) given an unknown role and ${r.effects} mark(s) an unknown effect`);
+    const rf = path.join(work, `future-roles-${extra.length}.html`);
+    fs.writeFileSync(rf, r.html);
+    const c = await walk(rf, `${label} unknown roles and effects`);
+    const same = (x, y) => x.length === y.length && x.every((s, n) => Buffer.compare(s, y[n]) === 0);
+    ok(c.compErr === 0 && JSON.stringify(a.seq) === JSON.stringify(c.seq), `${label}: unknown roles and effects visit the same positions with no part failures`);
+    ok(a.markShots.length > 0 && same(a.markShots, c.markShots), `${label}: an unknown effect is drawn as underline and an unknown role plays as expert: ${a.markShots.length} mid-mark frame(s) the same, pixel for pixel`);
+    ok(same(a.shots, c.shots), `${label}: unknown roles and effects: the last step of every slide looks the same, pixel for pixel`);
   }
 } finally {
   await browser.close();
