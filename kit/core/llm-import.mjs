@@ -21,6 +21,7 @@
 //     届いたのがどちらかを決める。part：'both'（2 つとも）・'deck'・'narration'（片方だけ）・null（誤り。error を見る）。
 //     囲みのない中身は、<section class="slide" の構造があれば deck.html、「## 見出し」と [0] などの行があれば narration.md（両方なら
 //     error 'ambiguous'、どちらでもなければ今までどおり 'no-blocks'）。fenced：囲みの行があったか（なければ囲みの中身だけを写したもの）
+import { hasSlideSection, hasStepLine } from './slide-sniff.mjs';
 import { parse } from 'parse5';
 import { parseHeading } from './narration-core.mjs';
 
@@ -39,8 +40,8 @@ function kindOfLabel(info) {
   return null;
 }
 function kindOfContent(body) {
-  if (/<!doctype\s+html|<html[\s>]|<section\b[^>]*\bclass\s*=\s*["'][^"']*\bslide\b/i.test(body)) return 'deck';
-  if (/^##\s+\S/m.test(body) && /^\s*\[(\d+|concl)\]/m.test(body)) return 'narration';
+  if (/<!doctype\s+html|<html[\s>]/i.test(body) || hasSlideSection(body)) return 'deck';
+  if (/^##\s+\S/m.test(body) && hasStepLine(body)) return 'narration';
   return null;
 }
 // 囲みの直前の行（空行を除いて 1 行）にファイル名だけが書いてあるか（**deck.html**・`narration.md`:・### deck.html・deck.html：）
@@ -85,7 +86,10 @@ const withMergedSteps = (res) => {
 };
 
 export function extractBlocks(text) { return withMergedSteps(extractRaw(text)); }
+// 貼り付けの大きさの上限（字数。#189 の 6）：AI の返事にこれより長いものはない。編集アプリは入力のたびに同期で読むので、超えたら読まずに断る
+export const PASTE_MAX = 8000000;
 function extractRaw(text) {
+  if (String(text ?? '').length > PASTE_MAX) return { deck: null, narration: null, warnings: [], error: { code: 'too-large', max: PASTE_MAX, message: `the pasted text is longer than ${PASTE_MAX} characters` } };
   const src = String(text ?? '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
   const lines = src.split('\n');
   const blocks = [];
@@ -134,7 +138,7 @@ function extractRaw(text) {
       res.deck = d.body; res.narration = open.body;
     } else if (open && open.body.trim() && (!d || !n || open.kind)) {
       // 閉じている方は返す（切れたのが narration.md なら、送り直してもらった口述原稿と合わせられる。app/llm.js）
-      res.deck = d ? d.body.replace(/\s+$/, '') + '\n' : null; res.narration = n ? n.body.replace(/\s+$/, '') + '\n' : null;
+      res.deck = d ? d.body.trimEnd() + '\n' : null; res.narration = n ? n.body.trimEnd() + '\n' : null;
       res.error = { code: 'unclosed', kind: open.kind, line: open.line, message: `the code block that starts on line ${open.line}${open.kind ? ` (${open.kind === 'deck' ? 'deck.html' : 'narration.md'})` : ''} has no closing fence: the reply was probably cut off` };
       return res;
     }
@@ -158,19 +162,19 @@ function extractRaw(text) {
       : { code: 'no-blocks', message: 'no code blocks found: paste the whole reply, including the ``` lines (use the chat’s copy button for the whole message)' };
     return res;
   }
-  if (!/<section\b[^>]*\bclass\s*=\s*["'][^"']*\bslide\b/i.test(res.deck)) {
+  if (!hasSlideSection(res.deck)) {
     res.error = { code: 'no-slides', message: 'the deck.html block has no <section class="slide">' };
     return res;
   }
-  res.deck = res.deck.replace(/\s+$/, '') + '\n';
-  if (res.narration !== null) res.narration = res.narration.replace(/\s+$/, '') + '\n';
+  res.deck = res.deck.trimEnd() + '\n';
+  if (res.narration !== null) res.narration = res.narration.trimEnd() + '\n';
   return res;
 }
 
 // 閉じていない narration.md の中身が終わっているか：deck.html のどのスライド（id か見出しの字）にも「## 」の節があり、最後の節の最後の行が
 // 文の終わりの字（。．.!?！？ と閉じ括弧）で終わる（[concl] の行でも同じ）
 function narrationComplete(deck, narr) {
-  const lines = String(narr).replace(/\s+$/, '').split('\n');
+  const lines = String(narr).trimEnd().split('\n');
   const N = narrSections(lines.join('\n'));
   if (!N.out.length) return false;
   const ids = new Set(N.out.map((x) => x.id).filter(Boolean));
@@ -195,12 +199,12 @@ export function pastePart(text) {
   const fenced = !r.warnings.some((w) => w.code === 'unfenced') && !(r.error && r.error.code === 'no-blocks');
   if (!r.error) return { ...r, part: r.narration !== null ? 'both' : 'deck', fenced };
   // 囲みはあるが deck.html がない：narration.md の囲みだけ
-  if (r.error.code === 'no-deck' && r.narration !== null) return { ...r, narration: r.narration.replace(/\s+$/, '') + '\n', error: null, part: 'narration', fenced: true };
+  if (r.error.code === 'no-deck' && r.narration !== null) return { ...r, narration: r.narration.trimEnd() + '\n', error: null, part: 'narration', fenced: true };
   if (r.error.code !== 'no-blocks') return { ...r, part: null, fenced };
   // 囲みのない中身（囲みの右上のコピーで写したもの）：中身の形で決める
-  const src = String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/^(?:[ \t]*\n)+/, '').replace(/\s+$/, '');
-  const deckLike = /<section\b[^>]*\bclass\s*=\s*["'][^"']*\bslide\b/i.test(src);
-  const narrLike = /^##\s+\S/m.test(src) && /^\s*\[(\d+|concl)\]/m.test(src);
+  const src = String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+  const deckLike = hasSlideSection(src);
+  const narrLike = /^##\s+\S/m.test(src) && hasStepLine(src);
   if (deckLike && narrLike) return { ...r, part: null, fenced: false, error: { code: 'ambiguous', message: 'the pasted text has both slide markup (<section class="slide">) and narration lines (## heading, [0]) but no code blocks: paste the whole reply, or one block at a time' } };
   // <!DOCTYPE html> はあるが </html> がない：写したものが途中で切れている
   if (deckLike && /<!doctype\s+html|<html[\s>]/i.test(src) && !/<\/html>/i.test(src)) return { ...r, part: null, fenced: false, error: { code: 'cut-deck', message: 'the pasted deck.html has <!DOCTYPE html> but no </html>: it was probably cut off' } };
@@ -209,7 +213,7 @@ export function pastePart(text) {
   return { ...r, part: null, fenced: false };
 }
 
-export const isPatch = (deck) => !/<!doctype\s|<html[\s>]/i.test(deck) && /<section\b[^>]*\bclass\s*=\s*["'][^"']*\bslide\b/i.test(deck);
+export const isPatch = (deck) => !/<!doctype\s|<html[\s>]/i.test(deck) && hasSlideSection(deck);
 
 export function sectionsOf(src) {
   const doc = parse(src, { sourceCodeLocationInfo: true });
@@ -253,7 +257,7 @@ export function narrSections(text) {
 }
 export function mergeNarration(narration, patch) {
   const a = narrSections(String(narration).replace(/\r\n?/g, '\n')), b = narrSections(String(patch).replace(/\r\n?/g, '\n'));
-  const theirs = new Map(b.out.filter((s) => s.id).map((s) => [s.id, b.lines.slice(s.start, s.end).join('\n').replace(/\s+$/, '')]));
+  const theirs = new Map(b.out.filter((s) => s.id).map((s) => [s.id, b.lines.slice(s.start, s.end).join('\n').trimEnd()]));
   const replaced = [];
   let lines = a.lines.slice();
   for (const s of [...a.out].reverse()) {
@@ -263,7 +267,7 @@ export function mergeNarration(narration, patch) {
     replaced.push(s.id);
   }
   const added = [...theirs.keys()].filter((id) => !replaced.includes(id));
-  let out = lines.join('\n').replace(/\s+$/, '') + '\n';
+  let out = lines.join('\n').trimEnd() + '\n';
   for (const id of added) out += '\n' + theirs.get(id) + '\n';
   return { narration: out, replaced: replaced.reverse(), added };
 }

@@ -6,6 +6,8 @@
 // 守ること：割り当てる前に上限を課す（中央ディレクトリの数・宣言された大きさを見てから、その順で膨らませる）。展開は上限を超えた時点で打ち切る
 // （宣言と実際が食い違う zip 爆弾）。CRC-32 を確かめる。暗号化・zip64・複数ディスク・ストアと deflate 以外の方式は断る。
 // 名前は accept が通したものだけ読む（ほかは skipped に数えて読まない）。同じ名前が 2 度出れば断る。どれも失敗は ZipError（code 付き）
+// 読む項目は、局所の見出しが中央の目録と同じ（名前・方式・一般目的ビット・データ記述子がなければ大きさと CRC）で、データの範囲がほかの読む項目と
+// 重ならないこと（同じ圧縮データを何度も指して展開の仕事を何倍にもする細工を断る。#189 の 5）。圧縮側の合計にも maxTotalBytes を課す
 // accept の 2 つめの引数：{symlink}（外部属性の上位 16 ビットが Unix のシンボリックリンク。断るかは呼び手が決める。accept が投げればそのまま投げる）
 const EOCD = 0x06054b50, CEN = 0x02014b50, LOC = 0x04034b50;
 
@@ -61,7 +63,8 @@ export async function readZip(bytes, { maxMembers = 512, maxMemberBytes = () => 
   if (total > maxMembers) throw bad('zip-members', `too many members (${total}; at most ${maxMembers})`);
   if (cdOff + cdSize > e) throw bad('zip-corrupt', 'bad central directory');
   const files = new Map(), skipped = [], seen = new Set();
-  let sum = 0, p = cdOff;
+  let sum = 0, csum = 0, p = cdOff;
+  const ranges = [];
   const dec = new TextDecoder('utf-8', { fatal: false });
   for (let k = 0; k < total; k++) {
     if (p + 46 > cdOff + cdSize || dv.getUint32(p, true) !== CEN) throw bad('zip-corrupt', 'bad central directory entry');
@@ -71,6 +74,7 @@ export async function readZip(bytes, { maxMembers = 512, maxMemberBytes = () => 
     const symlink = ((dv.getUint32(p + 38, true) >>> 16) & 0xf000) === 0xa000;
     if (p + 46 + nl + xl + cl > cdOff + cdSize) throw bad('zip-corrupt', 'bad central directory entry');
     const name = dec.decode(u.subarray(p + 46, p + 46 + nl));
+    const p0 = p;
     p += 46 + nl + xl + cl;
     if (name.endsWith('/')) continue;                 // フォルダの項目
     if (seen.has(name)) throw bad('zip-dup', `duplicate member: ${name}`);
@@ -84,9 +88,20 @@ export async function readZip(bytes, { maxMembers = 512, maxMemberBytes = () => 
     if (usize > cap) throw bad('zip-over', `${name}: ${usize} bytes is over the limit of ${cap} bytes`);
     sum += usize;
     if (maxTotalBytes && sum > maxTotalBytes) throw bad('zip-over', `members add up to more than ${maxTotalBytes} bytes`);
-    if (lho + 30 > e || dv.getUint32(lho, true) !== LOC) throw bad('zip-corrupt', `${name}: bad local header`);
-    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    csum += csize;
+    if (maxTotalBytes && csum > maxTotalBytes) throw bad('zip-over', `compressed members add up to more than ${maxTotalBytes} bytes`);
+    if (lho + 30 > cdOff || dv.getUint32(lho, true) !== LOC) throw bad('zip-corrupt', `${name}: bad local header`);
+    const lnl = dv.getUint16(lho + 26, true), lflags = dv.getUint16(lho + 6, true);
+    const start = lho + 30 + lnl + dv.getUint16(lho + 28, true);
     if (start + csize > cdOff) throw bad('zip-corrupt', `${name}: data is outside the file`);
+    // 局所の見出しと中央の目録が同じ項目を指すこと
+    const cname = u.subarray(p0 + 46, p0 + 46 + nl), lname = u.subarray(lho + 30, lho + 30 + lnl);
+    if (lnl !== nl || lname.some((x, i) => x !== cname[i])) throw bad('zip-corrupt', `${name}: local and central names differ`);
+    if (dv.getUint16(lho + 8, true) !== method || (lflags & 0x9) !== (flags & 0x9)) throw bad('zip-corrupt', `${name}: local and central headers differ`);
+    if (!(flags & 8) && (dv.getUint32(lho + 14, true) !== crc || dv.getUint32(lho + 18, true) !== csize || dv.getUint32(lho + 22, true) !== usize)) throw bad('zip-corrupt', `${name}: local and central sizes differ`);
+    // 読む項目のバイトの範囲（局所の見出しからデータの終わりまで）は重ならない
+    for (const [lo, hi] of ranges) if (lho < hi && lo < start + csize) throw bad('zip-overlap', `${name}: overlaps another member`);
+    ranges.push([lho, start + csize]);
     const raw = u.subarray(start, start + csize);
     let data;
     if (method === 0) { if (csize !== usize) throw bad('zip-corrupt', `${name}: size mismatch`); data = raw.slice(); }
