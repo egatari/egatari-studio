@@ -316,7 +316,7 @@ try {
       const ad = path.join(tmp, 'article-theme'); fs.mkdirSync(ad, { recursive: true });
       fs.writeFileSync(path.join(ad, 'deck.html'), '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>T</title><style>:root{--fg: red</style><script>fetch("/canary")</script><style>}</style></head><body><div id="stage"><section class="slide" id="s1"><h2>A</h2></section></div></body></html>\n');
       fs.writeFileSync(path.join(ad, 'article.md'), '## A\n\nText.\n');
-      const r = spawnSync(process.execPath, [path.join(ROOT, 'kit/build.mjs'), path.join(ad, 'deck.html'), '--no-subset'], { cwd: ROOT, encoding: 'utf8' });
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'kit/build.mjs'), path.join(ad, 'deck.html')], { cwd: ROOT, encoding: 'utf8' });
       const ap = path.join(ad, 'out', 'deck.article.html');
       const page = fs.existsSync(ap) ? fs.readFileSync(ap, 'utf8') : '';
       const head = page.slice(0, page.indexOf('</head>'));
