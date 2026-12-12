@@ -352,6 +352,13 @@ try {
       const r = renderCitations(art, items, { csl: nodeEnv.csl(), lang: 'en', style: 'apa', list: 'end', budget: { cites: 50, html: 1 << 20 } });
       const formatted = [...r.groups.values()].filter((h) => !/egatari-cite-missing|>k1</.test(h)).length;
       ok(formatted === 50 && r.problems.some((p) => p.code === 'articleCiteEngine' && /over the limit/.test(p.data.why)), `citations: formatting stops at the budget (${formatted} of 300 formatted) and says so`);
+      // 1 つのかたまりに予算より多い鍵：組む前に断る（書式の道具で引用を組まない）
+      let calls = 0;
+      const base = nodeEnv.csl(), Engine0 = base.CSL.Engine;
+      const counting = { ...base, CSL: { ...base.CSL, Engine: function (...a) { const e = new Engine0(...a); const m0 = e.makeCitationCluster.bind(e); e.makeCitationCluster = (...b) => { calls++; return m0(...b); }; return e; } } };
+      const oneGroup = readArticle({ path: 'article.md' }, () => `## S\n\nText [${Array.from({ length: 200 }, () => '@k1').join('; ')}].\n`, { lang: 'en' });
+      const r1 = renderCitations(oneGroup, items, { csl: counting, lang: 'en', style: 'apa', list: 'none', budget: { cites: 50, html: 1 << 20 } });
+      ok(calls === 0 && r1.problems.filter((p) => /over the limit/.test(p.data.why)).length === 1, `citations: one group with more keys than the budget is not formatted at all (${calls} formatting calls) and warns once`);
     }
 
     // ---- 組み立てが読むもの（部品・テーマの設定・字の変数・ロゴ・親のテーマ）：外を指すリンクは読まない（組んだ文書に外のバイトが入らない）

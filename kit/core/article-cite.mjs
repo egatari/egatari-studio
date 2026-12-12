@@ -72,13 +72,13 @@ export function renderCitations(article, items, opts) {
   const { csl, lang = '', style = DEFAULT_CITATION_STYLE, list = 'end', tokens = [], budget = CITE_BUDGET } = opts;
   const groups = new Map(), narratives = new Map(), chapters = new Map(), problems = [];
   let spentCites = 0, spentHtml = 0, over = false;
+  const stop = () => { over = true; problems.push(D('warn', 'articleCiteEngine', '§9C.4', { why: `over the limit of ${budget.cites} formatted citations or ${budget.html} bytes of formatted citations and lists` })); };
+  // 組む前に引用の数を照らす（1 つのかたまりに多くの鍵を並べても、組んでから超えたと分かるのでは遅い）
+  const affordable = (cites) => { if (!over && spentCites + cites > budget.cites) stop(); return !over; };
+  // 組んだ後に HTML の長さを数える（はみ出すのは 1 つ分まで）
   const spend = (cites, html) => {
     if (over) return false;
-    if (spentCites + cites > budget.cites || spentHtml + html > budget.html) {
-      over = true;
-      problems.push(D('warn', 'articleCiteEngine', '§9C.4', { why: `over the limit of ${budget.cites} formatted citations or ${budget.html} bytes of formatted citations and lists` }));
-      return false;
-    }
+    if (spentCites + cites > budget.cites || spentHtml + html > budget.html) { stop(); return false; }
     spentCites += cites; spentHtml += html; return true;
   };
   let end = '', engineUsed = false;
@@ -118,7 +118,7 @@ export function renderCitations(article, items, opts) {
     for (const u of uses) {
       const known = u.cites.filter((c) => byId.has(c.key));
       let html = null;
-      if (engine && known.length === u.cites.length && !over) {
+      if (engine && known.length === u.cites.length && affordable(u.cites.length)) {
         try { html = u.narrative ? narrative(engine, u.cites[0], numeric, wrap) : cluster(engine, u.cites, wrap); } catch (e) { problems.push(D('warn', 'articleCiteEngine', '§9C.4', { why: String(e && e.message || e).split('\n')[0].slice(0, 120) })); html = null; }
         if (html !== null && !spend(u.cites.length, html.length)) html = null;
       }
