@@ -3,7 +3,8 @@
 // 実行系の JSON と音声の型と学習者向けの添付（handoff #166。format spec §2・§3.3・§5.1・§3.7・§3.8）
 //   (a) M005 §2：口述原稿と metadata に </script>・<script>・<!-- を入れても、実行系の JSON のブロック（deck-narration・deck-audio・deck-meta…）に生の < がない。
 //       どのブロックも JSON として読め、口述原稿の字がそのまま戻る。<script> の数は入れないときと同じ（通常の組み立て・1 ファイル・再生専用の派生）
-//   (b) M029 §3.3・§5.1：audio/ の下のファイルの塊が音声でない型なら、読み手は bad-mime で断る。書き手は .mp3・.wav・.m4a に §5.1 の型を書く
+//   (b) M029 §3.3・§5.1：audio/ の下のファイルの塊が音声でない型なら、読み手は bad-mime で断る。書き手は .mp3・.wav・.m4a に §5.1 の型を書き、
+//       ほかの形式（.flac・.ogg・.opus・.webm・.aac）は入れずに知らせる（そのステップは音声なしで再生）
 //   (c) M059 §3.8：Studio は学習者に添付を出さない（deck-attachments を書かない）。再生専用の派生は添付の塊を持たない
 //   (d) M049・M051 §3.8：スライドの原稿か依存が参照するファイルは添付にしない（描画の資産として入れ、添付の一覧には載せずに知らせる）
 //   node tools/test-runtime-json.mjs
@@ -112,6 +113,24 @@ const strings = (v, acc = []) => { if (typeof v === 'string') acc.push(v); else 
     let code = null;
     try { await readPortable(html); } catch (e) { code = e.code; }
     ok(code === 'bad-mime', `M029 reader: an audio/ member whose blob is ${bad} is refused with bad-mime (${code})`);
+  }
+}
+{
+  // 書き手：§5.1 にない形式は入れない。そのステップは音声なし、知らせにファイルの名前と変換のしかた。できたファイルは自分の読み手で読める（前は .webm を video/webm で書き、自分で断った）
+  for (const e of ['.flac', '.ogg', '.opus', '.webm', '.aac']) {
+    const dir = makeDeck(path.join(work, 'm029' + e.replace('.', '-')));
+    const ad = path.join(dir, 'audio');
+    const man = JSON.parse(fs.readFileSync(path.join(ad, 'manifest.json'), 'utf8'));
+    const [k0, k1] = Object.keys(man.segments);
+    fs.writeFileSync(path.join(ad, 'other' + e), Buffer.alloc(256, 1));
+    man.segments[k0].file = 'other' + e;
+    fs.writeFileSync(path.join(ad, 'manifest.json'), JSON.stringify(man, null, 1));
+    const r = await exportPortable(env, path.join(dir, 'deck.html'), { fromFolder: true });
+    const audioPaths = Object.keys(r.index.files).filter((p) => p.startsWith('audio/'));
+    ok(audioPaths.length > 0 && audioPaths.every((p) => ['audio/mpeg', 'audio/mp4', 'audio/wav'].includes(r.index.blobs[r.index.files[p]].mime)) && !audioPaths.includes('audio/other' + e), `M029 builder ${e}: not written; every audio/ member is §5.1 (${audioPaths.join(', ')})`);
+    ok(!r.index.audio[k0] && !!r.index.audio[k1], `M029 builder ${e}: that step has no audio record; the other step keeps its own`);
+    ok(r.warnings.some((w) => w.includes(`"other${e}"`) && /not MP3, AAC in MP4 \(\.m4a\) or WAV/.test(w) && w.includes('other.mp3')), `M029 builder ${e}: the author is told which file, why, and how to convert it`);
+    ok(!!(await readPortable(r.html)), `M029 ${e}: the file reads with its own reader`);
   }
 }
 
