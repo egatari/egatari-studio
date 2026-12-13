@@ -1214,6 +1214,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
     let total = 0;
     const got = new Set();
     for (const p of plan.include) {
+      // §3.8：スライドの原稿か依存が参照するファイル（組み立てが読んだもの）は描画の資産で、添付にはしない（中身は資産として入っている）
+      if (reads.has(P.resolve(P.join(deckDir, ...p.split('/'))))) { warnings.push(`${LOG}: attachment "${p}" is used by the slides or a part (a rendering asset, §3.8); not listed as an attachment`); continue; }
       const b = files[p] || readBytesVia(env, P.join(deckDir, ...p.split('/')));
       // 名前を変えた参照音声の写し（中身が同じ）も外す
       const pc = matchReference(refVoices, p, b);
