@@ -354,7 +354,13 @@ await t('check D: renderer-like noise with an identical DOM is not flagged but l
   assert.deepEqual(co, ['s-big:1', 's-big:2', 's-image-move:1', 's-image-move:2'], r.stdout.slice(0, 2000));
   const nz = (j.renderNoise || []).map((x) => `${x.id}:${x.data.k}${x.data.image ? ':image' : ''}`);
   assert.equal(j.results.filter((x) => x.code === 'compOrderNoise').length, 0, 'accepted noise is not a finding (backlog #210)');
-  assert.deepEqual(nz, ['s-small:1', 's-small:2', 's-image:1:image', 's-image:2:image'], 'every acceptance is logged in renderNoise, not in results');
+  // 受け入れて記録するノイズ：ステップ 1・2 は必ず（m-noise は最後のステップを描いた後に動くので、呼び出し順で絵が変わる）。
+  // ステップ 3 は A も B も動いた後の同じ絵なので、ノイズは出ても出なくてもよい（macOS は、ずらした画像の縁に数十 px の揺れを出すことがある。#190）。
+  // 動いたもの（compOrder のスライド）のステップ 1・2 が受け入れに紛れないことは、上の co と下の compOrderDetail で確かめる
+  const MUST = ['s-small:1', 's-small:2', 's-image:1:image', 's-image:2:image'];
+  const LAST_STEP = new Set(['s-small:3', 's-big:3', 's-image:3:image', 's-image-move:3:image']);
+  assert.deepEqual(nz.filter((x) => !LAST_STEP.has(x)), MUST, `every acceptance is logged in renderNoise, not in results (${JSON.stringify(nz)})`);
+  assert.ok(!nz.some((x) => co.includes(x.replace(/:image$/, ''))), `a step flagged as compOrder is not also accepted as noise (${JSON.stringify(nz)})`);
   const im = j.renderNoise.find((x) => x.id === 's-image');
   assert.ok(im.data.n > im.data.cap, `the scaled image differs in more pixels than the cap: ${im.data.n}`);
   assert.match(im.msg, /all on raster images of the part/);
