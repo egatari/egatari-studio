@@ -5,6 +5,7 @@ import { parseNarration } from '../kit/core/narration-core.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { memoryWorkspace, badRel } from './memfs.js';
 import { READ_LIMITS } from '../kit/core/bounded-read-core.mjs';
+import { relocateResults } from '../kit/core/live-results.mjs';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -52,10 +53,14 @@ export function archiveFiles(ws) {
   for (const [rel, bytes] of ws.snapshot()) if (rel === 'audio/manifest.json' || !excludedReason(rel)) out.set(rel, bytes);
   return out;
 }
-// 「フォルダに書き出す」の中身：archiveFiles と、部品の控え（UNPACKED_RECORD）。そのフォルダを CLI や編集アプリで書き出すときも、展開したフォルダと同じく hash を照らせる
+// 「フォルダに書き出す」の中身：archiveFiles と、部品の控え（UNPACKED_RECORD）。そのフォルダを CLI や編集アプリで書き出すときも、展開したフォルダと同じく hash を照らせる。
+// 添付にあるライブの結果（前のバージョンで取り込んだもの。参加者の記録）は live-results/ に書き、添付の一覧から外す（CLI の unpack と同じ。拡張 live §3）
 export function folderFiles(ws) {
   const out = archiveFiles(ws), rec = ws.snapshot().get(UNPACKED_RECORD);
   if (rec) out.set(UNPACKED_RECORD, rec);
+  const CFG = FORMAT.CONFIG_FILE;
+  const r = relocateResults(out, out.has(CFG) ? dec.decode(out.get(CFG)) : null);
+  if (r.moved.length && r.cfgText !== null) out.set(CFG, enc.encode(r.cfgText));
   return out;
 }
 export async function writeToDirectory(dir, files) {

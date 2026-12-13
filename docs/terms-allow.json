@@ -504,12 +504,6 @@
       "reason": "Live: what the participant's device really sends to the host (a question, a vote) and what it does not; a send, not an upload claim."
     },
     {
-      "file": "kit/core/live-results.mjs",
-      "pattern": "\\bsent\\b",
-      "term": "no-upload",
-      "reason": "Participants sent answers in the Live (a description of the data)."
-    },
-    {
       "file": "app/i18n.js",
       "pattern": "Samples made with Egatari|A sample in Japanese",
       "term": "voice-sample",

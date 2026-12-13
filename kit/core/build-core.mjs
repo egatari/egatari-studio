@@ -850,9 +850,31 @@ export function classicNamespace(src, name) {
   return `(function(){\n"use strict";\n${s.replace(/^export\s+/gm, '')}\nDECK.${name} = {${names.join(', ')}};\n})();`;
 }
 
+// ライブの結果（作業フォルダの FORMAT.LIVE_RESULTS_DIR。参加者の記録）を読まない env（拡張 live §3：ファイルにも派生にも入れない）。
+// その下のパスは「ない」として扱い、読もうとすれば断る。hit：読もうとしたパス（作業フォルダからの相対）
+function withoutLiveResults(env, deckDir, hit) {
+  const P = env.path, dir = FORMAT.LIVE_RESULTS_DIR.toLowerCase();
+  const relOf = (p) => P.relative(deckDir, P.resolve(String(p))).split(P.sep).join('/');
+  const inside = (p) => { const r = relOf(p); return !r.startsWith('../') && r !== '..' && !P.isAbsolute(r) && r.split('/')[0].toLowerCase() === dir; };
+  const w = Object.create(env);
+  w.exists = (p) => { if (inside(p)) { hit.add(relOf(p)); return false; } return env.exists(p); };
+  if (typeof env.isFile === 'function') w.isFile = (p) => (inside(p) ? false : env.isFile(p));
+  for (const k of ['readText', 'readTextBytes', 'readBase64', 'readBytes', 'size', 'compressAudio']) {
+    if (typeof env[k] !== 'function') continue;
+    w[k] = (p, ...a) => {
+      if (inside(p)) { hit.add(relOf(p)); throw Object.assign(new Error(`not read: "${relOf(p)}" is live session results (live extension §3)`), { code: 'live-results' }); }
+      return env[k](p, ...a);
+    };
+  }
+  if (typeof env.listFiles === 'function') w.listFiles = (d) => (env.listFiles(d) || []).filter((p) => !inside(p));
+  return w;
+}
+
 export function build(env0, srcPath, opts = {}) {
   const P = env0.path, KIT = env0.KIT, ROOT = env0.ROOT;
   const deckDir = P.dirname(P.resolve(srcPath));
+  const liveHit = new Set();
+  env0 = withoutLiveResults(env0, deckDir, liveHit);
   // 読むものはすべて 1 つの数え方（回数と読んだ大きさの合計）に、読む前に数える（chargedEnv）
   // opts.budget：呼び手（持ち運べる形式の書き出し）と共有する数え方（組み立てと書き出しで 1 つ）
   const budget = opts.budget || buildBudget(opts.limits, 0), LIM = budget.L;
@@ -1321,6 +1343,7 @@ export function build(env0, srcPath, opts = {}) {
   const codeReasons = documentReasons(html, trusted);
   for (const f of localComps) codeReasons.push(`script file ${f}`);
 
+  for (const p of liveHit) warn.push(`refused: 「${p}」はライブの結果（参加者の記録）なので読まない（拡張 live §3）`);
   // theme：選んだテーマの名前と寸法の宣言（metrics。品質チェックが限りに使う。描くのには使わない）
   return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, ...(legacyParts.library.length || legacyParts.local.length || legacyParts.scriptApi ? { legacyParts } : {}), ...(castFindings.length ? { castFindings } : {}), themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
     ...(cast ? { cast, castStripped, ...(castFacePart ? { castFacePart } : {}), ...(castTiming && opts.audioRef ? { castTiming } : {}) } : {}),

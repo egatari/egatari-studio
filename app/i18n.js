@@ -450,8 +450,7 @@ const ja = {
   noFolderPicker: 'このブラウザではフォルダにエクスポートできません（Chrome / Edge で開いてください）',
   unpackedAt: (t, n, d) => `${t} ${d} に ${n} 個のファイルをエクスポートしました`, unpackedToast: (n, d) => `「${d}」に ${n} 個のファイルをエクスポートしました。作業フォルダとして開けます`,
   notEmpty: (d) => `「${d}」は空ではありません。空のフォルダを選んでください`,
-  liveResultsTitle: 'ライブの結果が入っています', liveResultsWarn: 'Live の結果が入っています。配布するときは除いてください（参加者の質問と答え。名前を書いた人はその名前も）。作業フォルダの添付はそのままです',
-  liveResultsWith: '結果を含めてエクスポート', liveResultsWithout: '結果を除いてエクスポート',
+  liveResultsLeftOut: (n) => `添付にあるライブの結果 ${n} 件は参加者の記録なので含めませんでした（ファイルの情報…の添付で、ファイルの外に移せます）`,
   portableExportedToast: `Egatari ファイル（${FX}）をエクスポートしました。このエディタで「ファイル ▾」→「開く…」から開き直せます`,
   // 利用者のテーマのフォルダ（app/theme-folder.js）
   themeFolderItem: '自分のテーマ…', themeForget: 'このフォルダの登録を解除', close: '閉じる',
@@ -1019,8 +1018,7 @@ const en = {
   noFolderPicker: 'This browser cannot export to a folder (use Chrome or Edge)',
   unpackedAt: (t, n, d) => `${t} exported ${n} ${plural(n, 'file')} to ${d}`, unpackedToast: (n, d) => `Exported ${n} ${plural(n, 'file')} to “${d}”. You can open it as a working folder.`,
   notEmpty: (d) => `“${d}” is not empty. Please choose an empty folder.`,
-  liveResultsTitle: 'This file contains Live results', liveResultsWarn: 'This file contains Live results. Remove them before giving it to others (participants\' questions and answers, and names if they gave one). The attachment stays in the working folder.',
-  liveResultsWith: 'Export with them', liveResultsWithout: 'Export without the results',
+  liveResultsLeftOut: (n) => `Left out ${n} Live ${plural(n, 'result')} found in the attachments: they are participants' records (in File info…, the attachments can move them out of the file)`,
   portableExportedToast: `Exported an Egatari file (${FX}). Reopen it here with “File ▾” → “Open…”.`,
   // your own theme folder (app/theme-folder.js)
   themeFolderItem: 'My themes…', themeForget: 'Forget this folder', close: 'Close',

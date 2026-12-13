@@ -3,7 +3,7 @@
 //   node tools/test-config-preserve.mjs [作業用のフォルダ]
 // 1. updateConfig：変える項目の値だけを差し替える（ほかの項目はバイトのまま。大きな整数・1e400・"10" という名前の項目も）。読めないものは断る
 // 2. コマンド：1 ファイルに書き出す（作業フォルダに docId を足す・1 ファイルの写しに components・themes・attachments を書く）、
-//    新しい教材として書き出す（identity）、展開（unpack）と組み直し、段 A の保存（kit/core/tier-a.mjs）、授業の結果を添付する（portable attach）、
+//    新しい教材として書き出す（identity）、展開（unpack）と組み直し、段 A の保存（kit/core/tier-a.mjs）、ライブの結果を取り込む（portable attach。egatari.json に書かない）、
 //    テーマの版の固定を今の版にする（--update-themes）
 // 3. 編集アプリ：作業フォルダ（OPFS）の 1 ファイルの書き出し・添付の板・授業の部屋の板の保存、1 ファイルを開く・添付を足して保存（段 A）・
 //    新しい教材として保存・「テーマを更新」
@@ -22,7 +22,7 @@ import { build as coreBuild } from '../kit/core/build-core.mjs';
 import { tierA } from '../kit/core/tier-a.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { updateConfig, merge, configObject } from '../kit/core/config-file.mjs';
-import { unpack, attachLiveResults } from './portable.mjs';
+import { unpack, importLiveResults } from './portable.mjs';
 import { clickCommand, clickDlg } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
@@ -130,13 +130,14 @@ ok(p3.index.sourceSha256 === p1.index.sourceSha256 && dec.decode(p3.files[CFG]) 
   ok(a.ok && kept(a.config) && configObject(a.config)[KEY].length === 1 && configObject(a.config)[KEY][0].title === 'Notes (renamed)', `tier A save (single file): the saved ${CFG} keeps the other members byte for byte ` + (a.ok ? '' : `[${a.code}] ${a.reason}`));
   if (a.ok) { const s = await readPortable(a.html); ok(kept(dec.decode(s.files[CFG])), `tier A save (single file): the ${CFG} inside the saved file keeps them too`); }
 }
-// 授業の結果を添付する（npm run portable -- attach）
+// ライブの結果を取り込む（npm run portable -- attach）：live-results/ に置くだけで、egatari.json には書かない（拡張 live §3）
 {
   const d = deck('attach-results');
   const resFile = path.join(ROOT, ...FORMAT.LIVE_VENDOR_DIR.split('/'), 'fixtures', 'http', 'results.json');
-  let done = false;
-  try { await attachLiveResults(path.dirname(d), resFile, { lang: 'en' }); done = true; } catch (e) { console.log('    ' + e.message); }
-  ok(done && kept(cfgOf(d)) && configObject(cfgOf(d))[KEY].some((e) => e.role === 'data'), `attach live results: the attachment record added to ${CFG} keeps the other members byte for byte `);
+  const before = cfgOf(d);
+  let done = null;
+  try { done = await importLiveResults(path.dirname(d), resFile, { lang: 'en' }); } catch (e) { console.log('    ' + e.message); }
+  ok(done && cfgOf(d) === before && fs.existsSync(path.join(path.dirname(d), ...done.path.split('/'))), `import live results: written to ${FORMAT.LIVE_RESULTS_DIR}/; ${CFG} is not touched`);
 }
 // テーマの版の固定を今の版にする（--update-themes、kit/build.mjs の updateThemePins）
 {

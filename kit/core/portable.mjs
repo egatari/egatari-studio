@@ -922,8 +922,9 @@ function sectionTags(html) { return (html.match(/<section\b[^>]*>/gi) || []).fil
 //   attachLimits           添付の上限（kit/core/attachments.mjs の ATTACH_LIMITS を変える。試験用）
 //   legacyNoThemePins      1 ファイルの egatari.json に themes を書かない（v0.4.6 までの Studio が書いた 1 ファイルを作る。試験用）
 //   idRand                 id のないスライドに付ける id の乱数（rand(n) → n バイト。見本を組むたびに同じ文書にする。kit/core/narration-core.mjs の newSlideId）
-//   withoutLiveResults     授業の部屋の結果（kit/core/live-results.mjs。学ぶ人の質問と答え）の添付を入れない（人に渡す 1 ファイル）。
-//                          入れたものは stats.liveResults（パスの配列。1 ファイルを書き出す呼び手が知らせる）
+//   withoutLiveResults     受け付けるだけで何もしない（前の呼び手のため）。ライブの結果（kit/core/live-results.mjs。参加者の記録）は、いつも入れない：
+//                          live-results/ はビルドが読まず（kit/core/build-core.mjs）、attachments/ にある結果（前のバージョンで取り込んだもの）は外して知らせる
+//                          （拡張 live §3）。外したものは stats.liveResultsLeftOut（パスの配列）
 //   checkSteps             false：本文のステップへのリンクを再生器で確かめない（索引だけを見る試しの書き出し。編集アプリが開くときの exportIndex。書いた文書は使わない）
 // 添付（§3.8）：作業フォルダの attachments/ の下のファイル（env.listFiles(dir) → 絶対パスの配列。なければ設定のファイルに書いたものだけ）を
 //   上限の内で files に入れ、設定のファイルの役割と題から index.attachments を作る（kit/core/attachments.mjs）。読むのは組み立てと同じ数え方（chargedEnv）
@@ -1183,7 +1184,7 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   const docId = econf.docId;
 
   // 添付（§3.8）：attachments/ の下の通常のファイル（リンクはたどらない）。上限（ATTACH_LIMITS）を超えるものは読まずに外して知らせる
-  const attachList = [], liveResults = [], liveLeft = [];
+  const attachList = [], liveLeft = [];
   {
     const aDir = P.join(deckDir, FORMAT.ATTACH_DIR);
     const found = [];
@@ -1215,6 +1216,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
     const got = new Set();
     for (const p of plan.include) {
       const b = files[p] || readBytesVia(env, P.join(deckDir, ...p.split('/')));
+      // ライブの結果（拡張 live §3）：参加者の記録なので、いつも入れない（live-results/ へ移すよう知らせる）
+      if (isLiveResults(b)) { liveLeft.push(p); continue; }
       // 名前を変えた参照音声の写し（中身が同じ）も外す
       const pc = matchReference(refVoices, p, b);
       if (pc) { warnings.push(`${LOG}: attachment "${p}" is the reference voice "${pc.rel}" (voice.json); not included: ${REFERENCE_VOICE_RULE}`); continue; }
@@ -1228,16 +1231,10 @@ export async function exportPortable(env0, srcPath, opts = {}) {
       const insp = await inspectAttachment(p, b);
       for (const x of insp.problems) warnings.push(`${LOG}: ${problemText(x)}`);
       if (insp.problems.some(blocking)) continue;
-      // 授業の部屋の結果（拡張 live §3）：学ぶ人の字が入っている。外す指定なら入れない。入れるときは知らせる（人に渡すなら外す）
-      if (isLiveResults(b)) {
-        if (opts.withoutLiveResults) { liveLeft.push(p); continue; }
-        liveResults.push(p);
-      }
       total += b.length;
       files[p] = b; got.add(p);
     }
-    if (liveLeft.length) warnings.push(`${LOG}: live session results left out (${liveLeft.map((x) => `"${x}"`).join(', ')}); the working folder keeps them`);
-    // 入れたときの知らせは呼び手が出す（再生専用の派生には入らないので。kit/core/live-results.mjs の liveResultsWarning）
+    for (const x of liveLeft) warnings.push(`${LOG}: "${x}" is live session results (participants' questions and answers): not put in an Egatari file (live extension §3); move it to ${FORMAT.LIVE_RESULTS_DIR}/`);
     const carryBy = new Map((carryList || []).filter((c) => isObj(c) && typeof c.path === 'string').map((c) => [c.path, c]));
     for (const e of plan.list) if (got.has(e.path)) attachList.push(copyUnknown(e, carryBy.get(e.path), ATTACH_KNOWN));
     // §3.3：1 ファイルの設定のファイルの attachments は index.attachments と同じにする（展開したフォルダから組み直しても同じ一覧）。
@@ -1380,6 +1377,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
 
   // 塊：中身の sha256 の先頭 32 字を id に（同じ中身は 1 つ）
   const all = { ...files, ...audioFiles };
+  // ライブの結果の置き場所（FORMAT.LIVE_RESULTS_DIR）の下は、どの道からも入れない（拡張 live §3。ビルドは読まないので、ここに来るのは誤り）
+  { const bad = Object.keys(all).find((p) => p.split('/')[0].toLowerCase() === FORMAT.LIVE_RESULTS_DIR); if (bad) fail('live-results', `internal: "${bad}" is under ${FORMAT.LIVE_RESULTS_DIR}/ (live session results are never put in an Egatari file)`); }
   const shaOf = dict();
   for (const p of Object.keys(all)) shaOf[p] = await sha256Hex(all[p]);
   const srcSha = await sourceSha256(Object.fromEntries(Object.keys(files).map((p) => [p, shaOf[p]])));
@@ -1639,7 +1638,7 @@ export async function exportPortable(env0, srcPath, opts = {}) {
       if (v && f && f.version === v && carryLock.components[c.name].sha256[v] === f.sha256) registryEquivalent.push(c.tag || `${c.name}@${c.version}`);
     }
   }
-  return { registryEquivalent, playerChange, ids: { added: idFix.added, orphans: idFix.orphans }, html, index, deckMeta, files: Object.assign(dict(), files, audioFiles), audio, writes, warnings, stats: { ...r.stats, citeproc: !!(art && art.citeproc), bytes: size, files: Object.keys(files).length, audio: Object.keys(audio).length, blobs: Object.keys(blobs).length, attachments: attachList.length, liveResults } };
+  return { registryEquivalent, playerChange, ids: { added: idFix.added, orphans: idFix.orphans }, html, index, deckMeta, files: Object.assign(dict(), files, audioFiles), audio, writes, warnings, stats: { ...r.stats, citeproc: !!(art && art.citeproc), bytes: size, files: Object.keys(files).length, audio: Object.keys(audio).length, blobs: Object.keys(blobs).length, attachments: attachList.length, liveResultsLeftOut: liveLeft } };
 }
 
 // ---------------------------------------------------------------- 知らない項目を残す（作り直しのとき）

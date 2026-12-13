@@ -7,10 +7,14 @@
 //   足す・名前を替える・役割を替えるときは、§3.8 の役割ごとの型と中身の条件（kit/core/attach-content.mjs）で確かめ、合わなければ理由を言って断る
 //   知らせの言葉は品質チェックと同じ（kit/check-messages.mjs の attach…）
 //   panel.open() / panel.refresh() / panel.importLive(file?)
-//   授業の部屋の結果（拡張 live §3。kit/core/live-results.mjs）：「授業の部屋の結果を取り込む…」で、部屋のサービスからダウンロードした JSON を
-//   写しの Schema と §3.8 の条件で確かめて役割 data の添付にする。教材の部屋（extensions.live.room）と違えば知らせて、それでも足せる。
-//   はじめて取り込むときは、学ぶ人が打った字が入ること・教材のファイルにだけ残りどこにも送らないことを知らせる（一度だけ）。
-//   一覧では、その添付に「学ぶ人の回答」の印と、質問の数・投票ごとの数を出す（字はすべて textContent。学ぶ人の入力は信用しない）
+//   ライブの結果（拡張 live §3。kit/core/live-results.mjs）：「ライブの結果を取り込む…」で、ライブのサービスからダウンロードした JSON を
+//   写しの Schema で確かめ、作業フォルダの live-results/ に置く（添付にしない。参加者の記録なので Egatari ファイルにも派生にも入れない）。
+//   1 ファイル（メモリの作業場所）では、この画面を開いている間だけ板に出す（ファイルには保存しない）。ファイルのライブ（extensions.live.room）と
+//   違えば知らせて、それでも取り込める。はじめて取り込むときは、参加者が打った字が入ること・作業フォルダにだけ置き Egatari ファイルに含めず
+//   どこにもアップロードしないことを知らせる（一度だけ）。作業フォルダに .gitignore があって live-results/ がなければ知らせる（書き換えない）。
+//   板では「ライブの結果」の節に、質問の数・投票ごとの数を出す（字はすべて textContent。参加者の入力は信用しない）。
+//   attachments/ にある結果（前のバージョンで取り込んだもの）は、書き出しが入れない（kit/core/portable.mjs）。板はその印と、作業フォルダなら
+//   「ファイルの外に移す」（live-results/ へ移し、添付の一覧から外す）を出す
 import { FORMAT } from '../kit/core/format.mjs';
 import { updateConfig } from '../kit/core/config-file.mjs';
 import { planAttachments, configEntries, attachPathProblem, attachMediaProblem, ATTACH_LIMITS, ATTACH_ROLES, ATTACH_PREFIX, isAttachPath,
@@ -18,7 +22,7 @@ import { planAttachments, configEntries, attachPathProblem, attachMediaProblem, 
 import { READ_LIMITS } from '../kit/core/bounded-read-core.mjs';
 import { readFileBounded } from './bounded-read.js';
 import { message } from '../kit/check-messages.mjs';
-import { parseResults, skippedNotice, summarizeResults, summaryLines, roomMatch, resultsRecord, RESULTS_MAX_BYTES } from '../kit/core/live-results.mjs';
+import { parseResults, skippedNotice, summarizeResults, summaryLines, roomMatch, resultsPath, isResultsPath, gitignoreCovers, gitignoreNotice, RESULTS_MAX_BYTES } from '../kit/core/live-results.mjs';
 import { plural } from '../kit/core/plural.mjs';
 
 // はじめての取り込みの知らせを見せたか（この端末のこのブラウザ。使えなければ毎回見せる）
@@ -26,7 +30,7 @@ const NOTICE_KEY = 'egatari-studio-live-results-notice';
 const noticeSeen = () => { try { return localStorage.getItem(NOTICE_KEY) === '1'; } catch { return false; } };
 const noticeDone = () => { try { localStorage.setItem(NOTICE_KEY, '1'); } catch { /* 使えない環境 */ } };
 
-const CFG = FORMAT.CONFIG_FILE, KEY = FORMAT.ATTACH_KEY;
+const CFG = FORMAT.CONFIG_FILE, KEY = FORMAT.ATTACH_KEY, RDIR = FORMAT.LIVE_RESULTS_DIR;
 const MB = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 const STR = {
   ja: {
@@ -43,13 +47,22 @@ const STR = {
     media: (p, k) => `「${p}」は${k === 'video' ? '動画' : '音声'}です。音声と動画は添付にできません`, titles: 'タイトル（ダウンロードの一覧に表示する短い名前。必須）', needTitle: 'タイトルは必須です', add1: '追加',
     descL: '説明', descPh: '説明（1〜2 文）', refused: '断りました：', checking: '中身を確認しています…',
     live: 'ライブの結果を取り込む…', liveTitle: 'ライブの結果を取り込む', liveGo: '取り込む', liveMark: '参加者の回答',
-    liveTooLarge: (n) => `大きすぎて取り込めません（${MB(n)}。添付は 1 つ ${MB(RESULTS_MAX_BYTES)} まで）`,
+    liveTooLarge: (n) => `大きすぎて取り込めません（${MB(n)}。${MB(RESULTS_MAX_BYTES)} まで）`,
     liveBad: (why) => `ライブの結果の JSON ではないので取り込めません（ライブのサービスのホストのページからダウンロードしたファイルを選んでください）：${why}`,
-    livePrivacy: '結果には参加者が打った字（質問。名前を書いた人はその名前も）が入っています。結果はこのファイルにだけ保存され、どこにもアップロードしません。ファイルを配布するときは、この添付を削除してください',
+    livePrivacy: `結果には参加者が打った字（質問。名前を書いた人はその名前も）が入っています。結果は作業フォルダの ${RDIR}/ にだけ置き、Egatari ファイルには含めません。どこにもアップロードしません`,
+    liveSessionOnly: 'Egatari ファイルを開いているので、結果はこのファイルを閉じるまで表示するだけで、ファイルには保存しません。ライブを残している間は、ホストのページからもう一度ダウンロードできます',
     liveMismatch: (a, b) => `この結果のライブ（${a}）は、このファイルのライブの設定（${b}）と違います。ライブを作り直したのでなければ、別の回のライブの結果かもしれません`,
     liveNoRoom: 'このファイルにはライブの設定がありません。別のファイルの結果かもしれません',
-    liveAdded: (p) => `ライブの結果を添付にしました（役割：データ）：${p}`, liveDup: (p) => `同じ結果がもう添付にあります：${p}`,
+    liveAdded: (p) => `ライブの結果を取り込みました：${p}`, liveAddedSession: 'ライブの結果を取り込みました（このファイルを閉じるまで表示します）',
+    liveDup: (p) => `同じ結果はもう取り込んであります：${p}`,
     liveWhat: (n, q) => `回答 ${n} 件（質問 ${q} 件）`,
+    liveSection: 'ライブの結果', liveSectionNote: `作業フォルダの ${RDIR}/ にあります。Egatari ファイルには含まれません`,
+    liveSectionSession: 'このファイルを閉じるまで表示するだけです。Egatari ファイルには含まれません', liveNone: 'まだありません',
+    liveRemoveAsk: (p) => `「${p}」を削除しますか？（作業フォルダの .cache/edits/ にバックアップを保存します）`, liveRemoved: (p) => `削除しました：${p}`,
+    liveUnreadable: 'ライブの結果として読めません',
+    liveInAttach: 'ライブの結果です（前のバージョンで取り込んだもの）。参加者の記録なので、Egatari ファイルをエクスポートするときは含めません',
+    liveInAttachFile: 'ライブの結果です（前のバージョンで取り込んだもの）。参加者の記録です。ファイルを配布するときは削除してください',
+    moveOut: 'ファイルの外に移す', movedOut: (a, b) => `ファイルの外に移しました：${a} → ${b}`,
   },
   en: {
     title: 'Attachments (draft, experimental)', lead: `Draft, experimental (spec §3.8 draft). Files for readers: pdf takes PDF; data takes CSV, TSV, JSON, text and xlsx; code takes program source, ipynb and environment definitions; source takes TeX, Markdown, text and docx; supplement takes PNG, JPEG, WebP, PDF and text. Files are checked when added: PDFs with JavaScript or actions that leave the document, Office files with macros or external references, executables, extensions that operating systems run as scripts (.js, .bat, …; attach JavaScript source as .mjs, .cjs or .ts), HTML, SVG, ZIP, audio and video are refused. They live in ${ATTACH_PREFIX}; roles, titles and descriptions are written to ${CFG}. In an Egatari file (${FORMAT.FILE_EXT}) the player only offers them for download (never opened or run); play-only files do not carry them`,
@@ -65,13 +78,22 @@ const STR = {
     media: (p, k) => `“${p}” is ${k === 'video' ? 'a video' : 'audio'}: audio and video cannot be attached`, titles: 'Titles (short names for the download list; required)', needTitle: 'A title is required', add1: 'Add',
     descL: 'Description', descPh: 'Description (one or two sentences)', refused: 'Refused: ', checking: 'Checking the contents…',
     live: 'Import Live results…', liveTitle: 'Import Live results', liveGo: 'Import', liveMark: 'Participants’ responses',
-    liveTooLarge: (n) => `Too large to import (${MB(n)}; an attachment is at most ${MB(RESULTS_MAX_BYTES)})`,
+    liveTooLarge: (n) => `Too large to import (${MB(n)}; at most ${MB(RESULTS_MAX_BYTES)})`,
     liveBad: (why) => `Not Live results, so not imported (choose the file downloaded from the Live service's host page): ${why}`,
-    livePrivacy: 'The results contain what participants typed (questions, and names if they gave one). They are saved only in this file and are not uploaded anywhere. Remove this attachment before handing out the file',
+    livePrivacy: `The results contain what participants typed (questions, and names if they gave one). They are kept only in the working folder's ${RDIR}/ and are not put in the Egatari file. They are not uploaded anywhere`,
+    liveSessionOnly: 'An Egatari file is open, so the results are only shown until you close this file and are not saved in the file. While the Live is kept, you can download them again from the host page',
     liveMismatch: (a, b) => `These results are for Live ${a}, but this file's Live settings name Live ${b}. Unless you recreated the Live, they may be from another session`,
     liveNoRoom: 'This file has no Live settings. The results may be from another file',
-    liveAdded: (p) => `Added the Live results as an attachment (role: data): ${p}`, liveDup: (p) => `The same results are already attached: ${p}`,
+    liveAdded: (p) => `Imported the Live results: ${p}`, liveAddedSession: 'Imported the Live results (shown until you close this file)',
+    liveDup: (p) => `The same results are already imported: ${p}`,
     liveWhat: (n, q) => `${n} ${plural(n, 'response')} (${q} ${plural(q, 'question')})`,
+    liveSection: 'Live results', liveSectionNote: `In the working folder's ${RDIR}/. Not part of the Egatari file`,
+    liveSectionSession: 'Only shown until you close this file. Not part of the Egatari file', liveNone: 'None yet',
+    liveRemoveAsk: (p) => `Delete “${p}”? (A backup is saved in the working folder's .cache/edits/.)`, liveRemoved: (p) => `Deleted ${p}`,
+    liveUnreadable: 'Cannot be read as Live results',
+    liveInAttach: 'Live results (imported by an earlier version). They are participants’ records, so exporting an Egatari file leaves them out',
+    liveInAttachFile: 'Live results (imported by an earlier version). They are participants’ records: delete them before handing out the file',
+    moveOut: 'Move out of the file', movedOut: (a, b) => `Moved out of the file: ${a} → ${b}`,
   },
 };
 // 足したファイルの役割の案（名前の型から、その型を受ける役割。書くのは選んだ役割）。どの役割にもない型は null（足せない）
@@ -116,15 +138,37 @@ export function createAttachPanel(o) {
     if (text == null) return { conf: {}, text: null };
     try { const c = JSON.parse(text); return { conf: c && typeof c === 'object' && !Array.isArray(c) ? c : {}, text }; } catch { return { conf: {}, text, bad: true }; }
   }
+  // ライブの結果（live-results/）。作業フォルダ：フォルダのファイル。1 ファイル：この画面の中だけ（session。作業場所が替われば空にする）
+  const session = { ws: null, items: new Map() };   // path → {size, live}
+  const sessionOf = (ws) => { if (session.ws !== ws) { session.ws = ws; session.items = new Map(); } return session.items; };
+  const resultsContent = new Map();
+  async function resultsOf(ws, f) {
+    const c = resultsContent.get(f.path);
+    if (c && c.size === f.size) return c;
+    let live = null;
+    if (f.size <= RESULTS_MAX_BYTES) {
+      try { const r = parseResults(await ws.readBytes(f.path, { max: RESULTS_MAX_BYTES })); if (r.ok) live = summarizeResults(r.results); } catch { live = null; }
+    }
+    const v = { size: f.size, live };
+    resultsContent.set(f.path, v);
+    return v;
+  }
   async function state() {
     const ws = o.ws();
     const L = await ws.list();
     const files = [...L.files].filter(([rel]) => isAttachPath(rel)).map(([rel, f]) => ({ path: rel, size: f.s }));
     for (const f of files) { const c = await contentOf(ws, f); f.problems = c.problems; f.live = c.live; }
+    let results;
+    if (ws.kind === 'memory') results = [...sessionOf(ws)].map(([path, v]) => ({ path, size: v.size, live: v.live }));
+    else {
+      results = [...L.files].filter(([rel]) => isResultsPath(rel) && /\.json$/i.test(rel)).map(([rel, f]) => ({ path: rel, size: f.s }));
+      for (const f of results) f.live = (await resultsOf(ws, f)).live;
+    }
+    results.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     const { conf, bad } = await readConfig(ws);
     const plan = planAttachments(files, conf);
     const { entries } = configEntries(conf);
-    return { ws, files, conf, bad, plan, entries };
+    return { ws, files, results, conf, bad, plan, entries };
   }
   // 設定のファイルの添付の一覧を書き直す（ほかの項目と、各項目の知らない項目はそのまま。消えたファイルの項目は消す）
   // attachments だけを変える（ほかの項目はバイトのまま。読めないファイルは上書きせずに断る。kit/core/config-file.mjs）
@@ -140,14 +184,15 @@ export function createAttachPanel(o) {
   const hold = () => { pending++; busy = true; return () => { if (--pending === 0) busy = false; }; };
   // 確かめる窓（名前を替える・消す）を開いているあいだも busy（窓を閉じてから書き始めるまでのすきまを作らない）
   const held = (f) => async (...a) => { const release = hold(); try { return await f(...a); } finally { release(); } };
-  function write(fn, done) {
+  // opts.rebuild：false なら書いた後にプレビューを作り直さない（ライブの結果はビルドが読まない）
+  function write(fn, done, opts = {}) {
     const release = hold();
-    const run = queue.then(() => writeNow(fn, done));
+    const run = queue.then(() => writeNow(fn, done, opts));
     queue = run.catch((e) => o.toast(X.fail + ((e && e.message) || e), true)).finally(release);
     return queue;
   }
-  async function writeNow(fn, done) {
-    content.clear();
+  async function writeNow(fn, done, opts = {}) {
+    content.clear(); resultsContent.clear();
     const why = await o.beforeWrite();
     if (why) { o.toast(why, true); return; }
     const ws = o.ws(), g = o.generation();
@@ -157,7 +202,7 @@ export function createAttachPanel(o) {
       if (o.ws() !== ws || o.generation() !== g) return;
       const msg = await fn(st);
       if (msg === null) return;
-      await o.afterWrite();
+      if (opts.rebuild !== false) await o.afterWrite();
       if (msg) o.toast(msg + (ws.kind === 'memory' ? ' · ' + X.portableNote : ''));
       if (done) done();
     } catch (e) { o.toast(X.fail + (e.message || e), true); }
@@ -280,7 +325,7 @@ export function createAttachPanel(o) {
     });
   }
 
-  // 授業の部屋の結果を取り込む（file：選んだ File。なければファイルを選ぶ窓）
+  // ライブの結果を取り込む（file：選んだ File。なければファイルを選ぶ窓）。作業フォルダは live-results/ に書く。1 ファイルはこの画面の中だけ
   const importLive = held(async (file) => {
     if (!file) { const inp = document.getElementById('attach-live-file'); if (inp) inp.click(); return; }
     if (file.size > RESULTS_MAX_BYTES) { o.toast(X.liveTooLarge(file.size), true); return; }
@@ -290,41 +335,81 @@ export function createAttachPanel(o) {
     if (!r.ok) { o.toast(X.liveBad(r.errors[0] || r.code), true); return; }
     const ws = o.ws();
     if (!ws) return;
+    const memory = ws.kind === 'memory';
     const { conf } = await readConfig(ws);
     const live = conf && conf.extensions && typeof conf.extensions === 'object' ? conf.extensions.live : null;
     const m = roomMatch(r.results, live);
     const s = summarizeResults(r.results);
-    const skipNote = skippedNotice(r.skipped, o.lang);   // このバージョンが知らない項目（取り込まない。元のファイルはそのまま添付する）
+    const skipNote = skippedNotice(r.skipped, o.lang);   // このバージョンが知らない項目（読まない。元のファイルはそのまま置く）
     const showNotice = !noticeSeen();
-    if (showNotice || m !== 'match') {
+    if (showNotice || m !== 'match' || memory) {
       const v = await o.ask({ title: X.liveTitle, kind: m === 'match' ? '' : 'warn', body: [
         m === 'mismatch' ? el('p', { id: 'live-results-mismatch', cls: 'note bad', text: X.liveMismatch(r.results.room, live.room) }) : null,
         m === 'none' ? el('p', { id: 'live-results-mismatch', cls: 'note bad', text: X.liveNoRoom }) : null,
         skipNote ? el('p', { id: 'live-results-skipped', cls: 'note', text: skipNote }) : null,
-        el('p', { id: 'live-results-privacy', text: X.livePrivacy }),
+        memory ? el('p', { id: 'live-results-session', cls: 'note', text: X.liveSessionOnly }) : null,
+        showNotice || memory ? el('p', { id: 'live-results-privacy', text: X.livePrivacy }) : null,
         el('p', { cls: 'hint', id: 'live-results-what', text: `${r.results.room} · ${r.results.window.from.slice(0, 10)} · ${X.liveWhat(s.responses, s.questions)}` }),
       ], buttons: [{ id: 'cancel', label: X.cancel }, { id: 'ok', label: X.liveGo, pri: true }] });
       if (v !== 'ok') return;
       noticeDone();
     }
+    // 1 ファイル：作業場所に書かない（保存しても Egatari ファイルに入らないように、この画面の中だけに持つ）
+    if (memory) {
+      if (o.ws() !== ws) return;
+      const items = sessionOf(ws);
+      const dup = [...items].find(([, v]) => v.bytes.length === bytes.length && v.bytes.every((x, i) => x === bytes[i]));
+      if (dup) { o.toast(X.liveDup(dup[0]), true); return; }
+      const p = resultsPath(r.results, (q) => items.has(q));
+      items.set(p, { size: bytes.length, live: s, bytes });
+      o.toast(X.liveAddedSession + (skipNote ? ' · ' + skipNote : ''));
+      if (o.isOpen()) await render();
+      return;
+    }
     await write(async (st) => {
-      // 同じ中身をもう足してあれば足さない
-      for (const f of st.files) {
+      // 同じ中身をもう置いてあれば置かない
+      for (const f of st.results) {
         if (f.size !== bytes.length) continue;
-        const b = await st.ws.readBytes(f.path, { max: ATTACH_LIMITS.fileBytes });
+        const b = await st.ws.readBytes(f.path, { max: RESULTS_MAX_BYTES });
         if (b.length === bytes.length && b.every((x, i) => x === bytes[i])) { o.toast(X.liveDup(f.path), true); return null; }
       }
-      const have = new Set(st.files.map((f) => f.path.toLowerCase()));
-      const rec = resultsRecord(r.results, o.lang, (p) => have.has(p.toLowerCase()) || st.entries.has(p));
-      if (st.plan.total + bytes.length > ATTACH_LIMITS.totalBytes) { o.toast(X.total, true); return null; }
-      if (st.plan.include.length + 1 > ATTACH_LIMITS.count) { o.toast(X.count, true); return null; }
-      // §3.8 の型と中身（役割 data の JSON）
-      const probs = [...(await inspectAttachment(rec.path, bytes)).problems, roleProblem(rec.path, rec.role)].filter(Boolean);
-      const bad = probs.find(blocking);
-      if (bad) { o.toast(X.refused + msgOf(bad), true); return null; }
-      await st.ws.writeBytes(rec.path, bytes);
-      await writeConfig(st.ws, st.conf, [...listOf(st), rec]);
-      return X.liveAdded(rec.path) + (probs.length ? ' · ' + probs.map(msgOf).join(' · ') : '') + (skipNote ? ' · ' + skipNote : '');
+      const have = new Set(st.results.map((f) => f.path.toLowerCase()));
+      const p = resultsPath(r.results, (q) => have.has(q.toLowerCase()));
+      await st.ws.writeBytes(p, bytes);
+      // .gitignore があって live-results/ を外していなければ知らせる（書き換えない）
+      let gi = null;
+      try { gi = await st.ws.readText('.gitignore', { max: READ_LIMITS.json }); } catch { gi = null; }
+      const giNote = gi !== null && !gitignoreCovers(gi) ? gitignoreNotice(o.lang) : null;
+      return X.liveAdded(p) + (skipNote ? ' · ' + skipNote : '') + (giNote ? ' · ' + giNote : '');
+    }, null, { rebuild: false });
+  });
+  // live-results/ の結果を削除する（作業フォルダ：.cache/edits/ にバックアップ。1 ファイル：この画面の中から外す）
+  const removeResults = held(async (p) => {
+    const ws = o.ws();
+    if (!ws) return;
+    if (ws.kind === 'memory') { sessionOf(ws).delete(p); o.toast(X.liveRemoved(p)); if (o.isOpen()) await render(); return; }
+    const v = await o.ask({ title: X.liveSection, body: [el('p', { id: 'live-results-remove-ask', text: X.liveRemoveAsk(p) })], buttons: [{ id: 'cancel', label: X.cancel }, { id: 'ok', label: X.remove, pri: true }] });
+    if (v !== 'ok') return;
+    await write(async (st) => {
+      if (st.results.some((f) => f.path === p)) await st.ws.remove(p, { max: RESULTS_MAX_BYTES });
+      return X.liveRemoved(p);
+    }, null, { rebuild: false });
+  });
+  // 添付にある結果（前のバージョンで取り込んだもの）を live-results/ へ移し、添付の一覧から外す（作業フォルダだけ）
+  const moveOut = held(async (p) => {
+    await write(async (st) => {
+      if (st.ws.kind === 'memory' || !st.files.some((f) => f.path === p)) return null;
+      const bytes = await st.ws.readBytes(p, { max: ATTACH_LIMITS.fileBytes });
+      const r = parseResults(bytes);
+      if (!r.ok) return null;
+      const have = new Set(st.results.map((f) => f.path.toLowerCase()));
+      const stem = p.split('/').pop().replace(/\.json$/i, '');
+      let q = `${RDIR}/${stem}.json`;
+      for (let n = 2; have.has(q.toLowerCase()); n++) q = `${RDIR}/${stem}-${n}.json`;
+      await st.ws.writeBytes(q, bytes);
+      await st.ws.remove(p, { max: ATTACH_LIMITS.fileBytes });
+      await writeConfig(st.ws, st.conf, listOf(st).filter((e) => e.path !== p));
+      return X.movedOut(p, q);
     });
   });
 
@@ -356,8 +441,11 @@ export function createAttachPanel(o) {
         if (sel.value !== (ATTACH_ROLES.includes(e.role) ? e.role : '') || t !== (typeof e.title === 'string' ? e.title : '') || d !== (typeof e.description === 'string' ? e.description : '')) setMeta(f.path, sel.value, t, d);
       };
       sel.addEventListener('change', commit); title.addEventListener('change', commit); desc.addEventListener('change', commit);
-      // 授業の部屋の結果：印と要約（質問の数・投票ごとの数）。字は学ぶ人の入力なので textContent だけ
-      const liveBox = f.live ? el('div', { cls: 'attach-live', 'data-attach-live': f.path }, summaryLines(f.live, o.lang).map((t) => el('div', { text: t }))) : null;
+      // 添付にあるライブの結果（前のバージョン）：印と、書き出しに入らない知らせ。作業フォルダなら「ファイルの外に移す」
+      const liveBox = f.live ? el('div', { cls: 'attach-live', 'data-attach-live': f.path }, [
+        el('p', { cls: 'note bad', 'data-attach-live-note': f.path, text: st.ws.kind === 'memory' ? X.liveInAttachFile : X.liveInAttach }),
+        st.ws.kind === 'memory' ? null : el('button', { type: 'button', 'data-attach-move-out': f.path, text: X.moveOut, onclick: () => moveOut(f.path) }),
+      ]) : null;
       return el('li', { cls: 'attach-row' + (f.live ? ' attach-learners' : ''), 'data-attach': f.path }, [
         el('div', { cls: 'attach-name' }, [el('b', { text: f.path.slice(ATTACH_PREFIX.length) }), el('span', { cls: 'hint', text: ' · ' + MB(f.size) }), f.live ? el('span', { cls: 'attach-badge', text: X.liveMark }) : null]),
         liveBox,
@@ -367,12 +455,24 @@ export function createAttachPanel(o) {
       ]);
     }) : [el('li', { cls: 'hint', text: X.none })];
     const probs = st.plan.problems.filter((x) => x.code !== 'attachNoRole');
+    // ライブの結果の節（live-results/。Egatari ファイルには含まれない）：要約（質問の数・投票ごとの数）。字は参加者の入力なので textContent だけ
+    const resultRows = st.results.length ? st.results.map((f) => el('li', { cls: 'attach-row attach-learners', 'data-live-result': f.path }, [
+      el('div', { cls: 'attach-name' }, [el('b', { text: f.path.slice(RDIR.length + 1) }), el('span', { cls: 'hint', text: ' · ' + MB(f.size) }), el('span', { cls: 'attach-badge', text: X.liveMark })]),
+      f.live ? el('div', { cls: 'attach-live' }, summaryLines(f.live, o.lang).map((t) => el('div', { text: t }))) : el('p', { cls: 'hint', text: X.liveUnreadable }),
+      el('div', { cls: 'row' }, [el('button', { type: 'button', 'data-live-result-remove': f.path, text: X.remove, onclick: () => removeResults(f.path) })]),
+    ])) : [el('li', { cls: 'hint', text: X.liveNone })];
+    const resultsBox = el('div', { id: 'live-results-section' }, [
+      el('h4', { text: X.liveSection }),
+      el('p', { cls: 'hint', text: st.ws.kind === 'memory' ? X.liveSectionSession : X.liveSectionNote }),
+      el('ul', { id: 'live-results-list', cls: 'attach-list' }, resultRows),
+    ]);
     o.openPanel(X.title, [el('div', { id: 'attach-panel' }, [
       el('p', { cls: 'hint', text: X.lead }),
       el('div', { cls: 'row' }, [el('button', { type: 'button', id: 'attach-add', cls: 'pri', text: X.add, onclick: () => fileInput.click() }), el('button', { type: 'button', id: 'attach-live', text: X.live, onclick: () => liveInput.click() }), el('span', { cls: 'hint', text: X.limits })]),
       fileInput, liveInput,
       el('ul', { id: 'attach-list', cls: 'attach-list' }, rows),
       probs.length ? el('div', { id: 'attach-problems' }, [el('b', { text: X.problems }), el('ul', {}, probs.map((x) => el('li', { text: message(o.lang === 'en' ? 'en' : 'ja', x.code, x) })))]) : null,
+      resultsBox,
     ])]);
   }
   return { open: render, refresh: () => (o.isOpen() ? render() : null), isBusy: () => busy, guessRole, importLive };

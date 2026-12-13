@@ -1151,7 +1151,7 @@ const livePanel = createLivePanel({
   },
   afterWrite: async () => { await rebuild('save'); updateName(); },
   currentStep: () => (S.pos && typeof S.pos.key === 'string' ? S.pos.key : null),
-  // 授業の部屋の結果を取り込む：添付の板を開いて、そこで確かめて足す（一覧に要約が出る）
+  // ライブの結果を取り込む：添付の板を開いて、そこで確かめて live-results/ に置く（「ライブの結果」の節に要約が出る）
   importResults: async (file) => { await attach.open(); await attach.importLive(file); },
   stepKeys: async () => {
     const keys = (S.slides || []).map((x) => x.key + ':0');
@@ -2746,18 +2746,9 @@ async function exportPortableFile() {
   catch (e) { status(''); toast(T.exportFailed + ': ' + failText(e), true); return; }
   const live = () => S.ws === ws0 && S.gen === g0;
   if (!live()) { status(''); toast(T.api.cancelled, true); return; }
-  // 授業の部屋の結果（学ぶ人の質問と答え。kit/core/live-results.mjs）が入る：人に渡すなら外す。外して書き出すのを 1 回で選べる
-  if (r.stats && Array.isArray(r.stats.liveResults) && r.stats.liveResults.length) {
-    const v = await ask({ title: T.liveResultsTitle, kind: 'warn',
-      body: [el('p', { id: 'live-results-export-warn', text: T.liveResultsWarn }), el('ul', {}, r.stats.liveResults.map((p) => el('li', { text: p })))],
-      buttons: [{ id: 'cancel', label: T.cancel }, { id: 'with', label: T.liveResultsWith }, { id: 'without', label: T.liveResultsWithout, pri: true }] });
-    if (v === 'cancel' || !live()) { status(''); return; }
-    if (v === 'without') {
-      try { r = await engine.exportPortable(S.deckFile, { fromFolder: true, withoutLiveResults: true }); }
-      catch (e) { status(''); toast(T.exportFailed + ': ' + failText(e), true); return; }
-      if (!live()) { status(''); toast(T.api.cancelled, true); return; }
-    }
-  }
+  // ライブの結果（参加者の記録。kit/core/live-results.mjs）は Egatari ファイルにいつも入らない（拡張 live §3）。添付にある結果（前のバージョンで
+  // 取り込んだもの）を外したときは、エクスポートの知らせに添える（添付の板の「ファイルの外に移す」で live-results/ へ移せる）
+  const leftOut = r.stats && Array.isArray(r.stats.liveResultsLeftOut) ? r.stats.liveResultsLeftOut.length : 0;
   try {
     const name = exportName(r.index?.metadata?.title || titleOf(r.html), deckBase(), FORMAT.FILE_EXT);   // 教材の題名（egatari.json の題 ＞ <title>）、なければデッキの名前
     if (window.__APP_TEST) window.__APP_TEST.lastSaveName = name;
@@ -2767,7 +2758,7 @@ async function exportPortableFile() {
     // docId を初めて作ったときは、原稿のフォルダの設定のファイルに残す（次の書き出しでも同じ文書）。書き出しを書いた後、今も同じ作業場所のときだけ
     for (const [rel, text] of Object.entries(r.writes)) await ws0.writeText(rel, text, { live });
     status(T.exported(time(), (r.html.length / 1048576).toFixed(1)));
-    toast(h ? T.portableExportedToast : T.downloadedToast(name));
+    toast((h ? T.portableExportedToast : T.downloadedToast(name)) + (leftOut ? ' · ' + T.liveResultsLeftOut(leftOut) : ''));
     S.lastExport = { ws: ws0, sig: await exportedSig(ws0, before, [...Object.keys(r.writes), ...(h ? await relIn(ws0, h) : [])]), name: h ? h.name || name : name };
     return true;
   } catch (e) {
@@ -2869,7 +2860,7 @@ async function playOnlyCopy() {
   const P = S.portable;
   if (P) return { html: playOnly(P.original), name: P.name, title: (P.index && P.index.metadata && P.index.metadata.title) || '', writes: {}, srcSha: P.index && P.index.sourceSha256 };
   if (book.present()) await book.ensure();
-  const r = await engine.exportPortable(S.deckFile, { withoutLiveResults: true });
+  const r = await engine.exportPortable(S.deckFile, {});
   const title = r.index?.metadata?.title || titleOf(r.html);
   return { html: playOnly(r.html), name: exportName(title, deckBase(), FORMAT.FILE_EXT), title, writes: r.writes, srcSha: r.index && r.index.sourceSha256 };
 }

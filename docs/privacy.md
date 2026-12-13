@@ -129,7 +129,7 @@ Ask about this page or how to use Egatari in GitHub [Issues](https://github.com/
 
 GitHub and Cloudflare, which host the sites, keep access logs (IP address, browser type, pages opened and so on), as for any website. We don't use those logs for analytics or advertising, and we have not added any analytics.
 
-The Live server (live.egatari.org) keeps the contents of a Live (questions, votes, "I'm lost" marks, a name only if typed, the random ID made on the device) in that Live only. They are deleted automatically when a grace period after the end of the live time has passed (24 hours by default; the host who creates the Live can choose 0 to 7 days). To keep the results, download them from the host page during the grace period.
+The Live server (live.egatari.org) keeps the contents of a Live (questions, votes, "I'm lost" marks, a name only if typed, the random ID made on the device) in that Live only. They are deleted automatically when a grace period after the end of the live time has passed (24 hours by default; the host who creates the Live can choose 0 to 7 days). To keep the results, download them from the host page during the grace period. Studio keeps imported results only in the working folder's `live-results/` and never puts them in an Egatari file, nor in a play-only one; if the working folder is in git, add `live-results/` to its `.gitignore`.
 
 After that, Cloudflare's platform, where the server runs, still keeps backups for up to 30 days. They hold only the Live contents listed above, and nothing we never stored, such as IP addresses. Restoring from these backups would require us to write and run code for it, which we do not do. After 30 days the backups are gone too. If this is a concern, export the file without Live, or name in the file a Live server the creator runs themselves.
 
@@ -170,7 +170,7 @@ Checked against branch v0.6.6-privacy (after the merge of v0.6.5-rc.2). The Live
 - `kit/live.js` lines 1–12 (what is sent, one tap, tab-only memory), 100–111 (storage), 518–528 (connect: the join code and pid go in the first message, line 521 and `onopen` line 528).
 - Address carries only the Live ID: `kit/core/live-policy.mjs` lines 169–174; first message `join` lines 175–178. Join link keeps the code after `#`: line 222. Context gating: lines 202–216, 224–230.
 - Egatari Viewer: `play/live-host.mjs` lines 21–26, 150–163 (line 159: same `join` message); endpoints from `tools/build-play.mjs` lines 5, 18–21, 40–47.
-- CSP written into the `.ega.html`: `kit/core/file-policy.mjs` lines 24–28 (baseline `connect-src 'none'`), 31–40 (Live replaces `'none'`; frame-src additions); default endpoint `kit/core/format.mjs` line 30; storage prefix line 34.
+- CSP written into the `.ega.html`: `kit/core/file-policy.mjs` lines 24–28 (baseline `connect-src 'none'`), 31–40 (Live replaces `'none'`; frame-src additions); default endpoint `kit/core/format.mjs` line 32; storage prefix line 36.
 - The same in the user docs: `docs/distributing.md` lines 70–80.
 - Studio side: no network; copy, download and link only: `app/live-panel.js` lines 182, 302, 328–341.
 
@@ -197,7 +197,7 @@ Checked against branch v0.6.6-privacy (after the merge of v0.6.5-rc.2). The Live
 - `egatari-colab-privacy-ok`: `app/audio-panel.js` lines 198, 214, 872.
 - `egatari-rec-keep-recording`: `app/rec-mode.js` lines 28, 56, 101.
 - `egatari-slides-open`: `app/slides-panel.js` lines 28, 382, 391.
-- `egatari-studio-live-results-notice`: `app/attachments-panel.js` lines 24–26.
+- `egatari-studio-live-results-notice`: `app/attachments-panel.js` lines 29–31.
 - sessionStorage `motion-editor-reopen`: `app/main.js` lines 2476, 2483.
 - IndexedDB `motion-slides-editor` (handles only, up to 8): `app/fsx.js` lines 121–123, 141–151; `egatari-theme-folder`: `app/theme-folder.js` lines 47–58, `app/my-themes.js` line 70.
 - `.cache/edits/` in the user's folder, up to 30: `app/fsx.js` lines 90–106.

@@ -26,7 +26,7 @@ Treat a working folder like a source-code repository, not like a document. Build
 - **Links that leave the lesson.** A deck's link to another site is never followed by a click alone: the player (and a single file) shows the destination's host and full address first and opens it only on confirmation, in a new context with `noopener,noreferrer`, asks every time when the link text names another host, the destination is not `https:`, or it downloads, and refuses `javascript:`, `data:`, `file:` and every scheme but `http(s)`, `mailto` and `tel` (format spec §11; `kit/core/link-policy.mjs`, `tools/test-extlinks.mjs`). The editor's preview opens nothing outside.
 - **TTS and video** (tier 2) send narration text to the TTS server in `IRODORI_URL` (default `http://localhost:8882`). Point it only at a server you run or trust.
 
-`comments.json`, `.cache/`, `.env*` and `*.local.json` are gitignored so that review notes, edit history and local settings are not published by accident.
+`comments.json`, `.cache/`, `.env*`, `*.local.json` and `live-results/` are gitignored so that review notes, edit history, local settings and Live results (participants' records) are not published by accident. Studio never puts Live results in an Egatari file: the build does not read `live-results/`, and results found under `attachments/` (imported by an earlier version) are left out of every export.
 
 ## Components yanked by the registry
 
