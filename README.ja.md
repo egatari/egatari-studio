@@ -30,7 +30,7 @@ Egatari ファイルは自己完結した 1 つの HTML で、ステップ表示
 次のどれか 1 つで始められる。
 
 - **編集アプリ（インストール不要）**：Chrome か Edge で <https://studio.egatari.org/> を開き、その場で Egatari ファイルを作成する・開く（[編集アプリ](#editor-app)）。
-- **対話型 AI と**：Studio の **使い方（?）→ AI のスキルをダウンロード**、またはリリースの `egatari-make-<version>-ja.zip`／`-en.zip` を対話型の生成 AI（ChatGPT・Gemini・Claude など）に追加し、作成を依頼する（[docs/with-claude.ja.md](docs/with-claude.ja.md)）。
+- **対話型 AI と**：Studio の **使い方（?）→ AI のスキルをダウンロード**、またはリリースの `egatari-make-<version>-ja.zip`／`-en.zip` を、スキルを追加できる対話型の生成 AI（Claude など）に追加し、作成を依頼する（[docs/with-claude.ja.md](docs/with-claude.ja.md)）。
 - **AI エージェントと**：Claude Code・Codex にスキルをインストールし、自動で更新されるようにして（Claude Code は `/plugin` → Marketplaces → egatari → Enable auto-update、Codex は Studio のリリースのたびに `npx egatari@~0.7.0-0 skills update`）、作成を依頼する（[Claude Code で使う](#claude-code)、[Codex で使う](#codex)）。
 - **受け取ったファイルを見る**：ダブルクリックでブラウザで開いて再生する。iPhone・iPad 向けの [Egatari Viewer](docs/viewer.ja.md) は公開の準備中。
 - **配る**：[docs/distributing.ja.md](docs/distributing.ja.md)（再生専用・SCORM パッケージ・複数言語の `egatari build ja/ en/ --scorm`）。
@@ -61,8 +61,8 @@ Node.js 22.23.4 以上（22 系）・24.22.1 以上（24 系）・26.12.1 以上
 - **本**：Egatari ファイルはスライドと並べて本（`article.md` か `article/`）を持てる。本とスライドは行き来できる。[docs/article.ja.md](docs/article.ja.md)
 - **品質管理**：規格（R-fit・R-steps など）がスライドと台本の満たすことを決め、品質チェック `kit/check.mjs`（`npm run check`）がはみ出し・文字の大きさ・ステップ・台本の抜け・配色のコントラスト・パーツの再現性・強調・モーフを調べる
 - **開発サーバー**：ブラウザの上で文言と台本を編集し、コメントを保存できる
-- **Egatari ファイル（`.ega.html`）**：`--portable` で（作業フォルダの最上位に、題名から作った名前で。書いた場所は表示される）、オフラインで再生でき、原稿と音声も中に持つ 1 つの HTML を書く。作業フォルダに戻せる（`npm run portable -- unpack|pack`）。`--play-only` は編集できるスライドと台本を入れないコピー。Egatari ファイルの公開の形式 **Egatari（絵語り）**（[仕様](https://github.com/egatari/egatari-spec)、1.0 の草案）に従う。[参照](docs/reference.ja.md#1-ファイル--portable)
-- **出力**：単一の HTML（フォント・数式と、原稿が参照するローカルの画像・動画・CSS を埋め込み済み、オフラインで開ける）。印刷か `egatari pdf` で PDF
+- **Egatari ファイル（`.ega.html`）**：`--portable` で（作業フォルダの最上位に、題名から作った名前で。書いた場所は表示される）、オフラインで再生でき、編集できるスライドと台本、音声も中に持つ 1 つの HTML を書く。作業フォルダに戻せる（`npm run portable -- unpack|pack`）。`--play-only` は編集できるスライドと台本を入れないコピー。Egatari ファイルの公開の形式 **Egatari（絵語り）**（[仕様](https://github.com/egatari/egatari-spec)、1.0 の草案）に従う。[参照](docs/reference.ja.md#1-ファイル--portable)
+- **出力**：単一の HTML（フォント・数式と、スライドが参照するローカルの画像・動画・CSS を埋め込み済み、オフラインで開ける）。印刷か `egatari pdf` で PDF
 
 **リファレンス**：選択肢・記法・キー・環境変数をすべて 1 ページに：[docs/reference.ja.md](docs/reference.ja.md)
 
@@ -82,12 +82,12 @@ Node.js 22.23.4 以上（22 系）・24.22.1 以上（24 系）・26.12.1 以上
 | 形 | 中身 | ここで |
 |---|---|---|
 | 作業フォルダ | `deck.html`・`narration.md`・`audio/` … の入ったフォルダ。コマンド・AI エージェント（Claude Code・Codex・Gemini CLI など）・ほかのエディタが読み書きする | 「フォルダで作業する…」（Chrome / Edge）で編集する |
-| Egatari ファイル（`.ega.html`） | 原稿と音声を中に持つ 1 つの HTML（`--portable`）。ブラウザで開けば再生 | 「開く…」で編集する（どのブラウザでも） |
-| 再生専用（`--play-only`） | 原稿を持たない Egatari ファイル | 編集できない（元の Egatari ファイルか作業フォルダを開く） |
+| Egatari ファイル（`.ega.html`） | 編集できるスライドと台本、音声を中に持つ 1 つの HTML（`--portable`）。ブラウザで開けば再生 | 「開く…」で編集する（どのブラウザでも） |
+| 再生専用（`--play-only`） | 編集できるスライドと台本を持たない Egatari ファイル | 編集できない（元の Egatari ファイルか作業フォルダを開く） |
 | ビルドした HTML（`out/deck.html`） | `node kit/build.mjs` の発表用の出力 | 編集できない（作業フォルダを開く） |
 
 - **開く：** Chrome か Edge で **<https://studio.egatari.org/>** を開く（インストール不要）。または `npm run build:app` でビルドし、`dist/editor.html`（オフライン版のエディタ、約 10 MB）をダブルクリックで開く
-- **Egatari ファイルを開く（フォルダなしで）：** スタート画面の「ファイルを開く（.ega.html）…」（またはファイルをドラッグ＆ドロップ）で[Egatari ファイル（`.ega.html`）](docs/reference.ja.md#1-ファイル--portable)を開き、メモリの上で編集する。ファイルは動かさずに Worker の中で取り出す。「保存」で同じファイルに（またはダウンロード）、「名前を付けて保存…」で別のファイルに（「新しいファイルとして保存する」にチェックを入れれば、元のファイルを記録した新しい識別子のファイルに）、「作業フォルダにエクスポート…」で空のフォルダに原稿と音声をエクスポートする。ファイルの識別子と権利の表示は変えず、最初の編集の前にライセンスを見せる（改変を認めないライセンスは確認つき）。台本・音声・秒数の編集は再ビルドせずに保存し、ファイルのその所だけが変わる。スライドを編集したら、編集していないスライドの見え方が変わりうると知らせてから再ビルドする。フォルダを開いているときは「名前を付けて保存…」で Egatari ファイルに。今のどのブラウザでも使える（ファイルを選ぶダイアログがなければ保存はダウンロード）
+- **Egatari ファイルを開く（フォルダなしで）：** スタート画面の「ファイルを開く（.ega.html）…」（またはファイルをドラッグ＆ドロップ）で[Egatari ファイル（`.ega.html`）](docs/reference.ja.md#1-ファイル--portable)を開き、メモリの上で編集する。ファイルは動かさずに Worker の中で取り出す。「保存」で同じファイルに（またはダウンロード）、「名前を付けて保存…」で別のファイルに（「新しいファイルとして保存する」にチェックを入れれば、元のファイルを記録した新しい識別子のファイルに）、「作業フォルダにエクスポート…」で空のフォルダにスライドと台本、音声をエクスポートする。ファイルの識別子と権利の表示は変えず、最初の編集の前にライセンスを見せる（改変を認めないライセンスは確認つき）。台本・音声・秒数の編集は再ビルドせずに保存し、ファイルのその所だけが変わる。スライドを編集したら、編集していないスライドの見え方が変わりうると知らせてから再ビルドする。フォルダを開いているときは「名前を付けて保存…」で Egatari ファイルに。今のどのブラウザでも使える（ファイルを選ぶダイアログがなければ保存はダウンロード）
 - **編集する：** 開発サーバーと同じキー。`e`＋ダブルクリックで HTML を編集、`n` で台本、Alt / ⌥ option＋クリックで コメント（`comments.json`）、`c` で一覧。バックアップはフォルダの `.cache/edits/` に保存する
 - **作業フォルダを開く：** 作業フォルダ（`deck.html` の入ったもの）をページにドラッグ＆ドロップするか「フォルダで作業する…」を押し、そのフォルダの編集を許可する。「新規作成…」は対話型 AI で新しい Egatari ファイルを作成する（新しい作業フォルダはコマンドの `npm run new`）。最近開いた作業フォルダはスタート画面に並ぶ
 - **対話型 AI で下書き（AI エージェントなし）：** 「新規作成…」で 4 つの問い（使う場面・何について・見た目・AI に渡す指示が軽量か詳細か）に答えると、ChatGPT・Gemini・claude.ai に送信する [AI への指示](docs/authoring-with-llms.ja.md) をコピーでき、AI の出力をスライドと台本の 2 つの欄に貼り付ける（出力の全体をどちらかに貼れば 2 つに分ける）。エディタがスライドに id を付け、新しい Egatari ファイルとして作り（出力にスクリプトがあれば、開いたファイルと同じく動かす前に確認する）、品質チェックを実行する。品質チェックのパネルの「AI への修正依頼をコピー」は、指摘・破った規格・今のファイルを同じチャット向けにコピーし、その出力で「修正…」が今のファイルのスライドを置き換える（識別子と音声は変えない）。「スライドの挿入…」では、選んだスライドの後ろに AI で作成したスライドを挿入できる
@@ -134,11 +134,11 @@ codex plugin add egatari-studio@egatari
 
 スライドと台本を書くだけなら `egatari`（Node.js は要らない）、ローカルの品質チェック・ビルド・パーツ作成・動画には `egatari-studio` もインストールする。Codex を再起動して作成を依頼する。Codex の workspace-write サンドボックスはネットとブラウザを塞ぐので、`check` と `build` はサンドボックスの外で、またはネットとブラウザを許して動かす。更新は `codex plugin marketplace upgrade egatari` のあと `codex plugin add egatari@egatari` と `codex plugin add egatari-studio@egatari` をもう一度（Codex に更新だけの命令はない）。`npx egatari@~0.7.0-0 skills update` なら、Claude Code にも Codex にも同じことをする。インストールしたスキルがパッケージより古いときは `npx egatari@~0.7.0-0 doctor` が通知する。
 
-対話型の生成 AI（ChatGPT・Gemini・Claude など）には、リリースの `egatari-make-<version>-ja.zip` または `egatari-make-<version>-en.zip`（または Studio の『AI のスキルをダウンロード』で取れるもの）をアップロードする。Studio を更新したら、Studio の『AI のスキルをダウンロード』で追加し直す。開発者は `node tools/make-llm-guide.mjs --zip out/release` で作れる。ZIP の `make/` は、生成してコミットする `plugins/egatari/skills/make/` と同じ内容。
+スキルを追加できる対話型の生成 AI（Claude など）には、リリースの `egatari-make-<version>-ja.zip` または `egatari-make-<version>-en.zip`（または Studio の『AI のスキルをダウンロード』で取れるもの）をアップロードする。Studio を更新したら、Studio の『AI のスキルをダウンロード』で追加し直す。開発者は `node tools/make-llm-guide.mjs --zip out/release` で作れる。ZIP の `make/` は、生成してコミットする `plugins/egatari/skills/make/` と同じ内容。
 
 | スキル | 使いどころ |
 |---|---|
-| `egatari:make` | 構成案・原稿・ステップ・台本（Node 不要） |
+| `egatari:make` | 構成案・スライド・ステップ・台本（Node 不要） |
 | `egatari-studio:studio` | ローカルの品質チェック・ビルド、パーツ作成、既存の音声を使った動画のエクスポート |
 
 依頼の例：
@@ -339,12 +339,12 @@ node server/dev.mjs path/to/deck.html            # http://127.0.0.1:8730/ を開
 
 スライドの表示はいつもの発表と同じ（矢印・`p`・`a` などはそのまま使える）で、編集のツールはその外側に出る。スライドは sandbox の枠の中で動き、「どこを修正したいか」を示すことしかできず、編集のツールで「保存」を押すまで何も書き込まれない。スライドのファイルが変わると自動で読み込み直し、スライドとステップはそのまま残る。
 
-1. **文字を編集する：`e` → ダブルクリック。** 編集できる要素に点線の枠が出る。ダブルクリックでその部分の原稿（HTML と `\( … \)` の式）が開くので、編集して ⌘/Ctrl+Enter。`deck.html` のその要素だけが書き換わる
+1. **文字を編集する：`e` → ダブルクリック。** 編集できる要素に点線の枠が出る。ダブルクリックでその部分の HTML（と `\( … \)` の式）が開くので、編集して ⌘/Ctrl+Enter。`deck.html` のその要素だけが書き換わる
 2. **台本を編集する：`n`。** 右に今のステップの台本が出る。編集して保存（発言の追加・削除・話者の変更もできる）。`narration.md` のそのステップだけが書き換わる
 3. **コメントを保存する：Alt+クリック（Mac は ⌥ option キーを押したままクリック）。** 修正したいことを書く（「この図を大きく」「このスライドを 2 枚に分けて」）。コメントは `comments.json` に貯まり、`c` で一覧。AI エージェント（Claude Code・Codex・Gemini CLI など）に「comments.json のコメントを反映して」と依頼すると修正され、保存した時点で表示される
 4. **元に戻す：** 書き換える前の `deck.html`・`narration.md` は `.cache/edits/` に保存される（新しい 30 個）
 
-| `e`＋ダブルクリック：原稿を編集 | `n`：台本を編集 | Alt / ⌥ option+クリック：コメント |
+| `e`＋ダブルクリック：HTML を編集 | `n`：台本を編集 | Alt / ⌥ option+クリック：コメント |
 |---|---|---|
 | ![editor](docs/images/dev-editor.png) | ![narration](docs/images/dev-narration.png) | ![comment](docs/images/dev-comment.png) |
 
@@ -357,7 +357,7 @@ node server/dev.mjs path/to/deck.html            # http://127.0.0.1:8730/ を開
 | `docs/contract.ja.md` | 規約（位置と時刻、パーツ、台本、タイムライン、強調、モーフ）。**まずここを読む**（[English](docs/contract.md)） |
 | `docs/dev-server.ja.md`、`docs/editor.ja.md`、`docs/video.ja.md`、`docs/distributing.ja.md` | 手引き：開発サーバー、編集アプリ、動画にする、学習者への配布（[English](docs/dev-server.md)、[English](docs/editor.md)、[English](docs/video.md)、[English](docs/distributing.md)） |
 | `docs/authoring-with-llms.ja.md` | 対話型の生成 AI（ChatGPT・Gemini・Claude など）で初めの下書きを作成する指示。共通の本体（標準パーツ）。セットの指示（stats・data・math・maps・kokugo・english・music・business・tools・science）は `docs/llm-parts/`。`tools/make-llm-guide.mjs` が作り、`node kit/llm-pack.mjs` がビルドする（[English](docs/authoring-with-llms.md)） |
-| `docs/reference.ja.md` | リファレンス：原稿の記法、台本、長さ、テーマ、キー、URL の引数、すべてのコマンドの選択肢と環境変数（[English](docs/reference.md)） |
+| `docs/reference.ja.md` | リファレンス：スライドの記法、台本、長さ、テーマ、キー、URL の引数、すべてのコマンドの選択肢と環境変数（[English](docs/reference.md)） |
 | `kit/` | ランタイム（`deck.js` `presenter.js` `tools.js`）、体裁、ビルド、台本の解析、品質チェック、ブラウザの起動。`kit/core/` は Node と編集アプリが共有するビルドの本体、`kit/templates/` は新しいスライドのテンプレート |
 | `vendor/components/` | [egatari/components](https://github.com/egatari/components) のリリース（パーツ）のコピー。取り込んだバージョンをすべて残し、既定のバージョンは `components.lock.json` で固定。一覧は `vendor/components/CATALOG.md`。取り込みは `npm run components:update -- vX.Y.Z` |
 | `themes/` | テーマ |

@@ -30,7 +30,7 @@ An Egatari file is one self-contained HTML file, with step-by-step reveals and p
 Pick one.
 
 - **Editor app, nothing to install**: open <https://studio.egatari.org/> in Chrome or Edge and make or open an Egatari file there ([Editor app](#editor-app-no-install)).
-- **With an AI chatbot**: in Studio, choose **Download the AI skill** in **Help (?)**, or get the release asset `egatari-make-<version>-ja.zip` / `-en.zip`, and add it to an AI chatbot such as ChatGPT, Gemini or Claude ([docs/with-claude.md](docs/with-claude.md)).
+- **With an AI chatbot**: in Studio, choose **Download the AI skill** in **Help (?)**, or get the release asset `egatari-make-<version>-ja.zip` / `-en.zip`, and add it to an AI chatbot that accepts skills, such as Claude ([docs/with-claude.md](docs/with-claude.md)).
 - **With AI agents**: install the Egatari skills for Claude Code or Codex, turn on their updates (Claude Code: `/plugin` → Marketplaces → egatari → Enable auto-update; Codex: `npx egatari@~0.7.0-0 skills update` after each Studio release) and ask for a file ([Claude Code](#using-it-with-claude-code), [Codex](#using-it-with-codex)).
 - **Opening a received file**: double-click it to open and play in a browser; [Egatari Viewer](docs/viewer.md) for iPhone and iPad is being prepared for release.
 - **Handing a file out**: [docs/distributing.md](docs/distributing.md) (play-only copies, SCORM packages, multi-language `egatari build ja/ en/ --scorm`).
@@ -131,7 +131,7 @@ Then, after each Studio release, run `npx egatari@~0.7.0-0 skills update` and re
 
 Add `egatari` alone for authoring (no Node.js needed); add `egatari-studio` too for local checks, builds, parts and video. Restart Codex, then ask for a file. Codex's workspace-write sandbox blocks the network and the browser, so run `check` and `build` outside it, or with network and browser access allowed. Update with `codex plugin marketplace upgrade egatari` and `codex plugin add egatari@egatari` / `codex plugin add egatari-studio@egatari` again (Codex has no separate update command), or run `npx egatari@~0.7.0-0 skills update`, which does this for Claude Code and Codex alike. `npx egatari@~0.7.0-0 doctor` warns when an installed skill is older than the package.
 
-For an AI chatbot such as ChatGPT, Gemini or Claude, upload the release asset `egatari-make-<version>-ja.zip` or `egatari-make-<version>-en.zip` (or get it from Studio's **Help (?) → Download the AI skill**). When Studio is updated, add it again with “Download the AI skill” in Studio. Developers can create it with `node tools/make-llm-guide.mjs --zip out/release`. Its `make/` contents match the generated, committed `plugins/egatari/skills/make/` directory.
+For an AI chatbot that accepts skills, such as Claude, upload the release asset `egatari-make-<version>-ja.zip` or `egatari-make-<version>-en.zip` (or get it from Studio's **Help (?) → Download the AI skill**). When Studio is updated, add it again with “Download the AI skill” in Studio. Developers can create it with `node tools/make-llm-guide.mjs --zip out/release`. Its `make/` contents match the generated, committed `plugins/egatari/skills/make/` directory.
 
 | Skill | Use it for |
 |---|---|
