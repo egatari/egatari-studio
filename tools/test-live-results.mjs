@@ -1,12 +1,13 @@
-// 授業の部屋の結果を先生の教材に取り込む（拡張 live §3・format spec §3.8。kit/core/live-results.mjs）の試験
-//   node tools/test-live-results.mjs [作業用のフォルダ] [--shots 画像のフォルダ]（editor-live-results.png・editor-live-results-export.png）
+// ライブの結果を取り込む（拡張 live §3。kit/core/live-results.mjs）の試験。結果は参加者の記録なので、作業フォルダの live-results/ にだけ置き、
+// Egatari ファイルにも派生にも入れない（Node だけの確かめは tools/test-live-results-outside.mjs）
+//   node tools/test-live-results.mjs [作業用のフォルダ] [--shots 画像のフォルダ]（editor-live-results.png）
 // 1. 形：写しの Schema（FORMAT.LIVE_VENDOR_DIR の $defs/results）と同じ判定（ajv と比べる）・壊れた JSON・UTF-8 でない・10 MiB を超えるもの・要約・
-//    添付の項目（役割 data、題は部屋と日付だけ、説明は学ぶ人の質問と答えが入ること。§3.8 の題・説明・役割と型・中身の検査）・部屋の照合
-// 2. コマンド：npm run portable -- attach（部屋が違えば知らせて足す・同じものは断る・壊れたもの・大きすぎるもの）→ pack は知らせる、
-//    --without-live-results は入れない、再生専用（部屋を付けたものも）には入らない
-// 3. 編集アプリ（作業フォルダ、OPFS）：添付の板と授業の部屋の板の「授業の部屋の結果を取り込む…」。断る（壊れた JSON・大きすぎる）、
-//    はじめての知らせ（一度だけ）、部屋が違えば知らせる、一覧の印と要約（字は文字として）、1 ファイルを書き出すときの知らせと「結果を外して書き出す」、
-//    再生専用には入らない
+//    置く場所（live-results/live-<ライブ>-<日付>.json）・部屋の照合
+// 2. コマンド：npm run portable -- attach（live-results/ に置く。部屋が違えば知らせて置く・同じものは断る・壊れたもの・大きすぎるもの）→ pack にも
+//    再生専用（ライブを付けたものも）にも入らない。--without-live-results は受け付けるだけ
+// 3. 編集アプリ（作業フォルダ、OPFS）：添付の板の「ライブの結果を取り込む…」。断る（壊れた JSON・大きすぎる）、はじめての知らせ（一度だけ）、
+//    部屋が違えば知らせる、「ライブの結果」の節の要約（字は文字として）、.gitignore の知らせ、削除。添付にある結果（前のバージョン）の印と
+//    「ファイルの外に移す」。エクスポートは尋ねずに結果を含めない。再生専用にも入らない。1 ファイル（メモリ）では表示だけで、作業場所に書かない
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,8 +20,10 @@ import { launch } from '../kit/browser.mjs';
 import { buildPortable } from '../kit/build.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { readPortable } from '../kit/core/portable.mjs';
-import { parseResults, skippedNotice, isLiveResults, summarizeResults, summaryLines, resultsRecord, roomMatch, RESULTS_MAX_BYTES } from '../kit/core/live-results.mjs';
-import { titleProblem, descriptionProblem, roleProblem, inspectAttachment, blocking, ATTACH_LIMITS } from '../kit/core/attachments.mjs';
+import { tierA } from '../kit/core/tier-a.mjs';
+import { parseNarration } from '../kit/core/narration-core.mjs';
+import { parseResults, skippedNotice, isLiveResults, summarizeResults, summaryLines, resultsPath, roomMatch, RESULTS_MAX_BYTES } from '../kit/core/live-results.mjs';
+import { ATTACH_LIMITS } from '../kit/core/attachments.mjs';
 import { clickDlg } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
@@ -78,15 +81,8 @@ console.log('shape');
   const inferred = summarizeResults({ ...R0, activities: {} });
   ok(inferred.polls.length === 1 && inferred.polls[0].counts.join() === '0,1' && summaryLines(inferred, 'en')[1] === 'Poll p1 — #1: 0 · #2: 1', 'summary: a poll without declared choices is tallied by index');
   ok(summaryLines(s, 'ja')[0] === '質問 2 件' && summaryLines(s, 'ja')[1] === `投票 p1「${XSS}」 — <b id="xss-b">A</b>: 0 · B: 2 · C: 1`, 'summary lines (the strings are kept as text)');
-  for (const lang of ['ja', 'en']) {
-    const rec = resultsRecord(R1, lang);
-    ok(rec.path === 'attachments/live-r-7k2q6xw4-2026-10-30.json' && rec.role === 'data', `record (${lang}): name live-<room>-<date>.json, role data`);
-    ok(rec.title === (lang === 'ja' ? 'ライブの結果（r-7k2q6xw4、2026-10-30）' : 'Live results (r-7k2q6xw4, 2026-10-30)'), `record (${lang}): the title has only the room id and the date: ${rec.title}`);
-    ok(!titleProblem(rec.title) && !descriptionProblem(rec.description) && !roleProblem(rec.path, 'data') && (lang === 'ja' ? /参加者.*質問と投票の答え/ : /questions and poll answers participants/).test(rec.description), `record (${lang}): title ≤ 120 and description ≤ 300, one line (§3.8); the description says it holds learners' questions and answers`);
-  }
-  ok(resultsRecord(R0, 'ja', (p) => p.endsWith('2026-10-30.json')).path === 'attachments/live-r-7k2q6xw4-2026-10-30-2.json', 'record: a second import of the same room and day gets -2');
-  const insp = await inspectAttachment('attachments/live-r-7k2q6xw4-2026-10-30.json', new Uint8Array(R1B));
-  ok(!insp.problems.some(blocking) && insp.mime === 'application/json', 'the §3.8 content check accepts results (application/json, role data)');
+  ok(resultsPath(R1) === `${FORMAT.LIVE_RESULTS_DIR}/live-r-7k2q6xw4-2026-10-30.json`, 'path: live-results/live-<room>-<date>.json');
+  ok(resultsPath(R0, (p) => p.endsWith('2026-10-30.json')) === `${FORMAT.LIVE_RESULTS_DIR}/live-r-7k2q6xw4-2026-10-30-2.json`, 'path: a second import of the same room and day gets -2');
   ok(roomMatch(R0, { room: 'r-7k2q6xw4' }) === 'match' && roomMatch(R0, { room: 'r-aaaaaaaa' }) === 'mismatch' && roomMatch(R0, null) === 'none', 'roomMatch: match, mismatch, none');
   // 知らない項目・種類は無視して知らせる（拡張 live §3）。質問の strokes・sourceSha256・group・reply と「わからない」（kind:"confused"）は
   // egatari/live の結果の形（写しの fixture にもある）として知っているので、そのまま残す。形が壊れた既知の項目は今までどおり断る
@@ -132,44 +128,42 @@ fs.writeFileSync(resFile, R1B);
 fs.writeFileSync(otherFile, JSON.stringify({ ...R0, room: 'r-bbbbbbbb' }));
 fs.writeFileSync(badFile, '{"v":1,"room":');
 fs.writeFileSync(bigFile, Buffer.alloc(RESULTS_MAX_BYTES + 1, 0x20));
+const RD = FORMAT.LIVE_RESULTS_DIR;
 {
   fs.writeFileSync(cfgPath, JSON.stringify({ ...cfg0, extensions: { live: LIVE } }, null, 2) + '\n');
+  const cfgText = fs.readFileSync(cfgPath, 'utf8');
   const a = portableCli('attach', deckDir, resFile);
-  const conf = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-  const e = conf[KEY] && conf[KEY][0];
-  ok(a.status === 0 && e && e.path === 'attachments/live-r-7k2q6xw4-2026-10-30.json' && e.role === 'data' && e.title === 'ライブの結果（r-7k2q6xw4、2026-10-30）' && fs.readFileSync(path.join(deckDir, e.path)).equals(R1B) && conf.extensions.live.room === 'r-7k2q6xw4' && conf.docId === cfg0.docId,
-    'cli attach: the results become attachments/live-<room>-<date>.json with role data and the title; other settings kept' + (a.status ? ': ' + a.stderr : ''));
+  const P1 = `${RD}/live-r-7k2q6xw4-2026-10-30.json`;
+  ok(a.status === 0 && fs.readFileSync(path.join(deckDir, ...P1.split('/'))).equals(R1B) && fs.readFileSync(cfgPath, 'utf8') === cfgText && !fs.existsSync(path.join(deckDir, 'attachments')),
+    'cli attach: the results go to live-results/live-<room>-<date>.json; egatari.json is unchanged and nothing is attached' + (a.status ? ': ' + a.stderr : ''));
   ok(/participants typed/.test(a.stderr) && !/room r-/.test(a.stderr.replace(/live-r-/g, '')), 'cli attach: prints the privacy line; no room warning when the room matches');
   const dup = portableCli('attach', deckDir, resFile);
-  ok(dup.status === 1 && /already attached/.test(dup.stderr), 'cli attach: the same results again are refused');
+  ok(dup.status === 1 && /already in live-results/.test(dup.stderr), 'cli attach: the same results again are refused');
   const bad = portableCli('attach', deckDir, badFile), big = portableCli('attach', deckDir, bigFile);
   ok(bad.status === 1 && /not live session results/.test(bad.stderr) && big.status === 1 && /larger than 10485760/.test(big.stderr), 'cli attach: bad JSON and an oversize file are refused');
   const oth = portableCli('attach', deckDir, otherFile);
-  ok(oth.status === 0 && /results are for room r-bbbbbbbb, but this lesson's live settings name room r-7k2q6xw4; added anyway/.test(oth.stderr), 'cli attach: a room mismatch warns but adds');
-  const pk = portableCli('pack', deckDir, '-o', path.join(work, 'with.ega.html'));
-  ok(pk.status === 0 && /this file contains live session results \("attachments\/live-r-7k2q6xw4-2026-10-30\.json", "attachments\/live-r-bbbbbbbb-2026-10-30\.json"\)/.test(pk.stderr), 'cli pack: warns that the single file contains live room results');
-  const w = await readPortable(fs.readFileSync(path.join(work, 'with.ega.html'), 'utf8'));
-  ok(w.index[KEY].length === 2 && w.index[KEY].every((x) => x.role === 'data') && Buffer.from(w.files['attachments/live-r-7k2q6xw4-2026-10-30.json']).equals(R1B), 'cli pack: the teacher\'s single file carries the results (role data)');
-  const pk2 = portableCli('pack', deckDir, '-o', path.join(work, 'without.ega.html'), '--without-live-results');
-  const wo = await readPortable(fs.readFileSync(path.join(work, 'without.ega.html'), 'utf8'));
-  ok(pk2.status === 0 && !/this file contains live session results/.test(pk2.stderr) && /live session results left out/.test(pk2.stderr) && !(wo.index[KEY] || []).length && !Object.keys(wo.files).some((p) => p.startsWith('attachments/')) && !JSON.parse(new TextDecoder().decode(wo.files[CFG]))[KEY],
-    'cli pack --without-live-results: no results in the file (nor in its egatari.json); the working folder keeps them');
-  ok(JSON.parse(fs.readFileSync(cfgPath, 'utf8'))[KEY].length === 2, 'cli pack --without-live-results: the working folder\'s egatari.json is unchanged');
-  const bo = spawnSync(process.execPath, [path.join(ROOT, 'kit', 'build.mjs'), deckDir, '--portable', '--without-live-results', '-o', path.join(work, 'without2.ega.html')], { encoding: 'utf8' });
-  ok(bo.status === 0 && !(await readPortable(fs.readFileSync(path.join(work, 'without2.ega.html'), 'utf8'))).index[KEY], 'cli build --portable --without-live-results: the same');
-  // 再生専用：部屋の有無によらず結果は入らない（添付は再生専用に入らない。§3.7・拡張 live §3）
-  const po = spawnSync(process.execPath, [path.join(ROOT, 'kit', 'build.mjs'), deckDir, '--play-only', '-o', path.join(work, 'p.play.ega.html')], { encoding: 'utf8' });
-  const play = fs.readFileSync(path.join(work, 'p.play.ega.html'), 'utf8');
+  ok(oth.status === 0 && /results are for room r-bbbbbbbb, but this file's live settings name room r-7k2q6xw4; added anyway/.test(oth.stderr) && fs.existsSync(path.join(deckDir, RD, 'live-r-bbbbbbbb-2026-10-30.json')), 'cli attach: a room mismatch warns but adds');
   const sha = crypto.createHash('sha256').update(R1B).digest('hex');
   const b64 = R1B.toString('base64').slice(0, 40);
-  ok(po.status === 0 && !/contains live session results/.test(po.stderr) && !play.includes(sha) && !play.includes(b64) && !play.includes('window.__xss') && !play.includes(`id="${FORMAT.INDEX_ID}"`), 'play-only: no results (no blob, no hash, no learner text, no index) and no warning');
-  ok(play === playBefore, 'play-only: byte-identical to the play-only export before the results were attached');
+  const pk = portableCli('pack', deckDir, '-o', path.join(work, 'with.ega.html'));
+  const wt = fs.readFileSync(path.join(work, 'with.ega.html'), 'utf8');
+  const w = await readPortable(wt);
+  ok(pk.status === 0 && !(w.index[KEY] || []).length && !Object.keys(w.files).some((p) => p.startsWith(RD + '/') || p.startsWith('attachments/')) && !wt.includes(sha) && !wt.includes(b64) && !wt.includes('window.__xss'), 'cli pack: the Egatari file carries no results');
+  const pk2 = portableCli('pack', deckDir, '-o', path.join(work, 'without.ega.html'), '--without-live-results');
+  const wo = fs.readFileSync(path.join(work, 'without.ega.html'), 'utf8');
+  ok(pk2.status === 0 && !wo.includes(sha) && !wo.includes(b64) && !(((await readPortable(wo)).index[KEY]) || []).length, 'cli pack --without-live-results: accepted (no effect; no results either way)');
+  const bo = spawnSync(process.execPath, [path.join(ROOT, 'kit', 'build.mjs'), deckDir, '--portable', '--without-live-results', '-o', path.join(work, 'without2.ega.html')], { encoding: 'utf8' });
+  ok(bo.status === 0 && !(await readPortable(fs.readFileSync(path.join(work, 'without2.ega.html'), 'utf8'))).index[KEY], 'cli build --portable --without-live-results: the same');
+  // 再生専用：ライブの有無によらず結果は入らない（拡張 live §3）
+  const po = spawnSync(process.execPath, [path.join(ROOT, 'kit', 'build.mjs'), deckDir, '--play-only', '-o', path.join(work, 'p.play.ega.html')], { encoding: 'utf8' });
+  const play = fs.readFileSync(path.join(work, 'p.play.ega.html'), 'utf8');
+  ok(po.status === 0 && !play.includes(sha) && !play.includes(b64) && !play.includes('window.__xss') && !play.includes(`id="${FORMAT.INDEX_ID}"`), 'play-only: no results (no blob, no hash, no learner text, no index)');
+  ok(play === playBefore, 'play-only: byte-identical to the play-only export before the results were imported');
   const now = Date.now(), iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
   const lr = await buildPortable(path.join(deckDir, 'deck.html'), { playOnly: true, live: { v: 1, endpoint: FORMAT.LIVE_ENDPOINT, room: 'r-7k2q6xw4', key: 'Q2xhc3Nyb29tS2V5MDAwMD', window: { from: iso(now), to: iso(now + 3600e3) } } });
   ok(!lr.html.includes(sha) && !lr.html.includes(b64) && !lr.html.includes('window.__xss') && !lr.html.includes('勾配が消える'), 'play-only with a live room: no results either');
   // 次の試験のため、作業フォルダを結果のない状態に戻す
-  for (const f of fs.readdirSync(path.join(deckDir, 'attachments'))) fs.rmSync(path.join(deckDir, 'attachments', f));
-  fs.rmdirSync(path.join(deckDir, 'attachments'));
+  fs.rmSync(path.join(deckDir, RD), { recursive: true });
   fs.writeFileSync(cfgPath, JSON.stringify({ ...cfg0, extensions: { live: LIVE } }, null, 2) + '\n');
 }
 
@@ -181,9 +175,8 @@ fs.writeFileSync(bigFile, Buffer.alloc(RESULTS_MAX_BYTES + 1, 0x20));
   const LB = Buffer.from(JSON.stringify(globalThis.__L, null, 1));
   const lf = path.join(work, 'results-newer.json'); fs.writeFileSync(lf, LB);
   const a = portableCli('attach', t, lf);
-  const conf = JSON.parse(fs.readFileSync(path.join(t, CFG), 'utf8'));
-  const e = (conf[KEY] || [])[0];
-  ok(a.status === 0 && e && fs.readFileSync(path.join(t, e.path)).equals(LB), 'cli attach: results with unknown items are attached, and the stored file keeps the original bytes');
+  const lp = path.join(t, FORMAT.LIVE_RESULTS_DIR, 'live-r-7k2q6xw4-2026-10-30.json');
+  ok(a.status === 0 && fs.existsSync(lp) && fs.readFileSync(lp).equals(LB), 'cli attach: results with unknown items are imported, and the stored file keeps the original bytes');
   ok(/知らない項目（.*futureThing.*rating/.test(a.stderr + a.stdout), `cli attach: prints the skipped notice (${(a.stderr + a.stdout).trim().split('\n').pop().slice(0, 120)})`);
 }
 
@@ -252,55 +245,119 @@ console.log('editor');
     await page.waitForFunction(() => /大きすぎて/.test(document.getElementById('toast').textContent), null, { timeout: scaled(10000) });
     ok(/10\.0 MB まで/.test(await toastText()), 'editor: an oversize file is refused (10 MiB)');
     // 取り込む：はじめての知らせ（部屋は合う）
+    const RD = FORMAT.LIVE_RESULTS_DIR;
+    const cfgBefore = await fread(CFG);
     await page.setInputFiles('#attach-live-file', { name: 'results.json', mimeType: 'application/json', buffer: R1B });
     await page.waitForSelector('#dlg[open] #live-results-privacy');
-    ok(/参加者が打った字/.test(await page.textContent('#live-results-privacy')) && /どこにもアップロードしません/.test(await page.textContent('#live-results-privacy')) && !(await page.$('#dlg #live-results-mismatch')), 'editor: the first import shows the privacy notice (no room warning when the room matches)');
+    ok(/参加者が打った字/.test(await page.textContent('#live-results-privacy')) && /live-results\//.test(await page.textContent('#live-results-privacy')) && /Egatari ファイルには含めません/.test(await page.textContent('#live-results-privacy')) && /どこにもアップロードしません/.test(await page.textContent('#live-results-privacy')) && !(await page.$('#dlg #live-results-mismatch')) && !(await page.$('#dlg #live-results-session')),
+      'editor: the first import shows the privacy notice (kept in live-results/, not in the Egatari file, not uploaded; no room warning when the room matches)');
     await clickDlg(page, '#dlg-ok');
     await waitIdle();
-    const P1 = 'attachments/live-r-7k2q6xw4-2026-10-30.json';
-    const conf1 = JSON.parse(await fread(CFG));
-    const e1 = conf1[KEY].find((x) => x.path === P1);
-    ok(e1 && e1.role === 'data' && e1.title === 'ライブの結果（r-7k2q6xw4、2026-10-30）' && /質問と投票の答え/.test(e1.description) && (await fread(P1)) === R1B.toString('utf8') && conf1.extensions.live.room === 'r-7k2q6xw4',
-      'editor: the results are an attachment with role data, the title (room and date only) and the description');
-    ok(await page.$eval(`[data-attach-role="${P1}"]`, (x) => x.value) === 'data' && await page.$eval(`[data-attach-title="${P1}"]`, (x) => x.value) === e1.title, 'editor: the list shows role data and the title');
-    const row = `#attach-list [data-attach="${P1}"]`;
-    ok((await page.textContent(`${row} .attach-badge`)) === '参加者の回答', 'editor: the row is marked 「参加者の回答」');
+    const P1 = `${RD}/live-r-7k2q6xw4-2026-10-30.json`;
+    ok((await fread(P1)) === R1B.toString('utf8') && (await fread(CFG)) === cfgBefore && (await fread('attachments/live-r-7k2q6xw4-2026-10-30.json')) === null,
+      'editor: the results are written to live-results/; egatari.json is unchanged and nothing is attached');
+    ok(!/gitignore/.test(await toastText()), 'editor: no .gitignore notice when the working folder has no .gitignore');
+    const row = `#live-results-list [data-live-result="${P1}"]`;
+    ok(!!(await page.$('#live-results-section h4')) && (await page.textContent('#live-results-section h4')) === 'ライブの結果' && /Egatari ファイルには含まれません/.test(await page.textContent('#live-results-section')), 'editor: the panel lists results in their own section 「ライブの結果」 with a note that they are not part of the Egatari file');
+    ok((await page.textContent(`${row} .attach-badge`)) === '参加者の回答' && !(await page.$(`#attach-list [data-attach="${P1}"]`)), 'editor: the row is marked 「参加者の回答」, and it is not in the attachments list');
     const lines = await page.$$eval(`${row} .attach-live div`, (xs) => xs.map((x) => x.textContent));
     ok(lines.length === 2 && lines[0] === '質問 2 件' && lines[1] === `投票 p1「${XSS}」 — <b id="xss-b">A</b>: 0 · B: 2 · C: 1`, 'editor: the summary shows the number of questions and the tally per poll: ' + JSON.stringify(lines));
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'editor-live-results.png') });
-    ok(await page.evaluate(() => window.__xss === undefined && !document.querySelector('#attach-list img, #xss-b')), 'editor: the learner strings render as text (no element, no script run)');
-    // 部屋が違う結果（知らせは一度だけなので、出るのは部屋の知らせ）。結果の取り込みはファイルの情報…の添付だけ（参加者用の窓のライブには出さない）
+    ok(await page.evaluate(() => window.__xss === undefined && !document.querySelector('#live-results-section img, #xss-b')), 'editor: the participant strings render as text (no element, no script run)');
+    // 部屋が違う結果（知らせは一度だけなので、出るのは部屋の知らせ）。.gitignore（live-results/ なし）があれば知らせる
+    await page.evaluate(async () => { const w = await (await window.__fd.getFileHandle('.gitignore', { create: true })).createWritable(); await w.write('.cache/\ncomments.json\n'); await w.close(); });
     await page.setInputFiles('#attach-live-file', { name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...R0, room: 'r-bbbbbbbb' })) });
     await page.waitForSelector('#dlg[open] #live-results-mismatch');
-    ok(/r-bbbbbbbb/.test(await page.textContent('#live-results-mismatch')) && /r-7k2q6xw4/.test(await page.textContent('#live-results-mismatch')), 'editor: a room mismatch shows a warning (and still allows the import)');
+    ok(/r-bbbbbbbb/.test(await page.textContent('#live-results-mismatch')) && /r-7k2q6xw4/.test(await page.textContent('#live-results-mismatch')) && !(await page.$('#dlg #live-results-privacy')), 'editor: a room mismatch shows a warning (and still allows the import); the privacy notice is not repeated');
     await clickDlg(page, '#dlg-ok');
     await waitIdle();
-    const P2 = 'attachments/live-r-bbbbbbbb-2026-10-30.json';
-    ok(!!(await page.$(`#attach-list [data-attach="${P2}"] .attach-live`)) && JSON.parse(await fread(CFG))[KEY].some((x) => x.path === P2 && x.role === 'data'), 'editor: the mismatched results are added after the warning; the attachments panel shows them');
+    const P2 = `${RD}/live-r-bbbbbbbb-2026-10-30.json`;
+    ok(!!(await page.$(`#live-results-list [data-live-result="${P2}"] .attach-live`)) && (await fread(P2)) !== null, 'editor: the mismatched results are imported after the warning');
+    ok(/\.gitignore に live-results\/ がありません/.test(await toastText()) && (await fread('.gitignore')) === '.cache/\ncomments.json\n', 'editor: a .gitignore without live-results/ gets a notice; the .gitignore is not edited');
     // 同じものをもう一度：知らせなしで（部屋が合う）、断る
     await page.setInputFiles('#attach-live-file', { name: 'results.json', mimeType: 'application/json', buffer: R1B });
-    await page.waitForFunction(() => /もう添付にあります/.test(document.getElementById('toast').textContent), null, { timeout: scaled(10000) });
+    await page.waitForFunction(() => /もう取り込んであります/.test(document.getElementById('toast').textContent), null, { timeout: scaled(10000) });
     ok(!(await page.$('#dlg[open]')), 'editor: the privacy notice is shown only once; the same results again are refused');
-    // 1 ファイルを書き出す：知らせ → 結果を外して書き出す
-    await exportTo('#b-export-portable', 'without.ega.html');
-    await page.waitForSelector('#dlg[open] #live-results-export-warn');
-    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'editor-live-results-export.png') });
-    ok(/Live の結果が入っています。配布するときは除いてください/.test(await page.textContent('#live-results-export-warn')) && !!(await page.$('#dlg-without')) && !!(await page.$('#dlg-with')), 'editor: exporting a single file with results warns and offers export without them');
-    await clickDlg(page, '#dlg-without');
-    const wo = await readPortable(await waitFile('without.ega.html'));
-    ok(!(wo.index[KEY] || []).length && !Object.keys(wo.files).some((p) => p.startsWith('attachments/')), 'editor: “結果を外して書き出す” writes a single file without the results');
-    ok(JSON.parse(await fread(CFG))[KEY].length === 2, 'editor: the working folder keeps the results');
-    await exportTo('#b-export-portable', 'with.ega.html');
-    await page.waitForSelector('#dlg[open] #live-results-export-warn');
-    await clickDlg(page, '#dlg-with');
-    const w = await readPortable(await waitFile('with.ega.html'));
-    ok(w.index[KEY].map((x) => x.path).sort().join() === [P1, P2].sort().join() && w.index[KEY].every((x) => x.role === 'data'), 'editor: “入れたまま書き出す” keeps them (the teacher\'s own copy)');
+    // 削除：live-results/ から
+    await page.click(`[data-live-result-remove="${P2}"]`);
+    await page.waitForSelector('#dlg[open] #live-results-remove-ask');
+    await clickDlg(page, '#dlg-ok');
+    await waitIdle();
+    ok((await fread(P2)) === null && !(await page.$(`#live-results-list [data-live-result="${P2}"]`)) && (await fread(P1)) !== null, 'editor: deleting results removes them from live-results/');
+    // 添付にある結果（前のバージョンで取り込んだもの）：印と「ファイルの外に移す」
+    const PA = 'attachments/live-r-7k2q6xw4-2026-10-31.json';
+    const RA = Buffer.from(JSON.stringify({ ...R1, window: { from: '2026-10-31T09:00:00Z', to: '2026-10-31T10:00:00Z' } }, null, 1));
+    await page.evaluate(async ([b64, cfg]) => {
+      const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const a = await window.__fd.getDirectoryHandle('attachments', { create: true });
+      let w = await (await a.getFileHandle('live-r-7k2q6xw4-2026-10-31.json', { create: true })).createWritable(); await w.write(u); await w.close();
+      w = await (await window.__fd.getFileHandle('egatari.json')).createWritable(); await w.write(cfg); await w.close();
+    }, [RA.toString('base64'), JSON.stringify({ ...JSON.parse(cfgBefore), [KEY]: [{ path: PA, role: 'data', title: 'ライブの結果（r-7k2q6xw4、2026-10-31）' }] }, null, 2) + '\n']);
+    // 板は開いたまま（情報のボタンは開いている板を描き直さない）：外から書いたので描き直す
+    await page.evaluate(() => window.__APP_TEST.attachRefresh());
+    await page.waitForSelector(`#attach-list [data-attach="${PA}"] [data-attach-live-note]`);
+    ok(/前のバージョンで取り込んだもの/.test(await page.textContent(`[data-attach-live-note="${PA}"]`)) && !!(await page.$(`[data-attach-move-out="${PA}"]`)), 'editor: results under attachments/ are marked, with 「ファイルの外に移す」');
+    // エクスポート：尋ねずに、結果を含めない（知らせに添える）
+    await exportTo('#b-export-portable', 'export.ega.html');
+    const ex = await readPortable(await waitFile('export.ega.html'));
+    const sha1 = crypto.createHash('sha256').update(R1B).digest('hex'), shaA = crypto.createHash('sha256').update(RA).digest('hex');
+    const exText = await outRead('export.ega.html');
+    ok(!(await page.$('#dlg[open]')) && !(ex.index[KEY] || []).length && !Object.keys(ex.files).some((p) => p.startsWith('attachments/') || p.startsWith(RD + '/')) && !exText.includes(sha1) && !exText.includes(shaA) && !exText.includes('window.__xss'),
+      'editor: exporting an Egatari file asks nothing and carries no results (neither live-results/ nor the old attachment)');
+    ok(/参加者の記録なので含めませんでした/.test(await toastText()), 'editor: the export notice says the results in the attachments were left out');
+    // ファイルの外に移す
+    await page.click(`[data-attach-move-out="${PA}"]`);
+    await waitIdle();
+    const movedTo = `${RD}/live-r-7k2q6xw4-2026-10-31.json`;
+    ok((await fread(PA)) === null && (await fread(movedTo)) === RA.toString('utf8') && !(JSON.parse(await fread(CFG))[KEY] || []).some((e) => e.path === PA) && !!(await page.$(`#live-results-list [data-live-result="${movedTo}"]`)), 'editor: 「ファイルの外に移す」 moves them to live-results/ and drops the attachment record');
     // 再生専用：入らない
     await exportTo('#b-export-play', 'after.play.ega.html');
     const play = await waitFile('after.play.ega.html');
-    const sha = crypto.createHash('sha256').update(R1B).digest('hex');
-    ok(!(await page.$('#dlg[open]')) && !play.includes(sha) && !play.includes(R1B.toString('base64').slice(0, 40)) && !play.includes('window.__xss') && !play.includes(`id="${FORMAT.INDEX_ID}"`), 'editor: the play-only export carries no results (and asks nothing)');
+    ok(!(await page.$('#dlg[open]')) && !play.includes(sha1) && !play.includes(R1B.toString('base64').slice(0, 40)) && !play.includes('window.__xss') && !play.includes(`id="${FORMAT.INDEX_ID}"`), 'editor: the play-only export carries no results (and asks nothing)');
     ok(play === playBeforeApp, 'editor: the play-only export is byte-identical to the one before the import');
+    // 1 ファイル（メモリの作業場所）：表示だけで、作業場所に書かない
+    await page.evaluate((b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return window.__APP_TEST.openFile({ bytes: u, name: 'lesson' + '.ega.html' }); }, exText ? Buffer.from(exText).toString('base64') : '');
+    await page.waitForFunction(() => window.__APP_TEST.state().kind === 'memory' && window.__APP_TEST.state().loads > 0, null, { timeout: scaled(30000) });
+    await page.evaluate(() => document.getElementById('b-info').click());
+    await page.waitForSelector('#attach-list');
+    await page.setInputFiles('#attach-live-file', { name: 'results.json', mimeType: 'application/json', buffer: R1B });
+    await page.waitForSelector('#dlg[open] #live-results-session');
+    ok(/ファイルには保存しません/.test(await page.textContent('#live-results-session')) && /もう一度ダウンロードできます/.test(await page.textContent('#live-results-session')), 'editor (single file): the import notice says the results are only shown and not saved in the file');
+    await clickDlg(page, '#dlg-ok');
+    await page.waitForSelector(`#live-results-list [data-live-result="${P1}"]`);
+    const memFiles = await page.evaluate(() => Object.keys(window.__APP_TEST.files() || {}));
+    ok(!memFiles.some((p) => p.startsWith(RD + '/')) && /閉じるまで表示するだけ/.test(await page.textContent('#live-results-section')), 'editor (single file): shown in the panel, not written into the in-memory folder');
+    // 前のバージョンの 1 ファイル（添付に結果を持つ）：台本だけ直しても段 A では保存せず、組み直して結果を外す（拡張 live §3）
+    {
+      const p0 = await readPortable(exText);
+      const files = new Map(Object.entries(p0.files));
+      const PO = 'attachments/live-r-7k2q6xw4-2026-10-29.json';
+      const RO = Buffer.from(JSON.stringify({ ...R1, window: { from: '2026-10-29T09:00:00Z', to: '2026-10-29T10:00:00Z' } }, null, 1));
+      files.set(PO, new Uint8Array(RO));
+      files.set(CFG, enc.encode(JSON.stringify({ ...JSON.parse(new TextDecoder().decode(files.get(CFG))), [KEY]: [{ path: PO, role: 'data', title: 'ライブの結果' }] }, null, 2) + '\n'));
+      const older = await tierA(exText, files, {});
+      ok(older.ok && (await readPortable(older.html)).files[PO], 'setup: an older single file that carries results as an attachment' + (older.ok ? '' : ` [${older.code}] ${older.reason}`));
+      const seg = parseNarration(new TextDecoder().decode(p0.files['narration.md']))[0] || null;
+      const key = seg ? `${seg.slideKey}:${seg.stepKey}` : null;
+      await page.evaluate((b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return window.__APP_TEST.openFile({ bytes: u, name: 'older.ega.html' }); }, Buffer.from(older.html).toString('base64'));
+      await page.waitForFunction(() => window.__APP_TEST.state().kind === 'memory' && window.__APP_TEST.state().loads > 0, null, { timeout: scaled(30000) });
+      await page.evaluate(async () => { window.__APP_TEST.saveHandle = await window.__testDir.getFileHandle('older-saved.ega.html', { create: true }); });
+      const g = await page.evaluate((k) => window.__APP_TEST.api('GET', '/__dev/narration?key=' + encodeURIComponent(k)), key);
+      const post = page.evaluate(([k, rev, turns]) => { const i = k.lastIndexOf(':'); return window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, i), stepKey: k.slice(i + 1), rev, turns }); }, [key, g && g.rev, ((g && g.turns) || []).map((t) => ({ role: t.role, text: t.text + '（直した）' }))]);
+      if (await Promise.race([post.then(() => false), page.waitForSelector('#dlg[open] #rights-list', { timeout: scaled(8000) }).then(() => true, () => false)])) await clickDlg(page, '#dlg-ok');
+      ok(key && g && g.turns && (await post)._status === 200, `setup: the script of ${key} is edited (a change that tier A could save)`);
+      const sv = page.evaluate(() => window.__APP_TEST.save('save'));
+      const why = await page.waitForSelector('#dlg[open] #tier-b-why', { timeout: scaled(60000) }).then(() => page.textContent('#tier-b-why'), () => null);
+      ok(!!why && /ライブの結果/.test(why), 'editor: saving an older file with results attached rebuilds instead of tier A, and says why: ' + JSON.stringify(why));
+      if (why) await clickDlg(page, '#dlg-rebuild');
+      await sv;
+      await page.waitForFunction(() => window.__APP_TEST.state().portable && !window.__APP_TEST.state().portable.dirty, null, { timeout: scaled(60000) });
+      const savedText = await page.evaluate(async () => new TextDecoder().decode(new Uint8Array(await (await window.__APP_TEST.saveHandle.getFile()).arrayBuffer())));
+      const sp = await readPortable(savedText);
+      const shaO = crypto.createHash('sha256').update(RO).digest('hex');
+      ok((await page.evaluate(() => window.__APP_TEST.state().portable.lastTier)) === 'B' && !sp.files[PO] && !(sp.index.attachments || []).some((e) => e.path === PO) && !savedText.includes(shaO) && !savedText.includes(RO.toString('base64').slice(0, 40)) && new TextDecoder().decode(sp.files['narration.md']).includes('（直した）'),
+        'editor: the saved file keeps the script edit and carries no results (no blob, no record, no sha256)');
+    }
     ok(errs.length === 0, 'editor: no console errors ' + JSON.stringify(errs.slice(0, 5)));
     ok(away.length === 0, `editor: no request outside its own origin (${away.slice(0, 3).join(', ')})`);
   } finally {

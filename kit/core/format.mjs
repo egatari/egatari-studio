@@ -34,6 +34,8 @@ export const FORMAT = Object.freeze({
   LIVE_VENDOR_DIR: `vendor/${NAME}-live-protocol`,
   LIVE_SETUP_PREFIX: `${NAME}-live-setup-v1:`,        // エディタからの一方向の設定の文字列の前置（egatari/live の PROTOCOL.md §2.1）
   LIVE_STORE_PREFIX: `${NAME}-live-`,                 // 再生器の localStorage（pid）と sessionStorage（参加した）の鍵の前置（<prefix>pid:<room> など）
+  // ライブの結果（拡張 live §3。参加者の記録）の置き場所：作業フォルダのルートのこのフォルダ。ビルドは読まず、Egatari ファイルにも派生にも入れない
+  LIVE_RESULTS_DIR: 'live-results',
 });
 // 実行系（kit/deck.js）に渡す分（build-core が DECK.FORMAT として埋め込む）
 export const RUNTIME_FORMAT = Object.freeze({ id: FORMAT.FORMAT_ID, displayName: FORMAT.DISPLAY_NAME, blobPrefix: FORMAT.BLOB_PREFIX, uriScheme: FORMAT.URI_SCHEME, readableId: FORMAT.READABLE_ID,

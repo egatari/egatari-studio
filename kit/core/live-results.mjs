@@ -1,5 +1,5 @@
-// 授業の部屋の結果（拡張 live の §3 Results。形は egatari/live の PROTOCOL.md の results、写しは FORMAT.LIVE_VENDOR_DIR の schema.json の $defs/results）。
-// 部屋のサービスから先生がダウンロードした JSON を、先生の教材に役割 data の添付（format spec §3.8）として足すための純ロジック。
+// ライブの結果（拡張 live の §3 Results。形は egatari/live の PROTOCOL.md の results、写しは FORMAT.LIVE_VENDOR_DIR の schema.json の $defs/results）。
+// ホストがライブのサービスからダウンロードした JSON を読み、作業フォルダの FORMAT.LIVE_RESULTS_DIR に置いて、ファイルに重ねて見せるための純ロジック。
 // Node にもブラウザにも依存しない（DOM・fs・時計に触れない）
 //
 //   parseResults(bytes)          → {ok: true, results, skipped} | {ok: false, code, errors}。code：'too-large' | 'not-utf8' | 'not-json' | 'not-results'
@@ -10,15 +10,18 @@
 //   isLiveResults(bytes)         結果のファイルか（中身で見分ける。名前を替えても分かる）
 //   summarizeResults(results)    {questions, responses, polls: [{id, step, prompt, choices, counts, total}]}（投票は活動の並び、その後に活動にない投票）
 //   resultsDate(results)         開いた日（window.from の日付。その時刻の時間帯のまま）
-//   roomMatch(results, live)     'match' | 'mismatch' | 'none'（教材の extensions.live に部屋がない）
-//   liveResultsWarning(paths)    1 ファイルに結果が入るときの知らせ（コマンド）
-//   resultsRecord(results, lang, taken)  添付の項目 {path, role: 'data', title, description}（題は部屋と日付だけ。学ぶ人の字も件数も入れない）
+//   roomMatch(results, live)     'match' | 'mismatch' | 'none'（ファイルの extensions.live にライブがない）
+//   resultsPath(results, taken)  置く場所（live-results/live-<room>-<date>.json。同じ名前があれば -2・-3 …）
+//   isResultsPath(p)             live-results/ の下か
+//   relocateResults(files, cfg)  添付にある結果（前のバージョンで取り込んだもの）を live-results/ へ移す（展開・フォルダに書き出す）
+//   gitignoreCovers(text)        .gitignore が live-results/ を外しているか（gitignoreNotice：外していないときの知らせ）
 //
-// 結果には学ぶ人が打った字（質問・名前）が入る。教材のファイルには残すが、学ぶ人に渡すもの（再生専用の派生・学ぶ人向けの添付）には入れない
-// （拡張 live §3：Results are never written into play-only derivatives）。表示は必ず文字として（textContent）
+// 結果には参加者が打った字（質問・名前）が入る：参加者の記録（format spec §3.8 は添付に入れない）。拡張 live §3：エディタは読んでファイルに重ねて
+// 見せてよいが、ファイルにも派生にも書かない。だから作業フォルダの live-results/ にだけ置く（ビルドは読まない。kit/core/build-core.mjs）。表示は必ず文字として（textContent）
 import { FORMAT } from './format.mjs';
+import { configObject, updateConfig } from './config-file.mjs';
 
-export const RESULTS_MAX_BYTES = 10 * 1024 * 1024;   // 添付 1 つの上限（kit/core/attachments.mjs の ATTACH_LIMITS.fileBytes。§3.8）
+export const RESULTS_MAX_BYTES = 10 * 1024 * 1024;   // 読む上限（添付 1 つの上限と同じ大きさ。kit/core/attachments.mjs の ATTACH_LIMITS.fileBytes）
 
 // 写しの Schema の $defs と同じ形（room・pid・activityId・stepKey・itemId・datetime）と上限
 const RE = {
@@ -211,29 +214,60 @@ export function summaryLines(s, lang) {
 }
 
 export const resultsDate = (r) => r.window.from.slice(0, 10);
-// 教材の設定（FORMAT.CONFIG_FILE の extensions.live。鍵なし）の部屋と比べる
+// ファイルの設定（FORMAT.CONFIG_FILE の extensions.live。鍵なし）のライブと比べる
 export function roomMatch(r, live) {
   if (isObj(live) && Number.isInteger(live.v) && live.v > 1) return 'none';
   const room = isObj(live) && str(live.room) ? live.room : null;
   if (!room) return 'none';
   return room === r.room ? 'match' : 'mismatch';
 }
-const TXT = {
-  ja: { title: (room, d) => `ライブの結果（${room}、${d}）`, desc: '参加者がライブで送った質問と投票の答え（名前を書いた人はその名前も）が入っています。人に渡すときは外してください' },
-  en: { title: (room, d) => `Live results (${room}, ${d})`, desc: 'Contains the questions and poll answers participants sent in the Live (and names, if they typed one). Remove it before giving the file to others' },
-};
-// 添付の項目。taken(path) → bool：もうある名前（同じ部屋と日付を 2 度取り込むときは -2・-3 …）
-export function resultsRecord(r, lang, taken = () => false) {
-  const X = TXT[lang === 'en' ? 'en' : 'ja'];
-  const d = resultsDate(r);
-  const base = `${FORMAT.ATTACH_DIR}/live-${r.room}-${d}`;
+const DIR = FORMAT.LIVE_RESULTS_DIR;
+export const isResultsPath = (p) => typeof p === 'string' && (p === DIR || p.startsWith(DIR + '/'));
+// 置く場所。taken(path) → bool：もうある名前（同じライブと日付を 2 度取り込むときは -2・-3 …）
+export function resultsPath(r, taken = () => false) {
+  const base = `${DIR}/live-${r.room}-${resultsDate(r)}`;
   let path = base + '.json';
   for (let n = 2; taken(path); n++) path = `${base}-${n}.json`;
-  return { path, role: 'data', title: X.title(r.room, d), description: X.desc };
+  return path;
 }
 
-// 1 ファイル（.ega.html）に結果が入るときの知らせ（コマンド。編集アプリは書き出す前に尋ねる）。paths：exportPortable の stats.liveResults
-export function liveResultsWarning(paths) {
-  if (!Array.isArray(paths) || !paths.length) return null;
-  return `this file contains live session results (${paths.map((x) => `"${x}"`).join(', ')}): participants' questions and answers. Remove them before giving it to others (export with --without-live-results)`;
+// 添付（attachments/）にある結果を live-results/ へ移す（前のバージョンの Studio が取り込んだもの。展開・フォルダに書き出すとき）。
+// files：Map(path → Uint8Array)（書き換える）。cfgText：設定のファイルの字（null 可）。添付の一覧から移したものの項目を落とす（ほかはバイトのまま）。
+// 返すもの：{moved: [{from, to}], cfgText}
+export function relocateResults(files, cfgText) {
+  const moved = [];
+  const lower = new Set([...files.keys()].map((p) => p.toLowerCase()));
+  for (const p of [...files.keys()].sort()) {
+    if (!p.startsWith(FORMAT.ATTACH_DIR + '/') || !isLiveResults(files.get(p))) continue;
+    const name = p.split('/').pop();
+    const stem = name.replace(/\.json$/i, '');
+    let to = `${DIR}/${stem}.json`;
+    for (let n = 2; lower.has(to.toLowerCase()); n++) to = `${DIR}/${stem}-${n}.json`;
+    files.set(to, files.get(p)); files.delete(p);
+    lower.add(to.toLowerCase());
+    moved.push({ from: p, to });
+  }
+  if (moved.length && cfgText) {
+    const conf = configObject(cfgText);
+    const KEY = FORMAT.ATTACH_KEY;
+    if (Array.isArray(conf[KEY])) {
+      const gone = new Set(moved.map((m) => m.from));
+      const list = conf[KEY].filter((e) => !(isObj(e) && gone.has(e.path)));
+      if (list.length !== conf[KEY].length) cfgText = updateConfig(cfgText, { [KEY]: list.length ? list : undefined });
+    }
+  }
+  return { moved, cfgText };
+}
+
+// .gitignore（作業フォルダのルートのもの）が live-results/ を外しているか。よくある書き方だけを見る（否定の ! があれば外していないとみなす）
+export function gitignoreCovers(text) {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  if (lines.some((l) => l.startsWith('!') && l.includes(DIR))) return false;
+  const ok = new Set([DIR, DIR + '/', '/' + DIR, '/' + DIR + '/', '**/' + DIR, '**/' + DIR + '/', DIR + '/*', DIR + '/**', '/' + DIR + '/*', '/' + DIR + '/**', '*', '/*', '**']);
+  return lines.some((l) => ok.has(l));
+}
+export function gitignoreNotice(lang) {
+  return lang === 'en'
+    ? `This working folder's .gitignore does not list ${DIR}/. If you put the folder in git, add a line “${DIR}/” so the results are not pushed`
+    : `この作業フォルダの .gitignore に ${DIR}/ がありません。フォルダを git で管理しているなら、結果を push しないように「${DIR}/」の行を追加してください`;
 }

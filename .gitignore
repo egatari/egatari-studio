@@ -23,6 +23,8 @@ tts/voices/*
 **/bundle/
 # dev-server notes, local settings and secrets
 comments.json
+# Live results (participants' records; live extension §3)
+live-results/
 .env*
 *.local.json
 # editor app build (npm run build:app)

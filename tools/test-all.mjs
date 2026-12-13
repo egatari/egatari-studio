@@ -226,7 +226,7 @@ const steps = [
   ['test-attachments', ['tools/test-attachments.mjs', path.join(tmp, 'attachments'), '--shots', path.join(tmp, 'attachments-shots')]],
   // 授業の部屋（拡張 live）：決まりごと・部屋を付けた派生だけの CSP・通信なしの場面・file:// から試験の部屋へ・つなぎ直し・舞台の描画が変わらない
   ['test-live', ['tools/test-live.mjs', path.join(tmp, 'live')]],
-  // 授業の部屋の結果（拡張 live §3）：形・添付の項目・コマンドの attach と --without-live-results・再生専用に入らない・編集アプリの取り込みと書き出しの知らせ
+  // ライブの結果（拡張 live §3）：形・置く場所（live-results/）・コマンドの attach・Egatari ファイルにも再生専用にも入らない・編集アプリの取り込みと「ライブの結果」の節
   ['test-live-results', ['tools/test-live-results.mjs', path.join(tmp, 'live-results')]],
   // Egatari Viewer（play/、tools/build-play.mjs）：再生専用と編集可の Egatari ファイル・sandbox の隔て・枠の中を断る・service worker のキャッシュと版・
   // 最近のファイル（OPFS と IndexedDB）・share_target・リンクの箱・ライブのない教材は通信 0・ライブの参加（試験の部屋）・電話の幅

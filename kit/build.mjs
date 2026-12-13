@@ -1,10 +1,11 @@
 // 原稿（deck.html）を、外部の読み込みなしで表示できる 1 つの HTML にする
 //
-//   node kit/build.mjs <deck.html | デッキのフォルダ> [-o 出力.html] [--theme 名前] [--dev] [--embed-audio] [--portable [--without-live-results]] [--play-only [--live 部屋.json]]
+//   node kit/build.mjs <deck.html | デッキのフォルダ> [-o 出力.html] [--theme 名前] [--dev] [--embed-audio] [--portable] [--play-only [--live 部屋.json]]
 //
 //   --portable   持ち運べる 1 ファイル（format spec。<デッキのフォルダ>/<題名><FORMAT.FILE_EXT>。題名がなければデッキの名前）：再生できる HTML に原稿と音声を入れたもの（kit/core/portable.mjs）。
 //                音声は --embed-audio と同じく AAC に圧縮する（ffmpeg がなければ WAV）。docId は原稿のフォルダの FORMAT.CONFIG_FILE に残す
-//   --without-live-results  授業の部屋の結果（学ぶ人の質問と答え。kit/core/live-results.mjs）の添付を 1 ファイルに入れない（入るときは知らせる）
+//   --without-live-results  受け付けるだけ（前の使い方のため）。ライブの結果（参加者の記録。kit/core/live-results.mjs）は、いつも入れない：
+//                作業フォルダの live-results/ は読まず、attachments/ にある結果は外して知らせる（拡張 live §3）
 //   --play-only  その再生専用の派生（<デッキのフォルダ>/<題名><FORMAT.PLAY_EXT>）：原稿を入れず、音声だけを持つ
 //   --scorm      LMS 用の SCORM 1.2 の包み（<デッキのフォルダ>/<題名>.scorm.zip。spec bindings/scorm12.md）：--play-only の出力をそのまま index.html にし、
 //                imsmanifest.xml を足した zip（kit/core/scorm.mjs。時刻と並びを固定：同じ入力から同じバイト）
@@ -41,7 +42,6 @@ import * as core from './core/build-core.mjs';
 import { abcjs } from './abcjs-node.mjs';
 import { exportPortable, playOnly } from './core/portable.mjs';
 import { scormPackage, scormPackageLanguages, completionRule, SCORM_EXT } from './core/scorm.mjs';
-import { liveResultsWarning } from './core/live-results.mjs';
 import { addLive, liveRuntime, mergeLive, parseRoomBlock } from './core/live.mjs';
 import { FORMAT } from './core/format.mjs';
 import { updateConfig, configObject, merge as configMerge } from './core/config-file.mjs';
@@ -403,12 +403,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if (a[i] === '--play-only') { opts.portable = true; opts.playOnly = true; }
     else if (a[i] === '--scorm') { opts.portable = true; opts.playOnly = true; opts.scorm = true; }
     else if (a[i] === '--live') opts.liveFile = a[++i];
-    else if (a[i] === '--without-live-results') opts.withoutLiveResults = true;
+    else if (a[i] === '--without-live-results') opts.withoutLiveResults = true;   // 何もしない（結果はいつも入らない）
     else if (a[i] === '--update-themes') opts.updateThemes = true;
     else if (a[i] === '--components-catalogue') opts.componentsCatalogue = a[++i];
     else { src = a[i]; srcs.push(a[i]); }
   }
-  if (!src) { console.error('usage: node kit/build.mjs <deck.html | working folder> [-o out.html] [--theme name] [--dev] [--embed-audio] [--portable [--without-live-results]] [--play-only [--live room.json]] [--scorm] [--update-themes] [--components-catalogue 2 | <catalogue version>]\n       node kit/build.mjs <working folder | deck.html> <working folder | deck.html> … --scorm [-o out.scorm.zip]   (several languages in one SCORM package)'); process.exit(1); }
+  if (!src) { console.error('usage: node kit/build.mjs <deck.html | working folder> [-o out.html] [--theme name] [--dev] [--embed-audio] [--portable] [--play-only [--live room.json]] [--scorm] [--update-themes] [--components-catalogue 2 | <catalogue version>]\n       (live session results are never put in the output; --without-live-results is accepted and does nothing)\n       node kit/build.mjs <working folder | deck.html> <working folder | deck.html> … --scorm [-o out.scorm.zip]   (several languages in one SCORM package)'); process.exit(1); }
   if (srcs.length > 1 && !opts.scorm) { console.error('build: several working folders only with --scorm (one SCORM package with several languages)'); process.exit(1); }
   if (srcs.length === 1) try { src = resolveDeckArg(src); } catch (e) { console.error(`build: ${e.message}`); process.exit(1); }
   if (opts.updateThemes && srcs.length === 1) {
@@ -451,8 +451,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const w of r.warnings) console.warn('  ⚠ ' + w);
     legacyPartsLines(r.stats, r.html);
     if (r.stats.citeproc) console.log(CITEPROC_CREDIT);   // citeproc-js の帰属の表示（CPAL-1.0 の Exhibit B。NOTICE）
-    const lw = opts.playOnly ? null : liveResultsWarning(r.stats.liveResults);
-    if (lw) console.warn('  ⚠ portable: ' + lw);
   } else {
     const out = opts.out || defaultOut(src);
     // 本文（article.md・article/<名前>.md、format spec §9C）：組む前に読み（言語と題は原稿から）、再生器の本の窓のために出力にも入れる

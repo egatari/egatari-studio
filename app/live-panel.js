@@ -8,7 +8,7 @@
 //
 //   const panel = createLivePanel({lang, el, ws(), generation(), openPanel(title, body), isOpen(), toast, beforeWrite() → null | 理由, afterWrite(),
 //     currentStep() → 段階の鍵 | null, stepKeys() → Promise<[段階の鍵]>, slides() → [{key, heading}], exportLive(live) → Promise, portable() → bool, problemText(p) → 文,
-//     importResults(file) → Promise（ライブの結果の JSON を添付にする。app/attachments-panel.js の importLive）})
+//     importResults(file) → Promise（ライブの結果の JSON を作業フォルダの live-results/ に置く。app/attachments-panel.js の importLive）})
 // - 投票には表示名（label。「4 枚目『XML の壁』・段階 1」）を付ける：作るとき・段階を変えたとき・label のない古い投票を開いたとき（スライドが見つかれば）。
 //   段階の鍵を出していたところ（段階の候補・投票の一覧）には label を出し、鍵は title の吹き出しに。鍵そのものは変えない
 //   panel.open()
@@ -51,7 +51,7 @@ const STR = {
     save: '設定をファイルに保存（参加コードは保存しません）', saved: `設定を ${CFG} に保存しました（参加コードは保存しません）`, portableNote: 'Egatari ファイルに含めるには「保存」を押してください', exp: 'ライブを付けてエクスポート…',
     problems: 'エクスポートする前に修正すること', none: 'ありません', needKey: '参加コードがありません（① の「ライブ ID と参加コードをここで作る」を押すか、前からの方法でホストのページの設定を貼ってください）', windowNote: '時刻はこの端末の時間帯で入力します', copyFallback: 'コピーできませんでした。下の字を選んでコピーしてください',
     keyTip: (k) => `ステップの識別子：${k}`,
-    results: 'ライブが終わったら：ホストのページで結果（JSON）をダウンロードし、ここからファイルの添付（役割：データ）にできます。結果はこのファイルにだけ保存され、参加者に配布する Egatari ファイル（再生専用）には含まれません',
+    results: 'ライブが終わったら：ホストのページで結果（JSON）をダウンロードし、ここから取り込めます。結果は作業フォルダの live-results/ に置き、Egatari ファイルには含まれません（再生専用にも）',
     importResults: 'ライブの結果を取り込む…',
     fail: 'できませんでした：', tooLong: 'ライブの時間が長すぎます。ライブは 3 時間までです（ライブの開始と終了を修正してください）',
   },
@@ -81,7 +81,7 @@ const STR = {
     save: 'Save settings in the file (without the join code)', saved: `Saved the settings to ${CFG} (without the join code)`, portableNote: 'Press Save to keep them in the Egatari file', exp: 'Export with Live…',
     problems: 'To fix before exporting', none: 'None', needKey: 'No join code (press “Make the Live ID and join code here” in ①, or paste the host page\'s settings under the earlier way)', windowNote: 'Times are in this device\'s time zone', copyFallback: 'Could not copy. Select the text below and copy it',
     keyTip: (k) => `Step id: ${k}`,
-    results: 'After the Live: download the results (JSON) on the host page and add them here as an attachment of the file (role: data). They are saved only in this file and never go into the Egatari file (play-only) you hand to participants',
+    results: 'After the Live: download the results (JSON) on the host page and import them here. They are kept in the working folder\'s live-results/ and never go into an Egatari file (nor a play-only one)',
     importResults: 'Import Live results…',
     fail: 'Could not: ', tooLong: 'The live time is too long: a Live lasts at most 3 hours (change the start and end)',
   },
