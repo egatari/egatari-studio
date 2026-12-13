@@ -165,6 +165,8 @@ export const RE = Object.freeze({
   lang: /^(?:(?:[A-Za-z]{2,3}(?:-[A-Za-z]{3}){0,3}|[A-Za-z]{4,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[Xx](?:-[A-Za-z0-9]{1,8})+)?|[Xx](?:-[A-Za-z0-9]{1,8})+|[Ii]-[A-Za-z]+)$/,
 });
 // 音声の塊に許す MIME（§5.1 と、残すだけのもの）
+// 書き手が音声の塊に書く型（§5.1 の 3 つ。拡張子から）。ほかの形式は入れずに知らせる（§3.3 の MUST。読み手の AUDIO_MIME は前のファイルのために広いまま）
+export const AUDIO_WRITE_MIME = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav' };
 export const AUDIO_MIME = new Set(['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/ogg', 'audio/webm', 'audio/aac', 'audio/flac']);
 // 原稿のファイルの MIME（build-core の MIME に、文字のファイルを足したもの）
 const TEXT_MIME = { html: 'text/html', htm: 'text/html', md: 'text/markdown', tex: 'text/x-tex', txt: 'text/plain', csv: 'text/csv', tsv: 'text/tab-separated-values', yaml: 'text/yaml', yml: 'text/yaml', mjs: 'text/javascript', xml: 'application/xml' };
@@ -988,8 +990,10 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   const segs = env.exists(narrPath) && inDeck(narrPath) ? parseNarration(env.readText(narrPath)) : [];
   const segByKey = new Map(segs.map((s) => [`${s.slideKey}:${s.stepKey}`, s]));
   const tag = nonce();
-  const pend = [];
+  const pend = [], notAudio = new Map();
   const audioRef = (key, file, v) => {
+    // §5.1 の形式でないもの（.flac・.ogg・.webm など）は入れずに知らせる（ffmpeg で .wav を .m4a にする圧縮のほかは変換しない）。組み立ても音声なしにする
+    if (!own(AUDIO_WRITE_MIME, P.extname(file).toLowerCase())) { if (!notAudio.has(file)) notAudio.set(file, []); notAudio.get(file).push(key); return null; }
     const ref = refOf(file);
     if (ref) { warnings.push(`${LOG}: audio for "${key}" is the reference voice "${ref.rel}" (voice.json); not included: ${REFERENCE_VOICE_RULE}`); return null; }
     if (!segByKey.has(key)) { warnings.push(`${LOG}: audio for "${key}" has no narration step; not included`); return null; }
@@ -1378,6 +1382,7 @@ export async function exportPortable(env0, srcPath, opts = {}) {
     if (isOffset(v.startOffset) && v.startOffset > 0) rcd.startOffset = v.startOffset;
     audio[key] = rcd;
   }
+  for (const [file, keys] of notAudio) warnings.push(`${LOG}: audio "${P.basename(file)}" (${keys.map((k) => `"${k}"`).join(', ')}) is not MP3, AAC in MP4 (.m4a) or WAV (format spec §5.1); left out, so ${plural(keys.length, 'that step', 'those steps')} play${keys.length === 1 ? 's' : ''} without audio. Convert it, e.g. ffmpeg -i "${P.basename(file)}" "${P.basename(file).replace(/\.[^.]*$/, '')}.mp3"`);
   if (env.audioFailed && env.audioFailed()) warnings.push(`${LOG}: could not compress audio to AAC (no ffmpeg?); WAV is embedded and the file is large`);
 
   // 塊：中身の sha256 の先頭 32 字を id に（同じ中身は 1 つ）
@@ -1408,7 +1413,7 @@ export async function exportPortable(env0, srcPath, opts = {}) {
     if (n - 1 > LIMITS.chunkMax) fail('too-large', `${p}: more than ${LIMITS.chunkMax + 1} chunks`);
     for (let j = 0; j < n; j++) ids.push(`${BP}${id}-${j}`);
     chunkJobs.push({ id, b, n });
-    blobs[id] = { mime: p.startsWith('audio/') ? (mimeOf(p) === 'application/octet-stream' ? 'audio/mpeg' : mimeOf(p)) : isAttachPath(p) ? attachmentMime(p) : mimeOf(p), bytes: b.length, sha256: shaOf[p], chunks: ids };
+    blobs[id] = { mime: p.startsWith('audio/') ? AUDIO_WRITE_MIME[P.extname(p).toLowerCase()] : isAttachPath(p) ? attachmentMime(p) : mimeOf(p), bytes: b.length, sha256: shaOf[p], chunks: ids };
   }
 
   // 部品とテーマ
