@@ -111,19 +111,20 @@ export async function makeFixtures(out) {
   // id のない原稿（AI が書いたばかりのもの・旧来の鍵）から書き出したもの：書き出しが id を付ける（§8.1）。鍵はどれもスライドの id で、見出しの字・
   // 手で書いた data-key・s<n> の鍵は書かない（spec の legacy-heading-keys は 1.0 の形より前の文書。この書き手はもう作らない）
   put('idless-source', await build('idless', { ids: false }), { read: 'ok', idKeys: true, play: true });
-  // 1.0 の形の読み手の試験（spec fixtures/README.md の Planned）：player のない文書（前の草案）・決まりのない文書・緩めた決まり・順を替えた決まり
+  // 1.0 の形の読み手の試験：player のない文書（前の草案）・決まりのない文書・緩めた決まり・順を替えた決まり。expect の言葉は spec の
+  // fixtures/documents-1.0 と同じ（read: {preDraft}・edit・conforming・report。spec fixtures/README.md「1.0-shape document fixtures」）
   {
     const noPlayer = await editIndex(base, (x) => { delete x.player; });
     const meta = scanDocument(noPlayer).byId.get('deck-meta'), m = JSON.parse(meta.text);
     delete m.player;
-    put('missing-player', noPlayer.slice(0, meta.start) + `<script type="application/json" id="deck-meta">${htmlSafeJson(JSON.stringify(m))}</script>` + noPlayer.slice(meta.end), { read: 'ok', preDraft: true, play: true });
+    put('missing-player', noPlayer.slice(0, meta.start) + `<script type="application/json" id="deck-meta">${htmlSafeJson(JSON.stringify(m))}</script>` + noPlayer.slice(meta.end), { read: { preDraft: true }, play: true, edit: 'may-refuse' });
   }
   {
     const pol = findPolicies(base)[0];
     const at = (t) => base.slice(0, pol.start) + t + base.slice(pol.end + (t === '' && base[pol.end] === '\n' ? 1 : 0));
-    put('no-policy', at(''), { read: 'ok', policy: 'missing', play: true });
-    put('policy-loosened', at(policyMeta(pol.content.replace("connect-src 'none'", 'connect-src https://tracker.example'))), { read: 'ok', policy: 'differs', play: true });
-    put('policy-reordered', at(policyMeta(pol.content.split('; ').reverse().join(';  '))), { read: 'ok', policy: 'ok', play: true });
+    put('no-policy', at(''), { read: 'ok', conforming: false, report: 'no-policy', play: true });
+    put('policy-loosened', at(policyMeta(pol.content.replace("connect-src 'none'", 'connect-src https://tracker.example'))), { read: 'ok', conforming: false, report: 'policy-extra-source', play: true });
+    put('policy-reordered', at(policyMeta(pol.content.split('; ').reverse().join(';  '))), { read: 'ok', conforming: true, play: true });
   }
   put('script-breakout', await build('breakout', { breakout: true }), { read: 'ok', identicalSource: true, play: true });
   const canaryHtml = await build('canary', { canary: true });
