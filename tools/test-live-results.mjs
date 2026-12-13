@@ -20,6 +20,8 @@ import { launch } from '../kit/browser.mjs';
 import { buildPortable } from '../kit/build.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { readPortable } from '../kit/core/portable.mjs';
+import { tierA } from '../kit/core/tier-a.mjs';
+import { parseNarration } from '../kit/core/narration-core.mjs';
 import { parseResults, skippedNotice, isLiveResults, summarizeResults, summaryLines, resultsPath, roomMatch, RESULTS_MAX_BYTES } from '../kit/core/live-results.mjs';
 import { ATTACH_LIMITS } from '../kit/core/attachments.mjs';
 import { clickDlg } from './click-retry.mjs';
@@ -325,6 +327,37 @@ console.log('editor');
     await page.waitForSelector(`#live-results-list [data-live-result="${P1}"]`);
     const memFiles = await page.evaluate(() => Object.keys(window.__APP_TEST.files() || {}));
     ok(!memFiles.some((p) => p.startsWith(RD + '/')) && /閉じるまで表示するだけ/.test(await page.textContent('#live-results-section')), 'editor (single file): shown in the panel, not written into the in-memory folder');
+    // 前のバージョンの 1 ファイル（添付に結果を持つ）：台本だけ直しても段 A では保存せず、組み直して結果を外す（拡張 live §3）
+    {
+      const p0 = await readPortable(exText);
+      const files = new Map(Object.entries(p0.files));
+      const PO = 'attachments/live-r-7k2q6xw4-2026-10-29.json';
+      const RO = Buffer.from(JSON.stringify({ ...R1, window: { from: '2026-10-29T09:00:00Z', to: '2026-10-29T10:00:00Z' } }, null, 1));
+      files.set(PO, new Uint8Array(RO));
+      files.set(CFG, enc.encode(JSON.stringify({ ...JSON.parse(new TextDecoder().decode(files.get(CFG))), [KEY]: [{ path: PO, role: 'data', title: 'ライブの結果' }] }, null, 2) + '\n'));
+      const older = await tierA(exText, files, {});
+      ok(older.ok && (await readPortable(older.html)).files[PO], 'setup: an older single file that carries results as an attachment' + (older.ok ? '' : ` [${older.code}] ${older.reason}`));
+      const seg = parseNarration(new TextDecoder().decode(p0.files['narration.md']))[0] || null;
+      const key = seg ? `${seg.slideKey}:${seg.stepKey}` : null;
+      await page.evaluate((b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return window.__APP_TEST.openFile({ bytes: u, name: 'older.ega.html' }); }, Buffer.from(older.html).toString('base64'));
+      await page.waitForFunction(() => window.__APP_TEST.state().kind === 'memory' && window.__APP_TEST.state().loads > 0, null, { timeout: scaled(30000) });
+      await page.evaluate(async () => { window.__APP_TEST.saveHandle = await window.__testDir.getFileHandle('older-saved.ega.html', { create: true }); });
+      const g = await page.evaluate((k) => window.__APP_TEST.api('GET', '/__dev/narration?key=' + encodeURIComponent(k)), key);
+      const post = page.evaluate(([k, rev, turns]) => { const i = k.lastIndexOf(':'); return window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, i), stepKey: k.slice(i + 1), rev, turns }); }, [key, g && g.rev, ((g && g.turns) || []).map((t) => ({ role: t.role, text: t.text + '（直した）' }))]);
+      if (await Promise.race([post.then(() => false), page.waitForSelector('#dlg[open] #rights-list', { timeout: scaled(8000) }).then(() => true, () => false)])) await clickDlg(page, '#dlg-ok');
+      ok(key && g && g.turns && (await post)._status === 200, `setup: the script of ${key} is edited (a change that tier A could save)`);
+      const sv = page.evaluate(() => window.__APP_TEST.save('save'));
+      const why = await page.waitForSelector('#dlg[open] #tier-b-why', { timeout: scaled(60000) }).then(() => page.textContent('#tier-b-why'), () => null);
+      ok(!!why && /ライブの結果/.test(why), 'editor: saving an older file with results attached rebuilds instead of tier A, and says why: ' + JSON.stringify(why));
+      if (why) await clickDlg(page, '#dlg-rebuild');
+      await sv;
+      await page.waitForFunction(() => window.__APP_TEST.state().portable && !window.__APP_TEST.state().portable.dirty, null, { timeout: scaled(60000) });
+      const savedText = await page.evaluate(async () => new TextDecoder().decode(new Uint8Array(await (await window.__APP_TEST.saveHandle.getFile()).arrayBuffer())));
+      const sp = await readPortable(savedText);
+      const shaO = crypto.createHash('sha256').update(RO).digest('hex');
+      ok((await page.evaluate(() => window.__APP_TEST.state().portable.lastTier)) === 'B' && !sp.files[PO] && !(sp.index.attachments || []).some((e) => e.path === PO) && !savedText.includes(shaO) && !savedText.includes(RO.toString('base64').slice(0, 40)) && new TextDecoder().decode(sp.files['narration.md']).includes('（直した）'),
+        'editor: the saved file keeps the script edit and carries no results (no blob, no record, no sha256)');
+    }
     ok(errs.length === 0, 'editor: no console errors ' + JSON.stringify(errs.slice(0, 5)));
     ok(away.length === 0, `editor: no request outside its own origin (${away.slice(0, 3).join(', ')})`);
   } finally {

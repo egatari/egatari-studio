@@ -41,6 +41,7 @@ import { earlierFile, earlierFolder, draftLinks } from './earlier-draft.js';
 import { modelCacheSection } from './model-cache-ui.js';
 import { draftStore, createDraftKeeper, noteStore, createNoteKeeper } from './drafts.js';
 import { tierA, FONT_FALLBACK_WARN } from '../kit/core/tier-a.mjs';
+import { isLiveResults } from '../kit/core/live-results.mjs';
 import { sourceChanges, pngDiff, oldShooter, LOOK_MAX } from './look-change.js';
 import { createFontSubsetLoader } from './font-subset-loader.js';
 import { draftLeftovers } from '../kit/core/template-text.mjs';
@@ -2338,6 +2339,11 @@ async function joinPortables() {
 // 保存は 1 つずつ。始めたときの作業場所と文書に結び付け、途中（組み直し・確かめの窓・書き込み）で別のものを開いたら、
 // その後の作業場所の書き込みと状態の更新はしない（開いた先には何も書かない）
 // 段 A が断ったわけ（a）が、テーマを変えただけ（スライドの原稿の違いが <html> の data-theme だけ。app/theme-switch.js）か
+// 作業場所の attachments/ にライブの結果（中身で見分ける）があるか（files：snapshot の Map）
+function liveResultsAttached(files) {
+  for (const [p, b] of files) if (p.startsWith(FORMAT.ATTACH_DIR + '/') && /\.json$/i.test(p) && isLiveResults(b)) return true;
+  return false;
+}
 async function themeOnlyChange(P, a, files) {
   const entry = P.index && P.index.entry;
   if (a.code !== 'source-changed' || !entry || !Array.isArray(a.details) || a.details.length !== 1 || a.details[0] !== entry || !files.get(entry)) return false;
@@ -2594,6 +2600,8 @@ async function savePortableBound(mode) {
       a = await tierA(P.original, files, { identity, fonts: engine.fonts, fontSubset: () => fontSubsetLoader.subsetFont(), article: { html: rs.html } });
       if (!live()) { cancelled(); return; }
     }
+    // 添付にライブの結果（参加者の記録。前のバージョンで取り込んだもの）を持つファイル：段 A は塊をそのまま残すので使わず、組み直す保存で外す（拡張 live §3）
+    if (a.ok && liveResultsAttached(files)) a = { ok: false, code: 'live-results', reason: 'live session results under attachments/ are left out by rebuilding (live extension §3)' };
     // 編集の記録を足すのに、ファイルのプレーヤーがそれを表示しない：知らせて、プレーヤーを新しくする保存（段 B の組み直し）を選べるようにする。
     // 選んだら段 A の結果を使わず、下の段 B の道（「スライドを再ビルドして保存します」とプレーヤーが変わる知らせ）をそのまま通る
     let updatePlayer = false;
