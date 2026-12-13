@@ -1,6 +1,8 @@
 // 同じ状態を 2 回描いた画面を比べる（決定性・入り直したときの戻り・品質チェックの「呼び出し順に依存」が共通で使う）
 //   1. まず部品の DOM を比べる（部品の木を文字列にしたもの。shadow DOM も含める。何もそろえない：バイトまで同じかどうか）
 //   2. DOM がバイトまで同じで、違いが NOISE_BOUNDS の内側（下の説明）なら、描き方の揺れ（アンチエイリアス）として成功。必ず知らせを出す（kind noise）
+//   2c. 数が上限を超えても、DOM がバイトまで同じで、ほかの枠（縁・部品の箱・わずかな点）に収まり、数が部品の図形の縁の長さに比べて少なく、
+//      違う画素がどれも「わずかにずれた縁」で説明できる（NOISE_BOUNDS の edgeFrac・interpFrac）なら、描き方の揺れとして成功（kind noise、edge: true。handoff #178）
 //   3. DOM が同じでも、NOISE_BOUNDS の外の違いは失敗（kind pixels）
 //   2b. 数が上限を超えても、DOM がバイトまで同じで、ほかの枠（縁・部品の箱・わずかな点）に収まり、はっきり違う画素がどれも部品のラスター画像
 //      （HTML の <img>・SVG の <image>）の上にあり、その画像の置き場所（箱）も 2 回で同じなら、画像を縮めて描くときの揺れとして成功（kind noise、image: true）
@@ -27,7 +29,13 @@ import { plural } from './core/plural.mjs';
 //             （部品の箱の中に限る。macOS の CI で m-cycle の DOM がバイトまで同じなのに、縁から遠い 2 px がわずかに違った）。
 //             消えた点・字の画素は色の差が大きいか、隣り合って並ぶので通らない
 //   画像の上（2b）：capFrac・capPx の上限だけを外す。縁（edgePx・offMax）と部品の箱（boxPad）の枠はそのまま。画像の箱も boxPad px 広げて数える
-export const NOISE_BOUNDS = Object.freeze({ strong: 48, edgePx: 1, boxPad: 2, capFrac: 0.001, capPx: 200, offMax: 4, offMaxCh: 24 });
+//   edgeFrac・interpFrac・interpTol（2c。handoff #178）：capFrac・capPx を超えても、はっきり違う画素の数が部品の図形の縁の画素（diffStats の edges）の
+//             edgeFrac 以下で、そのうち「ずれた縁で説明できない」画素（interpMiss：その画素の色が、相手の絵の 3×3 の近所の色の範囲から
+//             各チャンネル interpTol より外れる）が interpFrac 以下なら、揺れとして通す。細い線や矢印の多い図は縁が長く、固定の 200 px では
+//             描き方の揺れを拾った（CI の macOS で vectors の 244 px。縁の画素 34 866 の 0.7 %）。縁の長さに比べれば図の大きさに左右されない。
+//             作った揺れ（部品を 0.3〜0.5 px ずらす・0.03° 回す）では説明できない画素は 5 % 以下、字や線を 1 つ消したときは大半なので、
+//             本当の描き違い（線・矢印・字が出る・消える）は 2c では通らない。2 % は CI で見た 0.7 % の約 3 倍
+export const NOISE_BOUNDS = Object.freeze({ strong: 48, edgePx: 1, boxPad: 2, capFrac: 0.001, capPx: 200, offMax: 4, offMaxCh: 24, edgeFrac: 0.02, interpFrac: 0.1, interpTol: 8 });
 // DOM が違うとき・比べる DOM がないときの、今までの基準（はっきり違う画素の数）
 export const LEGACY_TOL = 40;
 
@@ -56,16 +64,31 @@ export function diffStats(da, db, w, h, o = {}) {
     }
     return (h0 - l0) + (h1 - l1) + (h2 - l2) > strong;
   };
+  // 一方の絵のその画素の色が、もう一方の絵の 3×3 の近所の暗いほうと明るいほうの間（各チャンネル、tol まで外れてよい）にあるか。
+  // 縁がわずかにずれただけなら、どちらの画素の色も相手の近所の色の混ざりで説明できる。線や字が消えた・増えたときは説明できない（handoff #178）
+  const within = (d, e, x, y, tol) => {
+    const j = (y * w + x) * 4;
+    for (let c = 0; c < 3; c++) {
+      let lo = 255, hi = 0;
+      for (let yy = Math.max(0, y - 1); yy <= Math.min(h - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(w - 1, x + 1); xx++) { const v = e[(yy * w + xx) * 4 + c]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (d[j + c] < lo - tol || d[j + c] > hi + tol) return false;
+    }
+    return true;
+  };
+  let interpMiss = 0;
   const inRects = (x, y, L = rects) => L.some((q) => x >= q[0] - pad && x <= q[2] + pad && y >= q[1] - pad && y <= q[3] + pad);
+  let edges = 0;   // countEdges のとき：部品の箱の中（rects がなければ画面全体）で、A の絵で edgePx 以内に色の段差がある画素の数（図形の縁の長さの目安）
   for (let p = 0, N = w * h; p < N; p++) {
     const j = p * 4;
     const s = Math.abs(da[j] - db[j]) + Math.abs(da[j + 1] - db[j + 1]) + Math.abs(da[j + 2] - db[j + 2]);
+    if (o.countEdges) { const x = p % w, y = (p - x) / w; if ((!rects || inRects(x, y)) && edgeNear(da, x, y)) edges++; }
     if (!s && da[j + 3] === db[j + 3]) continue;
     any++;
     const x = p % w, y = (p - x) / w;
     if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y;
     if (s > strong) {
       n++;
+      if (!within(da, db, x, y, o.interpTol ?? 8) || !within(db, da, x, y, o.interpTol ?? 8)) interpMiss++;   // ずれた縁で説明できない
       if (!edgeNear(da, x, y) && !edgeNear(db, x, y)) {
         off++;
         if (offPts.length < 64) offPts.push([x, y, Math.max(Math.abs(da[j] - db[j]), Math.abs(da[j + 1] - db[j + 1]), Math.abs(da[j + 2] - db[j + 2]))]);
@@ -74,7 +97,7 @@ export function diffStats(da, db, w, h, o = {}) {
       if (imgs && inRects(x, y, imgs)) inImg++;
     }
   }
-  return { exact: any === 0, n, off, out, far, inImg, offPts, box: any ? [x0, y0, x1, y1] : null, area: w * h };
+  return { exact: any === 0, n, off, out, far, inImg, offPts, edges, interpMiss, box: any ? [x0, y0, x1, y1] : null, area: w * h };
 }
 
 // 判定：{same, kind（exact | noise | pixels | dom | legacy）, cap}（画像の上の揺れとして通したときは image: true）
@@ -94,8 +117,14 @@ export function judgeRenders(stats, sa, sb, b = NOISE_BOUNDS) {
   const outOk = stats.out === 0 || (sa.slideDom != null && sa.slideDom === sb.slideDom && stats.far === 0);
   const edgeOk = stats.off === 0 || faint;
   if (stats.n <= cap && outOk && edgeOk) return { same: true, kind: 'noise', cap, faint: stats.off, outside: stats.out || 0 };
+  if (outOk && edgeOk && edgeShift(stats, b)) return { same: true, kind: 'noise', cap: edgeCapOf(stats, b), areaCap: cap, edge: true, faint: stats.off, outside: stats.out || 0 };
   if (outOk && edgeOk && onImages(stats, sa, sb)) return { same: true, kind: 'noise', cap, faint: stats.off, outside: stats.out || 0, image: true };
   return { same: false, kind: 'pixels', cap, faint: 0, outside: 0 };
+}
+// 2c：縁の長さに比べた上限（はっきり違う画素の数が縁の画素の edgeFrac 以下）と、ずれた縁で説明できない画素が interpFrac 以下か
+export const edgeCapOf = (stats, b = NOISE_BOUNDS) => Math.floor((stats.edges || 0) * b.edgeFrac);
+function edgeShift(stats, b) {
+  return stats.n > 0 && Number.isInteger(stats.interpMiss) && stats.n <= edgeCapOf(stats, b) && stats.interpMiss <= stats.n * b.interpFrac;
 }
 // はっきり違う画素がどれも部品のラスター画像の上にあり、画像の箱が 2 回で同じか
 function onImages(stats, sa, sb) {
@@ -123,8 +152,10 @@ export function describeRender(r) {
   const where = why || `all within ${NOISE_BOUNDS.edgePx} px of an edge${faint}, inside the component${outside}`;
   const capText = `cap ${r.cap} (${(NOISE_BOUNDS.capFrac * 100).toFixed(1)} % of the component area ${r.compArea} px, at most ${NOISE_BOUNDS.capPx})`;
   if (r.same && r.image) return `${r.n} ${plural(r.n, 'pixel')} clearly differ${box}, ${where}; component DOM byte-identical; more than the ${capText}, but every differing pixel is on a raster image of the component (<img> or SVG <image>) whose box is the same in both renders -> accepted as scaled-image sampling noise`;
+  if (r.same && r.edge) return `${r.n} ${plural(r.n, 'pixel')} clearly differ${box}, ${where}; component DOM byte-identical; more than the ${capText.replace(`cap ${r.cap}`, `cap ${r.areaCap}`)}, but within ${r.cap} (${(NOISE_BOUNDS.edgeFrac * 100).toFixed(0)} % of the ${r.edges} edge pixels of the component) and ${r.interpMiss} of them (at most ${(NOISE_BOUNDS.interpFrac * 100).toFixed(0)} %) not explained by a slightly shifted edge -> accepted as renderer anti-aliasing noise`;
+  const edgeWhy = !r.same && r.kind === 'pixels' && r.n > r.cap && Number.isInteger(r.edges) ? `; edge allowance ${edgeCapOf(r)} (${(NOISE_BOUNDS.edgeFrac * 100).toFixed(0)} % of ${r.edges} edge pixels), ${r.interpMiss} not explained by a shifted edge (at most ${(NOISE_BOUNDS.interpFrac * 100).toFixed(0)} %)` : '';
   const img = !r.same && r.n > r.cap && r.inImg ? ` (${r.inImg} of them on raster images of the component${r.imgSame === false ? ', image boxes differ' : ''})` : '';
-  return `${r.n} ${plural(r.n, 'pixel')} clearly differ${box}, ${where}${img}; component DOM byte-identical; ${capText}${r.same ? ' -> accepted as renderer anti-aliasing noise' : ''}`;
+  return `${r.n} ${plural(r.n, 'pixel')} clearly differ${box}, ${where}${img}; component DOM byte-identical; ${capText}${edgeWhy}${r.same ? ' -> accepted as renderer anti-aliasing noise' : ''}`;
 }
 
 // ブラウザの中で 2 枚の PNG（base64）を読み、diffStats をかける
@@ -143,7 +174,7 @@ return (async ([a, b, o]) => {
 // 画素の比べ方（PNG の Buffer 2 枚。rects：部品の箱 [[x0, y0, x1, y1] …]、imgs：部品のラスター画像の箱）：diffStats の結果
 export async function pixelStats(page, A, B, rects = null, b = NOISE_BOUNDS, outer = null, imgs = null) {
   if (A.equals(B)) return { exact: true, n: 0, off: 0, out: 0, far: 0, inImg: 0, box: null, area: 0 };
-  return page.evaluate(STATS_IN_PAGE, [A.toString('base64'), B.toString('base64'), { strong: b.strong, edgePx: b.edgePx, pad: b.boxPad, rects, outer, imgs }]);
+  return page.evaluate(STATS_IN_PAGE, [A.toString('base64'), B.toString('base64'), { strong: b.strong, edgePx: b.edgePx, pad: b.boxPad, rects, outer, imgs, countEdges: true, interpTol: b.interpTol }]);
 }
 
 // 2 回の描画を比べる（sa・sb は domSnapshot の結果。A・B は画面の左上から撮ったもの）：diffStats ＋ judgeRenders ＋ {note, compArea}
