@@ -602,13 +602,16 @@ ok('解析の上限：上限の大きさより小さいが小さな要素が何�
 
 // ---------------------------------------------------------------- 文書の試験用ファイル
 const FIX = path.join(work, 'fixtures');
+// expect の report（spec fixtures/README.md の言葉）→ readPortable の warnings（Studio に符号はない）。この節と 4b（documents-1.0）で同じ表
+const REPORT = { 'no-policy': /^not conforming: no Content-Security-Policy <meta>/, 'policy-extra-source': /^not conforming: file policy differs .*: [a-z-]+: extra source \S+/ };
 let fixtures;
 ok('文書の試験用ファイル：期待どおり読める・断る。取り出しで印のスクリプトは動かない', async () => {
   fixtures = await makeFixtures(FIX);
   assert.ok(fixtures.length >= 18);
   for (const f of fixtures) {
     const text = fs.readFileSync(f.file, 'utf8');
-    if (f.expect.read === 'ok') {
+    const preDraft = !!(f.expect.read && f.expect.read.preDraft);   // spec の言葉：read: {preDraft: true} は断らずに前の草案として読む
+    if (f.expect.read === 'ok' || preDraft) {
       assert.ok(!/\/(?:Users|home|private|var\/folders|tmp)\//.test(text), `${f.name}: device-specific path in the file`);
       const r = await PF.readPortable(text);
       if (f.expect.profile) assert.equal(r.index.profile, f.expect.profile, f.name);
@@ -630,11 +633,17 @@ ok('文書の試験用ファイル：期待どおり読める・断る。取り�
         assert.ok(parseNarration(new TextDecoder().decode(r.files['narration.md'])).sections.every((x) => x.id), `${f.name}: every heading has {#id}`);
         assert.ok(!/<section\b[^>]*\bdata-key=/.test(new TextDecoder().decode(r.files['deck.html'])), `${f.name}: no hand-written data-key`);
       }
-      assert.equal(r.preDraft, !!f.expect.preDraft, `${f.name}: preDraft`);
+      assert.equal(r.preDraft, preDraft, `${f.name}: preDraft`);
+      if (f.expect.edit === 'may-refuse') assert.ok(earlierFile(r) !== null, `${f.name}: the editor reads it as an earlier-version file`);
       const pw = r.warnings.filter((w) => /^not conforming: /.test(w));
-      if (f.expect.policy === 'missing') assert.ok(pw.some((w) => /no Content-Security-Policy/.test(w)), `${f.name}: ${pw}`);
-      else if (f.expect.policy === 'differs') assert.ok(pw.some((w) => /connect-src: extra source https:\/\/tracker\.example/.test(w)) && !pw.some((w) => /no Content-Security-Policy|comes before/.test(w)), `${f.name}: ${pw}`);
-      else if (!f.expect.preDraft && !f.expect.policyIgnored) assert.deepEqual(pw, [], `${f.name}: the file policy conforms`);
+      if (f.expect.report) {
+        assert.ok(REPORT[f.expect.report], `${f.name}: report "${f.expect.report}" is mapped`);
+        assert.ok(pw.some((w) => REPORT[f.expect.report].test(w)), `${f.name}: ${f.expect.report} → ${pw}`);
+      }
+      if (f.expect.conforming === false) assert.ok(pw.length > 0, `${f.name}: not conforming`);
+      // 書いたままのファイル（conforming を書いていないもの）も決まりに合う。前の草案は決まりを比べない
+      else if (!preDraft) assert.deepEqual(pw, [], `${f.name}: the file policy conforms`);
+      if (f.name === 'policy-loosened') assert.ok(pw.some((w) => /connect-src: extra source https:\/\/tracker\.example/.test(w)) && !pw.some((w) => /no Content-Security-Policy|comes before/.test(w)), `${f.name}: only the added source (${pw})`);
       if (f.expect.identicalSource) {
         assert.ok(new TextDecoder().decode(r.files['narration.md']).includes('</script> と <!--'));
         assert.ok(new TextDecoder().decode(r.files['macros.tex']).includes('</script><!--'));
@@ -673,7 +682,6 @@ ok('文書の試験用ファイル：期待どおり読める・断る。取り�
 //                              （steps は結論の行より前の最後の段階、§8.0。Studio の _max は結論の行を含むので、結論の行があれば 1 を引く）
 //                              （registry と deterministic は仕様の側の試験だけ。wd-2026-12-01 の parts-2x・parts-2x-play-only・parts-two-versions）
 const DOC10 = path.join(SPEC, 'fixtures', 'documents-1.0');
-const REPORT = { 'no-policy': /^not conforming: no Content-Security-Policy <meta>/, 'policy-extra-source': /^not conforming: file policy differs .*: [a-z-]+: extra source \S+/ };
 const doc10 = () => fs.readdirSync(DOC10).filter((f) => f.endsWith('.ega.html')).sort().map((f) => {
   const name = f.slice(0, -'.ega.html'.length);
   return { name, file: path.join(DOC10, f), expect: JSON.parse(fs.readFileSync(path.join(DOC10, name + '.expect.json'), 'utf8')) };
