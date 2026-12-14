@@ -1,0 +1,78 @@
+// 止まらない繰り返しの動き（R-motion の motionLoop、WCAG 2.2.2・2.3.3）と、動きを減らす設定でのプレーヤーの止め方（kit/base.css）
+//   node tools/test-motion-loop.mjs [作業用のフォルダ]
+// 1. 見つけ方（kit/core/motion-loop.mjs、ブラウザなし）：<style> と style 属性の infinite の animation に警告。@media (prefers-reduced-motion: reduce) の中で
+//    animation を書き直していれば出ない。有限の回数・注釈の中・reduce の塊の中だけの infinite・ほかの @media で止めるだけ（警告は出る）
+// 2. 編集アプリの道筋（kit/core/check-source.mjs の sourceFindings）にも同じ警告が出る
+// 3. プレーヤー（ブラウザ）：作成者の CSS の infinite の動きは、動きを減らす設定（reduce）では動かずに止まり（running の動きがなく、時間をおいても形が同じ）、
+//    設定のない端末（no-preference）では今まで通り動く（running で、形が変わる）。動画の書き出しの ?mode=video も、設定がなければ動く
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { motionLoopFindings } from '../kit/core/motion-loop.mjs';
+import { sourceFindings } from '../kit/core/check-source.mjs';
+import { buildPortable } from '../kit/build.mjs';
+import { launch, fileUrl } from '../kit/browser.mjs';
+import { scaled } from './wait-scale.mjs';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const work = path.resolve(process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'test-motion-loop-')));
+fs.mkdirSync(work, { recursive: true });
+let n = 0, fail = 0;
+const t = async (name, fn) => { n++; try { await fn(); console.log('ok   ' + name); } catch (e) { fail++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 6).join('\n     ')); } };
+const codes = (src) => motionLoopFindings(src).map((f) => `${f.code} ${f.a.n}`);
+
+await t('finds: an infinite animation in <style> or a style attribute (once per file, with the count)', () => {
+  assert.deepEqual(codes('<style>.f{animation: float 3.2s ease-in-out infinite} .g{animation: flow 2.4s linear infinite}</style>'), ['motionLoop 2']);
+  assert.deepEqual(codes('<div style="animation-iteration-count: infinite"></div>'), ['motionLoop 1']);
+  assert.deepEqual(motionLoopFindings('<style>.f{animation: float 3.2s ease-in-out infinite}</style>')[0].a.decls, ['animation: float 3.2s ease-in-out infinite']);
+});
+await t('quiet: stopped under prefers-reduced-motion: reduce, a finite count, comments, infinite only inside the reduce block', () => {
+  assert.deepEqual(codes('<style>.f{animation: float 3.2s infinite} @media (prefers-reduced-motion: reduce){.f{animation:none}}</style>'), []);
+  assert.deepEqual(codes('<style>.f{animation: pop .3s 2}</style>'), []);
+  assert.deepEqual(codes('<style>/* animation: x 1s infinite */</style><!-- <style>.a{animation:x 1s infinite}</style> -->'), []);
+  assert.deepEqual(codes('<style>@media (prefers-reduced-motion: reduce){.f{animation: blink 1s infinite}}</style>'), []);
+});
+await t('still warns: an animation stopped only by another @media', () => {
+  assert.deepEqual(codes('<style>.f{animation: flow 2.4s linear infinite} @media (max-width:600px){.f{animation:none}}</style>'), ['motionLoop 1']);
+});
+await t('editor path: sourceFindings gives the same motionLoop', () => {
+  const deck = fs.readFileSync(path.join(ROOT, 'examples/minimal/deck.html'), 'utf8').replace('</style>', '.f{animation: float 3s infinite}\n</style>');
+  assert.deepEqual(sourceFindings({ deck }).filter((f) => f.code === 'motionLoop').map((f) => [f.i, f.sev, f.a.n]), [[null, 'warn', 1]]);
+});
+
+// 3. プレーヤー：最小の見本の 2 枚目に、作成者の CSS で浮き続ける字を置く
+const d = path.join(work, 'deck');
+fs.rmSync(d, { recursive: true, force: true });
+fs.cpSync(path.join(ROOT, 'examples/minimal'), d, { recursive: true, filter: (s) => !/[\\/]out$/.test(s) });
+const src = fs.readFileSync(path.join(d, 'deck.html'), 'utf8')
+  .replace('</style>', '@keyframes float{from{transform:translateY(0)}to{transform:translateY(-8px)}}\n.float{display:inline-block;animation:float 1.2s ease-in-out infinite alternate}\n</style>')
+  .replace(/(<section class="slide"[^>]*>\s*<h2>[^<]*<\/h2>\s*<div class="body">)/, '$1<span class="float" id="float">ふわふわ</span>');
+fs.writeFileSync(path.join(d, 'deck.html'), src);
+const html = path.join(work, 'deck.html');
+fs.writeFileSync(html, (await buildPortable(path.join(d, 'deck.html'), {})).html);
+const b = await launch();
+const state = async (reducedMotion, q = '') => {
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion });
+  const p = await ctx.newPage();
+  await p.goto(fileUrl(html) + q);
+  await p.waitForFunction(() => window.DECK && DECK.ready, null, { timeout: scaled(15000) });
+  await p.evaluate(() => { const s = document.getElementById('float').closest('section'); DECK.go(DECK.slides.indexOf(s), 0, false); });
+  await p.waitForTimeout(300);
+  const pos = () => p.evaluate(() => getComputedStyle(document.getElementById('float')).transform);
+  const a = await pos(); await p.waitForTimeout(400); const b2 = await pos();
+  const r = { running: await p.evaluate(() => document.getElementById('float').getAnimations().filter((x) => x.playState === 'running').length), moved: a !== b2 };
+  await ctx.close();
+  return r;
+};
+await t('player: under reduce, the author\'s infinite animation does not run or move (it jumps to its end)', async () => {
+  assert.deepEqual(await state('reduce'), { running: 0, moved: false });
+});
+await t('player: without the setting (no-preference), it keeps running as before, in video mode too', async () => {
+  assert.deepEqual(await state('no-preference'), { running: 1, moved: true });
+  assert.deepEqual(await state('no-preference', '?mode=video'), { running: 1, moved: true });
+});
+await b.close();
+console.log(`\n${n - fail}/${n} passed`);
+process.exit(fail ? 1 : 0);

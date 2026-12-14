@@ -11,7 +11,7 @@ Always reply in the language the user writes in. Write slides and narration in t
 
 Egatari is a format that bundles slides, script, audio and a book into a single HTML file. It plays in any browser, and generative AI can write and edit it ([specification](https://github.com/egatari/egatari-spec)). Egatari Studio is its editor: <https://studio.egatari.org/>.
 
-**Instruction version: 6ffe3908**
+**Instruction version: bdd362bd**
 **Skill version: 0.7.0-rc.5**
 
 If this differs from the version of the instructions copied in Studio, tell the user “new parts are available”.
@@ -86,7 +86,7 @@ When the user says “send feedback” or “report a bug”, or at the end of t
 
 # Instructions for the AI
 
-Pack version: `6ffe3908`
+Pack version: `bdd362bd`
 
 You will write one short **Egatari file**: HTML slides with step-by-step reveals (`deck.html`) and a spoken script for it (`narration.md`). Both are built and quality-checked automatically; only what is described here is available. Write slides and script in the language the user asks for. Standards have ids such as **R-fit**; a fix request names the standards a draft broke. The user's request is in **What I want** at the end (or in the conversation before it): choose sensibly for any field that is empty or missing, and if both A and B are left, follow the one with content.
 
@@ -185,6 +185,7 @@ Good:
 - One figure or part and one conclusion line per slide. To show how something is counted, carry one rule through a small table of about six rows (a made-up example: six shopping receipts; the share with both bread and milk → the share with milk among those with bread → how many times the share with milk overall). Start from an everyday example
 - Make the chapter divider titles questions (“What gets bought together?”). The book's contents and the slide order then read as the story
 - Match the motion to the meaning: what floats floats, what flows flows, what piles up piles up. Show a quiz answer with a morph (the text changes into the right answer). Add no motion that is only decoration
+- **R-motion** For a repeating animation (CSS `animation` with `infinite`), also stop it inside `@media (prefers-reduced-motion: reduce)` (for example `animation: none`), so that it stops on devices set to reduce motion
 - A figure that no bundled part draws can be written as a part in the working folder (`components/<name>/index.js`); it goes into the file
 
 Avoid:

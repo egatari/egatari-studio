@@ -131,6 +131,7 @@ Good:
 - One figure or part and one conclusion line per slide. To show how something is counted, carry one rule through a small table of about six rows (a made-up example: six shopping receipts; the share with both bread and milk → the share with milk among those with bread → how many times the share with milk overall). Start from an everyday example
 - Make the chapter divider titles questions (“What gets bought together?”). The book's contents and the slide order then read as the story
 - Match the motion to the meaning: what floats floats, what flows flows, what piles up piles up. Show a quiz answer with a morph (the text changes into the right answer). Add no motion that is only decoration
+- **R-motion** For a repeating animation (CSS `animation` with `infinite`), also stop it inside `@media (prefers-reduced-motion: reduce)` (for example `animation: none`), so that it stops on devices set to reduce motion
 - A figure that no bundled part draws can be written as a part in the working folder (`components/<name>/index.js`); it goes into the file
 
 Avoid:

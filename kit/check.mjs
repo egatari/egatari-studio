@@ -64,6 +64,7 @@ import { legacyVocabulary } from './core/legacy-vocab.mjs';
 import { stepStyles } from './core/step-style.mjs';
 import { colorsOutsideVocabulary } from './core/color-vocab.mjs';
 import { kickerFindings } from './core/kicker.mjs';
+import { motionLoopFindings } from './core/motion-loop.mjs';
 import { cautionFindings } from './core/caution.mjs';
 import { bookmarkFindings } from './core/bookmark.mjs';
 import { tateMixFindings } from './core/tate-mix.mjs';
@@ -214,6 +215,8 @@ if (extraMissing.length) report(null, 'error', 'fontsExtraMissing', { fonts: ext
   for (const { code, slide, ...x } of predictStepProblems(readRegular(src, { max: READ_LIMITS.source }).toString('utf8'))) report(slide, 'warn', code, x);
   // 肩見出し：置き場所・字数・使えない種類のスライド（編集アプリも同じ関数）
   for (const f of kickerFindings(readRegular(src, { max: READ_LIMITS.source }).toString('utf8'))) report(f.i, f.sev, f.code, f.a);
+  // 止まらない繰り返しの動き（WCAG 2.2.2・2.3.3。編集アプリも同じ関数）
+  for (const f of motionLoopFindings(readRegular(src, { max: READ_LIMITS.source }).toString('utf8'))) report(f.i, f.sev, f.code, f.a);
   for (const f of cautionFindings(readRegular(src, { max: READ_LIMITS.source }).toString('utf8'))) report(f.i, f.sev, f.code, f.a);
   // しおり（format spec §8.0）：同じ名前が 2 枚以上・20 字を超える名前（編集アプリも同じ関数）
   { const text = readRegular(src, { max: READ_LIMITS.source }).toString('utf8');

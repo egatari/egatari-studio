@@ -100,3 +100,9 @@ body{font-family:var(--font-sans);font-weight:var(--weight-body,400);color:var(-
   /* 読み上げだけの文字（#deck-live など .sr-only 全部）：画面外の絶対配置が最後のページの後ろに空白ページを作るので、印刷では消す（backlog #162） */
   .sr-only{display:none!important}
 }
+/* 動きを減らす設定（prefers-reduced-motion: reduce）：作成者の CSS の animation（繰り返しも）は動かさずに終わりの形へ飛ぶ（Player の適合：最後の状態を描く。
+   WCAG 2.2.2・2.3.3）。fill-mode は足さない（forwards なら最後の形、なければ元の形：どちらも作成者が決めた止まった形）。
+   パーツの動きは JS の clock（kit/deck.js の REDUCE）が止める。kit の出し方は transition なので、ここでは触らない */
+@media (prefers-reduced-motion: reduce){
+  .slide *,.slide *::before,.slide *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}
+}

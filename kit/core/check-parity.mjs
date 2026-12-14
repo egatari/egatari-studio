@@ -11,7 +11,7 @@
 export const IN_EDITOR = Object.freeze([
   // 原稿の文字列から（kit/core/check-source.mjs）
   'slideId', 'legacyDataKey', 'legacyIndex', 'legacyColorClass', 'legacyStepAttr', 'legacyLectureMode', 'stepStyleLost', 'colorOutside', 'narrHeadingDiffers',
-  'kickerLong', 'kickerPlace', 'kickerSlide',
+  'kickerLong', 'kickerPlace', 'kickerSlide', 'motionLoop',
   'cautionEmpty', 'cautionLabel',
   // しおり（kit/core/bookmark.mjs）
   'bookmarkDup', 'bookmarkLong',
