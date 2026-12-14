@@ -521,8 +521,14 @@ try {
       'comment: clicking it in the list goes to its step and flashes the marker on the clicked spot ' + JSON.stringify({ appPin, appWant, hAt }));
     await shot(page, 'comment-pin.png');
     await page.click('#dev-comments .dev-c button');
-    await page.waitForTimeout(300);
-    ok(JSON.parse(await opfs.read('comments.json'))[0].status === 'resolved', 'comment: resolved from the panel');
+    // 書き込みが終わるまで待つ（決まった 300 ms では、遅い CI でまだ書かれていないことがある）
+    let resolvedAs = null;
+    for (const t = Date.now(); Date.now() - t < scaled(15000);) {
+      try { resolvedAs = JSON.parse(await opfs.read('comments.json'))[0].status; } catch { resolvedAs = null; }   // 書きかけは読み直す
+      if (resolvedAs === 'resolved') break;
+      await page.waitForTimeout(100);
+    }
+    ok(resolvedAs === 'resolved', `comment: resolved from the panel (status ${resolvedAs})`);
     await page.click('#b-comments');
     // ---------------------------------------------------------------- 6. 外での変更（Claude Code など）
     await f.evaluate(() => DECK.go(4, 1, false));
