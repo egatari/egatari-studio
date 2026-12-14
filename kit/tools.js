@@ -224,6 +224,8 @@ css(
   "#dt-help kbd{display:inline-block;min-width:20px;margin:0 1px;padding:1px 5px;border:1px solid rgba(255,255,255,.22);border-bottom-width:2px;border-radius:5px;" +
   " background:rgba(255,255,255,.07);font:600 11.5px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;color:#fff}" +
   "#dt-help .dt-foot{margin-top:12px;color:#888;font-size:11.5px;text-align:center}" +
+  "#dt-help .dt-charkeys{margin-top:12px;text-align:center;font-size:12px}#dt-help .dt-charkeys label{cursor:pointer}#dt-help .dt-charkeys input{margin:0 4px 0 0;vertical-align:-2px}" +
+  "#dt-help .dt-charkeys input:focus-visible{outline:2px solid #9cc8ff;outline-offset:2px}#dt-help .dt-charkeys-n{color:#888;font-size:11.5px}" +
   "#dt-help .dt-ai{margin:10px 0 0;text-align:center;font-size:12px;color:#c9ced8}" +
   "#dt-help .dt-fb{margin-top:8px;text-align:center;font-size:12px}#dt-help .dt-fb a{color:#9cc8ff;text-decoration:none}#dt-help .dt-fb a:hover{text-decoration:underline}" +
   "#dt-help .dt-ver{margin-left:10px;color:#777;font-variant-numeric:tabular-nums}" +
@@ -1295,7 +1297,11 @@ function helpHtml(){
   var fbHtml = fb ? '<div class="dt-fb"><a href="' + fb.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '" target="_blank" rel="noopener">' +
     (j ? "フィードバックを送信" : "Send feedback") + "</a>" +
     (DECK.VERSION && !about ? '<span class="dt-ver">v' + DECK.VERSION + "</span>" : "") + "</div>" : "";
-  return '<div class="dt-card"><div class="dt-cols">' + cols.join("") + '</div><div class="dt-foot">' +
+  // 1 文字のキーの操作を切る（WCAG 2.1.4）：選んだことはこの端末に覚える（kit/deck.js の DECK.charKeys）
+  var ck = DECK.charKeys ? '<div class="dt-charkeys"><label><input type="checkbox" id="dt-charkeys"' + (DECK.charKeys() ? " checked" : "") + "> " +
+    (j ? "1 文字のキー（字・数字・記号）で操作する" : "Use single-character keys (letters, numbers, symbols)") + '</label><div class="dt-charkeys-n">' +
+    (j ? "外すと、矢印・Space・Enter・Esc とツールバーのボタンで操作します（この端末に覚えます）" : "When off, use the arrows, Space, Enter, Esc and the toolbar buttons (remembered on this device)") + "</div></div>" : "";
+  return '<div class="dt-card"><div class="dt-cols">' + cols.join("") + "</div>" + ck + '<div class="dt-foot">' +
     (j ? "ツールバーのボタンでも同じ操作ができます · ? / Esc で閉じる" : "The buttons in the toolbar do the same · ? / Esc to close") + "</div>" +
     // 発表者ビューから抜けられないとき（窓が前に出たまま・全画面のまま）の逃げ道
     '<div class="dt-foot dt-pres-tip">' + (j ? "発表者ビューから抜けられないとき：Mac は cmd+Tab で本体のウィンドウに戻って p（Windows は Alt+Tab）"
@@ -1367,6 +1373,7 @@ function toggleHelp(on){
     helpBox = document.createElement("div"); helpBox.id = "dt-help"; helpBox.className = "deck-tools";
     helpBox.setAttribute("role", "dialog"); helpBox.setAttribute("aria-modal", "true"); helpBox.setAttribute("aria-label", TIP.help);
     helpBox.addEventListener("pointerdown", function(e){ e.stopPropagation(); });
+    helpBox.addEventListener("change", function(e){ if (e.target && e.target.id === "dt-charkeys" && DECK.charKeys) DECK.charKeys(e.target.checked); });
     helpBox.addEventListener("click", function(e){
       e.stopPropagation(); if (e.target === helpBox) toggleHelp(false);
       var d = e.target.closest && e.target.closest("[data-att]");
@@ -1378,8 +1385,9 @@ function toggleHelp(on){
   var was = helpBox.classList.contains("show");
   if (on) helpBox.innerHTML = helpHtml();
   helpBox.classList.toggle("show", on);
+  if (on && !was) helpBox._back = keepFocus();
+  if (cb && !ov) cb.inert = !!on;   // 一覧の間は下の帯を Tab でも読み上げでも選べない（スライド一覧と同じ）
   if (on && !was){
-    helpBox._back = keepFocus();
     var card = helpBox.querySelector(".dt-card"); card.tabIndex = -1; card.focus({preventScroll: true});
   } else if (on){ var c2 = helpBox.querySelector(".dt-card"); c2.tabIndex = -1; c2.focus({preventScroll: true}); }
   else if (was){ var back = helpBox._back; helpBox._back = null; restoreFocus(back); }
@@ -1399,7 +1407,17 @@ function toolKey(e){
     if (!typing(e)) window.parent.postMessage({type: "deck-tool-key", key: e.key, shift: e.shiftKey, alt: e.altKey, mod: e.metaKey || e.ctrlKey}, "*");
     return;
   }
+  // キーの一覧（role=dialog、aria-modal）を開いている間の Tab：一覧の中のリンク・ボタン・チェックボックスの間で回す（WCAG 2.4.3。スライド一覧と同じく外へ出さない）
+  if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey && helpBox && helpBox.classList.contains("show")){
+    var fs = [].filter.call(helpBox.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'), function(x){ return !x.disabled && x.getClientRects().length; });
+    var at = fs.indexOf(document.activeElement);
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!fs.length) helpBox.querySelector(".dt-card").focus({preventScroll: true});
+    else fs[e.shiftKey ? (at <= 0 ? fs.length - 1 : at - 1) : (at < 0 || at >= fs.length - 1 ? 0 : at + 1)].focus();
+    return;
+  }
   if (!layer || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (DECK.charKeyOff && DECK.charKeyOff(e)) return;   // 1 文字のキーを切っている（WCAG 2.1.4。開き直すのはツールバーの ? のボタン）
   if (bmMenuKey(e)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
   // 暗転の間（kit/deck.js の b）：道具のキーは使わない（b・Esc・クリックで戻すのは deck.js）
   if (document.documentElement.classList.contains("blackout")) return;
