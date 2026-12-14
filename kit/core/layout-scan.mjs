@@ -213,6 +213,34 @@ export function layoutScan(s, o) {
         const lim2 = e.closest('table,.plot') ? 23.9 : 26.6;
         if (f < lim2) { add('error', 'smallText', { px: f, t: n.textContent.trim().slice(0, 12) }); break; }
       }
+      // 本文の字数（bodyLong、R-fit の「100 字・英語 60 語」）：最後の段階で見えている本文の字。見出し・結論の行は本文の外なので入らない。
+      // 数えないもの：SVG の字（図のラベル）・コードの塊（pre・.code）・出典・ページ番号・図のキャプション・ルビ・読み上げ用の隠し方の中。
+      // 式（.katex）は中の字数でなく 1 つを日本語 2 字・英語 1 語と数える。日本語は全角 1・半角 0.5（titleLong と同じ）、英語は語数。
+      // 警告だけ（エラーにしない）：入りきらない説明は台本へ、証明や細かい表は付録の章か本へ、の行き先を知らせる。
+      // しきい値は目安の 2 倍（200 字・120 語）：見本と毎晩の評価の 710 枚では、日本語の 99% 点が 156〜166 字、最大は古典の本文を見せる枚の 181 字、
+      // 英語の最大は 57 語。目安を大きく超えて文字で埋めた枚（1 枚 240 字以上）を捕まえ、本文そのものを見せる枚は捕まえない
+      {
+        const LONG_JA = 200, LONG_EN = 120, MATH_JA = 2, MATH_EN = 1;
+        const tw2 = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+        let t2, text = '';
+        while ((t2 = tw2.nextNode())) {
+          if (!t2.textContent.trim()) continue;
+          const e = t2.parentElement;
+          if (e.closest('svg') || e.closest('.katex') || e.closest('pre, .code') || e.closest('.cite') || e.closest('.source') || e.closest('.pn') || e.closest('.figcap') || e.closest('rt')) continue;
+          if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden' || hiddenEl(e)) continue;
+          text += t2.textContent + ' ';
+        }
+        const maths = [...body.querySelectorAll('.katex')].filter((m) => !m.parentElement.closest('.katex') && !m.closest('svg') && m.getClientRects().length).length;
+        const flat = text.replace(/\s+/g, ' ').trim();
+        if (JA) {
+          const n = Math.round(units(flat.replace(/ /g, '')) + MATH_JA * maths);
+          if (n > LONG_JA) add('warn', 'bodyLong', { n, lim: 100 });
+        } else {
+          const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('en', { granularity: 'word' }) : null;
+          const words = (seg ? [...seg.segment(flat)].filter((x) => x.isWordLike).length : (flat.match(/[\p{L}\p{N}]+/gu) || []).length) + MATH_EN * maths;
+          if (words > LONG_EN) add('warn', 'bodyLong', { n: words, lim: 60, en: true });
+        }
+      }
       // 図中の文字（SVG）
       body.querySelectorAll('svg').forEach((g) => {
         const vb = g.viewBox && g.viewBox.baseVal;
