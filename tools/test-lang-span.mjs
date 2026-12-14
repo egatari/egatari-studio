@@ -127,6 +127,9 @@ await ok('読める層：区切りは <span lang>、区切りのない発言は�
 await ok('isLangTag：BCP 47 の形（大文字・小文字は問わない）', () => {
   for (const t of ['en', 'EN', 'en-US', 'zh-Hant-TW', 'sr-Latn', 'es-419', 'de-CH-1996', 'x-private', 'i-klingon', 'en-a-bbb-x-a-ccc']) assert.ok(isLangTag(t), t);
   for (const t of ['', 'e', 'english!', 'en_US', 'en-', '-en', 'toolongtag', 'en-US-', '日本語']) assert.ok(!isLangTag(t), t);
+  // 同じ variant・同じ singleton が 2 度（RFC 5646 §2.2.5・§2.2.6。大文字・小文字は同じ）。私用（x-）の中は問わない
+  for (const t of ['de-CH-1901-1901', 'sl-rozaj-ROZAJ', 'en-a-bbb-a-ccc', 'en-A-bbb-a-ccc']) assert.ok(!isLangTag(t), t);
+  for (const t of ['de-CH-1901-1996', 'sl-rozaj-biske-1994', 'en-a-bbb-b-ccc', 'en-x-a-a', 'en-a-12345-x-12345-12345', 'sgn-be-fr']) assert.ok(isLangTag(t), t);
 });
 await ok('langSpanProblems：tag・empty・brace と、台本と同じ言語（same）', () => {
   const kinds = (raw, lang = null) => langSpanProblems(raw, lang).map((p) => p.kind);

@@ -520,6 +520,7 @@ function audioRecordCheck(r, w, e) {
       if (own(c, 'voices')) {
         if (!isObj(c.voices)) e.push(`${x}.voices: not an object`);
         else for (const [l, vv] of Object.entries(c.voices)) {
+          // ゆるい形（isLangTag より広い）。Studio が書く鍵は isLangTag を通る。今あるファイルを断らないよう、読むときは広いまま
           if (!/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(l)) e.push(`${x}.voices: "${l}" is not a language tag`);
           if (!isObj(vv)) { e.push(`${x}.voices.${l}: not an object`); continue; }
           for (const k of Object.keys(vv)) {
