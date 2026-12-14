@@ -110,13 +110,25 @@ export function noteProblems(raw) {
 // 中に { } があるもの・閉じていないものは区切りにならず、元の字のまま残る（品質チェックが langSpanProblems で知らせる）
 export const LANG_SPAN = /\{lang:([^{}|]*)\|([^{}]*)\}/g;
 export const hasLangSpan = (raw) => /\{lang:[^{}|]*\|[^{}]*\}/.test(String(raw));
-// BCP 47（RFC 5646）の形として正しい言語タグか（大文字・小文字は問わない）。登録の有無と、variant・singleton の重なりは見ない
+// BCP 47（RFC 5646）の形として正しい言語タグか（大文字・小文字は問わない）。同じ variant・同じ singleton（拡張の 1 字）が 2 度出るものは断る（RFC 5646 §2.2.5・§2.2.6）。登録の有無は見ない
 const ALNUM = '[a-z0-9]';
 const LANGTAG = new RegExp('^(?:(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4}|[a-z]{5,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?'
   + `(?:-(?:${ALNUM}{5,8}|[0-9]${ALNUM}{3}))*(?:-[0-9a-wy-z](?:-${ALNUM}{2,8})+)*(?:-x(?:-${ALNUM}{1,8})+)?|x(?:-${ALNUM}{1,8})+)$`, 'i');
 const GRANDFATHERED = new Set(['en-gb-oed', 'i-ami', 'i-bnn', 'i-default', 'i-enochian', 'i-hak', 'i-klingon', 'i-lux', 'i-mingo', 'i-navajo', 'i-pwn', 'i-tao', 'i-tay', 'i-tsu',
   'sgn-be-fr', 'sgn-be-nl', 'sgn-ch-de', 'art-lojban', 'cel-gaulish', 'no-bok', 'no-nyn', 'zh-guoyu', 'zh-hakka', 'zh-min', 'zh-min-nan', 'zh-xiang']);
-export const isLangTag = (s) => typeof s === 'string' && (LANGTAG.test(s) || GRANDFATHERED.has(s.toLowerCase()));
+// 私用（x- から後）より前の、variant（5〜8 字か、数字で始まる 4 字）と singleton の重なり（大文字・小文字は同じとみなす）
+function repeatsSubtag(s) {
+  const tags = s.toLowerCase().split('-'), seenV = new Set(), seenS = new Set();
+  let inExt = false;
+  for (let i = 1; i < tags.length; i++) {
+    const t = tags[i];
+    if (t === 'x') break;
+    if (t.length === 1){ if (seenS.has(t)) return true; seenS.add(t); inExt = true; continue; }
+    if (!inExt && (/^[a-z0-9]{5,8}$/.test(t) || /^[0-9][a-z0-9]{3}$/.test(t))){ if (seenV.has(t)) return true; seenV.add(t); }
+  }
+  return false;
+}
+export const isLangTag = (s) => typeof s === 'string' && (GRANDFATHERED.has(s.toLowerCase()) || (LANGTAG.test(s) && !repeatsSubtag(s)));
 // 言語の区切りの書き損じ（品質チェック narrLangSpan、エラー）：kind 'tag'（言語タグが BCP 47 の形でない）・'empty'（文が空）・
 //   'brace'（文に { か } がある、または閉じていない）。と、台本の言語と同じ言語の区切り（kind 'same'、情報）。docLang は台本の言語（なければ見ない）
 const sameLang = (a, b) => String(a).toLowerCase().split('-')[0] === String(b).toLowerCase().split('-')[0];

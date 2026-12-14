@@ -11,7 +11,7 @@
 //   decodeStepAudio(bytes, rec)                                  → {pcm（44.1 kHz・モノラル）, sr, dur, cues}（WAV を検証して復号）
 //   readColabZip(bytes)                                          → readZip を、この取り込みの上限で
 import { inputHash } from './portable.mjs';
-import { spanLangs } from './narration-core.mjs';
+import { spanLangs, isLangTag } from './narration-core.mjs';
 import { applyYomi } from './yomi.mjs';
 import { TEXT_NORMALIZE, normalizeTtsText } from './tts-normalize.mjs';
 import { PROCESSING, AUDIO_LIMITS, SR, decodeWav, toMono, resample } from './audio-core.mjs';
@@ -65,7 +65,6 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 const HEX64 = /^[0-9a-f]{64}$/;
 const KEY = /^[^\s:]{1,120}:[^\s:]{1,120}$/;
 const VOICE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-const LANG_TAG = /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/;   // kit/core/portable.mjs の recipe.voices の検証と同じ
 const FILE = /^audio\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.wav$/;
 // recipe.runtime：ノートブックが書く「<版の組>/<実際の実行プロバイダ>」（cuda12/cuda・cuda13/cpu など。colab/egatari_tts.py の runtime_label）。
 // どの環境で作った音かの記録で、inputHash には入らない（版の組や GPU/CPU で音は少し違う）。形の合わないものは落とす（取り込みは止めない）
@@ -184,7 +183,7 @@ export function parseRecords(text) {
     // voices（言語の区切りの声 {言語タグ: {role: 声}}、§5.2）：形の合わないものは、voice と同じく記録ごと使わない
     let voices = null;
     if (own(rc, 'voices')) {
-      const okV = isObj(rc.voices) && Object.keys(rc.voices).length <= 32 && Object.entries(rc.voices).every(([l, by]) => LANG_TAG.test(l) && isObj(by) && Object.keys(by).length &&
+      const okV = isObj(rc.voices) && Object.keys(rc.voices).length <= 32 && Object.entries(rc.voices).every(([l, by]) => isLangTag(l) && isObj(by) && Object.keys(by).length &&
         Object.entries(by).every(([r, n]) => (r === 'expert' || r === 'novice') && typeof n === 'string' && VOICE.test(n)));
       if (!okV) { no('bad voice name'); continue; }
       voices = Object.fromEntries(Object.entries(rc.voices).map(([l, by]) => [l, Object.fromEntries(['expert', 'novice'].filter((r) => own(by, r)).map((r) => [r, by[r]]))]));
