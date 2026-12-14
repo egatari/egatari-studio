@@ -75,6 +75,7 @@ You will write one short **Egatari file**: HTML slides with step-by-step reveals
 
 ### 2.2 Slides
 
+- Put only the key points on a slide, in the order you speak them. Explanation that does not fit on one slide goes into the script, and proofs, detailed tables and extra experiments into an appendix chapter or the book; do not crowd the slides.
 - Normal slide: `<h2>` heading, `<div class="body">…</div>`, then `<div class="concl"><span>…</span></div>` (the conclusion line: one short sentence).
 <!--paid-->- On a slide that uses numbers, a figure or a quotation, write a source line above the conclusion (`<p class="source">Source: …</p>`)
 <!--/paid--><!--paid-->- Optional kicker (a short line above the heading): one `<p class="kicker">` just before the `<h2>` (ordinary slides only, not `layout-tate`); shown at step 0, not part of the heading. Type it normally, not in capitals (the theme capitalizes English).
