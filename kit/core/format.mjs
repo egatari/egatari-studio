@@ -38,6 +38,21 @@ export const FORMAT = Object.freeze({
   LIVE_RESULTS_DIR: 'live-results',
 });
 // 実行系（kit/deck.js）に渡す分（build-core が DECK.FORMAT として埋め込む）
+// 写した仕様の版の印（vendor/egatari-spec/SOURCE.json の snapshot。tools/sync-spec.mjs が仕様の annotated tag から書く）：
+//   'wd'      途中の版（ワーキングドラフト）wd-YYYY-MM-DD（同じ日の 2 つ目からは末尾に英字）
+//   'release' 仕様のリリース（1.0 から。v1.0.0 のような semver。名前は作者が GA の前に決める：handoff #176 の 2。v を付けない 1.0.0 も受ける）
+//   null      どちらでもない（タグのない commit）
+export const SPEC_WD_TAG = /^wd-\d{4}-\d{2}-\d{2}[a-z]?$/;
+export const SPEC_RELEASE_TAG = /^v?\d+\.\d+\.\d+$/;
+export const specTagKind = (t) => (typeof t !== 'string' ? null : SPEC_WD_TAG.test(t) ? 'wd' : SPEC_RELEASE_TAG.test(t) ? 'release' : null);
+// 1 つの commit を指すタグから snapshot に書くもの：リリースのタグがあればその最後（数の順）、なければ wd-* の最後、どちらもなければ null
+// （GA の日の 1.0 は最後の wd と同じ commit を指しうる。tools/sync-spec.mjs）
+export function pickSpecTag(tags) {
+  const of = (k) => tags.filter((t) => specTagKind(t) === k).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  const L = of('release').length ? of('release') : of('wd');
+  return L.length ? L[L.length - 1] : null;
+}
+
 export const RUNTIME_FORMAT = Object.freeze({ id: FORMAT.FORMAT_ID, displayName: FORMAT.DISPLAY_NAME, blobPrefix: FORMAT.BLOB_PREFIX, uriScheme: FORMAT.URI_SCHEME, readableId: FORMAT.READABLE_ID,
   indexId: FORMAT.INDEX_ID, attachKey: FORMAT.ATTACH_KEY, attachDir: FORMAT.ATTACH_DIR, attachRoles: FORMAT.ATTACH_ROLES,
   versions: FORMAT.VERSIONS, playerSpec: FORMAT.PLAYER_SPEC });

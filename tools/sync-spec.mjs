@@ -1,12 +1,12 @@
 // 持ち運べるデッキの形式の仕様（format spec。場所は kit/core/format.mjs の FORMAT.SPEC_URL）から、試験が読む JSON Schema と
 // 試験用の入力だけ（許可リスト。下の PARTS）を FORMAT.VENDOR_DIR（vendor/<名前>-spec/）に写す。仕様の本文は写さない（リンクする）。写した版はその SOURCE.json に残す
-//   node tools/sync-spec.mjs <仕様のリポジトリの clone> [--ref <commit か wd-* のタグ>] [--branch <名前>]   （既定は HEAD）
+//   node tools/sync-spec.mjs <仕様のリポジトリの clone> [--ref <commit か、wd-* か仕様のリリース（v1.0.0）のタグ>] [--branch <名前>]   （既定は HEAD）
 //   --branch：タグでない版（main の次の WD の前など）を写すとき、どの枝から取ったかを SOURCE.json の branch に書く
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { FORMAT } from '../kit/core/format.mjs';
+import { FORMAT, pickSpecTag } from '../kit/core/format.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const OUT = path.join(ROOT, ...FORMAT.VENDOR_DIR.split('/'));
@@ -40,10 +40,10 @@ for (const f of files) {
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.writeFileSync(dst, git('show', `${sha}:${f}`));   // バイトのまま（改行も変えない）
 }
-// 日付の付いた版（annotated tag wd-YYYY-MM-DD）に ちょうど当たるときだけ snapshot に入れる。違えば null
-const tags = git('tag', '--points-at', sha).toString().split('\n').filter((t) => /^wd-\d{4}-\d{2}-\d{2}[a-z]?$/.test(t)).sort();
-const snapshot = tags.length ? tags[tags.length - 1] : null;
-if (!snapshot) console.warn(`warning: ${sha.slice(0, 7)} is not a wd-* snapshot tag; SOURCE.json gets snapshot: null`);
+// 仕様のリリースのタグ（v1.0.0 など）か日付の付いた版（wd-YYYY-MM-DD）に ちょうど当たるときだけ snapshot に入れる。違えば null。
+// 両方が同じ commit を指すとき（GA の日の 1.0 は最後の wd と同じ commit になりうる）はリリースのタグを取る（kit/core/format.mjs の pickSpecTag）
+const snapshot = pickSpecTag(git('tag', '--points-at', sha).toString().split('\n').filter(Boolean));
+if (!snapshot) console.warn(`warning: ${sha.slice(0, 7)} is not a spec release tag (v1.0.0) or a wd-* snapshot tag; SOURCE.json gets snapshot: null`);
 // どのリモートの枝にもない commit（手元だけの枝）なら unpushed を書く：仕様が main に入ったら写し直す
 const remote = git('branch', '-r', '--contains', sha).toString().trim();
 if (!remote) console.warn(`warning: ${sha.slice(0, 7)} is on no remote branch (local only); SOURCE.json gets unpushed: true`);

@@ -1,5 +1,5 @@
 // 画面の言葉：URL の ?lang=ja|en > 前に選んだもの（localStorage）> ブラウザの言語（日本語なら日本語、それ以外は英語）
-import { FORMAT } from '../kit/core/format.mjs';
+import { FORMAT, specTagKind } from '../kit/core/format.mjs';
 import { quoteJa } from '../kit/core/quote-ja.mjs';
 import { COLAB_VERIFIED, COLAB_STEPS, COLAB_TIME } from '../kit/core/colab-core.mjs';
 import { plural } from '../kit/core/plural.mjs';
@@ -485,7 +485,7 @@ const ja = {
   helpTitle: '使い方',
   downloadAiSkill: 'AI のスキルをダウンロード',
   downloadAiSkillHint: 'Claude などの対話型 AI に追加すると、指示を貼り付けずに作成できます。Studio を更新したら追加し直してください（スキルの指示と品質チェックはバージョンごとに変わります）',
-  helpFormat: (snap) => (snap ? `形式：Egatari 1.0 WD ${snap.replace(/^wd-/, '')}` : '形式：Egatari 1.0（日付の付いた作業草案ではない）'),
+  helpFormat: (snap) => (specTagKind(snap) === 'release' ? '形式：Egatari 1.0' : snap ? `形式：Egatari 1.0 WD ${snap.replace(/^wd-/, '')}` : '形式：Egatari 1.0（日付の付いた作業草案ではない）'),
   help: [
     ['スライドを編集する', ['<kbd>e</kbd> か「編集 (e)」で編集モード。文字の上をダブルクリックすると、エディタの欄にその部分の HTML（deck.html）が表示されます。⌘/Ctrl+Enter か「保存」で保存',
       'プレビュー（スライド）は「どこを修正したいか」を示すだけで、書き込みはエディタの欄のボタンを押したときだけです',
@@ -1054,7 +1054,7 @@ const en = {
   helpTitle: 'Help',
   downloadAiSkill: 'Download the AI skill',
   downloadAiSkillHint: 'Add it to an AI chatbot such as Claude to create files without pasting the instructions. Add it again when Studio is updated (the skill’s instructions and quality checks change with each version)',
-  helpFormat: (snap) => (snap ? `Format: Egatari 1.0 Working Draft ${snap.replace(/^wd-/, '')}` : 'Format: Egatari 1.0 (no dated snapshot)'),
+  helpFormat: (snap) => (specTagKind(snap) === 'release' ? 'Format: Egatari 1.0' : snap ? `Format: Egatari 1.0 Working Draft ${snap.replace(/^wd-/, '')}` : 'Format: Egatari 1.0 (no dated snapshot)'),
   help: [
     ['Edit slides', ['Press <kbd>e</kbd> or “Edit (e)” for edit mode. Double-click text to open that part of the HTML (deck.html) in the editor’s own card. ⌘/Ctrl+Enter or “Save” saves.',
       'The preview (the slides) only points at what to edit; writes happen only when you press a button in the editor’s card.',
