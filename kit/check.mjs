@@ -156,7 +156,7 @@ const ML = langArg === 'en' || langArg === 'ja' ? langArg : JA ? 'ja' : 'en';
 for (const f of imageSizeFindings(built.html)) report(f.i, f.sev, f.code, f.a);
 // テーマの寸法の宣言（theme.json の metrics。kit/core/theme-metrics.mjs）：本文の場所の限りに使い、描いた箱と比べる（A）
 const themeInfo = built.theme || { name: built.stats.theme, metrics: null, declared: false };
-const metricsWarn = [];
+const metricsWarn = [], bodyStyleWarn = [];
 const extraMissing = [];   // 別の包み @egatari/fonts-extra の字体で、その包みがないので入らなかったもの（kit/core/build-core.mjs の fontCss）
 // 閉じていない <script>（#96）：飲み込まれたスライドの節の「スライドが見つからない」は出さない（直し方は </script>。編集アプリと同じ関数）
 const unclosed = scriptUnclosedFindings(readRegular(src, { max: READ_LIMITS.source }).toString('utf8'));
@@ -168,6 +168,8 @@ for (const w of withoutSwallowed(built.stats.warn, unclosed)) {
   if (!noBrowser && /^mark: 効果/.test(w)) continue;
   // 読めない寸法の宣言は、デッキに 1 回の themeMetricsInvalid にまとめる
   if (/^theme-metrics: /.test(w)) { metricsWarn.push(w.replace(/^theme-metrics: /, '')); continue; }
+  // テーマが本文の表示領域・字の大きさを変える規則（kit/core/theme-body-style.mjs）は、デッキに 1 回の themeBodyStyle にまとめる
+  if (/^theme-body: /.test(w)) { bodyStyleWarn.push(w.replace(/^theme-body: /, '')); continue; }
   // 鍵の重なりは I でエラーにする（build は「#n」を付けて組めるようにしただけ）
   if (/^slide key: /.test(w)) continue;
   // narration.md の見出しがどのスライドにも対応しない → 原稿と見出しがずれている重大な不整合
@@ -178,6 +180,7 @@ for (const f of legacyPartsFindings(built.stats.legacyParts)) report(null, f.sev
 // 拡張 cast のキャラクター（egatari.json の extensions.cast。kit/core/cast.mjs、編集アプリと同じ）
 for (const f of built.stats.castFindings || []) report(null, f.sev, f.code, f.a);
 if (metricsWarn.length) report(null, 'warn', 'themeMetricsInvalid', { theme: themeInfo.name, list: metricsWarn });
+if (bodyStyleWarn.length) report(null, 'warn', 'themeBodyStyle', { theme: themeInfo.name, list: bodyStyleWarn });
 // 黙って端末の字体にしない：入れ方を言うエラー（同じ字体は fontNotEmbedded に重ねて出さない）
 if (extraMissing.length) report(null, 'error', 'fontsExtraMissing', { fonts: extraMissing, pkg: FONTS_EXTRA_PKG, install: FONTS_EXTRA_INSTALL });
 // 情報（警告ではない：その字はこれまでも端末の字体で出ていた。AI への指示の見本の N₀ のように、直さなくてよいことも多い）。埋め込んだ字体のどれにもない、見える字（kit/core/font-coverage.mjs。組み立ては使う字だけを切り出すので、字体が持たない字は端末の字体で出る。#178 (4)）

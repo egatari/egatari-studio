@@ -26,7 +26,7 @@ export const IN_EDITOR = Object.freeze([
   'refVoice', 'audioStale', 'narrPlaceholder', 'templateText', 'readingExpr', 'readingSeveral', 'readingGap',
   // 体裁の検査（kit/core/layout-scan.mjs。bodyBottom・bodyRight は EDITOR_ALIAS）
   'titleLong', 'titleLongEn', 'titleColon', 'tateTitle', 'conclLong', 'conclLongEn', 'conclOverflow', 'tateBodyHead', 'bodyConclCol', 'bodyLeft',
-  'smallText', 'smallSvgText', 'textClipped', 'svgTextOut', 'svgTextBox', 'outsideBody', 'partSvgOut', 'colOverflow', 'textOffSlide', 'textOverlap', 'cellWordBreak', 'bodyLong',
+  'smallText', 'smallSvgText', 'textClipped', 'svgTextOut', 'svgTextBox', 'outsideBody', 'partSvgOut', 'colOverflow', 'textOffSlide', 'textOverlap', 'cellWordBreak', 'bodyLong', 'bodyAreaMoved',
   'secHeading', 'textContrast', 'cardsHint',
   // 拡張 cast の face の顔の四角の中の本文（kit/core/layout-scan.mjs。handoff #142 の 3）
   'castHeadBody',
@@ -70,8 +70,9 @@ export const EDITOR_ALIAS = Object.freeze({
   noNarration: 'narrMissing', orphanNarration: 'narrOrphan', contrast: 'contrastLow',
 });
 export const BUILD_WARN = Object.freeze({
-  build: /^(?!theme-metrics: |mark: 目印|slide key: )/,
+  build: /^(?!theme-metrics: |theme-body: |mark: 目印|slide key: )/,
   themeMetricsInvalid: /^theme-metrics: /,
+  themeBodyStyle: /^theme-body: /,
 });
 export function cliOnly(code) {
   if (Object.hasOwn(CLI_ONLY, code)) return CLI_ONLY[code];

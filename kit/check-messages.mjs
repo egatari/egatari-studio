@@ -239,6 +239,14 @@ export const MESSAGES = {
   metricsFontLoad: {
     ja: (a) => `テーマ「${a.theme}」の寸法と描いた箱を比べなかった：同梱のフォント（${(a.fonts || []).join('・')}）が読み込めず、代わりのフォントでは測らないため（themeMetricsDrift を確認していない）：npm ci か node tools/get-fonts.mjs でフォントをそろえて再ビルドするか、テーマの --font-sans に同梱のフォントを指定する`,
     en: (a) => `the theme “${a.theme}” was not compared with its rendered boxes: the bundled fonts (${(a.fonts || []).join(', ')}) did not load, and a fallback font is never measured (themeMetricsDrift was not checked): restore the fonts (npm ci or node tools/get-fonts.mjs) and rebuild, or put a bundled font in the theme's --font-sans` },
+  // 本文の箱がテーマの宣言より大きい（kit/core/layout-scan.mjs。ファイルの CSS が本文の表示領域を広げた）
+  bodyAreaMoved: { rule: 'R-fit',
+    ja: (a) => `本文の表示領域がテーマの位置より大きい（上 ${a.top}px・左 ${a.left}px・右 ${a.right}px。テーマは上 ${a.dTop}px・左 ${a.dLeft}px・右 ${a.dRight}px）：ファイルの CSS で本文の箱（.body）を動かさない。入らない説明は台本に、証明や細かい表は付録の章か本に移す。テーマとして変えるなら theme.json の metrics で宣言する`,
+    en: (a) => `the body text area is larger than the theme places it (top ${a.top}px, left ${a.left}px, right ${a.right}px; the theme has top ${a.dTop}px, left ${a.dLeft}px, right ${a.dRight}px): do not move the body box (.body) with the file's CSS. Move explanation that does not fit into the script, and proofs or detailed tables into an appendix chapter or the book; a theme that changes the area declares it in metrics in theme.json` },
+  // テーマの CSS が本文の表示領域・字の大きさを変える（kit/core/theme-body-style.mjs。組み立ての警告をデッキに 1 回にまとめる）
+  themeBodyStyle: { rule: 'R-fit',
+    ja: (a) => `テーマ「${a.theme}」の CSS が本文の表示領域か文字サイズを変えている：${a.list.join('；')}。テーマは色・字の形・飾りを変えるもので、本文の文字サイズは変えない。本文の表示領域を変えるときは theme.json の metrics で宣言する（docs/contract.md §12）。入らない説明は台本に、証明や細かい表は付録の章か本に移す`,
+    en: (a) => `the CSS of the theme “${a.theme}” changes the body text area or the text size: ${a.list.join('; ')}. A theme changes colours, typefaces and decoration, not the body text size; a theme that changes the body text area declares it in metrics in theme.json (docs/contract.md §12). Move explanation that does not fit into the script, and proofs or detailed tables into an appendix chapter or the book` },
   themeMetricsInvalid: {
     ja: (a) => `テーマ「${a.theme}」の寸法の宣言（theme.json の metrics）に使えない値がある：${a.list.join('；')}。その値の代わりに親のテーマ（なければ既定）の値で品質チェックした：theme.json の metrics を修正する（docs/contract.md §12、node tools/theme-metrics.mjs measure <テーマ> で描いた箱の値を出せる）`,
     en: (a) => `the theme “${a.theme}” declares geometry (metrics in theme.json) that cannot be used: ${a.list.join('; ')}. The quality check used the parent theme's (or the default) values instead: fix metrics in theme.json (docs/contract.md §12; node tools/theme-metrics.mjs measure <theme> prints the rendered values)` },

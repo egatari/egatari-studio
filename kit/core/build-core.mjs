@@ -24,6 +24,7 @@ import { short } from './sha1.mjs';
 import { plural } from './plural.mjs';
 import { innerJa } from './quote-ja.mjs';
 import { applyMetrics, DEFAULT_METRICS } from './theme-metrics.mjs';
+import { themeBodyWarnings } from './theme-body-style.mjs';
 import { RUNTIME_FORMAT, FORMAT } from './format.mjs';
 import { runtimeAttachTypes } from './attach-content.mjs';
 // 実行系に渡す形式の識別子と、再生器が添付を出すか決める §3.8 の型の表（役割 → 拡張子。kit/tools.js）
@@ -595,7 +596,10 @@ function themeAssets(env, t, warn, depth = 0, ud = [], tctx = null) {
   const tok = P.join(dir, 'tokens.css');
   // resolveTheme が確かめたが、読む直前にもう一度（同じ根で）
   if (!inRoot(tok)) { warn.push(`refused: テーマの tokens.css（${P.basename(dir)}）が許した場所の外を指している（読まない）`); return { css: par ? par.css : '', logos, cfg, metrics, declared }; }
-  return { css: (par ? par.css + '\n' : '') + themeCssUrls(env, env.readText(tok), dir, inRoot, warn), logos, cfg, metrics, declared };
+  const own = env.readText(tok);
+  // 本文の表示領域と字の大きさを変えていないか（kit/core/theme-body-style.mjs。この層の tokens.css だけ。親は親の層で見る）
+  for (const x of themeBodyWarnings(own, P.basename(dir), metrics)) warn.push(x);
+  return { css: (par ? par.css + '\n' : '') + themeCssUrls(env, own, dir, inRoot, warn), logos, cfg, metrics, declared };
 }
 // テーマの tokens.css の url(…)（直接でも --cover-bg: url(cover.png) のような変数でも）：テーマのフォルダからの相対の参照を data: URI にする
 // （書き出したどのファイルでも画像が出る。組み立てが読むので、テーマの sha256・持ち運べる 1 ファイルの themes/<名前>/ に入る。format spec §6）。
