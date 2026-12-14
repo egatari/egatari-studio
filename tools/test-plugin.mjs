@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { generate, skillFiles, studioVersion, MAKE_SKILL_DIR } from './make-llm-guide.mjs';
 import { videoPlan } from './video.mjs';
 import { cliRange, repinCli } from '../kit/core/cli-pin.mjs';
+import { COLAB } from '../kit/core/colab-core.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
@@ -53,6 +54,21 @@ for (const p of codexMarket.plugins) {
   assert.ok(p.category);
 }
 for (const p of market.plugins) assert.equal(p.version, pkgVersion, `.claude-plugin marketplace: ${p.name} version`);
+// Colab の入口が clone するタグ（COLAB.ref と 2 つのノートブックの STUDIO_REF）は、出すバージョンのタグ（handoff #156）。
+// RELEASING.md の手順 1：X.Y.Z の rc の前に vX.Y.Z にする。v0.6.17〜v0.6.25 の 9 回、v0.6.16 のまま出ていた。
+// リリースの X.Y.Z とその rc（X.Y.Z-rc.N）では vX.Y.Z と同じでなければならない。ほかの先行版（-dev など）では見ない
+export function colabRefProblems(version, refs) {
+  const m = /^(\d+\.\d+\.\d+)(?:-rc\.\d+)?$/.exec(version);
+  if (!m) return [];
+  return Object.entries(refs).filter(([, r]) => r !== 'v' + m[1]).map(([f, r]) => `${f}: ${JSON.stringify(r)} is not "v${m[1]}" (package.json ${version}; RELEASING.md step 1)`);
+}
+const studioRef = (f) => (read(f).match(/STUDIO_REF = \\"([^"\\]*)\\"/) || [])[1] ?? null;
+const colabRefs = { 'kit/core/colab-core.mjs COLAB.ref': COLAB.ref, 'colab/egatari-video.ipynb STUDIO_REF': studioRef('colab/egatari-video.ipynb'), 'colab/egatari-tts.ipynb STUDIO_REF': studioRef('colab/egatari-tts.ipynb') };
+assert.deepEqual(colabRefProblems(pkgVersion, colabRefs), []);
+assert.deepEqual(colabRefProblems('0.6.17', { a: 'v0.6.16' }), ['a: "v0.6.16" is not "v0.6.17" (package.json 0.6.17; RELEASING.md step 1)']);
+assert.deepEqual(colabRefProblems('0.7.0-rc.2', { a: 'v0.7.0', b: 'v0.6.26', c: null }).map((x) => x.split(':')[0]), ['b', 'c']);
+assert.deepEqual(colabRefProblems('0.7.1-dev.0', { a: 'v0.7.0' }), []);
+console.log(`ok colab refs: ${Object.values(colabRefs).join(', ')}`);
 assert.equal(JSON.parse(read('kit/instruction-version.json')).instruction, read('plugins/egatari/skills/make/SKILL.md').match(/^\*\*指示のバージョン：([a-f0-9]{8})\*\*$/m)[1]);
 assert.equal(market.name, 'egatari');
 assert.ok(market.owner.name);
