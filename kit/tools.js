@@ -1300,9 +1300,11 @@ function helpHtml(){
   // 1 文字のキーの操作を切る（WCAG 2.1.4）：選んだことはこの端末に覚える（kit/deck.js の DECK.charKeys）
   var ck = DECK.charKeys ? '<div class="dt-charkeys"><label><input type="checkbox" id="dt-charkeys"' + (DECK.charKeys() ? " checked" : "") + "> " +
     (j ? "1 文字のキー（字・数字・記号）で操作する" : "Use single-character keys (letters, numbers, symbols)") + '</label><div class="dt-charkeys-n">' +
-    (j ? "外すと、矢印・Space・Enter・Esc とツールバーのボタンで操作します（この端末に覚えます）" : "When off, use the arrows, Space, Enter, Esc and the toolbar buttons (remembered on this device)") + "</div></div>" : "";
+    (j ? "外すと、矢印・Space・Enter・Esc とツールバーのボタンで操作します" + (DECK.charKeysKept ? "（この端末に覚えます）" : "")
+      : "When off, use the arrows, Space, Enter, Esc and the toolbar buttons" + (DECK.charKeysKept ? " (remembered on this device)" : "")) + "</div></div>" : "";
+  var charOn = !DECK.charKeys || DECK.charKeys();
   return '<div class="dt-card"><div class="dt-cols">' + cols.join("") + "</div>" + ck + '<div class="dt-foot">' +
-    (j ? "ツールバーのボタンでも同じ操作ができます · ? / Esc で閉じる" : "The buttons in the toolbar do the same · ? / Esc to close") + "</div>" +
+    (j ? "ツールバーのボタンでも同じ操作ができます · " + (charOn ? "? / " : "") + "Esc で閉じる" : "The buttons in the toolbar do the same · " + (charOn ? "? / " : "") + "Esc to close") + "</div>" +
     // 発表者ビューから抜けられないとき（窓が前に出たまま・全画面のまま）の逃げ道
     '<div class="dt-foot dt-pres-tip">' + (j ? "発表者ビューから抜けられないとき：Mac は cmd+Tab で本体のウィンドウに戻って p（Windows は Alt+Tab）"
       : "Stuck in the presenter view? On a Mac, press cmd+Tab to get back to the main window, then p (on Windows, Alt+Tab)") + "</div>" + rightsHtml() + aiHtml() + attHtml() + about + fbHtml + "</div>";

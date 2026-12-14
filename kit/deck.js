@@ -3206,6 +3206,9 @@ var buf = "";
 // フォーカスのある所だけで効くキー（パーツが受けるキー・開いた窓の中のキー）は切らない
 var CHARKEYS_KEY = "deck-charkeys";
 var CHAR_OFF = (function(){ try { return localStorage.getItem(CHARKEYS_KEY) === "off"; } catch (e) { return false; } })();
+// 選んだことを覚えられるか（キーの一覧の「この端末に覚えます」）：この文書の localStorage が使えるか。使えない枠（Egatari Viewer の教材の枠など）では、
+// 外の側が覚えて渡すときだけ true にする（play/lesson-shim.js 8）
+DECK.charKeysKept = (function(){ try { localStorage.setItem(CHARKEYS_KEY + "-t", "1"); localStorage.removeItem(CHARKEYS_KEY + "-t"); return true; } catch (e) { return false; } })();
 DECK.charKeys = function(on){
   if (on === undefined) return !CHAR_OFF;
   CHAR_OFF = !on;

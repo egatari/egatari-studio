@@ -25,6 +25,7 @@
 //      slides, book or split). When it changes (the viewer chose 「スライドと本」 or the book in the player's own menu, or pressed r),
 //      this tells the page {egaViewer: "layout", layout}, and the page closes the handwriting outside the slides view. The page
 //      itself asks for the slides view with the spec's {egatari: "layout", layout: "slides"} (spec §9.4) when it turns handwriting on.
+//   8. The player's single-character keys (its key list; WCAG 2.1.4): the choice is kept by the page, {egaViewer: "charkeys", on} both ways.
 (function lessonShim() {
   "use strict";
   try { history.replaceState(null, "", "about:srcdoc?embed=1"); } catch (e) { /* the page falls back to deck-pos */ }
@@ -80,9 +81,10 @@
     if (e.source !== parentWin || !m || m.egaViewer !== "key" || typeof m.key !== "string" || !NAV.test(m.key)) return;
     try { document.dispatchEvent(new KeyboardEvent("keydown", { key: m.key, shiftKey: m.shift === true, bubbles: true, cancelable: true })); } catch (x) { /* an old browser */ }
   });
-  // 7. m → the page's memo view
+  // 7. m → the page's memo view (not while the viewer has turned the single-character keys off: 8)
   document.addEventListener("keydown", function (e) {
     if (e.key !== "m" || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.defaultPrevented) return;
+    if (window.DECK && typeof DECK.charKeyOff === "function" && DECK.charKeyOff(e)) return;
     var t = e.target;
     if (t && t.nodeType === 1 && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     try { parentWin.postMessage({ egaViewer: "note-key" }, "*"); } catch (x) { /* gone */ }
@@ -146,6 +148,22 @@
       if (n.length >= 3 && (n.length < 4 || n[3] > 0.5)) rgb = [Math.round(n[0]), Math.round(n[1]), Math.round(n[2])];
     }
     try { parentWin.postMessage({ egaViewer: "ink-bg", rgb: rgb || [255, 255, 255] }, "*"); } catch (x) { /* gone */ }
+  });
+  // 8. Single-character keys (WCAG 2.1.4): the player's key list has a checkbox (kit/deck.js DECK.charKeys) that it would keep in its
+  //    localStorage, which this frame does not have. The page keeps it instead: when the viewer changes it here, this tells the page
+  //    {egaViewer: "charkeys", on}; the page sends the kept choice back the same way when the lesson is ready, and this applies it and
+  //    marks it as kept (the key list then says it is remembered). The page's own m follows it too. Players without the checkbox ignore it.
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t || t.id !== "dt-charkeys" || typeof t.checked !== "boolean") return;
+    try { parentWin.postMessage({ egaViewer: "charkeys", on: t.checked }, "*"); } catch (x) { /* gone */ }
+  }, true);
+  window.addEventListener("message", function (e) {
+    var m = e.data;
+    if (e.source !== parentWin || !m || m.egaViewer !== "charkeys" || typeof m.on !== "boolean") return;
+    if (!window.DECK || typeof DECK.charKeys !== "function") return;
+    DECK.charKeysKept = true;
+    DECK.charKeys(m.on);
   });
   // 6. The player's view, for handwriting
   try {
