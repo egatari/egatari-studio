@@ -45,7 +45,7 @@ STEPS_MAX = 200                                 # recipe.diffusionSteps とし�
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 KEY = re.compile(r"^[^\s:]{1,120}:[^\s:]{1,120}$")
 VOICE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-LANG_TAG = re.compile(r"^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$")   # kit/core/colab-core.mjs と同じ
+LANG_TAG = re.compile(r"^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$")   # ゆるい形（kit/core/narration-parse.mjs の isLangTag より広い）。Studio が書く鍵は isLangTag を通る
 
 
 # 算用数字（0-9・全角）の直後の空白（ASCII・全角）を、後ろが日本語の文字のときだけ取る（「1 歩」→「1歩」）。
