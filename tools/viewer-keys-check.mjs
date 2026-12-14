@@ -45,6 +45,9 @@ export async function checkViewerKeys({ ctx, p, f, ok, until, engine }) {
   await go(0, 0);
   const lang = await p.evaluate(() => document.documentElement.lang);
   await p.focus('#b-lang');
+  // フォーカスがボタンに移りきってから押す（遅い CI では、移る前の Space が教材の枠に届いたことがある）。移らなければ持ち主を出す
+  const focused = await until(() => p.evaluate(() => document.activeElement && document.activeElement.id === 'b-lang'), scaled(2000));
+  if (!focused) ok(false, `${engine} keys: the focus reaches the Viewer's language button (it is on ${await p.evaluate(() => { const a = document.activeElement; return a ? a.tagName.toLowerCase() + (a.id ? '#' + a.id : '') : 'nothing'; })})`);
   await p.keyboard.press('Space');
   const pressed = await until(() => p.evaluate((l) => document.documentElement.lang !== l, lang), scaled(2000));
   const after = await pos();
