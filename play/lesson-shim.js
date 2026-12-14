@@ -151,8 +151,8 @@
   });
   // 8. Single-character keys (WCAG 2.1.4): the player's key list has a checkbox (kit/deck.js DECK.charKeys) that it would keep in its
   //    localStorage, which this frame does not have. The page keeps it instead: when the viewer changes it here, this tells the page
-  //    {egaViewer: "charkeys", on}; the page sends the kept choice back the same way when the lesson is ready, and this applies it and
-  //    marks it as kept (the key list then says it is remembered). The page's own m follows it too. Players without the checkbox ignore it.
+  //    {egaViewer: "charkeys", on}; the page sends the kept choice back as {egaViewer: "charkeys", on, kept} when the lesson is ready, and this
+  //    applies it and marks it as kept when kept is true (the key list then says it is remembered). The page's own m follows it too. Players without the checkbox ignore it.
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (!t || t.id !== "dt-charkeys" || typeof t.checked !== "boolean") return;
@@ -162,7 +162,7 @@
     var m = e.data;
     if (e.source !== parentWin || !m || m.egaViewer !== "charkeys" || typeof m.on !== "boolean") return;
     if (!window.DECK || typeof DECK.charKeys !== "function") return;
-    DECK.charKeysKept = true;
+    DECK.charKeysKept = m.kept === true;   // the page keeps it (not on a shared device, where it lasts only while the page is open)
     DECK.charKeys(m.on);
   });
   // 6. The player's view, for handwriting

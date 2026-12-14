@@ -793,7 +793,7 @@ function onReady(timeline, commands) {
   if (!P || P.timeline) return;
   P.timeline = timeline.filter((x) => x && isStr(x.slideKey, 200) && isStr(String(x.stepKey), 16)).map((x) => ({ s: x.slideKey, k: String(x.stepKey), title: isStr(x.slideTitle, 300) ? x.slideTitle : '' }));
   // the single-character keys (lesson-shim 8): always sent, so that the player knows the page keeps the choice; a player without the checkbox ignores it
-  if (S.frame && S.frame.contentWindow) S.frame.contentWindow.postMessage({ egaViewer: 'charkeys', on: !charKeysOff() }, '*');
+  if (S.frame && S.frame.contentWindow) S.frame.contentWindow.postMessage({ egaViewer: 'charkeys', on: !charKeysOff(), kept: !$('shared').checked }, '*');   // kept: false on a shared device (only while this page is open)
   // preferences first (spec P5: sent before the first step), only to a player that lists the prefs command (an older one would answer unsupported)
   P.prefs = commands.includes('prefs');
   if (P.prefs && !$('shared').checked) {
