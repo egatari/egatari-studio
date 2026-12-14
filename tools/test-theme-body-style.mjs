@@ -1,5 +1,6 @@
 // テーマの CSS が本文の表示領域と字の大きさを変えるか（kit/core/theme-body-style.mjs、R-fit の themeBodyStyle）。ブラウザを使わない
 //   node tools/test-theme-body-style.mjs [作業用のフォルダ]
+// test-all: unit
 // 1. 読み方：.body の位置・大きさ（box）と、本文の字の大きさ（font：html・:root・.slide・.body と .body の下の p・li・ul・ol）。
 //    @media の中も読み、@keyframes は読まない。見出し・結論の行・表紙・疑似要素・CSS 変数・大きさのない font の略記は当たらない
 // 2. 宣言：theme.json の metrics で本文の場所を宣言したテーマは box を知らせない（docs/contract.md §12）。font はいつも知らせる
