@@ -6,7 +6,9 @@
 //   prefs.read(m)          → the members of a `prefs` event or reply that the spec defines, with values it allows ({} when none)
 //   prefs.get(doc)         → the kept preferences for this lesson ({} when none)
 //   prefs.keep(doc, p)     remembers p (as read())
-//   prefs.clear()
+//   prefs.clear()           also forgets the single-character keys choice
+//   prefs.charKeysOff()     → the player's single-character keys are off on this device (or in this page)
+//   prefs.keepCharKeys(on, shared)
 
 const KEY = 'egatari-viewer-prefs';
 const MAX = 50;
@@ -50,4 +52,18 @@ export function keep(doc, p) {
   all.device = { ...all.device, ...q };
   writeAll(all);
 }
-export function clear() { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } }
+export function clear() { try { localStorage.removeItem(KEY); localStorage.removeItem(CHAR_KEY); } catch { /* nothing kept */ } }
+
+// The player's single-character keys (its key list, WCAG 2.1.4; play/lesson-shim.js 8): off or on for this device. The lesson's frame
+// cannot keep it, so the page does. On a shared device it lasts only while this page is open.
+const CHAR_KEY = 'egatari-viewer-charkeys';
+let charOff = null;   // this page's choice while open (null: what is kept)
+export function charKeysOff() {
+  if (charOff !== null) return charOff;
+  try { return localStorage.getItem(CHAR_KEY) === 'off'; } catch { return false; }
+}
+export function keepCharKeys(on, shared) {
+  charOff = !on;
+  if (shared) return;
+  try { if (on) localStorage.removeItem(CHAR_KEY); else localStorage.setItem(CHAR_KEY, 'off'); } catch { /* not kept */ }
+}

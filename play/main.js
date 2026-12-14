@@ -9,6 +9,7 @@ import { lessonDocument, makeFrame } from './frame.mjs';
 import { openRecents } from './recents.mjs';
 import * as resume from './resume.mjs';
 import * as prefs from './prefs.mjs';
+const charKeysOff = () => prefs.charKeysOff();
 import { startLive } from './live-host.mjs';
 import { computeLayout, isPhoneLandscape } from './layout.mjs';
 import { linkBox } from './links.mjs';
@@ -324,6 +325,7 @@ const NAV_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Pa
 const ARROW_WIDGET = '[role=radiogroup],[role=listbox],[role=menu],[role=menubar],[role=tablist],[role=slider],[role=grid],[role=tree],dialog';
 // m in this page (not in a field): the memo view (handoff #107). The same key pressed in the lesson comes as {egaViewer: "note-key"}
 function noteKey(e) {
+  if (e.key === 'm' && charKeysOff()) return false;   // the viewer turned the single-character keys off in the key list (WCAG 2.1.4; lesson-shim 8)
   if (e.key !== 'm' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.isComposing || !S.frame || $('b-note').hidden) return false;
   const t = e.target;
   if (t && t.nodeType === 1 && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest('dialog'))) return false;
@@ -790,6 +792,8 @@ function onReady(timeline, commands) {
   const P = S.playing;
   if (!P || P.timeline) return;
   P.timeline = timeline.filter((x) => x && isStr(x.slideKey, 200) && isStr(String(x.stepKey), 16)).map((x) => ({ s: x.slideKey, k: String(x.stepKey), title: isStr(x.slideTitle, 300) ? x.slideTitle : '' }));
+  // the single-character keys (lesson-shim 8): always sent, so that the player knows the page keeps the choice; a player without the checkbox ignores it
+  if (S.frame && S.frame.contentWindow) S.frame.contentWindow.postMessage({ egaViewer: 'charkeys', on: !charKeysOff(), kept: !$('shared').checked }, '*');   // kept: false on a shared device (only while this page is open)
   // preferences first (spec P5: sent before the first step), only to a player that lists the prefs command (an older one would answer unsupported)
   P.prefs = commands.includes('prefs');
   if (P.prefs && !$('shared').checked) {
@@ -905,6 +909,8 @@ window.addEventListener('message', (e) => {
   else if (m.egatari === 'ready' && Array.isArray(m.timeline) && m.timeline.length <= 5000) onReady(m.timeline, Array.isArray(m.commands) ? m.commands : []);
   // the viewer changed a preference in the player (spec P5, P8): kept on this page for this lesson and device (play/prefs.mjs)
   else if (m.egatari === 'prefs' && S.playing && S.playing.prefs && !$('shared').checked) prefs.keep(layoutDoc(), m.prefs);
+  // the viewer turned the single-character keys on or off in the player's key list (lesson-shim 8). Untrusted: exactly {egaViewer, on}
+  else if (m.egaViewer === 'charkeys' && typeof m.on === 'boolean' && Object.keys(m).length === 2) prefs.keepCharKeys(m.on, $('shared').checked);
   else if (m.type === 'deck-pos' && isStr(m.key, 220)) {
     // an older player inside the file sends only these: the slide key is the part before ':'
     if (!S.posEvents) { S.slideKey = m.key.split(':')[0]; inkPage(S.slideKey); }

@@ -158,6 +158,29 @@ async function press(p, sel) {
   await (await p.$('#lesson')).focus();
   await p.keyboard.press('m');
   ok(await until(() => p.evaluate(() => !document.getElementById('note-area').hidden)), 'm in the lesson opens the memo view');
+  await p.click('#b-note');
+  ok(await until(() => p.evaluate(() => document.getElementById('note-area').hidden)), 'メモ off');
+  // single-character keys off in the player's key list (WCAG 2.1.4, lesson-shim 8): m opens nothing, in the lesson or on the page,
+  // and the page keeps the choice (the lesson's frame has no storage) and hands it back when the lesson is opened again
+  const fr = await (await p.$('#lesson')).contentFrame();
+  await fr.evaluate(() => DECK.tools.help(true));
+  ok(await fr.evaluate(() => DECK.charKeysKept === true && /この端末に覚えます|remembered on this device/.test(document.getElementById('dt-help').textContent)), 'the key list says the choice is remembered (the page keeps it)');
+  await fr.click('#dt-charkeys');
+  ok(await until(() => p.evaluate(() => localStorage.getItem('egatari-viewer-charkeys') === 'off')), 'unticked: the page keeps "off"');
+  await fr.evaluate(() => DECK.tools.help(false));
+  await (await p.$('#lesson')).focus();
+  await p.keyboard.press('m'); await sleep(300);
+  ok(await p.evaluate(() => document.getElementById('note-area').hidden), 'keys off: m in the lesson does not open the memo view');
+  await p.focus('#b-note'); await p.keyboard.press('m'); await sleep(300);
+  ok(await p.evaluate(() => document.getElementById('note-area').hidden), 'keys off: m on the page does not either');
+  await open(p, LIGHT);
+  const fr2 = await (await p.$('#lesson')).contentFrame();
+  ok(await until(() => fr2.evaluate(() => window.DECK && DECK.charKeys && DECK.charKeys() === false)), 'opened again: the player gets "off" from the page');
+  await fr2.evaluate(() => DECK.tools.help(true)); await fr2.click('#dt-charkeys'); await fr2.evaluate(() => DECK.tools.help(false));
+  ok(await until(() => p.evaluate(() => localStorage.getItem('egatari-viewer-charkeys') === null)), 'ticked again: the page forgets it');
+  await (await p.$('#lesson')).focus();
+  await p.keyboard.press('m');
+  ok(await until(() => p.evaluate(() => !document.getElementById('note-area').hidden)), 'keys on again: m opens the memo view');
   await p.click('#b-close');
   await p.close();
   const ctxP = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 780 }, serviceWorkers: 'block', hasTouch: true, isMobile: !WEBKIT });

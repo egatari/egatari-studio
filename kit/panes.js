@@ -1087,13 +1087,13 @@ window.addEventListener("keydown", function(e){
       stop();
       (e.shiftKey ? bs[j <= 0 ? bs.length - 1 : j - 1] : bs[j < 0 || j >= bs.length - 1 ? 0 : j + 1]).focus();
     }
-    else if (k === "a"){ stop(); DECK.autoplay(); }
+    else if (k === "a" && !(DECK.charKeyOff && DECK.charKeyOff(e))){ stop(); DECK.autoplay(); }
     else if (!((k === "Enter" || k === " ") && onBtn)) e.stopPropagation();   // ほかの道具のキーは重ねの間は効かせない
     return;
   }
   if (mod) return;
   // r：スライド → スライドと本 → 本（編集のプレビューでは r は編集の画面のもの）
-  if (k === "r" && !e.shiftKey && !window.DECK_DEV){ stop(); cycle(); return; }
+  if (k === "r" && !e.shiftKey && !window.DECK_DEV && !(DECK.charKeyOff && DECK.charKeyOff(e))){ stop(); cycle(); return; }
   if (P.layout === "slides" || !P.pane) return;
   var inPane = P.pane.contains(e.target) || P.pane.contains(document.activeElement);
   if (P.layout === "book" || inPane){

@@ -3201,6 +3201,22 @@ function blackHint(){
 var BLACK_EXIT = /^(b|Escape|ArrowRight|ArrowLeft|ArrowUp|ArrowDown| |Spacebar|PageUp|PageDown|Home|End)$/;
 
 var buf = "";
+// 1 文字のキー（字・数字・記号。Space は含めない）の操作を切る（WCAG 2.1.4）。キーの一覧（kit/tools.js）で選び、この端末の localStorage に覚える。
+// 切ったときは、プレーヤーの全体のキー（送りの番号・a・b・f・p など、道具・本の窓の r）を使わない。矢印・Space・Enter・Esc・Tab と、ボタンは今までどおり。
+// フォーカスのある所だけで効くキー（パーツが受けるキー・開いた窓の中のキー）は切らない
+var CHARKEYS_KEY = "deck-charkeys";
+var CHAR_OFF = (function(){ try { return localStorage.getItem(CHARKEYS_KEY) === "off"; } catch (e) { return false; } })();
+// 選んだことを覚えられるか（キーの一覧の「この端末に覚えます」）：この文書の localStorage が使えるか。使えない枠（Egatari Viewer の教材の枠など）では、
+// 外の側が覚えて渡すときだけ true にする（play/lesson-shim.js 8）
+DECK.charKeysKept = (function(){ try { localStorage.setItem(CHARKEYS_KEY + "-t", "1"); localStorage.removeItem(CHARKEYS_KEY + "-t"); return true; } catch (e) { return false; } })();
+DECK.charKeys = function(on){
+  if (on === undefined) return !CHAR_OFF;
+  CHAR_OFF = !on;
+  try { if (on) localStorage.removeItem(CHARKEYS_KEY); else localStorage.setItem(CHARKEYS_KEY, "off"); } catch (e) {}
+  return !CHAR_OFF;
+};
+// 切っているときの 1 文字のキーか（修飾キー付きは 1 文字のキーでない）
+DECK.charKeyOff = function(e){ return CHAR_OFF && !!e && typeof e.key === "string" && e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey; };
 // キーを受けた要素（影の木の中の欄も composedPath の先頭で見る）
 function keyTarget(e){
   var t = e.composedPath ? e.composedPath()[0] : e.target;
@@ -3330,6 +3346,7 @@ document.addEventListener("keydown", function(e){
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (DECK.charKeyOff(e)) return;   // 1 文字のキーを切っている（キーの一覧で選ぶ。WCAG 2.1.4）
   var k = e.key, j = document.getElementById("jump");
   // フォーカスのあるボタン・リンク・チェックボックス・ラジオは、Enter と Space でそれ自身を押す（送りに使わない）
   if (!buf && pressKey(e)) return;

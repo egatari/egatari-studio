@@ -152,6 +152,34 @@ ok(await p.evaluate(() => { const h = document.getElementById('dt-help'); return
 ok(/字幕/.test(await p.locator('#dt-help').innerText()), 'キーの一覧に s（字幕）');
 await p.keyboard.press('Escape');
 ok((await act(p)).tag === 'BODY', 'Esc で閉じるとフォーカスは本体に戻る');
+// キーの一覧の間の Tab は一覧の中で回る（WCAG 2.4.3。role=dialog・aria-modal なので外の帯へ出さない）
+await p.keyboard.press('?');
+const inHelp = () => p.evaluate(() => { const h = document.getElementById('dt-help'), a = document.activeElement; return !!a && a !== h.querySelector('.dt-card') && h.contains(a); });
+const nTab = await p.evaluate(() => [...document.querySelectorAll('#dt-help a[href], #dt-help button, #dt-help input')].filter((x) => x.getClientRects().length).length);
+let stayed = true;
+for (let i = 0; i < nTab + 2; i++) { await p.keyboard.press('Tab'); if (!(await inHelp())) stayed = false; }
+ok(nTab >= 1 && stayed, `キーの一覧の間、Tab は一覧の ${nTab} か所の中で回る`);
+for (let i = 0; i < nTab + 2; i++) { await p.keyboard.press('Shift+Tab'); if (!(await inHelp())) stayed = false; }
+ok(stayed, 'Shift+Tab も一覧の中で回る');
+ok(await p.evaluate(() => document.getElementById('dt-cb').inert === true), 'キーの一覧の間は下の帯が inert');
+// 1 文字のキーを切る（WCAG 2.1.4）：チェックボックスを外すと、s・o・数字の送りが効かず、矢印は効く。選んだことはこの端末に覚える
+await p.focus('#dt-charkeys'); await p.keyboard.press(' ');
+ok(await p.evaluate(() => !document.getElementById('dt-charkeys').checked && DECK.charKeys() === false && localStorage.getItem('deck-charkeys') === 'off'), 'チェックを外すと 1 文字のキーが切れ、localStorage に覚える');
+await p.keyboard.press('Escape');
+ok(await p.evaluate(() => !document.getElementById('dt-cb').inert), '閉じると帯の inert が戻る');
+await p.evaluate(() => DECK.go(0, 0, false)); await settle(p);
+await p.keyboard.press('s'); await p.keyboard.press('o'); await p.keyboard.press('2'); await p.keyboard.press('Enter'); await settle(p);
+ok(await p.evaluate(() => !DECK.captions() && !document.getElementById('dt-ov') && DECK.state().slide === 1), '切っている間は s（字幕）・o（一覧）・番号の送りが効かない');
+await p.keyboard.press('ArrowRight'); await settle(p);
+ok(await p.evaluate(() => DECK.state().slide > 1 || DECK.state().step > 0), '矢印は効く');
+await p.reload(); await ready(p);
+ok(await p.evaluate(() => DECK.charKeys() === false), '開き直しても切ったまま（この端末に覚えている）');
+await p.evaluate(() => DECK.tools.help(true));
+ok(await p.evaluate(() => !document.getElementById('dt-charkeys').checked), 'キーの一覧のチェックボックスも外れている');
+await p.focus('#dt-charkeys'); await p.keyboard.press(' ');
+ok(await p.evaluate(() => DECK.charKeys() === true && localStorage.getItem('deck-charkeys') === null), 'チェックを付け直すと戻り、覚えたものを消す');
+await p.keyboard.press('Escape');
+await p.evaluate(() => DECK.go(0, 0, false)); await settle(p);
 
 // ---- 字幕（s）
 await p.evaluate(() => DECK.go(1, 1, false)); await settle(p);
