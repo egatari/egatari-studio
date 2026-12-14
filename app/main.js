@@ -50,7 +50,7 @@ import { legacyPartsFindings } from '../kit/core/legacy-parts.mjs';
 import { scriptUnclosedFindings, withoutSwallowed } from '../kit/core/script-unclosed.mjs';
 import { imageSizeFindings } from '../kit/core/image-size.mjs';
 import { createBuildClient, BUILD_TIMEOUT_MS } from './build-client.js';
-import { FORMAT } from '../kit/core/format.mjs';
+import { FORMAT, specTagKind } from '../kit/core/format.mjs';
 import { colabVideoUrl } from '../kit/core/colab-core.mjs';
 import { updateConfig, merge as configMerge, configObject } from '../kit/core/config-file.mjs';
 import { CAST_SIZES } from '../kit/core/cast.mjs';
@@ -2996,7 +2996,7 @@ async function readInfo() {
 // 仕様の写しの版：文字列（"WD 2026-10-24"）か {status|stage, date}。なければ null（形式は「Egatari 1.0」だけ）
 function snapshotText(sn) {
   if (!sn) return null;
-  if (typeof sn === 'string') return sn.trim() || null;
+  if (typeof sn === 'string') return specTagKind(sn.trim()) === 'release' ? null : sn.trim() || null;   // 仕様のリリース（v1.0.0）は版の数字（Egatari 1.0）で足りる。途中の版（wd-*）だけ添える
   if (typeof sn === 'object') { const st = sn.status || sn.stage || '', d = sn.date || ''; return `${st} ${d}`.trim() || null; }
   return null;
 }
