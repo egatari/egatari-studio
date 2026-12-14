@@ -767,7 +767,8 @@ async function orderDiffers(m, k) {
   // 揺れとして通したものは renderNoise に記録する（指摘ではない：出るかどうかが実行ごとに変わり、同じ教材の指摘の数を揺らしていた。backlog #210）。
   // 違う画素が 0 個（PNG のバイトだけが違い、画素は同じ）は揺れでもないので記録しない
   // 上限を超えても、違う画素がどれも部品のラスター画像の上なら、画像を縮めて描くときの揺れとして通す（image: true。handoff #144）
-  if (r.same && r.kind === 'noise' && r.n > 0) renderNoise.push({ slide: m.i, step: String(k), a: { k, n: r.n, cap: r.cap, faint: r.faint || 0, ...(r.image ? { image: true } : {}) } });
+  // 上限を超えても、数が部品の図形の縁の画素の 2 % 以下で、どれもわずかにずれた縁で説明できれば、描き方の揺れとして通す（edge: true。handoff #178）
+  if (r.same && r.kind === 'noise' && r.n > 0) renderNoise.push({ slide: m.i, step: String(k), a: { k, n: r.n, cap: r.cap, faint: r.faint || 0, ...(r.image ? { image: true } : {}), ...(r.edge ? { edge: true, edges: r.edges, interpMiss: r.interpMiss } : {}) } });
   lastOrderNote = r.note;
   return !r.same;
 }

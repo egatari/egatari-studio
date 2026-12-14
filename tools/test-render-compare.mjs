@@ -65,7 +65,7 @@ await t('diffStats: a dot or a block in a flat area is away from any edge; outsi
   assert.equal(other.out, other.n);
 });
 await t('NOISE_BOUNDS / noiseCap: a fraction of the component area, at most an absolute cap', () => {
-  assert.deepEqual({ ...NOISE_BOUNDS }, { strong: 48, edgePx: 1, boxPad: 2, capFrac: 0.001, capPx: 200, offMax: 4, offMaxCh: 24 });
+  assert.deepEqual({ ...NOISE_BOUNDS }, { strong: 48, edgePx: 1, boxPad: 2, capFrac: 0.001, capPx: 200, offMax: 4, offMaxCh: 24, edgeFrac: 0.02, interpFrac: 0.1, interpTol: 8 });
   assert.equal(noiseCap(1280 * 720), 200);
   assert.equal(noiseCap(400 * 300), 120);
   assert.equal(noiseCap(100 * 100), 10);
@@ -86,6 +86,35 @@ await t('judgeRenders: byte-identical DOM, differences near an edge but too many
   assert.equal(judged(many).same, true, 'the same differences are within the cap of a big part');
   // 上限の 200 を超える数（大きな部品でも）
   assert.equal(judged({ exact: false, n: 201, off: 0, out: 0 }, snap(DOM, 1e7), snap(DOM, 1e7)).same, false);
+});
+await t('diffStats (countEdges): edge pixels of the part are counted; a shifted edge is explained by the other render, a new thin line is not (handoff #178)', () => {
+  const o = { ...OPT, countEdges: true, interpTol: NOISE_BOUNDS.interpTol };
+  // 四角の縁：段差のすぐ外の列（19・40）とすぐ内の列（20・39）。4 辺 × 2 列 × 20 px（その画素自身は見ないので、1 列離れた画素は数えない）
+  const shift = diffStats(A, img((set) => { for (let y = 20; y < 40; y++) set(19, y, 128); }), W, H, o);
+  assert.equal(shift.edges, 160);
+  assert.deepEqual([shift.n, shift.interpMiss], [20, 0], 'a grey column beside the edge is a shifted edge');
+  // 部品の箱の中の白地に、1 px の黒い線が出る（縁の近くだが、白地の近所の色では説明できない）
+  const line = diffStats(A, img((set) => { for (let x = 22; x < 38; x++) set(x, 41, 0); }), W, H, o);
+  assert.equal(line.off, 0, 'the line pixels are next to the edge of the square');
+  assert.equal(line.interpMiss, line.n, 'every pixel of the new line is unexplained');
+  assert.equal(diffStats(A, img(), W, H, OPT).edges, 0, 'edges are counted only with countEdges');
+});
+await t('judgeRenders: over the area cap, but few against the edge length and explained by shifted edges → accepted (edge: true, handoff #178)', () => {
+  // vectors の CI（macOS）：244 px、部品の面積 497 280 px（上限 200）、縁の画素 34 866（2 % で 697）
+  const s = { exact: false, n: 244, off: 0, out: 0, edges: 34866, interpMiss: 3 };
+  const r = judged(s, snap(DOM, 497280), snap(DOM, 497280));
+  assert.deepEqual([r.same, r.kind, r.cap, r.areaCap, r.edge], [true, 'noise', 697, 200, true]);
+  assert.match(describeRender(r), /244 pixels clearly differ.*more than the cap 200 .*but within 697 \(2 % of the 34866 edge pixels of the component\) and 3 of them \(at most 10 %\) not explained by a slightly shifted edge -> accepted/);
+  // 説明できない画素が 1 割を超える（線や字が出た・消えた）→ 通さない
+  const lost = judged({ ...s, interpMiss: 25 }, snap(DOM, 497280), snap(DOM, 497280));
+  assert.deepEqual([lost.same, lost.kind, lost.cap], [false, 'pixels', 200]);
+  assert.match(describeRender(lost), /edge allowance 697 \(2 % of 34866 edge pixels\), 25 not explained by a shifted edge \(at most 10 %\)/);
+  // 縁の画素の 2 % を超える → 通さない。縁から遠い画素・部品の外の画素があれば、2c でも通さない
+  assert.equal(judged({ ...s, n: 698, interpMiss: 0 }, snap(DOM, 497280), snap(DOM, 497280)).same, false);
+  assert.equal(judged({ ...s, off: 5 }, snap(DOM, 497280), snap(DOM, 497280)).same, false);
+  assert.equal(judged({ ...s, out: 1, far: 1 }, snap(DOM, 497280), snap(DOM, 497280)).same, false);
+  // 部品の DOM が違えば、今までどおり（≤ 40）
+  assert.equal(judged(s, snap(DOM, 497280), snap(DOM + 'x', 497280)).kind, 'dom');
 });
 await t('judgeRenders: byte-identical DOM + a block away from edges, or a difference outside the part → fail', () => {
   const block = diffStats(A, img((set) => { for (let y = 2; y < 12; y++) for (let x = 2; x < 12; x++) set(x, y, 0); }), W, H, OPT);
