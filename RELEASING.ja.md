@@ -7,7 +7,7 @@
 
 ## 手順
 
-1. **候補。** 先に `kit/core/colab-core.mjs` の `COLAB.ref` をリリースのタグ `vX.Y.Z` にし（エディタの Colab へのリンクとノートブックの clone が使う）、`npm run gen` してコミットする。そのうえで、リリースする `main` のコミットに候補のタグを付けて push する：
+1. **候補。** 先に `kit/core/colab-core.mjs` の `COLAB.ref` をリリースのタグ `vX.Y.Z` にし（エディタの Colab へのリンクとノートブックの clone が使う）、`npm run gen` してコミットする（`package.json` のバージョンが `X.Y.Z` か `X.Y.Z-rc.N` のとき、`COLAB.ref` かノートブックの `STUDIO_REF` が `vX.Y.Z` でなければ `tools/test-plugin.mjs` が落ちる）。そのうえで、リリースする `main` のコミットに候補のタグを付けて push する：
 
    **同梱のプレーヤー。** ファイルは `player` {name, version} を持つ（形式の仕様 §4.1）。`kit/player.json` に Egatari Player のバージョン、`kit/player.lock.json` に最後にリリースしたプレーヤーのバージョンと SHA-256（`kit/core/player.mjs` の `PLAYER_FILES` のファイル：`kit/deck.js` とそれが入れる `kit/core` のモジュール、`presenter.js`・`tools.js`・`shape.js`、実行系の CSS、ライブのプレーヤー）がある。本の組版の CSS（`kit/core/article-render.mjs` の `ARTICLE_CSS`）は、テーマやスライドの CSS と同じく、組み立てが教材の中に書き出すものなので、プレーヤーのハッシュではなく `generator` のバージョンで区別する。プレーヤーのファイルが lock と同じ組み立てはバージョンをそのまま書き、ほかは `<版>+dev.<commit>`（git がなければ `+dev`）を書く。候補のタグを付ける前に `npm run player:check -- --strict` を走らせ、前のリリースからプレーヤーが変わっていれば `npm run player:bump -- patch|minor|major`（最初のリリースは `major` で 1.0.0）、`changes/player-<版>.md` を書き足し、`npm run gen:check` してコミットする（候補のファイルがバージョンをそのまま持つように）。ブランチでは `npm run player:check` は知らせるだけ。
 
