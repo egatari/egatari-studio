@@ -1340,13 +1340,17 @@ try {
       {
         const gapStart = () => page.evaluate(() => { window.__gap = 0; let last = performance.now(); clearInterval(window.__gapT); window.__gapT = setInterval(() => { const t = performance.now(); window.__gap = Math.max(window.__gap, t - last); last = t; }, 10); });
         const gapEnd = () => page.evaluate(() => { clearInterval(window.__gapT); return Math.round(window.__gap); });
+        // 間の上限は、その回の断る・止めるまでの時間に比べて決める：max(300 ms, 0.25 × かかった時間)。本体を同期で止める作りなら、間は
+        // かかった時間とほぼ同じになるので必ず落ちる。遅い機械では上限も同じだけ伸びる（速さの ok に scaled は掛けない：wait-scale.mjs）
+        const gapOk = (gap, took) => gap <= Math.max(300, 0.25 * took);
+        const gapText = (gap, took) => `longest timer gap ${gap} ms of ${took} ms, ratio ${(gap / Math.max(1, took)).toFixed(2)}; limit ${Math.round(Math.max(300, 0.25 * took))} ms`;
         await mkdir('c-bomb', { 'deck.html': MIN.replace('</section>', '/*INCLUDE:dep.txt*/'.repeat(100000) + '</section>'), 'dep.txt': '<p>x</p>', 'narration.md': narrMin });
         await gapStart();
         const tb = Date.now();
         page.evaluate(() => window.__APP_TEST_OPEN(window.__cdirs['c-bomb'])).catch(() => {});
         await page.waitForFunction(() => /build-too-large|over the limit/.test(window.__APP_TEST.state().error || ''), null, { timeout: scaled(30000) });
-        const gb = await gapEnd();
-        ok(Date.now() - tb < 15000 && gb < 300, `build limits: a folder deck including a small file 100000 times is refused (build-too-large) in ${Date.now() - tb} ms; the page stayed responsive (longest timer gap ${gb} ms)`);
+        const gb = await gapEnd(), tookB = Date.now() - tb;
+        ok(tookB < 15000 && gapOk(gb, tookB), `build limits: a folder deck including a small file 100000 times is refused (build-too-large) in ${tookB} ms; the page stayed responsive (${gapText(gb, tookB)})`);
         // 重い組み立て（式 15000）を期限 800 ms で：Worker を止めて失敗にし、その間もページは動く
         await mkdir('c-slow', { 'deck.html': MIN.replace('</section>', '\\(\\frac{a^2+b^2}{\\sqrt{c}}\\)'.repeat(15000) + '</section>'), 'narration.md': narrMin });
         await page.evaluate(() => { window.__APP_TEST.buildTimeout = 800; });
@@ -1354,8 +1358,8 @@ try {
         const ts = Date.now();
         page.evaluate(() => window.__APP_TEST_OPEN(window.__cdirs['c-slow'])).catch(() => {});
         await page.waitForFunction(() => /build-timeout|longer than/.test(window.__APP_TEST.state().error || ''), null, { timeout: scaled(30000) });
-        const gs = await gapEnd();
-        ok(Date.now() - ts < 15000 && gs < 300, `build deadline: a slow build is stopped after the deadline (build-timeout, ${Date.now() - ts} ms); the page stayed responsive (longest timer gap ${gs} ms)`);
+        const gs = await gapEnd(), tookS = Date.now() - ts;
+        ok(tookS < 15000 && gapOk(gs, tookS), `build deadline: a slow build is stopped after the deadline (build-timeout, ${tookS} ms); the page stayed responsive (${gapText(gs, tookS)})`);
         await page.evaluate(() => { window.__APP_TEST.buildTimeout = 0; });
         ok((await page.evaluate(() => window.__APP_TEST.buildWorkerProbe('__nothing'))) === null, 'build deadline: a new build worker answers after the old one was terminated');
       }
