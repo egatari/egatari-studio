@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # stats parts
 
-Instruction version: 26293cff
+Instruction version: 6ffe3908
 
 | part | what it shows | steps | data shape |
 |---|---|---|---|
