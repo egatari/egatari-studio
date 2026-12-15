@@ -119,7 +119,7 @@ export function resolveMetrics(layers) {
 }
 
 // 品質チェックの日本語の知らせ（kit/check-messages.mjs の themeMetricsInvalid）：applyMetrics の警告 1 つ（「theme-metrics: theme "…": 」を除いた残り）を日本語に。
-// 形が合わなければ英語のまま返す（tools/test-theme-warn-ja.mjs が、ここで出す形をすべて訳せることを確かめる）
+// 形が合わなければ英語のまま返す（tools/test-theme-body-style.mjs が、ここで出す形をすべて訳せることを確かめる）
 const JA_PARENT_ALL = '。metrics 全体を使わず、親のテーマの値にした';
 const jaPx = (s) => s.replace(/ \(([^()]*)\)/g, '（$1）');
 const jaSp = (s) => (/）$/.test(s) ? s : s + ' ');   // 全角の括弧のあとは空けない
@@ -135,7 +135,7 @@ export function metricsWarningJa(w) {
   let m;
   if ((m = s.match(/^"metrics" must be an object \(got (.*)\); the whole block is ignored and the parent values are used$/))) return `metrics がオブジェクトでない（${m[1]}）${JA_PARENT_ALL}`;
   if ((m = s.match(/^metrics\.v must be (\S+) \(got (.*)\); the whole block is ignored and the parent values are used$/))) return `metrics.v が ${m[1]} でない（${m[2]}）${JA_PARENT_ALL}`;
-  if ((m = s.match(/^unknown field (metrics\.\S+) \(ignored\)$/))) return `知らない項目 ${m[1]}（使わない）`;
+  if ((m = s.match(/^unknown field (metrics\.\S+) \(ignored\)$/))) return `metrics にない項目 ${m[1]}（使わない）`;
   if ((m = s.match(/^(metrics\.\w+) must be an object \(got (.*)\); the parent values are used$/))) return `${m[1]} がオブジェクトでない（${m[2]}）。親のテーマの値にした`;
   if ((m = s.match(/^(metrics\.\w+\.\w+) must be a number (from|above) (\S+) to (\S+) \(stage pixels of 1280×720; got (.*)\); the parent value (\S+) is used$/)))
     return `${m[1]} は ${m[3]} ${m[2] === 'from' ? '以上' : 'より大きく'} ${m[4]} 以下の数にする（スライドの 1280×720 の px。書いた値は ${m[5]}）。親のテーマの値 ${m[6]} にした`;
