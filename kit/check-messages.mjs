@@ -208,10 +208,10 @@ export const MESSAGES = {
   attachCount: { ja: (a) => `添付が多すぎる（${a.max} 個まで）：「${a.path}」は Egatari ファイルに含まれない`, en: (a) => `too many attachments (at most ${a.max}): “${a.path}” is not packed into the Egatari file` },
   attachList: { ja: (a) => `添付：${a.n} 個（${a.size}。読み手の一覧に ${a.listed} 個）。Egatari ファイル（.ega.html）の再生ではダウンロードだけで、再生専用（--play-only）には含まれない`, en: (a) => `attachments: ${a.n} (${a.size}; ${a.listed} listed for readers). In the Egatari file (.ega.html) they are download-only; play-only files (--play-only) do not carry them` },
   // ---------------------------------------------------------------- 体裁（はみ出し・字数・表記）
-  // 止まらない繰り返しの動き（kit/core/motion-loop.mjs。ファイルに 1 回）
+  // 止まらない繰り返しの動き（kit/core/motion-loop.mjs。ファイルに 1 回、作業フォルダのパーツは 1 パーツに 1 回で a.part・a.where が付く）
   motionLoop: { rule: 'R-motion',
-    ja: (a) => `止まらずに繰り返す動きが ${a.n} か所ある（${a.decls.join('・')}）：視差効果を減らす設定の端末では止まるよう、@media (prefers-reduced-motion: reduce) の中で animation を止める（animation: none など）`,
-    en: (a) => `${a.n === 1 ? 'an animation repeats' : `${a.n} animations repeat`} forever (${a.decls.join('; ')}): stop it inside @media (prefers-reduced-motion: reduce) (for example animation: none), so that it stops on devices set to reduce motion` },
+    ja: (a) => `${a.part ? `パーツ ${a.part}（${a.where}）の CSS に、` : ''}止まらずに繰り返す動きが ${a.n} か所ある（${a.decls.join('・')}）：視差効果を減らす設定の端末では止まるよう、${a.part ? 'そのパーツの CSS の ' : ''}@media (prefers-reduced-motion: reduce) の中で animation を止める（animation: none など）`,
+    en: (a) => `${a.part ? `in the CSS of the part ${a.part} (${a.where}), ` : ''}${a.n === 1 ? 'an animation repeats' : `${a.n} animations repeat`} forever (${a.decls.join('; ')}): stop it inside @media (prefers-reduced-motion: reduce)${a.part ? ' in that part\'s CSS' : ''} (for example animation: none), so that it stops on devices set to reduce motion` },
   kickerLong: { rule: 'R-headings', ja: (a) => `肩見出しが長い（${a.n} ${a.latin ? '文字' : '字分'}。${a.latin ? 'ラテン文字は 40 文字まで' : '24 字分まで。全角 1・半角 0.5'}）：${quoteJa(a.t)}を短くする`, en: (a) => `the kicker has ${a.n} ${a.latin ? 'characters' : 'units'}, over ${a.max} (${a.latin ? 'Latin script' : 'full-width 1, ASCII 0.5'}): shorten “${a.t}”` },
   kickerPlace: { rule: 'R-headings', ja: () => '肩見出し（.kicker）はスライドに 1 つだけ、見出しの直前に置く', en: () => 'place just one kicker (.kicker) per slide, immediately before the heading' },
   // 縦と横の入れ替わり（#70。kit/core/tate-mix.mjs）：表紙と扉を除いて 3 回以上

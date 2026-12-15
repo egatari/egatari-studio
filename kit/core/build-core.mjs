@@ -39,6 +39,7 @@ import { NotRegularFileError, ReadOverError, utf8Length } from './bounded-read-c
 import { normalizeKey, parseNarration, narrationMap, marksMap, MARK_EFFECTS, isSlideId, headingText } from './narration-core.mjs';
 import { buildCast, castLayout, castImages, faceWithoutCast, castHasDrawnLook, CAST_FACE_PART } from './cast.mjs';
 import { stepTiming, sha256Sync } from './cast-timing.mjs';
+import { motionLoopPartFindings } from './motion-loop.mjs';
 
 // 設定のファイルの metadata から deck-meta に写す権利の項目（format spec §4 の deck-meta の表。schema/deck-meta.schema.json）。1 ファイル（portable.mjs）も作業フォルダの組み立ても同じものを写す
 
@@ -995,6 +996,8 @@ export function build(env0, srcPath, opts = {}) {
   const used = [...new Set([...html.matchAll(/<(m-[a-z0-9-]+)[\s>]/g)].map((m) => m[1]))];
   let compJs = '', partsElements = [], legacyJs = '';
   const localComps = [];
+  // 作業フォルダのパーツの止まらない繰り返しの動き（kit/core/motion-loop.mjs、handoff #195）。部品庫の写しは見ない
+  const motionLoopParts = [];
   const componentVersions = {};
   // Manifest input capability also travels with the built player and portable index.
   const viewerInputs = {};
@@ -1049,6 +1052,7 @@ export function build(env0, srcPath, opts = {}) {
           }
         }
         localComps.push(...parts2.localFiles);
+        for (const x of parts2.localSources) motionLoopParts.push(...motionLoopPartFindings(x.code, x.tag, x.where));
       }
     }
   }
@@ -1105,7 +1109,7 @@ export function build(env0, srcPath, opts = {}) {
     // 注釈の場所は、原稿のフォルダの部品ならそこから、部品庫ならリポジトリから（端末ごとのパスを出力に書かない）
     const where = env.within(file, deckDir) ? P.relative(deckDir, file)
       : componentVersions[name] ? `vendor/components/${name}/${componentVersions[name]}/index.js` : P.relative(ROOT, file);
-    if (env.within(file, deckDir)) localComps.push(where.split(P.sep).join('/'));
+    if (env.within(file, deckDir)) { localComps.push(where.split(P.sep).join('/')); motionLoopParts.push(...motionLoopPartFindings(env.readText(file), tag, where.split(P.sep).join('/'))); }
     // 1.x の形のパーツ（handoff #121 の 2。kit/core/legacy-parts.mjs が知らせにする）：パーツライブラリ 1.x のものと、作業フォルダの DECK.define のもの
     if (file === lib) legacyParts.library.push(tag);
     else if (readDefineMeta(env.readText(file)) === null) legacyParts.local.push({ tag, where: where.split(P.sep).join('/') });
@@ -1349,7 +1353,7 @@ export function build(env0, srcPath, opts = {}) {
 
   for (const p of liveHit) warn.push(`refused: 「${p}」はライブの結果（参加者の記録）なので読まない（拡張 live §3）`);
   // theme：選んだテーマの名前と寸法の宣言（metrics。品質チェックが限りに使う。描くのには使わない）
-  return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, ...(legacyParts.library.length || legacyParts.local.length || legacyParts.scriptApi ? { legacyParts } : {}), ...(castFindings.length ? { castFindings } : {}), themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
+  return { html, trusted, stats: { math: count, slides: slides.length, components: used, componentVersions, viewerInputs, ...(parts2 ? { componentsCatalogue: parts2.catalogue, parts: parts2.parts, legacyComponents: parts2.legacy, ...(parts2.unresolved && parts2.unresolved.length ? { partsUnresolved: parts2.unresolved } : {}) } : {}), yanked: yankedUsed, ...(legacyParts.library.length || legacyParts.local.length || legacyParts.scriptApi ? { legacyParts } : {}), ...(castFindings.length ? { castFindings } : {}), ...(motionLoopParts.length ? { motionLoopParts } : {}), themePinned: tctx.pinned, themeVersions: tctx.versions, themeDirs: tctx.dirs, fontFiles: fonts.n, narration: segs.length, audio: Object.keys(audio).length, warn, theme: themeName, codeReasons }, slides, segs,
     ...(cast ? { cast, castStripped, ...(castFacePart ? { castFacePart } : {}), ...(castTiming && opts.audioRef ? { castTiming } : {}) } : {}),
     theme: { name: themeName, metrics: theme.metrics, declared: theme.declared } };
 }
@@ -1400,9 +1404,9 @@ export function defaultOut(P, srcPath) {
 // 絞り込み（build.subset）は教材の字（原稿の全部の字・口述原稿・パーツに渡すデータ・パーツの glyphs）に出てくるキーだけを、宣言ごとに宣言した順に残す
 // （match: "name" の宣言は、同じ字を a–z・0–9・- 以外で切った語にちょうど等しいキーだけ。索引に subset.names。字は parts2.mjs の lessonText）。
 // meta は字で読む（§6.1：式のない object の字。読めないパーツは書かない）。同じ要素の名前を定義するパーツが 2 つ要るなら断る（resolveParts の conflicts）。
-// 返すもの：{html, js, legacy: [1.x として読む要素], localFiles, catalogue, missing: [カタログにない要素], parts: [{name, version, source, tag?, requires, license?, sha256?, subset?, renderers?}]}
+// 返すもの：{html, js, legacy: [1.x として読む要素], localFiles, localSources: [{tag, where, code}（作業フォルダのパーツ）], catalogue, missing: [カタログにない要素], parts: [{name, version, source, tag?, requires, license?, sha256?, subset?, renderers?}]}
 function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins, warn, macros, libraries = [], lessonSources }) {
-  const local = {}, legacy = [], localFiles = [], refused = new Set();
+  const local = {}, legacy = [], localFiles = [], localSources = [], refused = new Set();
   for (const tag of used) {
     const lf = localPartFile(env, P, deckDir, tag);
     if (!env.exists(lf)) continue;
@@ -1440,7 +1444,7 @@ function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins
   let baseText = null;
   for (const p of r.parts) {
     let code, where;
-    if (p.source === 'embedded') { code = p.code; where = p.where; localFiles.push(where); }
+    if (p.source === 'embedded') { code = p.code; where = p.where; localFiles.push(where); localSources.push({ tag: p.tag || p.name, where, code }); }
     else {
       const dir = resolveComponent(P, ROOT, contentLock, p.name, p.version);
       const f = dir && P.join(dir, 'index.js');
@@ -1479,7 +1483,7 @@ function buildParts2(env, { P, ROOT, deckDir, html, used, lock2, catalogue, pins
   }
   if (renderTags.size) html = renderBuildFields(html, renderTags, renderers, warn);
 
-  return { html, js, elements, legacy, localFiles, catalogue, parts, missing: r.missing, unresolved: r.unresolved };
+  return { html, js, elements, legacy, localFiles, localSources, catalogue, parts, missing: r.missing, unresolved: r.unresolved };
 }
 // 要素の子の <script type="application/json"> を読み、宣言した欄を描いて書き戻す（後ろから。位置をずらさない）
 function renderBuildFields(html, renderTags, renderers, warn) {

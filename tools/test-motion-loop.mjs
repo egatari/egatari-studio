@@ -2,6 +2,8 @@
 //   node tools/test-motion-loop.mjs [作業用のフォルダ]
 // 1. 見つけ方（kit/core/motion-loop.mjs、ブラウザなし）：<style> と style 属性の infinite の animation に警告。@media (prefers-reduced-motion: reduce) の中で
 //    animation を書き直していれば出ない。有限の回数・注釈の中・reduce の塊の中だけの infinite・ほかの @media で止めるだけ（警告は出る）
+// 1b. 作業フォルダのパーツ（components/<名前>/index.js。handoff #195）：組み立ての stats.motionLoopParts に 1 パーツ 1 回、パーツの名前とファイルを添える。
+//     reduce の塊があれば出ない。部品庫のパーツ（vendor/ の写し）は読まない。知らせの文にパーツの名前が入る
 // 2. 編集アプリの道筋（kit/core/check-source.mjs の sourceFindings）にも同じ警告が出る
 // 3. プレーヤー（ブラウザ）：作成者の CSS の infinite の動きは、動きを減らす設定（reduce）では動かずに止まり（running の動きがなく、時間をおいても形が同じ）、
 //    設定のない端末（no-preference）では今まで通り動く（running で、形が変わる）。動画の書き出しの ?mode=video も、設定がなければ動く
@@ -12,7 +14,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { motionLoopFindings } from '../kit/core/motion-loop.mjs';
 import { sourceFindings } from '../kit/core/check-source.mjs';
-import { buildPortable } from '../kit/build.mjs';
+import { buildPortable, build } from '../kit/build.mjs';
+import { message } from '../kit/check-messages.mjs';
 import { launch, fileUrl } from '../kit/browser.mjs';
 import { scaled } from './wait-scale.mjs';
 
@@ -71,6 +74,28 @@ const state = async (reducedMotion, q = '') => {
   await ctx.close();
   return r;
 };
+// 作業フォルダのパーツ
+const partDeck = (name, files) => {
+  const d = path.join(work, name);
+  fs.rmSync(d, { recursive: true, force: true });
+  const src = fs.readFileSync(path.join(ROOT, 'examples/minimal/deck.html'), 'utf8').replace('</h1>', '</h1><m-spin></m-spin><m-bars data=\'[{"label":"A","value":3}]\'></m-bars>');
+  for (const [f, body] of Object.entries({ 'deck.html': src, 'egatari.json': JSON.stringify({ componentsCatalogue: '2' }), ...files })) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), body); }
+  return build(path.join(d, 'deck.html'), { out: path.join(d, 'out.html') }).stats.motionLoopParts || [];
+};
+const SPIN2 = (css) => `const CSS = \`${css}\`;\negatariParts.define({ "name": "spin", "version": "1.0.0", "element": "m-spin", "requires": {} }, (ctx) => ({ mount(el) { const s = document.createElement('style'); s.textContent = CSS; el.append(s); el.className = 'sp'; } }));\n`;
+await t('working-folder part: an infinite animation in its CSS gives one motionLoop with the part and the file; the library part (vendor/) is not read', () => {
+  const f = partDeck('part-loop', { 'components/spin/index.js': SPIN2('.sp{animation: sp 1s linear infinite} .sp2{animation-iteration-count: infinite}') });
+  assert.equal(f.length, 1, JSON.stringify(f));
+  assert.deepEqual({ code: f[0].code, n: f[0].a.n, part: f[0].a.part, where: f[0].a.where }, { code: 'motionLoop', n: 2, part: 'm-spin', where: 'components/spin/index.js' });
+  assert.match(message('ja', 'motionLoop', f[0].a), /^パーツ m-spin（components\/spin\/index\.js）の CSS に、止まらずに繰り返す動きが 2 か所ある.*そのパーツの CSS の @media \(prefers-reduced-motion: reduce\)/);
+  assert.match(message('en', 'motionLoop', f[0].a), /^in the CSS of the part m-spin \(components\/spin\/index\.js\), 2 animations repeat forever .* in that part's CSS/);
+});
+await t('working-folder part: quiet when its CSS stops the animation under reduce, or has no infinite; a 1.x part is read too', () => {
+  assert.deepEqual(partDeck('part-reduce', { 'components/spin/index.js': SPIN2('.sp{animation: sp 1s infinite} @media (prefers-reduced-motion: reduce){.sp{animation:none}}') }), []);
+  assert.deepEqual(partDeck('part-name', { 'components/spin/index.js': SPIN2('.sp{animation: infinite-scroll 1s linear}') }), []);
+  const v1 = partDeck('part-v1', { 'egatari.json': '{}', 'components/spin/index.js': "DECK.define('m-spin', class extends DECK.MotionElement { render() { this.innerHTML = '<style>.sp{animation: sp 1s infinite}</style>'; } });\n" });
+  assert.deepEqual(v1.map((f) => f.a.where), ['components/spin/index.js']);
+});
 await t('player: under reduce, the author\'s infinite animation does not run or move (it jumps to its end)', async () => {
   assert.deepEqual(await state('reduce'), { running: 0, moved: false });
 });

@@ -26,16 +26,32 @@ function reduceBlocks(css) {
   return out;
 }
 
+// 繰り返しの宣言を数え、reduce の塊で扱っていなければ {n, decls}、なければ null。sheets：CSS の文字列（注釈を除いたもの）、inline：style 属性の中身
+function loopOf(sheets, inline = []) {
+  const reduce = sheets.flatMap(reduceBlocks);
+  // 繰り返しの宣言（@media reduce の塊の中のものは数えない：そこで繰り返しを残すのも作成者の判断）
+  const outside = sheets.map((css) => { let s = css; for (const b of reduceBlocks(css)) s = s.replace(b, ''); return s; });
+  const decls = [...outside, ...inline].flatMap((css) => [...css.matchAll(INFINITE)].map((m) => m[0].replace(/\s+/g, ' ').trim()));
+  if (!decls.length) return null;
+  if (reduce.some((b) => /\banimation(?:-[a-z-]+)?\s*:/i.test(b))) return null;
+  return { n: decls.length, decls: decls.slice(0, 3).map((d) => (d.length > 60 ? d.slice(0, 59) + '…' : d)) };
+}
+
 export function motionLoopFindings(src) {
   if (typeof src !== 'string' || !src) return [];
   const html = src.replace(/<!--[\s\S]*?-->/g, '');
   const sheets = [...html.matchAll(STYLE)].map((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, ''));
   const inline = [...html.matchAll(STYLE_ATTR)].map((m) => m[1] ?? m[2] ?? '');
-  const reduce = sheets.flatMap(reduceBlocks);
-  // 繰り返しの宣言（@media reduce の塊の中のものは数えない：そこで繰り返しを残すのも作成者の判断）
-  const outside = sheets.map((css) => { let s = css; for (const b of reduceBlocks(css)) s = s.replace(b, ''); return s; });
-  const decls = [...outside, ...inline].flatMap((css) => [...css.matchAll(INFINITE)].map((m) => m[0].replace(/\s+/g, ' ').trim()));
-  if (!decls.length) return [];
-  if (reduce.some((b) => /\banimation(?:-[a-z-]+)?\s*:/i.test(b))) return [];
-  return [{ i: null, sev: 'warn', code: 'motionLoop', a: { n: decls.length, decls: decls.slice(0, 3).map((d) => (d.length > 60 ? d.slice(0, 59) + '…' : d)) } }];
+  const a = loopOf(sheets, inline);
+  return a ? [{ i: null, sev: 'warn', code: 'motionLoop', a }] : [];
+}
+
+// 作業フォルダのパーツ（components/<名前>/index.js。handoff #195）：パーツの原稿（JS の中の CSS も）を字のまま読み、同じ見つけ方で 1 パーツに 1 回。
+// 部品庫の写し（vendor/）は読まない（作成者が直せない）。組み立て（kit/core/build-core.mjs）が stats.motionLoopParts に入れ、
+// 品質チェックのコマンド版（kit/check.mjs）と編集アプリ（app/main.js）が同じものを出す
+//   motionLoopPartFindings(code, part, where) → [{i: null, sev: 'warn', code: 'motionLoop', a: {n, decls, part, where}}]
+export function motionLoopPartFindings(code, part, where) {
+  if (typeof code !== 'string' || !code) return [];
+  const a = loopOf([code.replace(/\/\*[\s\S]*?\*\//g, '')]);
+  return a ? [{ i: null, sev: 'warn', code: 'motionLoop', a: { ...a, part, where } }] : [];
 }
