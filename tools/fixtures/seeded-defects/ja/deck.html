@@ -11,6 +11,9 @@
 <style>
 /* R-colors：テーマの語彙の外の色（colorOutside） */
 .seed-border { border-bottom: 2px solid #123456; }
+/* R-motion：止まらない繰り返しの動きに、動きを減らす設定で止める書き方がない（motionLoop） */
+@keyframes seed-spin { to { transform: rotate(1turn); } }
+.seed-spin { animation: seed-spin 2s linear infinite; }
 </style>
 </head>
 <body>
