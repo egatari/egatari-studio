@@ -372,6 +372,8 @@ steps.push(
   ['test-print-pages', ['tools/test-print-pages.mjs', path.join(tmp, 'print-pages')]],
   // 切れる字・外に出る字（backlog #52）と、ブラウザ版の品質チェックがコマンド版と同じ体裁の検査を使うこと（#51）
   ['test-check-overflow', ['tools/test-check-overflow.mjs', path.join(tmp, 'check-overflow')]],
+  // 本文の字数（bodyLong）と本文の箱の広さ（bodyAreaMoved）の境目：式・コード・縦組み・英語の語数・ファイルの CSS で広げた本文の箱
+  ['test-check-body-length', ['tools/test-check-body-length.mjs']],
   ['test-check-svg-overlap', ['tools/test-check-svg-overlap.mjs', path.join(tmp, 'check-svg-overlap')]],
   // 描いた図の形の点検（backlog #201、R-geometry）：パーツの印（data-part）を測る 4 つの警告・余裕・縁取り・ひし形・2 本の線・@ の端・縦書き
   ['test-geometry-check', ['tools/test-geometry-check.mjs']],

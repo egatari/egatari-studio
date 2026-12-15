@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # maps のパーツ
 
-指示のバージョン：cb6b1e5d
+指示のバージョン：0bae1e99
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|

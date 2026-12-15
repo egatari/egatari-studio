@@ -75,7 +75,8 @@ R-dialogue の Expert と Novice の掛け合い（依頼されたときだけ�
 
 ### 2.2 スライド
 
-- 普通のスライド：`<h2>` の見出し、`<div class="body">…</div>`、`<div class="concl"><span>…</span></div>`（結論の行。短い 1 文）
+<!--paid-->- スライドには話す順に要点だけを置く。1 枚に入らない説明は台本に、証明・細かい表・追加の実験は付録の章か本に置き、スライドを詰めない。
+<!--/paid-->- 普通のスライド：`<h2>` の見出し、`<div class="body">…</div>`、`<div class="concl"><span>…</span></div>`（結論の行。短い 1 文）
 - 数字・図・引用を使ったスライドには、結論の行の上に出典の行（`<p class="source">出典：…</p>`）を書く
 <!--paid-->- 肩見出し（見出しの上の短い言葉）を添えるなら、`<h2>` の直前に `<p class="kicker">` を 1 つ置く（普通のスライドだけ。`layout-tate` には置かない）。見出しには含めず、ステップ 0 で見せる。英語はテーマが大文字で表示するので、大文字で書かない。
 <!--/paid-->- 表紙：`<section class="slide cover noconcl static">` に、あれば `<div class="venue">…</div>`、`<h1>題名</h1>`、あれば `<div class="au">…</div>`

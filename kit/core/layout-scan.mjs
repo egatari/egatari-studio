@@ -199,6 +199,16 @@ export function layoutScan(s, o) {
     }
     if (overR >= 1) add('error', tate ? 'tateBodyHead' : 'bodyRight', withPart(tate ? { px: limR + overR, lim: limR } : limR !== 1280 - DM.body.right + 4 ? { px: limR + overR, lim: limR } : { px: limR + overR }, elR));
     if (overL >= 1) add('error', c ? 'bodyConclCol' : 'bodyLeft', withPart({ px: limL - overL, lim: limL }, elL));
+    // 本文の箱そのものが、テーマの宣言（M.body の top・left・right）より広い（bodyAreaMoved、警告）：デッキの CSS（スライドごとの独自のクラスなど）で
+    // 本文の表示領域を上や横へ広げた。上の bodyBottom は中身の下端を見るので、上端を上げた分は捕まえない。下へ伸ばした分は中身が来れば bodyBottom が捕まえる。
+    // 横組みだけ（縦組みは本文の箱の位置が別：kit/layouts.css の layout-tate）。狭める・下げるのは知らせない。1 px 未満は丸めて見ない
+    if (!tate) {
+      const br = body.getBoundingClientRect();
+      if (br.width && br.height) {
+        const top = Math.round((br.top - sr.top) / k), left = Math.round((br.left - sr.left) / k), right = Math.round(1280 - (br.right - sr.left) / k);
+        if (top < M.body.top || left < M.body.left || right < M.body.right) add('warn', 'bodyAreaMoved', { top, left, right, dTop: M.body.top, dLeft: M.body.left, dRight: M.body.right });
+      }
+    }
     // 文字の大きさ：本文 27px（20pt）以上，図・表 24px（18pt）以上。出典・ページ番号・図キャプションは除く
     if (!refRe.test(h2 ? h2.textContent : '')) {
       const tw = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);

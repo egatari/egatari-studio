@@ -740,6 +740,8 @@ Claude Code では \`/plugin update egatari@egatari\`。Codex では \`npx egata
 
 まず材料・対象・長さ・言語・テーマを確認し、構成案を見せる。各項目は見出し・伝えたいこと・おすすめのパーツと理由・結論の行・材料。数値を作らない。利用者が構成案とパーツを承認したら書く。話者は既定で 1 人、掛け合いは依頼されたときだけ。
 
+スライドには話す順に要点だけを置く。1 枚に入らない説明は台本に、証明・細かい表・追加の実験は付録の章か本に置き、スライドを詰めない。
+
 構成案を見せたら、承認を得るまで止まる（ファイルを書かない）。続きは利用者の回答を受けてから（\`codex exec\` なら resume で）。
 
 下の共通の書き方に従う。書き終えたら、ファイルを書けるかどうかに応じて「書き終えたら」の手順で渡す。修正依頼を受けたら、その指摘を修正して返す。
@@ -803,6 +805,8 @@ Say nothing when the file's version is the same as the skill version or older, o
 ## Workflow
 
 First confirm the materials, audience, length, language and theme, and show an outline. Each item has a heading, what to convey, a recommended part and why, a conclusion line and materials. Never invent numbers. Write after the user approves the outline and parts. Use one speaker by default; write a dialogue only when asked.
+
+Put only the key points on a slide, in the order you speak them. Explanation that does not fit on one slide goes into the script, and proofs, detailed tables and extra experiments into an appendix chapter or the book; do not crowd the slides.
 
 After showing the outline, stop until the user approves it (write no files). Continue after the user's reply (with \`codex exec\`, by resuming the session).
 

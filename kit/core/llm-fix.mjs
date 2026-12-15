@@ -52,7 +52,7 @@ compData: ['R-components'], scriptUnclosed: ['R-components'], consoleError: ['R-
   // 体裁の検査（kit/core/layout-scan.mjs）がブラウザ版にも出すコマンド版の code
   titleColon: ['R-title'], tateTitle: ['R-title'], tateBodyHead: ['R-fit'], bodyConclCol: ['R-fit'], bodyLeft: ['R-fit'], smallSvgText: ['R-fit'],
   textClipped: ['R-fit'], svgTextOut: ['R-fit'], svgTextBox: ['R-fit'], outsideBody: ['R-fit'], partSvgOut: ['R-fit'], colOverflow: ['R-fit'],
-  textOffSlide: ['R-fit'], textOverlap: ['R-fit'], cellWordBreak: ['R-fit'], bodyLong: ['R-fit'],
+  textOffSlide: ['R-fit'], textOverlap: ['R-fit'], cellWordBreak: ['R-fit'], bodyLong: ['R-fit'], bodyAreaMoved: ['R-fit'], themeBodyStyle: ['R-fit'],
 };
 const BY_TEXT = [
   [/スライドが見つからない|slide not found|no slide/i, ['R-headings']],

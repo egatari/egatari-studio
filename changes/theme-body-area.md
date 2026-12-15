@@ -1,0 +1,4 @@
+### Added
+
+- The quality check warns when the body text area or the body text size is changed outside the theme's declaration (R-fit). `themeBodyStyle` (once per file) names each rule in a theme's own `tokens.css` that moves or resizes `.body` while the theme does not declare the body in `metrics` in `theme.json`, and each rule that sets the text size of `html`, `:root`, `.slide`, `.body` or the paragraphs and lists in `.body`. `bodyAreaMoved` (per slide) is shown when a slide's body box is higher or wider than the theme declares, for example through a class in the file's `<style>`. Both are shown in the editor's quality check too. The bundled themes are not affected
+- The writing guide and the make skill say to put only the key points on a slide, in the order they are spoken, and to move explanation into the script and proofs, detailed tables and extra experiments into an appendix chapter or the book
