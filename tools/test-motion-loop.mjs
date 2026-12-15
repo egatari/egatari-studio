@@ -1,4 +1,4 @@
-// 止まらない繰り返しの動き（R-motion の motionLoop、WCAG 2.2.2・2.3.3）と、動きを減らす設定でのプレーヤーの止め方（kit/base.css）
+// 止まらない繰り返しの動き（R-motion の motionLoop、WCAG 2.3.3。2.2.2 は別の話）と、動きを減らす設定でのプレーヤーの止め方（kit/base.css）
 //   node tools/test-motion-loop.mjs [作業用のフォルダ]
 // 1. 見つけ方（kit/core/motion-loop.mjs、ブラウザなし）：<style> と style 属性の infinite の animation に警告。@media (prefers-reduced-motion: reduce) の中で
 //    animation を書き直していれば出ない。有限の回数・注釈の中・reduce の塊の中だけの infinite・ほかの @media で止めるだけ（警告は出る）
@@ -27,6 +27,11 @@ await t('finds: an infinite animation in <style> or a style attribute (once per 
   assert.deepEqual(codes('<style>.f{animation: float 3.2s ease-in-out infinite} .g{animation: flow 2.4s linear infinite}</style>'), ['motionLoop 2']);
   assert.deepEqual(codes('<div style="animation-iteration-count: infinite"></div>'), ['motionLoop 1']);
   assert.deepEqual(motionLoopFindings('<style>.f{animation: float 3.2s ease-in-out infinite}</style>')[0].a.decls, ['animation: float 3.2s ease-in-out infinite']);
+});
+await t('the word infinite only on its own: infinite-scroll and my-infinite are names, not the repeat count', () => {
+  assert.deepEqual(codes('<style>.a{animation: infinite-scroll 2s linear} .b{animation: my-infinite 1s 3} .c{animation: x_infinite 1s}</style>'), []);
+  assert.deepEqual(codes('<style>.a{animation: spin 2s infinite}</style>'), ['motionLoop 1']);
+  assert.deepEqual(codes('<style>.a{animation: infinite-scroll 2s linear infinite}</style>'), ['motionLoop 1']);
 });
 await t('quiet: stopped under prefers-reduced-motion: reduce, a finite count, comments, infinite only inside the reduce block', () => {
   assert.deepEqual(codes('<style>.f{animation: float 3.2s infinite} @media (prefers-reduced-motion: reduce){.f{animation:none}}</style>'), []);

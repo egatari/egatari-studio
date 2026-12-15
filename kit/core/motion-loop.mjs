@@ -10,7 +10,7 @@
 
 const STYLE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
 const STYLE_ATTR = /\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
-const INFINITE = /\banimation(?:-iteration-count)?\s*:\s*([^;}]*\binfinite\b[^;}]*)/gi;
+const INFINITE = /\banimation(?:-iteration-count)?\s*:\s*([^;}]*(?<![\w-])infinite(?![\w-])[^;}]*)/gi;
 
 // @media (… prefers-reduced-motion: reduce …) { … } の中身（入れ子の括弧を数える）
 function reduceBlocks(css) {
