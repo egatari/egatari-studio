@@ -248,6 +248,12 @@ ok(`ja packs byte-identical to v0.6.6 (${V066.slice(0, 8)}) apart from the versi
     const RSTYLE_066 = follow(norm(oldData.ja.common.match(/- \*\*R-style\*\* [^\n]*/)[0]));
     assert.ok(/- \*\*R-style\*\* [\s\S]*?<!--\/free-->/.test(cur.ja.common), 'the ja R-style with its free short form');
     cur.ja.common = cur.ja.common.replace(/- \*\*R-style\*\* [\s\S]*?<!--\/free-->/, RSTYLE_066).replace(/- `\{lang:[^\n]*\n/, '');
+    // v0.7.0-rc.6：2.2 の「スライドには要点だけ」（有料）、R-motion の行（有料は全文、無料は <!--free--> の短い形）、2.9「良い例と避けたい例」（有料）を足した。
+    // ここでは有料の印はもう外してある。その前の変化を見るため外して比べる（新しい形は tools/test-new-deck.mjs・tools/test-llm.mjs）
+    for (const [re, what] of [[/- スライドには話す順に要点だけ[^\n]*\n/, 'the ja 2.2 key-points line'], [/- \*\*R-motion\*\* [\s\S]*?<!--\/free-->\n/, 'the ja R-motion line'], [/\n\n### 2\.9 [\s\S]*?(?=\n\n## 3\. )/, 'the ja 2.9 section']]) {
+      assert.ok(re.test(cur.ja.common), what);
+      cur.ja.common = cur.ja.common.replace(re, '');
+    }
     // §6 は v0.6.6 のものを入れ、古い側と同じ言い換え（FOLLOW）を組み立てた後の §6 に掛ける（例の文はパーツの印を外した後でないと FOLLOW に合わない）
     cur.ja.common = cur.ja.common.slice(0, cur.ja.common.indexOf('## 6.')) + oldData.ja.common.slice(oldData.ja.common.indexOf('## 6.'));
     // 言い換えを掛けるのは §6 だけ（セットの指示と「# 頼みたいこと」には掛けない。掛けると、新しい側が古い言い方に戻っても見逃す）
