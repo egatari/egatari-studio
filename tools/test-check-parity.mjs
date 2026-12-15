@@ -1,7 +1,7 @@
 // 品質チェックのコマンド版（kit/check.mjs）と編集アプリの品質チェックが同じ指摘を出すこと（v0.6.9）
 //   node tools/test-check-parity.mjs [作業用のフォルダ]
 // 見本（tools/fixtures/check-parity）：en-rawmath（英語の教材に $…$ の数式が 4 枚残る。持ち主の報告：コマンド版は rawMath のエラーと R-formula の警告を出すのに、
-// 編集アプリの品質チェックは何も出さなかった）と ja-mix（です・ます・句読点の混在・旧来の鍵・data-steps・モーフの相手がない・答えが数と同時に開く m-predict・答えが出ない m-predict）と
+// 編集アプリの品質チェックは何も出さなかった）と ja-mix（です・ます・句読点の混在・旧来の鍵・data-steps・モーフの相手がない・答えが数と同時に開く m-predict・答えが出ない m-predict・本文の字数が多い枚 bodyLong）と
 // ja-geometry（パーツの印 data-part を付けた手書きの SVG。描いた図の形の点検 R-geometry の 4 つの警告が 1 つずつ、同じ値で出る。kit/core/geometry-check.mjs。
 // 分裂期の細胞で、途中のステップだけ染色体が細胞の外に出る geoOutsideFrame（handoff #46）も 1 つ、同じ値で出る。対照のスライドには出ない。
 // 流れ図の data-within="Cell"（名前の形に合わない値）が geoBadMarkName を 1 つ、同じ値で出し、修正依頼に入る。
@@ -65,7 +65,7 @@ const WANT = {
   'ja-kicker': ['kickerLong', 'kickerPlace', 'kickerSlide', 'bookmarkDup', 'bookmarkLong'],
   'en-kicker': ['kickerLong', 'kickerPlace', 'kickerSlide', 'bookmarkDup', 'bookmarkLong'],
   'ja-geometry': GEO,
-  'ja-mix': ['readingGap', 'desuMasu', 'punctMixed', 'legacyDataKey', 'legacyIndex', 'legacyStepAttr', 'morphNoSrc', 'build', 'narrMissing', 'predictAnswerWithCount', 'predictAnswerNeverShown'],
+  'ja-mix': ['readingGap', 'desuMasu', 'punctMixed', 'legacyDataKey', 'legacyIndex', 'legacyStepAttr', 'morphNoSrc', 'build', 'narrMissing', 'predictAnswerWithCount', 'predictAnswerNeverShown', 'bodyLong'],
 };
 
 // ---------------------------------------------------------------- 0. 許す一覧そのもの
@@ -237,7 +237,7 @@ try {
     }
     ok(!missing.length, `parity ${name}: every code the command line reports is in the editor's check, or listed in CLI_ONLY (${cliCodes.length} codes)` + (missing.length ? ': missing ' + missing.join(', ') : ''));
     // 同じ code はスライドも同じ（スライドごとの指摘：rawMath・desuMasu など、本文と台本と原稿から見るもの）
-    for (const code of ['rawMath', 'desuMasu', 'punctMixed', 'narrFormula', 'narrNote', 'markMissing', 'imgAlt', 'svgName', 'linkUnknown', 'linkNumber', 'linkStepRange', 'morphNoSrc', 'legacyDataKey', 'legacyIndex', 'predictAnswerWithCount', 'predictAnswerNeverShown', 'compLayout', ...GEO, 'geoTateSlides', 'kickerLong', 'kickerPlace', 'kickerSlide']) {
+    for (const code of ['rawMath', 'desuMasu', 'punctMixed', 'narrFormula', 'narrNote', 'markMissing', 'imgAlt', 'svgName', 'linkUnknown', 'linkNumber', 'linkStepRange', 'morphNoSrc', 'legacyDataKey', 'legacyIndex', 'predictAnswerWithCount', 'predictAnswerNeverShown', 'compLayout', ...GEO, 'geoTateSlides', 'kickerLong', 'kickerPlace', 'kickerSlide', 'bodyLong']) {
       const a = CLI[name].filter((x) => x.code === code).map((x) => `${x.slide}:${x.sev}`).sort().join(' ');
       const b = results.filter((x) => x.code === code).map((x) => `${x.i === null ? null : x.i + 1}:${x.sev}`).sort().join(' ');
       if (a || b) ok(a === b, `parity ${name}: ${code} on the same slides with the same severity (cli “${a}”, editor “${b}”)`);
