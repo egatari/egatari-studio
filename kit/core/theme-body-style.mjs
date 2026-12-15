@@ -106,3 +106,11 @@ export function themeBodyWarnings(css, name, metrics) {
     .filter((r) => r.kind === 'font' || !bodyDeclared)
     .map((r) => `theme-body: theme "${name}": ${r.selector} { ${r.prop}: ${r.value} } ${r.kind === 'box' ? 'moves the body text area without declaring it in theme.json "metrics"' : 'changes the body text size'}`);
 }
+
+// 品質チェックの日本語の知らせ（kit/check-messages.mjs の themeBodyStyle）：themeBodyWarnings の警告 1 つを日本語に。形が合わなければ英語のまま
+export function bodyWarningJa(w) {
+  const s = String(w).replace(/^theme-body: /, '').replace(/^theme "[^"]*": /, '');
+  const m = s.match(/^(.*\}) (moves the body text area without declaring it in theme\.json "metrics"|changes the body text size)$/);
+  if (!m) return s;
+  return m[2].startsWith('moves') ? `${m[1]} が本文の表示領域を動かしている（theme.json の metrics で宣言していない）` : `${m[1]} が本文の文字サイズを変えている`;
+}
