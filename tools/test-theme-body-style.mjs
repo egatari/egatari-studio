@@ -5,13 +5,16 @@
 //    @media の中も読み、@keyframes は読まない。見出し・結論の行・表紙・疑似要素・CSS 変数・大きさのない font の略記は当たらない
 // 2. 宣言：theme.json の metrics で本文の場所を宣言したテーマは box を知らせない（docs/contract.md §12）。font はいつも知らせる
 // 3. 同梱のテーマ（themes/）はどれも当たらない
-// 4. 組み立て：原稿のフォルダのテーマが .body を動かすと、組み立ての警告に「theme-body: …」が 1 つ。宣言のある theme-metrics-wide は出ない
+// 4. 日本語の知らせ：themeBodyStyle・themeMetricsInvalid の一覧は、組み立ての警告（英語）の形をすべて日本語にする（kit/core の bodyWarningJa・metricsWarningJa）
+// 5. 組み立て：原稿のフォルダのテーマが .body を動かすと、組み立ての警告に「theme-body: …」が 1 つ。宣言のある theme-metrics-wide は出ない
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { themeBodyRules, themeBodyWarnings } from '../kit/core/theme-body-style.mjs';
+import { themeBodyRules, themeBodyWarnings, bodyWarningJa } from '../kit/core/theme-body-style.mjs';
+import { applyMetrics, metricsWarningJa, DEFAULT_METRICS } from '../kit/core/theme-metrics.mjs';
+import { message } from '../kit/check-messages.mjs';
 import { buildPortable } from '../kit/build.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -44,6 +47,28 @@ await t('declared: a theme that declares the body place in metrics is not told a
   const w = themeBodyWarnings(css, 't', { body: { left: 48, right: 48, top: 80, floor: 680, line: 46 } });
   assert.equal(w.length, 1);
   assert.match(w[0], /^theme-body: theme "t": \.body p \{ font-size: 28px \} changes the body text size$/);
+});
+// 英語が残っていないか：項目名（metrics.…・body.top など）・CSS・JSON の値を除いて、英字の語がない
+const noEnglish = (s) => s.replace(/(?:metrics|body|concl|tate|cast|theme)\.[\w.]+|metrics|\{[^{}]*\}|"[^"]*"|\.\w[\w.-]*/g, '').match(/[A-Za-z]{3,}/g);
+await t('Japanese: every theme-body and theme-metrics warning shape reads in Japanese in the quality check', () => {
+  const body = themeBodyWarnings('.body{top:80px} .slide .body p{font-size:28px}', 't');
+  const ja = body.map(bodyWarningJa);
+  assert.deepEqual(ja, ['.body { top: 80px } が本文の表示領域を動かしている（theme.json の metrics で宣言していない）', '.slide .body p { font-size: 28px } が本文の文字サイズを変えている']);
+  const D = DEFAULT_METRICS;
+  const raws = [[1], { v: 2 }, { v: 1, extra: {} }, { v: 1, body: { extra: 1 } }, { v: 1, body: 3 }, { v: 1, body: { left: -1 } }, { v: 1, body: { line: 0 } },
+    { v: 1, body: { top: 600 } }, { v: 1, concl: { top: 700 } }, { v: 1, body: { top: 690 } }, { v: 1, body: { top: 690 }, concl: { top: 710, height: 10 } }, { v: 1, body: { left: 600, right: 600 } },
+    { v: 1, tate: { conclRight: 1200 } }, { v: 1, tate: { left: 1200 } }, { v: 1, cast: { band: 500 } }, { v: 1, cast: { head: 700 } }];
+  const warns = raws.flatMap((r) => applyMetrics(D, r, 't').warnings);
+  assert.ok(warns.length >= raws.length, `${warns.length} warnings`);
+  for (const w of warns) {
+    const j = metricsWarningJa(w);
+    assert.equal(noEnglish(j), null, `${w}\n  → ${j}`);
+    assert.doesNotMatch(j, /^theme /);
+  }
+  assert.equal(metricsWarningJa(applyMetrics(D, { v: 1, body: { left: -1 } }, 't').warnings[0]), `metrics.body.left は 0 以上 1280 以下の数にする（スライドの 1280×720 の px。書いた値は -1）。親のテーマの値 ${D.body.left} にした`);
+  const m = message('ja', 'themeMetricsInvalid', { theme: 't', list: warns.slice(0, 2).map((w) => w.replace(/^theme-metrics: /, '')) });
+  assert.match(m, /使えない値がある：metrics がオブジェクトでない（\[1\]）。metrics 全体を使わず、親のテーマの値にした；metrics\.v が 1 でない（2）/);
+  assert.match(message('ja', 'themeBodyStyle', { theme: 't', list: body.map((w) => w.replace(/^theme-body: /, '')) }), /変えている：\.body \{ top: 80px \} が本文の表示領域を動かしている/);
 });
 await t('bundled themes: none moves the body box or changes the body text size', () => {
   const dir = path.join(ROOT, 'themes');

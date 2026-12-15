@@ -7,7 +7,8 @@ import { plural } from './core/plural.mjs';
 import { catalogueMessage } from './core/parts2.mjs';
 import { LEGACY_PARTS_MESSAGES } from './core/legacy-parts.mjs';
 import { CAST_MESSAGES } from './core/cast.mjs';
-import { DEFAULT_METRICS, limitsOf } from './core/theme-metrics.mjs';
+import { DEFAULT_METRICS, limitsOf, metricsWarningJa } from './core/theme-metrics.mjs';
+import { bodyWarningJa } from './core/theme-body-style.mjs';
 import { quoteJa } from './core/quote-ja.mjs';
 import { PREDICT_COUNT_STEP } from './core/predict-steps.mjs';
 import { ARTICLE_MESSAGES, articleMessage } from './core/article-messages.mjs';
@@ -249,10 +250,10 @@ export const MESSAGES = {
     en: (a) => `the body text area is larger than the theme places it (top ${a.top}px, left ${a.left}px, right ${a.right}px; the theme has top ${a.dTop}px, left ${a.dLeft}px, right ${a.dRight}px): do not move the body box (.body) with the file's CSS. Move explanation that does not fit into the script, and proofs or detailed tables into an appendix chapter or the book; a theme that changes the area declares it in metrics in theme.json` },
   // テーマの CSS が本文の表示領域・字の大きさを変える（kit/core/theme-body-style.mjs。組み立ての警告をデッキに 1 回にまとめる）
   themeBodyStyle: { rule: 'R-fit',
-    ja: (a) => `テーマ「${a.theme}」の CSS が本文の表示領域か文字サイズを変えている：${a.list.join('；')}。テーマは色・字の形・飾りを変えるもので、本文の文字サイズは変えない。本文の表示領域を変えるときは theme.json の metrics で宣言する（docs/contract.md §12）。入らない説明は台本に、証明や細かい表は付録の章か本に移す`,
+    ja: (a) => `テーマ「${a.theme}」の CSS が本文の表示領域か文字サイズを変えている：${a.list.map(bodyWarningJa).join('；')}。テーマは色・字の形・飾りを変えるもので、本文の文字サイズは変えない。本文の表示領域を変えるときは theme.json の metrics で宣言する（docs/contract.md §12）。入らない説明は台本に、証明や細かい表は付録の章か本に移す`,
     en: (a) => `the CSS of the theme “${a.theme}” changes the body text area or the text size: ${a.list.join('; ')}. A theme changes colours, typefaces and decoration, not the body text size; a theme that changes the body text area declares it in metrics in theme.json (docs/contract.md §12). Move explanation that does not fit into the script, and proofs or detailed tables into an appendix chapter or the book` },
   themeMetricsInvalid: {
-    ja: (a) => `テーマ「${a.theme}」の寸法の宣言（theme.json の metrics）に使えない値がある：${a.list.join('；')}。その値の代わりに親のテーマ（なければ既定）の値で品質チェックした：theme.json の metrics を修正する（docs/contract.md §12、node tools/theme-metrics.mjs measure <テーマ> で描いた箱の値を出せる）`,
+    ja: (a) => `テーマ「${a.theme}」の寸法の宣言（theme.json の metrics）に使えない値がある：${a.list.map(metricsWarningJa).join('；')}。その値の代わりに親のテーマ（なければ既定）の値で品質チェックした：theme.json の metrics を修正する（docs/contract.md §12、node tools/theme-metrics.mjs measure <テーマ> で描いた箱の値を出せる）`,
     en: (a) => `the theme “${a.theme}” declares geometry (metrics in theme.json) that cannot be used: ${a.list.join('; ')}. The quality check used the parent theme's (or the default) values instead: fix metrics in theme.json (docs/contract.md §12; node tools/theme-metrics.mjs measure <theme> prints the rendered values)` },
   fontsExtraMissing: {
     ja: (a) => `フォント（${(a.fonts || []).join('・')}）は別のパッケージ ${a.pkg} にあり、インストールされていないのでファイルに含まれない（開く端末のフォントで表示される）：${a.install} でインストールして再ビルドする（npx なら npx -p egatari -p ${a.pkg} egatari …）。または既定のフォントのテーマにする`,
