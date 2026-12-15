@@ -3216,7 +3216,8 @@ DECK.charKeys = function(on){
   return !CHAR_OFF;
 };
 // 切っているときの 1 文字のキーか（修飾キー付きは 1 文字のキーでない）
-DECK.charKeyOff = function(e){ return CHAR_OFF && !!e && typeof e.key === "string" && e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey; };
+// ツールバーのボタンが投げるキー（kit/tools.js の press() が egatariButton の印を付ける）は止めない。Egatari Viewer が中継するキーは送りのキーだけで、印はない
+DECK.charKeyOff = function(e){ return CHAR_OFF && !!e && !e.egatariButton && typeof e.key === "string" && e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey; };
 // キーを受けた要素（影の木の中の欄も composedPath の先頭で見る）
 function keyTarget(e){
   var t = e.composedPath ? e.composedPath()[0] : e.target;

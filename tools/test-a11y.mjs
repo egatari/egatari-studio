@@ -174,11 +174,25 @@ await p.keyboard.press('ArrowRight'); await settle(p);
 ok(await p.evaluate(() => DECK.state().slide > 1 || DECK.state().step > 0), '矢印は効く');
 await p.reload(); await ready(p);
 ok(await p.evaluate(() => DECK.charKeys() === false), '開き直しても切ったまま（この端末に覚えている）');
-await p.evaluate(() => DECK.tools.help(true));
+// 切っている間もツールバーのボタンは効く（handoff #198：ボタンは press() で 1 文字のキーを投げるので、印がないと止まって戻せなかった）。
+// ボタンにフォーカスして Enter で押す（ボタンの経路を通る。Enter は 1 文字のキーでない）
+const pressBtn = async (name) => { await p.focus(`#dt-cb [data-b="${name}"]`); await p.keyboard.press('Enter'); await settle(p); };
+await p.evaluate(() => DECK.go(1, 1, false)); await settle(p);
+const capBefore = await p.evaluate(() => DECK.captions());
+await pressBtn('cap');
+ok(await p.evaluate((b) => DECK.captions() !== b, capBefore), '切っている間も、字幕のボタンで字幕が切り替わる');
+await pressBtn('cap');
+await pressBtn('help');
+ok(await p.evaluate(() => { const h = document.getElementById('dt-help'); return !!h && h.getClientRects().length > 0 && h.contains(document.activeElement); }), '切っている間も、ツールバーの ? のボタンでキーの一覧が開く');
 ok(await p.evaluate(() => !document.getElementById('dt-charkeys').checked), 'キーの一覧のチェックボックスも外れている');
 await p.focus('#dt-charkeys'); await p.keyboard.press(' ');
 ok(await p.evaluate(() => DECK.charKeys() === true && localStorage.getItem('deck-charkeys') === null), 'チェックを付け直すと戻り、覚えたものを消す');
 await p.keyboard.press('Escape');
+await settle(p);
+const capOn = await p.evaluate(() => DECK.captions());
+await p.keyboard.press('s'); await settle(p);
+ok(await p.evaluate((b) => DECK.captions() !== b, capOn), 'ボタンで開いた一覧でチェックを付け直すと、s（字幕）がまた効く');
+await p.keyboard.press('s'); await settle(p);
 await p.evaluate(() => DECK.go(0, 0, false)); await settle(p);
 
 // ---- 字幕（s）

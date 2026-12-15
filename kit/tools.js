@@ -811,7 +811,8 @@ if (RA){
 
 // ---------------------------------------------------------------- 操作の帯とキーの一覧（?）
 // ボタンはキーを押したのと同じにする（deck.js のキーも、この道具のキーも、同じ経路を通る）
-function press(k, shift){ document.dispatchEvent(new KeyboardEvent("keydown", {key: k, shiftKey: !!shift, bubbles: true, cancelable: true})); }
+// ボタンから来たことを印にする（egatariButton）：1 文字のキーを切っていても、ボタンは効く（DECK.charKeyOff。切ったあと ? のボタンで戻せる。handoff #198）
+function press(k, shift){ var ev = new KeyboardEvent("keydown", {key: k, shiftKey: !!shift, bubbles: true, cancelable: true}); ev.egatariButton = true; document.dispatchEvent(ev); }
 var JA = DECK.ja !== false;
 var TIP = JA
   ? {prev: "前へ", next: "次へ", auto: "再生", laser: "レーザーポインター", pen: "ペン", vpen: "消えるペン", clear: "書き込みを消去", over: "スライド一覧", view: "表示",
