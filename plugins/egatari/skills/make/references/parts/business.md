@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # business のパーツ
 
-指示のバージョン：6ffe3908
+指示のバージョン：c9eb174b
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|
