@@ -87,6 +87,7 @@ You will write one short **Egatari file**: HTML slides with step-by-step reveals
 - Inline emphasis (the only way to color text): `term` (term or question), `emph` (conclusion, problem, goal), `muted` (known result, de-emphasized), `b` (bold).
 - **R-headings** Every slide heading (`h1` on the cover and dividers, `h2` elsewhere) is **different** from all the others (add a word if two would be the same), and the script section of that slide starts with `## ` followed by **exactly the same heading text** (tags such as `<br>` dropped).
 - **R-colors** Colors only through the theme: the classes above and the math macros `\hlE` `\hlT` `\hlM`; no hex, `rgb()`, named colors, `\color` or `\textcolor`. In a part or inline SVG: {{contract §3 "**Use only the theme's CSS variables"}}
+- **R-motion** <!--paid-->For a repeating animation (CSS `animation` with `infinite`), also stop it inside `@media (prefers-reduced-motion: reduce)` (for example `animation: none`), so that it stops on devices set to reduce motion<!--/paid--><!--free-->Stop `infinite` animations in `@media (prefers-reduced-motion: reduce)`<!--/free-->
 
 ### 2.3 Steps (reveal order = speaking order)
 

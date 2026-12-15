@@ -16,6 +16,7 @@ import { cautionFindings } from './caution.mjs';
 import { bookmarkFindings } from './bookmark.mjs';
 import { tateMixFindings } from './tate-mix.mjs';
 import { scriptUnclosedFindings } from './script-unclosed.mjs';
+import { motionLoopFindings } from './motion-loop.mjs';
 import { predictStepProblems } from './predict-steps.mjs';
 import { parseNarration, normalizeKey, noteProblems, faceProblems, langSpanProblems, MARK_EFFECTS } from './narration-parse.mjs';
 import { narrationLang, textLang, formulaLike, formulaText } from './narration-lint.mjs';
@@ -32,6 +33,8 @@ export function sourceFindings({ deck, narration = '', voiceLang } = {}) {
   for (const f of tateMixFindings(deck)) add(f.i, f.sev, f.code, f.a);
   // 閉じていない <script>（#96。kit/core/script-unclosed.mjs、コマンド版と同じ）
   for (const f of scriptUnclosedFindings(deck)) add(f.i, f.sev, f.code, f.a);
+  // 止まらない繰り返しの動き（kit/core/motion-loop.mjs、コマンド版と同じ）
+  for (const f of motionLoopFindings(deck)) add(f.i, f.sev, f.code, f.a);
   const ids = analyzeSlideIds(deck);
   for (const p of ids.problems) add(p.slide, p.sev, 'slideId', { msg: p.msg });
   for (const s of ids.slides) {

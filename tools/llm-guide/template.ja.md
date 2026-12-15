@@ -87,6 +87,7 @@ R-dialogue の Expert と Novice の掛け合い（依頼されたときだけ�
 - 字の強調（色を付ける唯一の方法）：`term`（用語・問い）、`emph`（結論・問題・目標）、`muted`（既知の結果・控えめ）、`b`（太字）
 - **R-headings** スライドの見出し（表紙と扉は `h1`、ほかは `h2`）は**すべて違う**ものにする（同じなら語を追加する）。そのスライドの台本の節は `## ` に続けて**見出しとまったく同じ文字列**で始める（`<br>` などのタグは除く）
 - **R-colors** 色はテーマだけで：上の class と式のマクロ `\hlE` `\hlT` `\hlM`。16 進・`rgb()`・色の名前・`\color`・`\textcolor` は使わない。パーツや SVG の中では：{{contract §3 "**色はテーマの CSS 変数だけ"}}
+- **R-motion** <!--paid-->繰り返す動き（CSS の `animation` の `infinite`）には、`@media (prefers-reduced-motion: reduce)` の中で止める書き方（`animation: none` など）を添える。視差効果を減らす設定の端末では止まる<!--/paid--><!--free-->`infinite` の動きは `@media (prefers-reduced-motion: reduce)` の中で止める<!--/free-->
 
 ### 2.3 ステップ（出す順 = 話す順）
 

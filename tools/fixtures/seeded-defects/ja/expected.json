@@ -110,6 +110,9 @@
     ],
     "C-keys": [
       "keyLike"
+    ],
+    "R-motion": [
+      "motionLoop"
     ]
   },
   "alsoAllowed": {

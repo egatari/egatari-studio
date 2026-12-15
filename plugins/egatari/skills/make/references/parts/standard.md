@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # standard のパーツ
 
-指示のバージョン：c9eb174b
+指示のバージョン：2d2717f9
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|

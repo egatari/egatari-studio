@@ -198,6 +198,8 @@ const steps = [
   // モーフの切り替え（handoff #126）：対応しない要素の帯・地が途中で白く抜けない（sumi・business・default の 9 コマ）
   ['test-morph-frames', ['tools/test-morph-frames.mjs', path.join(tmp, 'morph-frames')]],
   ['test-a11y', ['tools/test-a11y.mjs', MIN, path.join(tmp, 'a11y')]],
+  // 止まらない繰り返しの動き（motionLoop）と、動きを減らす設定で作成者の CSS の動きを終わりの形へ飛ばす（kit/base.css）
+  ['test-motion-loop', ['tools/test-motion-loop.mjs', path.join(tmp, 'motion-loop')]],
   // 並んでいないうちに起動したデッキ（display:none の iframe）を後で出しても、ふつうの起動と画素まで同じ（contract §3：mount は舞台が並んでから）
   ['test-mount-hidden', ['tools/test-mount-hidden.mjs', path.join(tmp, 'mount-hidden')]],
   ['test-forward-compat', ['tools/test-forward-compat.mjs', path.join(tmp, 'forward-compat')]],
