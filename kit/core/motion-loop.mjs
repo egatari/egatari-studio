@@ -58,11 +58,14 @@ export function motionLoopPartFindings(code, part, where) {
 
 // JS の注釈（// の行と /* */）を外す。文字列（' " `）と正規表現の中の // は残す（url(http://…) などを壊さない）。
 // テンプレートの ${…} の中は JS として読む。文字列の中の /* */ は CSS の注釈なので、呼ぶ側で別に外す。
-// 正規表現の見分けは、直前の意味のある字が式の始まりにしか来ないもの（( , = : [ ! & | ? { } ; + - * % < > ~ ^ と行の始め）のときだけ
+// 正規表現の見分け：直前の意味のある字が式の始まりにしか来ないもの（( , = : [ ! & | ? { } ; + - * % < > ~ ^ とファイルの始め）か、
+// 直前の語が式の前に来るキーワード（return・typeof・case など。REGEX_AFTER）のとき。そのほかの語や ) ] の後の / は割り算と読む
+// 割り切り：割り算と読んだ / の後に引用符があると、行の残りを文字列と読み違え、注釈を外し損ねる（数える）か、文字列の中の // から先を外す（見落とす）
 export function stripJsComments(code) {
-  let out = '', i = 0, prev = '';
+  let out = '', i = 0, prev = '', word = '';   // word：直前の語（prev が語の字のときだけ意味がある）
   const n = code.length, stack = [];   // stack：テンプレートの ${ の入れ子（その中の { の深さ）
   const REGEX_BEFORE = /[(,=:[!&|?{};+\-*%<>~^]/;
+  const REGEX_AFTER = new Set(['return', 'typeof', 'case', 'throw', 'yield', 'await', 'void', 'delete', 'new', 'in', 'of', 'instanceof', 'else', 'do']);
   const quoted = (q, s = q) => {   // i は開きの引用符の次（${…} の後の続きでは s = ''）。閉じの次まで写す
     while (i < n) {
       const c = code[i];
@@ -83,7 +86,7 @@ export function stripJsComments(code) {
       if (stack[stack.length - 1] === 0) { stack.pop(); out += '}'; i++; out += quoted('`', ''); prev = '`'; continue; }
       stack[stack.length - 1]--;
     }
-    if (c === '/' && (prev === '' || REGEX_BEFORE.test(prev))) {   // 正規表現：閉じの / まで写す（[…] の中の / は閉じでない）
+    if (c === '/' && (prev === '' || REGEX_BEFORE.test(prev) || (/[\w$]/.test(prev) && REGEX_AFTER.has(word)))) {   // 正規表現：閉じの / まで写す（[…] の中の / は閉じでない）
       let s = '/', cls = false; i++;
       while (i < n && code[i] !== '\n') {
         const x = code[i]; s += x; i++;
@@ -92,6 +95,7 @@ export function stripJsComments(code) {
       }
       out += s; prev = '/'; continue;
     }
+    if (/[\w$]/.test(c)) word = /[\w$]/.test(out[out.length - 1] || '') ? word + c : c;
     out += c; i++;
     if (!/\s/.test(c)) prev = c;
   }
