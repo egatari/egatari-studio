@@ -4,6 +4,7 @@
 //    animation を書き直していれば出ない。有限の回数・注釈の中・reduce の塊の中だけの infinite・ほかの @media で止めるだけ（警告は出る）
 // 1b. 作業フォルダのパーツ（components/<名前>/index.js。handoff #195）：組み立ての stats.motionLoopParts に 1 パーツ 1 回、パーツの名前とファイルを添える。
 //     reduce の塊があれば出ない。部品庫のパーツ（vendor/ の写し）は読まない。知らせの文にパーツの名前が入る
+//     JS の注釈（// の行・/* */）の中の infinite は数えない。文字列・テンプレート・正規表現の中の // は注釈でない（url(http://…) を壊さない）
 // 2. 編集アプリの道筋（kit/core/check-source.mjs の sourceFindings）にも同じ警告が出る
 // 3. プレーヤー（ブラウザ）：作成者の CSS の infinite の動きは、動きを減らす設定（reduce）では動かずに止まり（running の動きがなく、時間をおいても形が同じ）、
 //    設定のない端末（no-preference）では今まで通り動く（running で、形が変わる）。動画の書き出しの ?mode=video も、設定がなければ動く
@@ -12,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { motionLoopFindings } from '../kit/core/motion-loop.mjs';
+import { motionLoopFindings, stripJsComments } from '../kit/core/motion-loop.mjs';
 import { sourceFindings } from '../kit/core/check-source.mjs';
 import { buildPortable, build } from '../kit/build.mjs';
 import { message } from '../kit/check-messages.mjs';
@@ -95,6 +96,14 @@ await t('working-folder part: quiet when its CSS stops the animation under reduc
   assert.deepEqual(partDeck('part-name', { 'components/spin/index.js': SPIN2('.sp{animation: infinite-scroll 1s linear}') }), []);
   const v1 = partDeck('part-v1', { 'egatari.json': '{}', 'components/spin/index.js': "DECK.define('m-spin', class extends DECK.MotionElement { render() { this.innerHTML = '<style>.sp{animation: sp 1s infinite}</style>'; } });\n" });
   assert.deepEqual(v1.map((f) => f.a.where), ['components/spin/index.js']);
+});
+await t('working-folder part: an infinite inside a JS comment (// or /* */) is not counted; // inside a string, a template or a regex is not a comment', () => {
+  const js = "// .sp{animation: sp 1s infinite}\nconst a = 1; // .x{animation: x 2s infinite}\n/* .y{animation: y 1s infinite} */\n";
+  assert.deepEqual(partDeck('part-jscomment', { 'components/spin/index.js': js + SPIN2('.sp{animation: sp 1s linear}') }), []);
+  const kept = partDeck('part-url', { 'components/spin/index.js': "const U = 'http://e.com/'; const R = /https?:\\/\\//;\n" + SPIN2('.sp{background:url(http://e.com/a.png); animation: sp 1s infinite}') });
+  assert.deepEqual(kept.map((f) => f.a.n), [1], JSON.stringify(kept));
+  assert.equal(stripJsComments("const u = 'http://x'; // c\nconst t = `a${f({k: 1}) /* c */}b // keep`; x = a / b; // c\nif (/[/]/.test(s)) {} // c"),
+    "const u = 'http://x'; \nconst t = `a${f({k: 1})  }b // keep`; x = a / b; \nif (/[/]/.test(s)) {} ");
 });
 await t('player: under reduce, the author\'s infinite animation does not run or move (it jumps to its end)', async () => {
   assert.deepEqual(await state('reduce'), { running: 0, moved: false });

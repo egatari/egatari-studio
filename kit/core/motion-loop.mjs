@@ -52,6 +52,48 @@ export function motionLoopFindings(src) {
 //   motionLoopPartFindings(code, part, where) → [{i: null, sev: 'warn', code: 'motionLoop', a: {n, decls, part, where}}]
 export function motionLoopPartFindings(code, part, where) {
   if (typeof code !== 'string' || !code) return [];
-  const a = loopOf([code.replace(/\/\*[\s\S]*?\*\//g, '')]);
+  const a = loopOf([stripJsComments(code).replace(/\/\*[\s\S]*?\*\//g, '')]);
   return a ? [{ i: null, sev: 'warn', code: 'motionLoop', a: { ...a, part, where } }] : [];
+}
+
+// JS の注釈（// の行と /* */）を外す。文字列（' " `）と正規表現の中の // は残す（url(http://…) などを壊さない）。
+// テンプレートの ${…} の中は JS として読む。文字列の中の /* */ は CSS の注釈なので、呼ぶ側で別に外す。
+// 正規表現の見分けは、直前の意味のある字が式の始まりにしか来ないもの（( , = : [ ! & | ? { } ; + - * % < > ~ ^ と行の始め）のときだけ
+export function stripJsComments(code) {
+  let out = '', i = 0, prev = '';
+  const n = code.length, stack = [];   // stack：テンプレートの ${ の入れ子（その中の { の深さ）
+  const REGEX_BEFORE = /[(,=:[!&|?{};+\-*%<>~^]/;
+  const quoted = (q, s = q) => {   // i は開きの引用符の次（${…} の後の続きでは s = ''）。閉じの次まで写す
+    while (i < n) {
+      const c = code[i];
+      if (c === '\\') { s += c + (code[i + 1] ?? ''); i += 2; continue; }
+      if (q === '`' && c === '$' && code[i + 1] === '{') { s += '${'; i += 2; stack.push(0); return s; }
+      s += c; i++;
+      if (c === q || (q !== '`' && c === '\n')) return s;
+    }
+    return s;
+  };
+  while (i < n) {
+    const c = code[i], d = code[i + 1];
+    if (c === '/' && d === '/') { while (i < n && code[i] !== '\n') i++; continue; }
+    if (c === '/' && d === '*') { const e = code.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; out += ' '; continue; }
+    if (c === '"' || c === "'" || c === '`') { i++; out += quoted(c); prev = c; continue; }
+    if (stack.length && c === '{') stack[stack.length - 1]++;
+    if (stack.length && c === '}') {
+      if (stack[stack.length - 1] === 0) { stack.pop(); out += '}'; i++; out += quoted('`', ''); prev = '`'; continue; }
+      stack[stack.length - 1]--;
+    }
+    if (c === '/' && (prev === '' || REGEX_BEFORE.test(prev))) {   // 正規表現：閉じの / まで写す（[…] の中の / は閉じでない）
+      let s = '/', cls = false; i++;
+      while (i < n && code[i] !== '\n') {
+        const x = code[i]; s += x; i++;
+        if (x === '\\') { s += code[i] ?? ''; i++; continue; }
+        if (x === '[') cls = true; else if (x === ']') cls = false; else if (x === '/' && !cls) break;
+      }
+      out += s; prev = '/'; continue;
+    }
+    out += c; i++;
+    if (!/\s/.test(c)) prev = c;
+  }
+  return out;
 }
