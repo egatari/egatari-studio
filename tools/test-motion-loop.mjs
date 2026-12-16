@@ -104,6 +104,8 @@ await t('working-folder part: an infinite inside a JS comment (// or /* */) is n
   assert.deepEqual(kept.map((f) => f.a.n), [1], JSON.stringify(kept));
   assert.equal(stripJsComments("const u = 'http://x'; // c\nconst t = `a${f({k: 1}) /* c */}b // keep`; x = a / b; // c\nif (/[/]/.test(s)) {} // c"),
     "const u = 'http://x'; \nconst t = `a${f({k: 1})  }b // keep`; x = a / b; \nif (/[/]/.test(s)) {} ");
+  // 先に読み飛ばす判定（infinite の字がないパーツ）は大文字・小文字を区別しない：INFINITE だけのパーツも 1 件
+  assert.deepEqual(partDeck('part-upper', { 'components/spin/index.js': SPIN2('.sp{animation: sp 1s INFINITE}') }).map((f) => f.a.n), [1]);
   // 語の後の正規表現（return /'/ など）：引用符を文字列の始まりと読まない。割り算の後の / は今までどおり
   const ret = "function f(s) { return /'/.test(s) ? '<style>.a{background:url(http://x)} .b{animation:b 1s infinite}</style>' : ''; }\n";
   assert.deepEqual(partDeck('part-return-regex', { 'components/spin/index.js': ret + SPIN2('.sp{animation: sp 1s linear}') }).map((f) => f.a.n), [1]);

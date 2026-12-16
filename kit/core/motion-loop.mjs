@@ -51,7 +51,7 @@ export function motionLoopFindings(src) {
 // 品質チェックのコマンド版（kit/check.mjs）と編集アプリ（app/main.js）が同じものを出す
 //   motionLoopPartFindings(code, part, where) → [{i: null, sev: 'warn', code: 'motionLoop', a: {n, decls, part, where}}]
 export function motionLoopPartFindings(code, part, where) {
-  if (typeof code !== 'string' || !code) return [];
+  if (typeof code !== 'string' || !/infinite/i.test(code)) return [];   // infinite のないパーツは読み進めない（大きなパーツで速く）
   const a = loopOf([stripJsComments(code).replace(/\/\*[\s\S]*?\*\//g, '')]);
   return a ? [{ i: null, sev: 'warn', code: 'motionLoop', a: { ...a, part, where } }] : [];
 }
@@ -62,42 +62,44 @@ export function motionLoopPartFindings(code, part, where) {
 // 直前の語が式の前に来るキーワード（return・typeof・case など。REGEX_AFTER）のとき。そのほかの語や ) ] の後の / は割り算と読む
 // 割り切り：割り算と読んだ / の後に引用符があると、行の残りを文字列と読み違え、注釈を外し損ねる（数える）か、文字列の中の // から先を外す（見落とす）
 export function stripJsComments(code) {
-  let out = '', i = 0, prev = '', word = '';   // word：直前の語（prev が語の字のときだけ意味がある）
-  const n = code.length, stack = [];   // stack：テンプレートの ${ の入れ子（その中の { の深さ）
+  // 大きなパーツでもメモリを確保しすぎないよう、字ごとにつながず、残す区間（from から）を切り出してつなぐ
+  const parts = [], n = code.length, stack = [];   // stack：テンプレートの ${ の入れ子（その中の { の深さ）
+  let i = 0, from = 0, prev = '', word = '', wordEnd = -1;   // word：直前の語、wordEnd：その語の次の位置（語が続くかを見る）
   const REGEX_BEFORE = /[(,=:[!&|?{};+\-*%<>~^]/;
   const REGEX_AFTER = new Set(['return', 'typeof', 'case', 'throw', 'yield', 'await', 'void', 'delete', 'new', 'in', 'of', 'instanceof', 'else', 'do']);
-  const quoted = (q, s = q) => {   // i は開きの引用符の次（${…} の後の続きでは s = ''）。閉じの次まで写す
+  const drop = (to, keep) => { parts.push(code.slice(from, i), keep); i = to; from = to; };   // i から to の手前までを keep に置き換える
+  const quoted = (q) => {   // i は開きの引用符の次。閉じの次まで進む。テンプレートの ${ で止まる
     while (i < n) {
       const c = code[i];
-      if (c === '\\') { s += c + (code[i + 1] ?? ''); i += 2; continue; }
-      if (q === '`' && c === '$' && code[i + 1] === '{') { s += '${'; i += 2; stack.push(0); return s; }
-      s += c; i++;
-      if (c === q || (q !== '`' && c === '\n')) return s;
+      if (c === '\\') { i += 2; continue; }
+      if (q === '`' && c === '$' && code[i + 1] === '{') { i += 2; stack.push(0); return; }
+      i++;
+      if (c === q || (q !== '`' && c === '\n')) return;
     }
-    return s;
   };
   while (i < n) {
     const c = code[i], d = code[i + 1];
-    if (c === '/' && d === '/') { while (i < n && code[i] !== '\n') i++; continue; }
-    if (c === '/' && d === '*') { const e = code.indexOf('*/', i + 2); i = e < 0 ? n : e + 2; out += ' '; continue; }
-    if (c === '"' || c === "'" || c === '`') { i++; out += quoted(c); prev = c; continue; }
+    if (c === '/' && d === '/') { const e = code.indexOf('\n', i); drop(e < 0 ? n : e, ''); continue; }
+    if (c === '/' && d === '*') { const e = code.indexOf('*/', i + 2); drop(e < 0 ? n : e + 2, ' '); continue; }
+    if (c === '"' || c === "'" || c === '`') { i++; quoted(c); prev = c; continue; }
     if (stack.length && c === '{') stack[stack.length - 1]++;
     if (stack.length && c === '}') {
-      if (stack[stack.length - 1] === 0) { stack.pop(); out += '}'; i++; out += quoted('`', ''); prev = '`'; continue; }
+      if (stack[stack.length - 1] === 0) { stack.pop(); i++; quoted('`'); prev = '`'; continue; }
       stack[stack.length - 1]--;
     }
-    if (c === '/' && (prev === '' || REGEX_BEFORE.test(prev) || (/[\w$]/.test(prev) && REGEX_AFTER.has(word)))) {   // 正規表現：閉じの / まで写す（[…] の中の / は閉じでない）
-      let s = '/', cls = false; i++;
+    if (c === '/' && (prev === '' || REGEX_BEFORE.test(prev) || (/[\w$]/.test(prev) && REGEX_AFTER.has(word)))) {   // 正規表現：閉じの / まで進む（[…] の中の / は閉じでない）
+      let cls = false; i++;
       while (i < n && code[i] !== '\n') {
-        const x = code[i]; s += x; i++;
-        if (x === '\\') { s += code[i] ?? ''; i++; continue; }
+        const x = code[i++];
+        if (x === '\\') { i++; continue; }
         if (x === '[') cls = true; else if (x === ']') cls = false; else if (x === '/' && !cls) break;
       }
-      out += s; prev = '/'; continue;
+      prev = '/'; continue;
     }
-    if (/[\w$]/.test(c)) word = /[\w$]/.test(out[out.length - 1] || '') ? word + c : c;
-    out += c; i++;
+    if (/[\w$]/.test(c)) { word = wordEnd === i ? word + c : c; wordEnd = i + 1; if (word.length > 12) word = word.slice(-12); }
+    i++;
     if (!/\s/.test(c)) prev = c;
   }
-  return out;
+  parts.push(code.slice(from));
+  return parts.join('');
 }
