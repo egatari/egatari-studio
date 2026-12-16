@@ -305,6 +305,9 @@ console.log('service worker');
   // what each document of the Viewer saw of its service worker (kept across reloads in sessionStorage): printed when a takeover check fails
   await o.ctx.addInitScript(() => { const L = (m) => { try { const a = JSON.parse(sessionStorage.getItem('__swlog') || '[]'); a.push(`${Date.now() % 1e6} ${m}`); sessionStorage.setItem('__swlog', JSON.stringify(a.slice(-30))); } catch { /* no log */ } };
     L('document'); if (navigator.serviceWorker) { navigator.serviceWorker.addEventListener('message', (e) => L('message ' + JSON.stringify(e.data))); navigator.serviceWorker.addEventListener('controllerchange', () => L('controllerchange'));
+      // the page's requests to a worker (handoff #201: did the launching page send 'activate-if-idle', and to a worker in which state?)
+      const post = ServiceWorker.prototype.postMessage;
+      ServiceWorker.prototype.postMessage = function (m, ...rest) { L(`post ${JSON.stringify(m)} to ${this.state}`); return post.call(this, m, ...rest); };
       const regState = async (when) => { try { const r = await navigator.serviceWorker.getRegistration(); L(`${when}: active ${r && r.active && r.active.state}, waiting ${r && r.waiting && r.waiting.state}, installing ${r && r.installing && r.installing.state}, controlled ${!!navigator.serviceWorker.controller}`); } catch { /* no log */ } };
       addEventListener('DOMContentLoaded', () => { regState('loaded'); setTimeout(() => regState('1 s'), 1000); setTimeout(() => regState('5 s'), 5000); }); } });
   const swDiag = async (p) => { try { return JSON.stringify(await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return { log: JSON.parse(sessionStorage.getItem('__swlog') || '[]'), version: document.getElementById('version').textContent, active: r && r.active && r.active.state, waiting: r && r.waiting && r.waiting.state, caches: await caches.keys(), now: Date.now() % 1e6 }; })); } catch (e) { return 'no diagnostics: ' + e.message; } };
@@ -346,7 +349,7 @@ console.log('service worker');
   await openFixture(o.p, 'lesson.play.ega.html'); const f1 = await lessonFrame(o.p).catch(async (e) => { console.log('service worker log: ' + await swDiag(o.p)); throw e; });
   await f1.evaluate(() => DECK.go(1, 0));
   await o.p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
-  ok(await until(() => o.p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.waiting); }), 15000), 'a new version: it installs and waits');
+  ok(await until(() => o.p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.waiting); }), scaled(15000)), 'a new version: it installs and waits');
   await sleep(1500);
   ok(await o.p.textContent('#version') === v1 && await o.p.$('#lesson') !== null && await f1.evaluate(() => DECK.state().slide) === 2,
     'a new version found while a lesson plays: nothing is swapped (same version, the lesson still at its slide, no reload)');
@@ -396,9 +399,14 @@ console.log('service worker');
   ok(await until(() => p3.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), scaled(15000)) && await p3.textContent('#version') === b2.version,
     'a third version found while the Viewer is in use: it waits (no reload)');
   await p3.evaluate(() => { try { const a = JSON.parse(sessionStorage.getItem('__swlog') || '[]'); a.push(`${Date.now() % 1e6} goto`); sessionStorage.setItem('__swlog', JSON.stringify(a)); } catch { /* no log */ } });
+  // the workers' states while the launch waits (handoff #201): printed with the page's log when the takeover check fails
+  const workers = await o.ctx.newCDPSession(p3), wlog = [];
+  workers.on('ServiceWorker.workerVersionUpdated', (e) => { for (const v of e.versions) wlog.push(`${Date.now() % 1e6} v${v.versionId}:${v.status}/${v.runningStatus}`); });
+  await workers.send('ServiceWorker.enable');
   await p3.goto(site.url, { waitUntil: 'commit', timeout: NEXT_LAUNCH_MS }); await p3.waitForSelector('html[data-ready]', { timeout: NEXT_LAUNCH_MS });   // as above: the takeover may be slow, and the page may reload once
-  { const took = await until(async () => { await p3.waitForSelector('html[data-ready]'); return await p3.textContent('#version') === b3.version; }, 15000);
-    ok(took, `a launch at the start screen (the only window): the waiting version takes over (${b3.version})` + (took ? '' : ' ' + await swDiag(p3))); }
+  { const took = await until(async () => { await p3.waitForSelector('html[data-ready]'); return await p3.textContent('#version') === b3.version; }, scaled(15000));
+    ok(took, `a launch at the start screen (the only window): the waiting version takes over (${b3.version})` + (took ? '' : ' ' + await swDiag(p3) + ' workers ' + JSON.stringify(wlog.slice(-20)))); }
+  await workers.detach().catch(() => {});
   ok(await until(async () => { const k = await p3.evaluate(() => caches.keys()); return k.length === 1 && k[0] === 'egatari-viewer-' + b3.version; }, scaled(10000)), 'activate: only the egatari-viewer- cache of this version remains (the old egatari-play- cache is deleted)');
   // a launch while another window of the Viewer is still open: the worker answers 'busy'; the launching page asks again each second,
   // so when the other window closes during the launch, the waiting version takes over (the previous page of the same tab, still
@@ -416,7 +424,7 @@ console.log('service worker');
   await sleep(1500);
   const waitedForP4 = await p3.textContent('#version') === b3.version;
   await p4.close();
-  { const took = await until(async () => { await p3.waitForSelector('html[data-ready]'); return await p3.textContent('#version') === b4.version; }, 15000);
+  { const took = await until(async () => { await p3.waitForSelector('html[data-ready]'); return await p3.textContent('#version') === b4.version; }, scaled(15000));
     ok(waitedForP4 && took, `a launch while another window plays a lesson, which then closes: the version waits while it is open (${waitedForP4}), then takes over (${b4.version})` + (took ? '' : ' ' + await swDiag(p3))); }
   await o.ctx.close();
   built.version = b4.version; built.files = b4.files; }
