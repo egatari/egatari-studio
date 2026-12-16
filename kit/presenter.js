@@ -9,15 +9,17 @@ var DECK = window.DECK;
 // 画面の言葉（<html lang> が ja 以外なら英語。deck.js の DECK.ja）
 var L = DECK.ja === false
   ? {cur: "Current slide", nextFrame: "Next slide", end: "End", auto: "Autoplay", stop: "Stop", autoKey: "Autoplay (a)", reset: "Reset timer", next: "Next slide", notes: "Script", slide: "Slide ", step: "Step ", none: "(no script)", nextStep: "Next step",
-     laser: "Laser pointer (x)", pen: "Pen (d)", color: "Pen color", vpen: "Fading pen (v)", clear: "Clear ink", over: "Overview on the main window (o)", lect: "Show later steps faintly (l)",
+     laser: "Laser pointer (x)", pen: "Pen (d)", color: "Pen color", vpen: "Fading pen (v)", clear: "Clear ink", over: "Slide overview (o)", lect: "Show later steps faintly (l)",
      feedback: "Send feedback", goPrev: "Previous", goNext: "Next", back: "Back", bmGroup: "Bookmarks", bm: "Bookmark: ", bmBack: "Back to where you were", close: "Close presenter view (p)", screen: "Show slides on the second screen", screenT: "Show the slides fullscreen on the other screen (projector), and this view on this screen", screenNo: "Could not show the slides on a second screen", endShow: "end the presentation", closeEnd: "Close presenter view (the slides stay fullscreen)",
      fileHint: "To show the slides fullscreen on a second screen (a projector) from a file, allow files to manage windows in Chrome: type chrome://settings/content/windowManagement in the address bar, then click Add next to the list of sites allowed to manage windows and enter file:///*. Then open the file again and press p.", fileHintEdge: "To show the slides fullscreen on a second screen (a projector) from a file, allow files to manage windows in Edge: type edge://settings/content/windowManagement in the address bar, add a site to the list of sites allowed to manage windows, and enter file:///*. Then open the file again and press p.", hintClose: "Close", tap: "Click here to control", black: "Black screen", blackT: "The audience screen is black (b, or click it, to return)",
-     legend: [["→/Space", "next"], ["←", "prev"], ["a", "autoplay"], ["b", "black screen"], ["x", "laser pointer"], ["d", "pen"], ["v", "fading pen"], ["o", "overview"], ["Esc", "exit tool / close"], ["p", "close"]]}
+     ovTitle: "Slide overview", ovHint: "Arrows to select · Enter / click to move the slides (this view stays) · Esc to close", ovCur: "current", ovBm: "Bookmark: ",
+     legend: [["→/Space", "next"], ["←", "prev"], ["a", "autoplay"], ["b", "black screen"], ["x", "laser pointer"], ["d", "pen"], ["v", "fading pen"], ["o", "overview"], ["Shift+o", "overview on the slides"], ["12 Enter", "go to slide"], ["Esc", "exit tool / close"], ["p", "close"]]}
   : {cur: "今の画面", nextFrame: "次のスライド", end: "終わり", auto: "自動再生", stop: "停止", autoKey: "自動再生（a）", reset: "経過時間を戻す", next: "次のスライド", notes: "台本", slide: "スライド ", step: "ステップ ", none: "（台本なし）", nextStep: "次のステップ",
-     laser: "レーザーポインター（x）", pen: "ペン（d）", color: "ペンの色", vpen: "消えるペン（v）", clear: "書き込みを消去", over: "本体でスライド一覧（o）", lect: "先のステップを薄く見せる（l）",
+     laser: "レーザーポインター（x）", pen: "ペン（d）", color: "ペンの色", vpen: "消えるペン（v）", clear: "書き込みを消去", over: "スライド一覧（o）", lect: "先のステップを薄く見せる（l）",
      feedback: "フィードバックを送信", goPrev: "前へ", goNext: "次へ", back: "戻る", bmGroup: "しおり", bm: "しおり：", bmBack: "元の位置に戻る", close: "発表者ビューを閉じる（p）", screen: "スライドを 2 つ目の画面に出す", screenT: "スライドをもう 1 つの画面（プロジェクター）に全画面で出し、この表示をこの画面に置く", screenNo: "スライドを 2 つ目の画面に出せませんでした", endShow: "発表を終える", closeEnd: "発表者ビューを閉じる（スライドの全画面は残る）",
      fileHint: "ファイルのままスライドを 2 つ目の画面（プロジェクター）に全画面で出すには、Chrome の設定で、ファイルにウィンドウの管理を許可します。アドレスバーに chrome://settings/content/windowManagement と入れ、「全ディスプレイのウィンドウ管理が許可されています」の「追加」で file:///* と入れてください。設定したら、ファイルを開き直して p を押してください。", fileHintEdge: "ファイルのままスライドを 2 つ目の画面（プロジェクター）に全画面で出すには、Edge の設定で、ファイルにウィンドウの管理を許可します。アドレスバーに edge://settings/content/windowManagement と入れ、許可するサイトの一覧にサイトを追加して file:///* と入れてください。設定したら、ファイルを開き直して p を押してください。", hintClose: "閉じる", tap: "ここを押すと操作できます", black: "暗転中", blackT: "本体の画面を暗転しています（b か、本体の画面のクリックで戻る）",
-     legend: [["→/Space", "次"], ["←", "前"], ["a", "自動再生"], ["b", "暗転"], ["x", "レーザーポインター"], ["d", "ペン"], ["v", "消えるペン"], ["o", "一覧"], ["Esc", "解除・閉じる"], ["p", "閉じる"]]};
+     ovTitle: "スライド一覧", ovHint: "矢印で選ぶ · Enter / クリックで本体のスライドだけが移る · Esc で閉じる", ovCur: "今のスライド", ovBm: "しおり：",
+     legend: [["→/Space", "次"], ["←", "前"], ["a", "自動再生"], ["b", "暗転"], ["x", "レーザーポインター"], ["d", "ペン"], ["v", "消えるペン"], ["o", "一覧"], ["Shift+o", "本体で一覧"], ["12 Enter", "そのスライドへ"], ["Esc", "解除・閉じる"], ["p", "閉じる"]]};
 // 道具のボタン：[絵の名前, キー（DECK.ptools.key に渡す）, 表示するキー]
 // Edge か（#145）：Edge にも getScreenDetails があり、設定の場所（edge://）と言葉が Chrome と違う。brands の無い版は UA の "Edg/" で見る
 function isEdge(){
@@ -39,6 +41,11 @@ DECK.presenterView = function(){
     update();
   }).catch(function(){});
   document.documentElement.classList.add("presenter");
+  // スライド一覧（handoff #200）の名前：body を置き換える前に、スライドの題としおりの名前を読んでおく（縮図は ?view= の枠で描く）
+  var OVS = [].map.call(document.querySelectorAll("#stage > .slide"), function(s){
+    var h = s.querySelector("h2, h1");
+    return {t: h ? (h.getAttribute("data-title") || h.textContent.replace(/\s+/g, " ").trim()) : "", bm: (s.getAttribute("data-bookmark") || "").replace(/\s+/g, " ").trim()};
+  });
   var base = location.href.replace(/[?#].*$/, "");
   var q = location.search.replace(/[?&]presenter=1/, "").replace(/^&/, "?");
   var sep = q ? "&" : "?";
@@ -61,7 +68,7 @@ DECK.presenterView = function(){
     (DECK.VERSION ? " · v" + DECK.VERSION : "") + "</a>";
   document.body.innerHTML =
     '<div id="pv">' +
-    ' <header><span id="pv-pos"></span><span id="pv-step"></span><span id="pv-black" role="status" title="' + L.blackT + '" hidden>■ ' + L.black + '</span><span class="sp"></span>' +
+    ' <header><span id="pv-pos"></span><span id="pv-step"></span><span id="pv-jump" aria-live="polite"></span><span id="pv-black" role="status" title="' + L.blackT + '" hidden>■ ' + L.black + '</span><span class="sp"></span>' +
     '  <button type="button" id="pv-back" aria-label="' + L.back + '" hidden>← ' + L.back + '</button>' +
     '  <span id="pv-bm" role="group" aria-label="' + L.bmGroup + '" hidden></span>' +
     '  <button type="button" id="pv-auto" title="' + L.autoKey + '" aria-pressed="false" aria-label="' + L.auto + '">▶ <span class="pv-lb">' + L.auto + '</span></button>' + tools +
@@ -77,6 +84,7 @@ DECK.presenterView = function(){
     '  <aside><div id="pv-next"><div class="lab">' + L.next + '</div><iframe id="f-next" title="' + L.nextFrame + '" tabindex="-1"></iframe><div id="pv-end" hidden>' + L.end + '</div></div>' +
     '   <div id="pv-notes"><div class="lab">' + L.notes + '</div><div id="pv-text"></div></div></aside></main>' +
     ' <footer id="pv-keys">' + legend + '</footer>' +
+    ' <div id="pv-ov" role="dialog" aria-modal="true" aria-label="' + L.ovTitle + '" hidden><div class="pv-ov-head"><b>' + L.ovTitle + '</b><span>' + L.ovHint + '</span></div><div id="pv-ov-grid"></div></div>' +
     '</div>';
   var st = document.createElement("style");
   st.textContent =
@@ -128,6 +136,16 @@ DECK.presenterView = function(){
     "#pv-tap[hidden]{display:none}" +
     "#pv-keys{display:flex;flex-wrap:wrap;gap:4px 18px;padding:5px 16px 7px;background:#111;color:#999;font-size:13px}" +
     "#pv-keys #pv-fb{margin-left:auto;color:#8ab4e8;text-decoration:none}#pv-keys #pv-fb:hover{text-decoration:underline}@media print{#pv-fb{display:none}}" +
+    // スライド一覧（発表者ビューだけ）：帯の下を覆う。縮図は名前つきのボタン、中の枠は絵として扱う
+    "#pv-ov{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:rgba(20,20,20,.97)}#pv-ov[hidden]{display:none}" +
+    "#pv-ov .pv-ov-head{display:flex;gap:18px;align-items:baseline;padding:12px 20px;background:#111}#pv-ov .pv-ov-head b{font-size:18px}#pv-ov .pv-ov-head span{color:#aaa;font-size:14px}" +
+    "#pv-ov-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding:16px 20px;align-content:start}" +
+    "#pv #pv-ov-grid button{display:flex;flex-direction:column;gap:6px;padding:6px;text-align:left;background:#262626;border:2px solid transparent;border-radius:8px}" +
+    "#pv #pv-ov-grid button.cur{border-color:#777}#pv #pv-ov-grid button.sel{border-color:#9cf}#pv #pv-ov-grid button:hover{background:#333}" +
+    "#pv-ov-grid .pv-ov-th{display:block;width:100%;aspect-ratio:16/9;background:#000;position:relative;overflow:hidden;border-radius:3px}" +
+    "#pv-ov-grid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}" +
+    "#pv-ov-grid .pv-ov-cap{display:flex;gap:8px;font-size:13px;color:#ddd;min-width:0}#pv-ov-grid .pv-ov-cap span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    "#pv-ov-grid .pv-ov-bm{color:#f2cf86}#pv-jump{color:#9cf;font-variant-numeric:tabular-nums}#pv-jump:empty{display:none}" +
     "#pv-keys kbd{display:inline-block;padding:0 5px;border:1px solid #444;border-radius:4px;background:#222;color:#ddd;font:600 11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}";
   document.head.appendChild(st);
   var fc = document.getElementById("f-cur"), fn = document.getElementById("f-next");
@@ -322,6 +340,11 @@ DECK.presenterView = function(){
   else setTimeout(function(){ if (!document.hasFocus()) tap.hidden = false; }, 300);
   document.addEventListener("keydown", function(e){
     var k = e.key;
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented){
+      if (/^[0-9]$/.test(k)){ e.preventDefault(); setBuf((buf + k).slice(-4)); return; }
+      if (k === "Enter" && buf){ e.preventDefault(); var n = parseInt(buf, 10) - 1; setBuf(""); jumpTo(n); return; }
+    }
+    if (buf && k !== "Shift") setBuf("");
     // フォーカスのあるボタンは Enter / Space でそれ自身を押す
     if ((k === " " || k === "Enter") && e.target && e.target.closest && e.target.closest("button, a[href]")) return;
     // Esc（道具を使っていれば tools.js が先に切る：defaultPrevented）と p：閉じる。全画面のときの Esc は止めない（ブラウザのもの）
@@ -351,6 +374,80 @@ DECK.presenterView = function(){
   [].forEach.call(document.querySelectorAll("#pv .pv-tools button"), function(b){
     b.onclick = function(e){ if (b.hasAttribute("data-c")) PT.color(+b.getAttribute("data-c")); else if (b.getAttribute("data-k") === "l") lectAudience(); else PT.key(b.getAttribute("data-k")); if (e.detail !== 0) b.blur(); };
   });
+  // ---- スライド一覧（handoff #200）：発表者ビューの中だけに出す。本体には何も出さない。選ぶと本体だけがそのスライドの初めへ飛ぶ（deck-cmd "jump"。
+  // 本体はリンクと同じく「戻る」の跡を積むので、質疑の後は 戻る で元の位置へ）。縮図は ?view= の枠で、見えてから読み込む（スライドの多いファイルでも重くしない）。
+  // 開いている間のキー：矢印・Home/End で選ぶ、Enter・Space で飛ぶ、Esc・o で閉じる。ほかのキーは止める
+  var ov = document.getElementById("pv-ov"), ovGrid = document.getElementById("pv-ov-grid"), ovCells = [], ovSel = 0, ovBack = null, ovIO = null;
+  function ovLoad(cell){
+    var f = cell.querySelector("iframe"), i = +cell.getAttribute("data-i");
+    if (!f || f.src) return;
+    var go = function(){ if (f.contentWindow) f.contentWindow.postMessage({type: "deck-goto", i: i, k: 1e9, animate: false}, "*"); };
+    f.addEventListener("load", function(){ setTimeout(go, 300); setTimeout(go, 1200); });
+    f.src = base + q + sep + "view=next";
+  }
+  function ovBuild(){
+    if (ovCells.length) return;
+    var n = pos ? pos.n : OVS.length;
+    for (var i = 0; i < n; i++){
+      var o = OVS[i] || {t: "", bm: ""}, name = (i + 1) + ". " + (o.t || L.slide + (i + 1)) + (o.bm ? (DECK.ja === false ? " (" : "（") + L.ovBm + o.bm + (DECK.ja === false ? ")" : "）") : "");
+      var c = document.createElement("button"); c.type = "button"; c.setAttribute("data-i", i); c.setAttribute("aria-label", name);
+      c.innerHTML = '<span class="pv-ov-th" aria-hidden="true"><iframe tabindex="-1" aria-hidden="true" title=""></iframe></span><span class="pv-ov-cap" aria-hidden="true"><b></b><span></span></span>';
+      c.querySelector(".pv-ov-cap b").textContent = i + 1;
+      c.querySelector(".pv-ov-cap span").textContent = o.t;
+      if (o.bm){ var bm = document.createElement("span"); bm.className = "pv-ov-bm"; bm.textContent = L.ovBm + o.bm; c.querySelector(".pv-ov-cap").appendChild(bm); }
+      c.addEventListener("mousedown", function(e){ e.preventDefault(); });
+      c.addEventListener("click", (function(i){ return function(){ ovPick(i); }; })(i));
+      ovGrid.appendChild(c); ovCells.push(c);
+    }
+    if (typeof IntersectionObserver === "function"){
+      ovIO = new IntersectionObserver(function(es){ es.forEach(function(x){ if (x.isIntersecting){ ovLoad(x.target); ovIO.unobserve(x.target); } }); }, {root: ovGrid, rootMargin: "200px 0px"});
+      ovCells.forEach(function(c){ ovIO.observe(c); });
+    } else ovCells.forEach(ovLoad);
+  }
+  function ovOpen(){
+    if (!ov.hidden) return;
+    ovBack = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    ov.hidden = false; ovBuild();
+    var ci = pos ? pos.i : 0;
+    ovCells.forEach(function(c, j){ c.classList.toggle("cur", j === ci); if (j === ci) c.setAttribute("aria-current", "page"); else c.removeAttribute("aria-current"); });
+    ovSelect(ci);
+  }
+  function ovClose(){
+    if (ov.hidden) return;
+    ov.hidden = true;
+    var b = ovBack; ovBack = null;
+    if (b && b.isConnected && b.matches(":focus-visible")) try { b.focus({preventScroll: true}); } catch (e) {}
+    else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  }
+  function ovSelect(i){
+    if (!ovCells.length) return;
+    ovSel = Math.max(0, Math.min(ovCells.length - 1, i));
+    ovCells.forEach(function(c, j){ c.classList.toggle("sel", j === ovSel); });
+    ovCells[ovSel].focus({preventScroll: true});   // フォーカスも選んだ縮図へ（読み上げソフトが名前を読む）
+    ovCells[ovSel].scrollIntoView({block: "nearest"});
+  }
+  function ovCols(){ return getComputedStyle(ovGrid).gridTemplateColumns.split(" ").length || 1; }
+  function ovPick(i){ ovClose(); jumpTo(i); }
+  // 本体だけを飛ばす（一覧・番号＋Enter）。今のスライドなら何もしない
+  function jumpTo(i){ if (pos && i !== pos.i && i >= 0 && i < pos.n) send("jump", {i: i}); }
+  DECK.presenterOverview = function(on){ if (on === undefined) on = ov.hidden; if (on) ovOpen(); else ovClose(); };
+  window.addEventListener("keydown", function(e){
+    if (ov.hidden) return;
+    var k = e.key;
+    e.preventDefault(); e.stopImmediatePropagation(); unTap();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (k === "ArrowRight") ovSelect(ovSel + 1);
+    else if (k === "ArrowLeft") ovSelect(ovSel - 1);
+    else if (k === "ArrowDown") ovSelect(ovSel + ovCols());
+    else if (k === "ArrowUp") ovSelect(ovSel - ovCols());
+    else if (k === "Home") ovSelect(0);
+    else if (k === "End") ovSelect(ovCells.length - 1);
+    else if (k === "Enter" || k === " ") ovPick(ovSel);
+    else if (k === "Escape" || k === "o") ovClose();
+  }, true);
+  // 番号＋Enter（本体と同じ。handoff #200）：打った番号を帯に出し、Enter で本体だけをそのスライドへ（戻る で帰れる）
+  var buf = "", jb = document.getElementById("pv-jump");
+  function setBuf(v){ buf = v; jb.textContent = v; }
   // 先のステップを薄く見せる（l・そのボタン）：切り替えるのは本体の画面だけ。「今の画面」はいつも薄く見せるので、
   // tools.js が「今の画面」にも送る l の命令は送らせない（窓の捕捉の段で受けて、本体にだけ送る）。キーは増やさず、l の意味も変えない
   var audPrev = DECK.mode === "lecture";

@@ -78,9 +78,11 @@ if (Q.get("presenter")){
     else if (k === "Escape" && pmode){ pmode = null; post({cmd: "mode", mode: null}); }
     else if (k === "Backspace" && (pmode === "pen" || pmode === "vpen")) post({cmd: shift ? "clearAll" : "clear"});
     else if (k === "clear") post({cmd: "clear"});                 // 発表者ビューの「消す」ボタン（ペンでなくても消す）
-    else if (k === "o" || k === "l") post({cmd: "key", key: k});  // 一覧・授業モードは本体のキーとして押す
+    // o：発表者ビューだけのスライド一覧（presenter.js。選ぶと本体だけが飛ぶ。handoff #200）。Shift+o：本体のスライド一覧（本体の o）
+    else if (k === "o"){ if (DECK.presenterOverview) DECK.presenterOverview(); else return false; }
+    else if (k === "O" || k === "l") post({cmd: "key", key: k === "O" ? "o" : k});  // 本体の一覧・授業モードは本体のキーとして押す
     else return false;
-    if (k !== "o" && k !== "l") document.dispatchEvent(new CustomEvent("deck:ptool", {detail: {mode: pmode}}));
+    if (k !== "o" && k !== "O" && k !== "l") document.dispatchEvent(new CustomEvent("deck:ptool", {detail: {mode: pmode}}));
     return true;
   };
   // 発表者ビュー（presenter.js）のボタンから使う

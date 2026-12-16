@@ -2531,13 +2531,20 @@ window.addEventListener("message", function(e){
   if (m.type === "deck-cmd"){
     if (!trustedCmd(e.source)) return;   // 知らない窓・枠からの命令は受けない
     // A presenter step key is a gesture too; resume may still be blocked by the browser.
-    if (["next", "prev", "auto", "key"].indexOf(m.cmd) >= 0) soundGesture();
+    if (["next", "prev", "auto", "key", "jump"].indexOf(m.cmd) >= 0) soundGesture();
     // 発表者ビューで手で送ったら、自動再生は止める（本体のキー操作と同じ）
     // 暗転の間の「次」「前」（発表者ビューの矢印・PageUp/PageDown・Space）は、本体のキーと同じく暗転を終えるだけで送らない
     if ((m.cmd === "next" || m.cmd === "prev") && isBlack()) setBlack(false);
     else if (m.cmd === "next"){ stopAuto(); next(); } else if (m.cmd === "prev"){ stopAuto(); prev(); }
     else if (m.cmd === "goto"){ POS.setCause("seek"); go(m.i, m.k, !!m.animate); POS.setCause(null); }
     else if (m.cmd === "link" && typeof m.frag === "string") DECK.follow(m.frag);   // 発表者ビューの中の画面で押したリンク
+    // 発表者ビューのスライド一覧・番号＋Enter（handoff #200）：本体だけをそのスライドの初めへ。リンクと同じ流れ（followLink）で「戻る」の跡を積むので、
+    // 質疑で飛んだ後も 戻る（発表者ビューのボタン・Backspace）で元の位置へ帰れる。今のスライド・範囲の外は動かない（位置を知らせ直すだけ）
+    else if (m.cmd === "jump"){
+      var ji = m.i;
+      if (typeof ji === "number" && ji === Math.floor(ji) && ji >= 0 && ji < slides.length && ji !== POS.i) followLink({i: ji, k: 0});
+      else POS.publish();
+    }
     else if (m.cmd === "back") back();
     else if (m.cmd === "bookmark"){ if (m.next) bookmarkNext(); else if (typeof m.n === "number") bookmarkGo(m.n); }   // 発表者ビューのしおりのボタンと q
     else if (m.cmd === "blackout"){ if (!EDIT) setBlack(!isBlack()); else e.source.postMessage({type: "deck-black", on: false}, "*"); }   // 発表者ビューの b（編集中は入らない）
