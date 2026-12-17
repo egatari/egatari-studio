@@ -14,7 +14,7 @@ TTS・動画のエクスポートの選択肢と環境変数の一覧は [refere
   - `POST {IRODORI_URL}/v1/audio/speech`：1 行ずつ合成。本体は JSON
     `{"model": "mlx-community/Irodori-TTS-v5-Small-fp16", "input": "<文>", "ref_audio": "<参照音声の wav のパス>", "response_format": "wav"}`。
     `ref_audio` はサーバーが読むパス（サーバーが別のマシンならそちらのパス）。
-    v5 のモデルには mlx-audio 0.6.11 以上が要る。v4.1 を使い続けるには、`tts.json`（下の節）に `{"engines": {"irodori": {"url": "http://localhost:8882", "model": "mlx-community/Irodori-TTS-v4.1-Small-fp16", "voiceBy": "ref"}}}` と書く。組み込みの `irodori` を置き換えるので、url・model・voiceBy の 3 つとも要り、`IRODORI_URL` は効かない（サーバーの場所は url に書く）。1 回だけなら `--tts-model mlx-community/Irodori-TTS-v4.1-Small-fp16`
+    v5 のモデルには mlx-audio 0.6.11 以上が要る。v4.1 を使い続けるには、`tts.json`（下の節）に `{"engines": {"irodori": {"url": "http://localhost:8882", "model": "mlx-community/Irodori-TTS-v4.1-Small-fp16", "voiceBy": "ref"}}}` と書く。組み込みの `irodori` を置き換えるので、url・model・voiceBy の 3 つとも要り、`IRODORI_URL` は効かない。サーバーの場所は url に書く（例は `IRODORI_URL` の既定の http://localhost:8882）。1 回だけなら `--tts-model mlx-community/Irodori-TTS-v4.1-Small-fp16`
 - 既定の参照音声 `bob` と `alice`（と `alice_en`・`bob_en`）は合成した声で、リポジトリの `tts/voices/` にある（[出どころ](../tts/voices/README.md)）。checkout ではそのファイルを使う。npm の包みには入れておらず、使う声がなければ初めての `egatari tts` が `https://raw.githubusercontent.com/egatari/egatari-studio/<タグ>/tts/voices/<名前>.wav` から取り寄せ（タグとファイルごとの sha256 は `tts/voices.json` に固定）、sha256 が合わなければ使わずに断り、合えば利用者のキャッシュのフォルダ（macOS は `~/Library/Caches/egatari/voices/`、Linux は `~/.cache/egatari/voices/`、Windows は `%LOCALAPPDATA%\egatari\voices\`）に置く。オフラインなら、手で落とす URL と置き場所を言って止まる。ほかの声は、wav を `<参照音声のフォルダ>/<名前>.wav` に置き、名前で指定する
 
 | 環境変数 | 意味 | 既定 |

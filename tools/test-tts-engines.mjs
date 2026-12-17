@@ -118,7 +118,7 @@ try {
     console.log('ok  deck credentials and in-folder key/config paths are refused before synthesis');
 
     // v4.1 を使い続ける書き方（docs/video の「v4.1 を使い続けるには」）：組み込みの irodori を置き換える定義には url・model・voiceBy の 3 つが要る
-    engines({ irodori: { url: 'http://localhost:8882', model: 'mlx-community/Irodori-TTS-v4.1-Small-fp16', voiceBy: 'ref' } });
+    engines({ irodori: { url: env.IRODORI_URL, model: 'mlx-community/Irodori-TTS-v4.1-Small-fp16', voiceBy: 'ref' } });
     await tts(['--dry-run', '--engine', 'irodori']);
     assert.equal(entries()[0].recipe.model, 'mlx-community/Irodori-TTS-v4.1-Small-fp16');
     engines({ irodori: { model: 'mlx-community/Irodori-TTS-v4.1-Small-fp16' } });
