@@ -32,7 +32,7 @@ import refvoices as R  # noqa: E402  （既定の声の取り寄せ）
 from refvoices import VoiceFetchError  # noqa: E402,F401
 
 IRODORI_URL = os.environ.get("IRODORI_URL", "http://localhost:8882").rstrip("/")
-TTS_MODEL = "mlx-community/Irodori-TTS-v4.1-Small-fp16"
+TTS_MODEL = "mlx-community/Irodori-TTS-v5-Small-fp16"
 # 使えるエンジン（同じ mlx-audio のサーバーで、モデル名だけが違う）。日本語は Irodori、英語などは VoxCPM2
 ENGINES = {"irodori": TTS_MODEL, "voxcpm2": "mlx-community/VoxCPM2-8bit"}
 DEFAULT_REF_DIR = Path(__file__).resolve().parent / "voices"

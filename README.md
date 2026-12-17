@@ -290,7 +290,7 @@ Edge is already there, so the quality checker and PDF work without Chrome. Run t
 
 - ffmpeg and ffprobe on `PATH`
 - uv (runs the small Python project in `tts/`)
-- A TTS server with an OpenAI-compatible speech API, e.g. [mlx-audio](https://github.com/Blaizzy/mlx-audio) serving `mlx-community/Irodori-TTS-v4.1-Small-fp16` (Japanese) or `mlx-community/VoxCPM2-8bit` (English and others). Set `IRODORI_URL` (default `http://localhost:8882`). mlx-audio runs only on a Mac with Apple silicon; on Windows and Linux, see [other TTS servers](docs/video.md#tts-server-mac-windows-linux)
+- A TTS server with an OpenAI-compatible speech API, e.g. [mlx-audio](https://github.com/Blaizzy/mlx-audio) serving `mlx-community/Irodori-TTS-v5-Small-fp16` (Japanese) or `mlx-community/VoxCPM2-8bit` (English and others). The Irodori v5 model needs mlx-audio 0.6.11 or later. Set `IRODORI_URL` (default `http://localhost:8882`). mlx-audio runs only on a Mac with Apple silicon; on Windows and Linux, see [other TTS servers](docs/video.md#tts-server-mac-windows-linux)
 - Reference voices: the default voices `bob` and `alice` (synthetic, Japanese and English) are in `tts/voices/` of the repository ([details](tts/voices/README.md)). The npm package does not carry them: the first `egatari tts` that needs one downloads it from this repository at a pinned tag, checks its sha256 against `tts/voices.json` and keeps it in your cache folder (`~/Library/Caches/egatari/voices/` on macOS, `~/.cache/egatari/voices/` on Linux, `%LOCALAPPDATA%\egatari\voices\` on Windows). Add your own as `<name>.wav` there (gitignored) or in `IRODORI_REF_DIR`
 
 ### Quick start (tier 1: slides)

@@ -126,7 +126,7 @@ try {
     assert.equal(meta(entries()[0]).voice.selectedEngine, 'irodori');
     fs.rmSync(path.join(base, 'egatari', 'tts.json'));
     for (const [lang, engine, model] of [
-      ['ja', 'irodori', 'mlx-community/Irodori-TTS-v4.1-Small-fp16'],
+      ['ja', 'irodori', 'mlx-community/Irodori-TTS-v5-Small-fp16'],
       ['en', 'voxcpm2', 'mlx-community/VoxCPM2-8bit'],
     ]) {
       narration(lang);
@@ -347,7 +347,7 @@ HTTPAdapter.send = fake_send
       narration('ja');
       voice({ expert: refFile });
       await speech([], { EGATARI_TTS_CONFIG: '', IRODORI_URL: url });
-      assert.equal(requests[1].body.model, 'mlx-community/Irodori-TTS-v4.1-Small-fp16');
+      assert.equal(requests[1].body.model, 'mlx-community/Irodori-TTS-v5-Small-fp16');
       assert.ok(requests[1].body.ref_audio.endsWith('.wav'));
       assert.equal(requests[1].auth ?? null, null);
       assert.equal(entries()[0].engine, 'irodori');
