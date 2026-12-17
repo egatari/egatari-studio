@@ -4276,6 +4276,32 @@
         "1.0.1": "18db0c7dc3cfe726a976be61ae12aa14e9f7f8b391b6503c73fa1bcafc2f2cc6"
       },
       "catalogue": "2"
+    },
+    "molecule": {
+      "default": "2.0.0",
+      "versions": [
+        "2.0.0"
+      ],
+      "sha256": {
+        "2.0.0": "df205d637eafbaaa2dd371b40344b27f1af477483ee886e16a8052c63a1c8854"
+      },
+      "content": {
+        "2.0.0": "72f809603e22d668cb44da1a37ef1e491b34617ab60ed26bf157041a724dc2c1"
+      },
+      "catalogue": "2"
+    },
+    "view3d": {
+      "default": "1.0.0",
+      "versions": [
+        "1.0.0"
+      ],
+      "sha256": {
+        "1.0.0": "ef9002a1e66cf52f5e12859eccf4bf73abd04cbc165f2d614bb7cd4f042986ca"
+      },
+      "content": {
+        "1.0.0": "cdd96209abaca597e0e0445d79a44b56246433a088843c626fe5839fd320ff7d"
+      },
+      "catalogue": "2"
     }
   }
 }

@@ -806,9 +806,16 @@ for (const [code, what] of [
   ok(JSON.stringify(v2271.parts) === JSON.stringify(v2270.parts), '2.27.1: the same part versions as 2.27.0 (a README-only release)');
   // 2.27.2：束 tools の README 4 つ（callout・checklist・fieldmap・order）を縮めた。版は同じで index.js も同じ。無料の束の上限に収める。既定
   const v2272 = lock2.catalogues['2.27.2'];
-  ok(lock2.default === '2.27.2' && v2272 && v2272.tag === 'v2.27.2' && v2272.tarballSha256 === '00a319b066a48e134c2cc4b14b6c7083d12c2dda09143abb9747c71381aa7f75' && v2272.manifestSha256 === 'e0ee958cb9ba5abd91f06908263cdea2520de8edf3e27b19861b2c95b3afac2c',
-    '2.27.2: the default; pinned to the released tarball and manifest (v2.27.2)');
+  ok(v2272 && v2272.tag === 'v2.27.2' && v2272.tarballSha256 === '00a319b066a48e134c2cc4b14b6c7083d12c2dda09143abb9747c71381aa7f75' && v2272.manifestSha256 === 'e0ee958cb9ba5abd91f06908263cdea2520de8edf3e27b19861b2c95b3afac2c',
+    '2.27.2: pinned to the released tarball and manifest (v2.27.2)');
   ok(JSON.stringify(v2272.parts) === JSON.stringify(v2270.parts), '2.27.2: the same part versions as 2.27.0 (a README-only release)');
+  // 2.28.0：m-molecule 2.0.0（extra）と、その 3D の土台 view3d 1.0.0 を足した。ほかのパーツの版は同じ。既定
+  const v2280 = lock2.catalogues['2.28.0'];
+  ok(lock2.default === '2.28.0' && v2280 && v2280.tag === 'v2.28.0' && v2280.tarballSha256 === 'afccb6155f03a02c58fe4b59b9b6890d87830b02f28ad12c105c28d4f8244e5e' && v2280.manifestSha256 === 'd16fccfe4d7f1ddae33c4d118c1291a4c9e3c6de3bc719b78963426dd12f6aae',
+    '2.28.0: the default; pinned to the released tarball and manifest (v2.28.0)');
+  const added2280 = Object.keys(v2280.parts).filter((n) => !(n in v2272.parts)).sort().join(' ');
+  ok(Object.keys(v2272.parts).every((n) => v2280.parts[n] === v2272.parts[n]) && added2280 === 'molecule view3d' && v2280.parts.molecule === '2.0.0' && v2280.parts.view3d === '1.0.0',
+    `2.28.0: adds ${added2280}; every 2.27.2 part keeps its version`);
   // 2.0 のパーツは再生器のグローバル（DECK）を使わない（注釈の外）
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'\\])\/\/.*$/gm, '$1');
   const uses = Object.entries(rc.parts).filter(([n, v]) => /\bDECK\s*\./.test(strip(fs.readFileSync(partFile(n, v), 'utf8')))).map(([n]) => n);
