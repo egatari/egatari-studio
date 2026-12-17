@@ -52,7 +52,7 @@ Put `tts.json` outside the working folder. On macOS and Linux it goes in `~/.con
 Select this engine with `egatari tts <folder> --engine studio-voice` or put `"engine": "studio-voice"` in `voice.json`. A definition with the same name as a built-in takes precedence. The CLI sends synthesis requests to `POST /v1/audio/speech`. If `GET /v1/models` fails, it warns and tries synthesis. ffmpeg converts non-WAV responses to WAV.
 
 - With `voiceBy: "name"`, put the server's voice names in `expert` and `novice` in `voice.json`. The CLI sends each name as `voice`. With `voiceBy: "ref"`, it sends the reference recording's path as `ref_audio`. If the server runs on another computer, use a path on that computer (`--ref-dir`).
-- `apiKeyEnv` names the environment variable that holds the API key. To read a key from a file, set `apiKeyFile` to a path outside the working folder (relative paths start at the folder containing `tts.json`). The file can contain a single bare key or dotenv assignments. For dotenv, set `apiKeyEnv` to the name to read from the file. The CLI sends the key as a Bearer token, and warns when the URL uses plain http to a host other than localhost, because the key would travel unencrypted. Keep API keys out of `voice.json`.
+- `apiKeyEnv` names the environment variable that holds the API key. To read a key from a file, set `apiKeyFile` to a path outside the working folder (relative paths start at the folder containing `tts.json`). The file can contain a single bare key or dotenv assignments. For dotenv, set `apiKeyEnv` to the name to read from the file. The CLI sends the key as a Bearer token (for `"api": "gemini"`, see the section below), and warns when the URL uses plain http to a host other than localhost, because the key would travel unencrypted. Keep API keys out of `voice.json`.
 - New engine names have the reading dictionary off by default. Set `"yomi": true` to use it with Japanese narration. Built-in names keep it enabled for Japanese unless you set `"yomi": false`.
 
 ### Gemini API (`"api": "gemini"`)
@@ -76,7 +76,7 @@ Select this engine with `egatari tts <folder> --engine studio-voice` or put `"en
 - `voiceBy` must be `"name"`. Put Gemini's prebuilt voice names (such as `Kore` and `Puck`) in `expert` and `novice` in `voice.json`. `GET {url}/v1beta/voices` lists the voices. Copying a voice from a reference recording is not supported.
 - `model` is `gemini-3.8-flash-tts` or `gemini-3.8-flash-lite-tts` (both support Japanese).
 - The CLI sends the API key in the `x-goog-api-key` header. `apiKeyEnv` and `apiKeyFile` work as above.
-- The CLI adds no speaking-style instruction or in-text pause marks and has the narration read as written. It uses the WAV in the response (24 kHz, mono). It checks the server with `GET /v1beta/voices`.
+- The CLI adds no speaking-style instruction or in-text pause marks and has the narration read as written. It asks for WAV (`"mime_type": "audio/wav"`, 24 kHz, mono). It checks the server with `GET /v1beta/voices`.
 
 ## Steps
 

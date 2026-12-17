@@ -417,7 +417,7 @@ HTTPAdapter.send = fake_send
         assert.deepEqual(greqs[1].body, {
           model: 'gemini-3.8-flash-tts',
           input: [{ type: 'user_input', content: [{ type: 'text', text: '閾値を読みます。' }] }],
-          response_format: { type: 'audio' },
+          response_format: { type: 'audio', mime_type: 'audio/wav' },
           generation_config: { speech_config: [{ voice: 'Kore' }] },
         });
         assert.equal(greqs[2].body.generation_config.speech_config[0].voice, 'Kore');

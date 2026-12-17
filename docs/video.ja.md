@@ -52,7 +52,7 @@ TTS・動画のエクスポートの選択肢と環境変数の一覧は [refere
 この例なら `egatari tts <作業フォルダ> --engine studio-voice` で選ぶか、`voice.json` に `"engine": "studio-voice"` と書く。同じ名前の定義を置くと、組み込みのエンジンも上書きできる。サーバーには `POST /v1/audio/speech` で合成を頼む。`GET /v1/models` で起動を確認できなければ警告して合成を試す。WAV 以外の応答は ffmpeg で WAV にする。
 
 - `voiceBy: "name"` なら `voice.json` の `expert` と `novice` にサーバーが受け付ける声の名前を書き、`voice` として送る。`voiceBy: "ref"` なら今までどおり参照音声のパスを `ref_audio` として送る。別のパソコンで動くサーバーには、そのパソコンで読めるパスを使う（`--ref-dir`）。
-- API キーは `apiKeyEnv` に書いた名前の環境変数から読む。`apiKeyFile` で作業フォルダの外のファイルを指定することもできる（相対パスは `tts.json` のあるフォルダから）。API キーだけを 1 行で書くか、`apiKeyEnv` も指定して dotenv ファイルの同じ名前の変数から読む。CLI は API キーを Bearer トークンとして送る。送り先が localhost 以外で URL が http のときは、API キーが暗号化されずに送られるので警告を出す。`voice.json` には API キーを書かない。
+- API キーは `apiKeyEnv` に書いた名前の環境変数から読む。`apiKeyFile` で作業フォルダの外のファイルを指定することもできる（相対パスは `tts.json` のあるフォルダから）。API キーだけを 1 行で書くか、`apiKeyEnv` も指定して dotenv ファイルの同じ名前の変数から読む。CLI は API キーを Bearer トークンとして送る（`"api": "gemini"` のときは下の節）。送り先が localhost 以外で URL が http のときは、API キーが暗号化されずに送られるので警告を出す。`voice.json` には API キーを書かない。
 - 新しいエンジンの読み辞書は既定では使わない。`"yomi": true` を書くと日本語の台本に使う。組み込みと同じ名前を使う場合は日本語で引き続き有効で、`"yomi": false` で止められる。
 
 ### Gemini API（`"api": "gemini"`）
@@ -76,7 +76,7 @@ TTS・動画のエクスポートの選択肢と環境変数の一覧は [refere
 - `voiceBy` は `"name"` だけ。`voice.json` の `expert` と `novice` に、Gemini の既製の声の名前（`Kore`、`Puck` など）を書く。声の一覧は `GET {url}/v1beta/voices` で取れる。参照音声の声をまねる使い方（ボイスクローン）には対応しない。
 - `model` は `gemini-3.8-flash-tts` か `gemini-3.8-flash-lite-tts`（どちらも日本語に対応）。
 - API キーは `x-goog-api-key` ヘッダーで送る。`apiKeyEnv`・`apiKeyFile` の書き方は上と同じ。
-- 話し方の指示や、文の中の間などの印は付けず、台本の文をそのまま読ませる。応答の WAV（24 kHz・モノラル）を使う。起動の確認は `GET /v1beta/voices` で行う。
+- 話し方の指示や、文の中の間などの印は付けず、台本の文をそのまま読ませる。応答の形式は WAV（`"mime_type": "audio/wav"`、24 kHz・モノラル）を指定する。起動の確認は `GET /v1beta/voices` で行う。
 
 ## 手順
 

@@ -183,7 +183,7 @@ def gemini_payload(text: str, voice: str, model: str) -> dict:
     return {
         "model": model,
         "input": [{"type": "user_input", "content": [{"type": "text", "text": text}]}],
-        "response_format": {"type": "audio"},
+        "response_format": {"type": "audio", "mime_type": "audio/wav"},
         "generation_config": {"speech_config": [{"voice": voice}]},
     }
 
