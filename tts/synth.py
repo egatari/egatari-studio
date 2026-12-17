@@ -122,6 +122,11 @@ def select_server(args, engine: str, cfg: dict | None, config_path: Path, deckdi
                 sys.exit(f"tts.json の {field} には文字列を書いてください")
     if cfg["voiceBy"] not in ("ref", "name"):
         sys.exit('tts.json の voiceBy には "ref" か "name" を書いてください')
+    api = cfg.get("api", "openai")
+    if api not in M.APIS:
+        sys.exit("tts.json の api には " + " か ".join(f'"{a}"' for a in M.APIS) + " を書いてください")
+    if api == "gemini" and cfg["voiceBy"] != "name":
+        sys.exit('api が "gemini" のエンジンは、voiceBy に "name" を書いてください（声は名前で選ぶ）')
     if "yomi" in cfg and not isinstance(cfg["yomi"], bool):
         sys.exit("tts.json の yomi には true か false を書いてください")
     url = (args.tts_url if args.tts_url is not None else cfg["url"]).rstrip("/")
@@ -139,8 +144,9 @@ def select_server(args, engine: str, cfg: dict | None, config_path: Path, deckdi
     if not valid:
         sys.exit("TTS サーバーの URL には HTTP(S) のベース URL を指定してください")
     if configured or args.tts_url is not None:
-        url = url.removesuffix("/v1") if parsed.path.endswith("/v1") else url
-    return M.SpeechServer(url, model, cfg["voiceBy"], api_key(cfg, config_path, deckdir, dry_run=args.dry_run), configured)
+        suffix = "/v1beta" if api == "gemini" else "/v1"
+        url = url.removesuffix(suffix) if parsed.path.endswith(suffix) else url
+    return M.SpeechServer(url, model, cfg["voiceBy"], api_key(cfg, config_path, deckdir, dry_run=args.dry_run), configured, api)
 
 
 def is_voice_path(v: str) -> bool:
@@ -442,6 +448,8 @@ def main():
         "model": server.model,
         # voiceBy は "name" のときだけ入れる（"ref" で入れると、今までの音声の digest がすべて替わり作り直しになる）
         **({"voiceBy": "name"} if server.voice_by == "name" else {}),
+        # api も openai 以外のときだけ入れる（今までの音声の digest を保つ）
+        **({"api": server.api} if server.api != "openai" else {}),
         **display_voices,
         "norm": f"{M.TARGET_LUFS}/{M.TARGET_TP_DB}/{M.TARGET_LRA}",
         "pause_ms": M.PAUSE_MS,

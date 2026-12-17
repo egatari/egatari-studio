@@ -65,6 +65,7 @@ const tts = (args = [], overrides = {}, status = 0) => run(['tts', deck, ...args
 const check = (...args) => run(['check', deck, '--no-browser', '--lang', 'en', ...args]);
 
 let server;
+let gemini;
 try {
   fs.mkdirSync(deck);
   narration('ja');
@@ -124,6 +125,25 @@ try {
     engines({ irodori: { model: 'mlx-community/Irodori-TTS-v4.1-Small-fp16' } });
     assert.match((await tts(['--dry-run', '--engine', 'irodori'], {}, 1)).stderr, /tts\.json の url には文字列/);
     console.log('ok  keeping v4.1 with a full irodori definition in tts.json; model alone is refused');
+
+    // 送り方の種類（api）：書かなければ openai。gemini は声を名前で選ぶ
+    engines({ cloud: { ...cloud, api: 'bogus' } });
+    voice({ engine: 'cloud' });
+    assert.match((await tts(['--dry-run'], {}, 1)).stderr, /tts\.json の api には "openai" か "gemini"/);
+    engines({ cloud: { ...cloud, api: 'gemini', voiceBy: 'ref' } });
+    assert.match((await tts(['--dry-run'], {}, 1)).stderr, /api が "gemini" のエンジンは、voiceBy に "name"/);
+    engines({ cloud: { ...cloud, api: 'gemini' } });
+    await tts(['--dry-run']);
+    assert.equal(meta(entries()[0]).voice.api, 'gemini');
+    engines({ cloud: { ...cloud, api: 'openai' } });
+    await tts(['--dry-run']);
+    const openaiDigest = entries()[0].digest;
+    assert.equal(meta(entries()[0]).voice.api, undefined, 'api is in the digest only when it is not openai');
+    engines();
+    await tts(['--dry-run']);
+    assert.equal(entries()[0].digest, openaiDigest, 'writing "api": "openai" keeps the digest');
+    voice();
+    console.log('ok  tts.json api: openai by default, gemini needs voiceBy "name", unknown kinds are refused');
 
     engines({ irodori: { ...cloud, model: 'override-irodori', yomi: false } });
     const base = process.platform === 'win32' ? env.APPDATA : env.XDG_CONFIG_HOME;
@@ -367,9 +387,62 @@ HTTPAdapter.send = fake_send
         assert.doesNotMatch(json, /apiKey|example\.invalid|127\.0\.0\.1|Authorization/);
       }
       console.log('ok  reference mode, fail-fast synthesis, and credential-free diagnostics and artifacts');
+
+      // Gemini の形の偽のサーバー（Interactions API、v1beta）。本物の API は呼ばない
+      if (transport.PYTHONPATH) {
+        console.log('skipped  the Gemini case needs a loopback server');
+      } else {
+        let greqs = [];
+        let gaudio = fs.readFileSync(path.join(tmp, 'test.wav')).toString('base64');
+        gemini = http.createServer(async (req, res) => {
+          let body = '';
+          for await (const chunk of req) body += chunk;
+          greqs.push({ method: req.method, url: req.url, key: req.headers['x-goog-api-key'], auth: req.headers.authorization, body: body ? JSON.parse(body) : null });
+          if (req.headers['x-goog-api-key'] !== key) { res.writeHead(401); res.end(`x-goog-api-key: ${key}`); return; }
+          res.writeHead(200, { 'content-type': 'application/json' });
+          if (req.url === '/v1beta/voices') { res.end(JSON.stringify({ voices: [{ name: 'Kore' }] })); return; }
+          res.end(JSON.stringify({ steps: [{ type: 'thought', content: [] },
+            { type: 'model_output', content: gaudio ? [{ type: 'text', text: 'x' }, { type: 'audio', data: gaudio }] : [{ type: 'text', text: key }] }] }));
+        });
+        await new Promise((resolve) => gemini.listen(0, '127.0.0.1', resolve));
+        const gurl = `http://127.0.0.1:${gemini.address().port}`;
+        narration('ja');
+        voice({ engine: 'gem', expert: 'Kore', novice: 'Puck' });
+        writeJson(config, { engines: { gem: { api: 'gemini', url: gurl + '/v1beta/', model: 'gemini-3.8-flash-tts', voiceBy: 'name', apiKeyEnv: 'STUDIO_TTS_KEY' } } });
+        await tts([]);
+        assert.deepEqual(greqs.map((r) => [r.method, r.url]), [
+          ['GET', '/v1beta/voices'], ['POST', '/v1beta/interactions'], ['POST', '/v1beta/interactions'],
+        ]);
+        assert.ok(greqs.every((r) => r.key === key && r.auth === undefined), 'the key goes in x-goog-api-key, never as a Bearer token');
+        assert.deepEqual(greqs[1].body, {
+          model: 'gemini-3.8-flash-tts',
+          input: [{ type: 'user_input', content: [{ type: 'text', text: '閾値を読みます。' }] }],
+          response_format: { type: 'audio' },
+          generation_config: { speech_config: [{ voice: 'Kore' }] },
+        });
+        assert.equal(greqs[2].body.generation_config.speech_config[0].voice, 'Kore');
+        const g = entries()[0];
+        assert.equal(g.engine, 'gem');
+        assert.equal(g.recipe.model, 'gemini-3.8-flash-tts');
+        assert.deepEqual(g.recipe.voice, { expert: 'Kore', novice: 'Puck' });
+        assert.equal(meta(g).voice.api, 'gemini');
+        assert.equal(fs.readFileSync(path.join(deck, 'audio', g.file)).subarray(0, 4).toString(), 'RIFF');
+        gaudio = '';
+        greqs = [];
+        const empty = await tts(['--force'], {}, 1);
+        assert.match(empty.stdout + empty.stderr, /POST \/v1beta\/interactions: 応答に音声がありません/);
+        assert.equal(greqs.filter((r) => r.method === 'POST').length, 1, 'stop on the first response without audio');
+        for (const name of fs.readdirSync(path.join(deck, 'audio')).filter((name) => name.endsWith('.json'))) {
+          assert.doesNotMatch(fs.readFileSync(path.join(deck, 'audio', name), 'utf8'), /127\.0\.0\.1|x-goog/);
+        }
+        narration('ja');
+        voice();
+        console.log('ok  Gemini: Interactions API body, x-goog-api-key, base64 WAV from steps[].content[], and a response without audio');
+      }
     }
   }
 } finally {
   if (server?.listening) await new Promise((resolve) => server.close(resolve));
+  if (gemini?.listening) await new Promise((resolve) => gemini.close(resolve));
   fs.rmSync(tmp, { recursive: true, force: true });
 }

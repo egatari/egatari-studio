@@ -12,6 +12,7 @@ marp2mp4（main_irodori.py）の関数を移したもの。ffmpeg のフィル�
 
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass, field
 import hashlib
 from ipaddress import ip_address
@@ -36,6 +37,9 @@ TTS_MODEL = "mlx-community/Irodori-TTS-v5-Small-fp16"
 # 使えるエンジン（同じ mlx-audio のサーバーで、モデル名だけが違う）。日本語は Irodori、英語などは VoxCPM2
 ENGINES = {"irodori": TTS_MODEL, "voxcpm2": "mlx-community/VoxCPM2-8bit"}
 DEFAULT_REF_DIR = Path(__file__).resolve().parent / "voices"
+# tts.json の "api"：サーバーへの送り方。書かなければ openai（POST /v1/audio/speech）。
+# 種類を足すときは、ここと SpeechServer の authorize・ping・synthesize_line に足す
+APIS = ("openai", "gemini")
 
 PAUSE_MS = 350          # 同じ段階の中の行間に挟む無音
 TRIM_SILENCE = True     # TTS が各行の前後に付ける 0.5〜0.9 秒の無音を削るか
@@ -147,10 +151,14 @@ class SpeechServer:
     voice_by: str = "ref"
     api_key: str = field(default="", repr=False)
     configured: bool = False
+    api: str = "openai"
 
     def authorize(self, request):
         if self.api_key:
-            request.headers["Authorization"] = f"Bearer {self.api_key}"
+            if self.api == "gemini":
+                request.headers["x-goog-api-key"] = self.api_key
+            else:
+                request.headers["Authorization"] = f"Bearer {self.api_key}"
         return request
 
     def request(self, method: str, endpoint: str, timeout: float, **kwargs):
@@ -167,7 +175,27 @@ class SpeechServer:
         return resp
 
     def ping(self, timeout: float = 5):
-        self.request("GET", "/v1/models", timeout)
+        self.request("GET", "/v1beta/voices" if self.api == "gemini" else "/v1/models", timeout)
+
+
+def gemini_payload(text: str, voice: str, model: str) -> dict:
+    """Gemini の Interactions API（v1beta）の 1 人の読み上げ。話し方の指示や文中の印は付けず、台本の文をそのまま送る。"""
+    return {
+        "model": model,
+        "input": [{"type": "user_input", "content": [{"type": "text", "text": text}]}],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": voice}]},
+    }
+
+
+def gemini_audio(resp) -> bytes:
+    """応答の steps[]（model_output）の content[]（audio）の最後の data（base64）を取り出す。本文は表示しない。"""
+    try:
+        data = [c["data"] for s in resp.json().get("steps", []) if s.get("type") == "model_output"
+                for c in s.get("content", []) if c.get("type") == "audio" and isinstance(c.get("data"), str)]
+        return base64.b64decode(data[-1], validate=True)
+    except (ValueError, TypeError, AttributeError, KeyError, IndexError):
+        raise RuntimeError("POST /v1beta/interactions: 応答に音声がありません") from None
 
 
 def synthesize_line(text: str, voice: Path | str, out_path: Path, server: SpeechServer):
@@ -175,23 +203,26 @@ def synthesize_line(text: str, voice: Path | str, out_path: Path, server: Speech
 
     response_format="wav" の明示は必須（省略すると mp3 が返り、拡張子と中身が食い違う）。
     """
-    payload = {
-        "model": server.model,
-        "input": text,
-        "ref_audio" if server.voice_by == "ref" else "voice": str(voice),
-        "response_format": "wav",
-    }
+    if server.api == "gemini":
+        endpoint, payload = "/v1beta/interactions", gemini_payload(text, str(voice), server.model)
+    else:
+        endpoint, payload = "/v1/audio/speech", {
+            "model": server.model,
+            "input": text,
+            "ref_audio" if server.voice_by == "ref" else "voice": str(voice),
+            "response_format": "wav",
+        }
     retries = 0 if server.configured else 2
     for attempt in range(retries + 1):
         try:
-            resp = server.request("POST", "/v1/audio/speech", 600, json=payload)
+            resp = server.request("POST", endpoint, 600, json=payload)
         except RuntimeError:
             if attempt == retries:
                 raise
             time.sleep(2 * (attempt + 1))
         else:
             break
-    audio = resp.content
+    audio = gemini_audio(resp) if server.api == "gemini" else resp.content
     if audio.startswith(b"RIFF") and audio[8:12] == b"WAVE":
         out_path.write_bytes(audio)
     else:

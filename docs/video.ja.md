@@ -32,7 +32,7 @@ TTS・動画のエクスポートの選択肢と環境変数の一覧は [refere
 
 ## CLI でほかの TTS エンジンを使う（tts.json）
 
-既定の Irodori-TTS と VoxCPM2 は Studio が選んだエンジン。CLI の `egatari tts` ではほかの OpenAI 互換の音声合成サーバーも使える。編集アプリは台本を外へ送信しない（Colab で作るときは作成者が台本を含むファイルをエクスポートする）。
+既定の Irodori-TTS と VoxCPM2 は Studio が選んだエンジン。CLI の `egatari tts` では、ほかの OpenAI 互換の音声合成サーバーと Gemini API も使える。編集アプリは台本を外へ送信しない（Colab で作るときは作成者が台本を含むファイルをエクスポートする）。
 
 作業フォルダの外に次のような `tts.json` を置く。macOS と Linux では `~/.config/egatari/tts.json`（`XDG_CONFIG_HOME` があればその下の `egatari/tts.json`）、Windows では `%APPDATA%\egatari\tts.json`。場所を変えるには `EGATARI_TTS_CONFIG` を使う。
 
@@ -54,6 +54,29 @@ TTS・動画のエクスポートの選択肢と環境変数の一覧は [refere
 - `voiceBy: "name"` なら `voice.json` の `expert` と `novice` にサーバーが受け付ける声の名前を書き、`voice` として送る。`voiceBy: "ref"` なら今までどおり参照音声のパスを `ref_audio` として送る。別のパソコンで動くサーバーには、そのパソコンで読めるパスを使う（`--ref-dir`）。
 - API キーは `apiKeyEnv` に書いた名前の環境変数から読む。`apiKeyFile` で作業フォルダの外のファイルを指定することもできる（相対パスは `tts.json` のあるフォルダから）。API キーだけを 1 行で書くか、`apiKeyEnv` も指定して dotenv ファイルの同じ名前の変数から読む。CLI は API キーを Bearer トークンとして送る。送り先が localhost 以外で URL が http のときは、API キーが暗号化されずに送られるので警告を出す。`voice.json` には API キーを書かない。
 - 新しいエンジンの読み辞書は既定では使わない。`"yomi": true` を書くと日本語の台本に使う。組み込みと同じ名前を使う場合は日本語で引き続き有効で、`"yomi": false` で止められる。
+
+### Gemini API（`"api": "gemini"`）
+
+`api` には、サーバーへの送り方の種類を書く。書かなければ `"openai"`（上の `POST /v1/audio/speech`）。`"gemini"` と書くと、Google の Gemini API の Interactions API（`POST {url}/v1beta/interactions`）に合成を頼む。このとき台本の文は Google のサーバーへ送信される。送信するのは、作成者が CLI でこのエンジンを選んだときだけ。
+
+```json
+{
+  "engines": {
+    "gemini": {
+      "api": "gemini",
+      "url": "https://generativelanguage.googleapis.com",
+      "model": "gemini-3.8-flash-tts",
+      "voiceBy": "name",
+      "apiKeyEnv": "GEMINI_API_KEY"
+    }
+  }
+}
+```
+
+- `voiceBy` は `"name"` だけ。`voice.json` の `expert` と `novice` に、Gemini の既製の声の名前（`Kore`、`Puck` など）を書く。声の一覧は `GET {url}/v1beta/voices` で取れる。参照音声の声をまねる使い方（ボイスクローン）には対応しない。
+- `model` は `gemini-3.8-flash-tts` か `gemini-3.8-flash-lite-tts`（どちらも日本語に対応）。
+- API キーは `x-goog-api-key` ヘッダーで送る。`apiKeyEnv`・`apiKeyFile` の書き方は上と同じ。
+- 話し方の指示や、文の中の間などの印は付けず、台本の文をそのまま読ませる。応答の WAV（24 kHz・モノラル）を使う。起動の確認は `GET /v1beta/voices` で行う。
 
 ## 手順
 
