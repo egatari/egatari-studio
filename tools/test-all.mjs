@@ -483,7 +483,8 @@ const depsOf = (name, argv) => [...new Set([needs[name], ...(after[name] || []),
 // どちらも 3 倍近く遅くなり（test-app 340 → 1300 s、test-pack-catalogue 200 → 830 s。14 GB の runner では重なっても 390〜450 s）、
 // 段の上限で止められ、runner が応答をなくして job ごと落ちたこともある（run 41795793989 の 2 回目）。少ないメモリの機械ではこれらを重ねない
 // 代表のパーツだけのとき（handoff #123）は、test-pack-catalogue（ブラウザを使わない）・test-step-reset・test-components（1 段）は重くない
-const HEAVY = new Set(['test-app 1/3', 'test-app 2/3', 'test-app 3/3', ...(allParts ? ['test-pack-catalogue', 'test-components 1/2', 'test-components 2/2', 'test-step-reset'] : [])]);
+// test-theme-switch・test-play も重い：12/16 の手元のフル試験（--jobs 6）で test-app 1/3 と重なり、空きが 71 MiB まで下がった（handoff #80）
+const HEAVY = new Set(['test-app 1/3', 'test-app 2/3', 'test-app 3/3', 'test-theme-switch', 'test-play', ...(allParts ? ['test-pack-catalogue', 'test-components 1/2', 'test-components 2/2', 'test-step-reset'] : [])]);
 const heavyAlone = process.env.TEST_HEAVY_ALONE ? process.env.TEST_HEAVY_ALONE === '1' : os.totalmem() < MEM_HEAVY_GIB * 2 ** 30;
 const lockOf = (name) => lock[name] || (heavyAlone && HEAVY.has(name) ? 'memory' : null);
 const isSerial = (name, argv) => argv.some((a) => /^tools\/test-.+\.mjs$/.test(a) && SERIAL.test(head40(a.slice('tools/'.length))));
