@@ -58,7 +58,7 @@ const LOCAL = {
   'm-score': { ja: '楽譜', en: 'Score', icon: 'keyboard', desc: { ja: '五線譜を 1 音ずつ出して鳴らす', en: 'Staff notation, one note at a time, with sound' } },
   'm-particles': { icon: 'cycle', desc: { ja: '粒子の動きで、状態や変化の仕組みを見せる', en: 'Particles in motion, showing how a state or a change works' } },
   'm-orbit': { ja: '月の満ち欠け', en: 'Moon phases', icon: 'cycle', desc: { ja: '月の位置と見える形を並べて動かす', en: 'The Moon’s position and its visible shape, moving together' } },
-  'm-molecule': { ja: '分子の模型', en: 'Molecule model', icon: 'other', desc: { ja: '分子の立体の模型を、ステップごとに向きを変えて見せる', en: 'A 3D ball-and-stick model of a molecule, turned to a new view at each step' } },
+  'm-molecule': { icon: 'other', desc: { ja: '分子の立体の模型を、ステップごとに向きを変えて見せる', en: 'A 3D ball-and-stick model of a molecule, turned to a new view at each step' } },
   'm-mapping': { icon: 'dist', desc: { ja: '実験の結果を数値に対応させ、確率分布を作る', en: 'Maps outcomes to numbers and builds a probability distribution' } },
   'm-sampling': { icon: 'collect', desc: { ja: '母集団から標本を取り、標本分布を積み上げる', en: 'Draws samples from a population and builds up the sampling distribution' } },
   'm-ci': { icon: 'boxplot', desc: { ja: '区間を重ね、母平均を含む割合で信頼水準を示す', en: 'Repeated intervals; the share that contains the mean shows the confidence level' } },

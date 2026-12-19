@@ -1,20 +1,20 @@
 <!-- generated; do not edit by hand -->
 # extra parts
 
-Instruction version: a6eadc10
+Instruction version: da08147b
 
 ### `<m-codetree>`
 
-[README](https://github.com/egatari/components/blob/v2.28.0/components/codetree/README.md)
+[README](https://github.com/egatari/components/blob/v2.28.1/components/codetree/README.md)
 
 ### `<m-collect>`
 
-[README](https://github.com/egatari/components/blob/v2.28.0/components/collect/README.md)
+[README](https://github.com/egatari/components/blob/v2.28.1/components/collect/README.md)
 
 ### `<m-kakijun>`
 
-[README](https://github.com/egatari/components/blob/v2.28.0/components/kakijun/README.md)
+[README](https://github.com/egatari/components/blob/v2.28.1/components/kakijun/README.md)
 
 ### `<m-molecule>`
 
-[README](https://github.com/egatari/components/blob/v2.28.0/components/molecule/README.md)
+[README](https://github.com/egatari/components/blob/v2.28.1/components/molecule/README.md)

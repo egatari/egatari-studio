@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # ml のパーツ
 
-指示のバージョン：a6eadc10
+指示のバージョン：da08147b
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|
