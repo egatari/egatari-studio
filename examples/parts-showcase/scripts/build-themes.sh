@@ -4,5 +4,5 @@
 set -e
 mkdir -p out-themes
 for t in default sumi kokugo tokiwa murasaki kogecha asagi; do
-  npx egatari@0.6.x build deck.html --portable --theme "$t" -o "out-themes/parts-zukan-$t.ega.html"
+  npx egatari@~0.7.0-0 build deck.html --portable --theme "$t" -o "out-themes/parts-zukan-$t.ega.html"
 done
