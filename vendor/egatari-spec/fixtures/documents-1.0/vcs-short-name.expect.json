@@ -1,0 +1,7 @@
+{
+  "read": "ok",
+  "play": true,
+  "unpack": {
+    "error": "bad-path"
+  }
+}

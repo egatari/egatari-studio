@@ -677,6 +677,7 @@ ok('文書の試験用ファイル：期待どおり読める・断る。取り�
 //   play: true                 ヘッドレス Chrome で file:// から開き、DECK.ready・ページのエラーなし
 //   read: {playOnly: true}     readPortable が「no-source」で断る（再生専用の派生、§3.7。編集する原稿がない）
 //   edit: "none"               同じ（編集アプリは開けない。read.playOnly と組でだけ現れる）
+//   unpack.error: "bad-path"  unpack（tools/portable.mjs）が bad-path で断り、何も書かない（§3.3、版管理のフォルダを通るパス。wd-2026-12-19 の vcs-path・vcs-short-name）
 //   miniPlayer                 仕様の側の小さなプレーヤー（tools/mini-player、npm run test:player）が見るもの。Studio ではそのプレーヤーを写さないので、
 //                              同梱のプレーヤーで開いて、部品の知らせ（DECK.componentErrors）がない（reports: []）・各スライドの最後の段階（steps）が同じ、を確かめる
 //                              （steps は結論の行より前の最後の段階、§8.0。Studio の _max は結論の行を含むので、結論の行があれば 1 を引く）
@@ -689,8 +690,8 @@ const doc10 = () => fs.readdirSync(DOC10).filter((f) => f.endsWith('.ega.html'))
 const pieceOf = (text, key) => { const i = text.indexOf(`"${key}"`); return i < 0 ? null : text.slice(i, text.indexOf('}', i) + 1); };
 ok('1.0 の形の文書の試験用ファイル（fixtures/documents-1.0）：expect.json のとおり（読む・決まりに合う・知らせ・編集を断る・段 A・作り直し）', async () => {
   const docs = doc10();
-  assert.deepEqual(docs.map((d) => d.name), ['foreign-player', 'minimal', 'missing-player', 'no-policy', 'parts-2x-play-only', 'parts-2x', 'parts-two-versions', 'policy-loosened', 'policy-reordered']);
-  const known = new Set(['read', 'conforming', 'report', 'play', 'edit', 'tierA', 'rebuild', 'miniPlayer']);
+  assert.deepEqual(docs.map((d) => d.name), ['foreign-player', 'minimal', 'missing-player', 'no-policy', 'parts-2x-play-only', 'parts-2x', 'parts-two-versions', 'policy-loosened', 'policy-reordered', 'vcs-path', 'vcs-short-name']);
+  const known = new Set(['read', 'conforming', 'report', 'play', 'edit', 'tierA', 'rebuild', 'miniPlayer', 'unpack']);
   for (const d of docs) {
     for (const k of Object.keys(d.expect)) assert.ok(known.has(k), `${d.name}: expect key "${k}" is mapped in this test`);
     const text = fs.readFileSync(d.file, 'utf8');
@@ -722,6 +723,12 @@ ok('1.0 の形の文書の試験用ファイル（fixtures/documents-1.0）：ex
           assert.ok(a !== null && a === b, `${d.name}: tier A keeps ${id} ${k} byte for byte (${a})`);
         }
       }
+    }
+    if (d.expect.unpack) {
+      assert.deepEqual(Object.keys(d.expect.unpack), ['error'], `${d.name}: unpack is mapped`);
+      const dir = path.join(work, 'doc10-unpack-' + d.name);
+      await rejects(unpack(d.file, dir, { force: true }), d.expect.unpack.error);
+      assert.ok(!fs.existsSync(dir) || fs.readdirSync(dir).length === 0, `${d.name}: a refused unpack writes nothing`);
     }
     if (d.expect.rebuild) {
       assert.equal(d.expect.rebuild.warns, 'player-change', `${d.name}: rebuild.warns is mapped`);
