@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { launch, fileUrl } from '../kit/browser.mjs';
 import { answerCreator } from './edit-role-answer.mjs';
 import { buildPortable } from '../kit/build.mjs';
-import { FORMAT } from '../kit/core/format.mjs';
+import { FORMAT, specTagKind } from '../kit/core/format.mjs';
 import { readPortable, playOnly, scanDocument, replaceIndexText } from '../kit/core/portable.mjs';
 import { tierA } from '../kit/core/tier-a.mjs';
 import { attachmentsOf, attachmentIndexWarnings, sniffMedia, ATTACH_LIMITS, planAttachments, inspectAttachment, roleProblem } from '../kit/core/attachments.mjs';
@@ -558,7 +558,8 @@ const browser = answerCreator(await launch());
   // 形式の版（ファイルの version と仕様の写しの版）と、作った Studio（generator.version）。再生器の添え書き
   const ixA = JSON.parse(scanDocument(HTML).byId.get(FORMAT.INDEX_ID).text);
   const snap = (() => { try { const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'vendor', 'egatari-spec', 'SOURCE.json'), 'utf8')); return j.snapshot; } catch { return undefined; } })();
-  const snapText = !snap ? '' : typeof snap === 'string' ? snap : `${snap.status || snap.stage || ''} ${snap.date || ''}`.trim();
+  // 仕様のリリース（v1.0.0）は版の数字（Egatari 1.0）だけ。途中の版（wd-*）は括弧で添える（app/main.js の snapshotText）
+  const snapText = !snap ? '' : typeof snap === 'string' ? (specTagKind(snap.trim()) === 'release' ? '' : snap.trim()) : `${snap.status || snap.stage || ''} ${snap.date || ''}`.trim();
   ok((await page.textContent('#info-format')) === `形式：Egatari ${ixA.version.major}.${ixA.version.minor}${snapText ? `（${snapText}）` : ''}` && (await page.textContent('#info-studio')) === `作った Studio：${ixA.generator.version}`
     && (await page.textContent('#info-player')) === '再生は、ファイルに入ったプレーヤーで動きます。編集はいつも最新の Studio で行ってください', `editor: File info of a single file shows the format (${await page.textContent('#info-format')}) and the Studio that made it (${await page.textContent('#info-studio')})`);
   ok((await rowsOf()).join() === 'attachments/code/run.py,attachments/data.csv,attachments/notes.txt,attachments/paper.pdf', 'editor: the side panel lists the attachments of the single file');
