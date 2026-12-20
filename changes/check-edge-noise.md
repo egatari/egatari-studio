@@ -1,3 +1,0 @@
-### Fixed
-
-- The quality check no longer reports "the part's drawing depends on the call order" for diagrams with many thin lines when the only differences are anti-aliasing on shape edges. When the part's DOM is byte-identical in both renders and every differing pixel lies on an edge, more than the old limit of 200 pixels is now accepted (and noted, not counted as a finding) if the differing pixels are at most 2 % of the part's edge pixels and nearly all of them (at least 90 %) are explained by a slightly shifted edge. A line, arrow or label that appears or disappears is still an error. Before, software rendering (seen on macOS CI runners) could turn the vectors example's 244 edge pixels into an error
