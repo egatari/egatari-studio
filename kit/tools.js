@@ -210,7 +210,9 @@ css(
   "#dt-cb .dt-dot{position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}" +
   "#dt-cb .dt-sw{display:flex;align-items:center;gap:1px;margin:0 2px}#dt-cb .dt-sw[hidden]{display:none}" +
   "#dt-cb .dt-sw button{width:24px}#dt-cb .dt-sw i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px #fff}" +
-  "#dt-cb .dt-sw button[aria-pressed=true]{background:rgba(255,255,255,.2)}#dt-cb .dt-sw button[aria-pressed=true] i{box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(255,255,255,.35)}" +
+  // 選んでいる色：ボタンの内側に白の枠（2px）。帯（rgba(20,20,20,.62)）の上で白は、白いスライドの上でも約 5:1（WCAG 1.4.11 の 3:1 以上）。
+  // 地の白 20% だけでは約 1.5〜1.9:1 だった。フォーカスの枠（外側の outline と影）と重なっても内側の枠は残す
+  "#dt-cb .dt-sw button[aria-pressed=true]{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 2px #fff}#dt-cb .dt-sw button[aria-pressed=true]:focus-visible{box-shadow:inset 0 0 0 2px #fff,0 0 0 4px rgba(0,0,0,.55)}" +
   // キーの一覧（?）
   "#dt-help{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.32);padding:16px}" +
   "#dt-help.show{display:flex}" +

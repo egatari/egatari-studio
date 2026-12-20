@@ -75,6 +75,18 @@ ok(!s0.hidden && s0.n === 3 && s0.pressed.join() === 'true,false,false' && s0.la
 await p.click('#dt-cb .dt-sw [data-c="1"]'); await p.waitForTimeout(100);
 s0 = await sw();
 ok(await p.evaluate(() => DECK.tools.color()) === 1 && s0.pressed.join() === 'false,true,false', '青のボタンで青になり aria-pressed="true"');
+// 選んでいる色の印（WCAG 1.4.11）：選んだボタンだけ内側に白の枠。白と、帯の地を白いスライド（いちばん明るい地）に重ねた色との比が 3:1 以上
+{
+  const ring = await p.evaluate(() => [...document.querySelectorAll('#dt-cb .dt-sw button')].map((x) => getComputedStyle(x).boxShadow));
+  const bar = await p.evaluate(() => getComputedStyle(document.getElementById('dt-cb')).backgroundColor);
+  const m = bar.match(/rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/);
+  const a = m && m[4] !== undefined ? +m[4] : 1;
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = m ? [1, 2, 3].map((i) => lin(+m[i] * a + 255 * (1 - a))).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0) : 1;
+  const ratio = 1.05 / (lum + 0.05);
+  ok(/rgb\(255, 255, 255\) 0px 0px 0px 2px inset/.test(ring[1]) && !/inset/.test(ring[0]) && !/inset/.test(ring[2]) && ratio >= 3,
+    `選んだ色のボタンだけ内側に白の枠（${ring[1]}）。帯の地（${bar}）を白に重ねた色との比 ${ratio.toFixed(2)}:1（3:1 以上）`);
+}
 ok(await p.evaluate(() => { const t = document.getElementById('deck-toast'); return t && t.classList.contains('show') && t.textContent; }) === 'ペンの色：青', '色を変えると「ペンの色：青」と知らせる');
 ok(/青/.test(await p.locator('#dt-ind').innerText()), '左下の表示にも色の名前');
 ok(await p.evaluate(() => { const d = document.querySelector('#dt-cb [data-b="pen"] .dt-dot'); return getComputedStyle(d).backgroundColor === getComputedStyle(document.querySelector('#dt-cb .dt-sw [data-c="1"] i')).backgroundColor; }), 'ペンのボタンの点が今の色');
