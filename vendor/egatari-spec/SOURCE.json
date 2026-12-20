@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/egatari/egatari-spec",
-  "commit": "7813cd5ff0a60b7d8d9f568e350283aa315bfd0c",
-  "snapshot": "wd-2026-12-19",
+  "commit": "605e16d48c0b4f89b4d31788b3ceb1c6511df99d",
+  "snapshot": "v1.0.0",
   "files": 255,
   "note": "Copied by tools/sync-spec.mjs. Do not edit; change the spec repository and sync again."
 }

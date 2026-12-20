@@ -168,6 +168,12 @@ body{font-family:var(--font-sans);font-weight:var(--weight-body,400);color:var(-
   /* 読み上げだけの文字（#deck-live など .sr-only 全部）：画面外の絶対配置が最後のページの後ろに空白ページを作るので、印刷では消す（backlog #162） */
   .sr-only{display:none!important}
 }
+/* 動きを減らす設定（prefers-reduced-motion: reduce）：作成者の CSS の animation（繰り返しも）は動かさずに終わりの形へ飛ぶ（Player の適合：最後の状態を描く。
+   WCAG 2.3.3。5 秒を超える動きを止める手段（2.2.2）は別の話）。fill-mode は足さない（forwards なら最後の形、なければ元の形：どちらも作成者が決めた止まった形）。
+   パーツの動きは JS の clock（kit/deck.js の REDUCE）が止める。kit の出し方は transition なので、ここでは触らない */
+@media (prefers-reduced-motion: reduce){
+  .slide *,.slide *::before,.slide *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}
+}
 
 /* スライドの体裁（layouts.css）
    寸法は 16:9 の PowerPoint（13.333in 幅）の体裁を 1280×720px に換算したもの（1pt = 1.333px）。
@@ -399,20 +405,20 @@ html[data-font="mincho"]{--font-sans:var(--font-mincho)}
 </style><title>試験用の小さな教材</title></head>
 <body>
 <div id="stage">
-<section class="slide cover" id="s-65bdn5" data-key="s-65bdn5"><h1 data-title="はじめに">はじめに</h1><p class="sub">試験用</p></section>
-<section class="slide" id="s-ar27rb" data-key="s-ar27rb"><h2 data-title="一歩ずつ">一歩ずつ</h2><div class="body"><p data-step="1">次の段階</p></div></section>
+<section class="slide cover" id="s-e76r2o" data-key="s-e76r2o"><h1 data-title="はじめに">はじめに</h1><p class="sub">試験用</p></section>
+<section class="slide" id="s-x7jsxp" data-key="s-x7jsxp"><h2 data-title="一歩ずつ">一歩ずつ</h2><div class="body"><p data-step="1">次の段階</p></div></section>
 </div>
 <div id="bar"></div><div id="jump"></div>
 <section id="egatari-readable" lang="ja">
-<article data-slide-key="s-65bdn5"><h2>はじめに</h2>
-<div data-step-key="s-65bdn5:0"><p data-role="expert">これは試験用の教材です。</p></div>
+<article data-slide-key="s-e76r2o"><h2>はじめに</h2>
+<div data-step-key="s-e76r2o:0"><p data-role="expert">これは試験用の教材です。</p></div>
 </article>
-<article data-slide-key="s-ar27rb"><h2>一歩ずつ</h2>
-<div data-step-key="s-ar27rb:0"><p data-role="expert">一歩ずつ進みます。</p></div>
-<div data-step-key="s-ar27rb:1"><p data-role="expert">次の段階です。</p></div>
+<article data-slide-key="s-x7jsxp"><h2>一歩ずつ</h2>
+<div data-step-key="s-x7jsxp:0"><p data-role="expert">一歩ずつ進みます。</p></div>
+<div data-step-key="s-x7jsxp:1"><p data-role="expert">次の段階です。</p></div>
 </article>
 </section>
-<script type="application/vnd.egatari+json" id="egatari-index" data-sha256="918203c80c644fb09b4dbb8c2ecd77e9b95f8d1ca44721f70cb502dc3acd4b1d">{
+<script type="application/vnd.egatari+json" id="egatari-index" data-sha256="433cb9826cfc5f7ca1448ec7c5087f8c9b70a845340c1909d8124009eacdc48c">{
  "format": "egatari",
  "version": {
   "major": 1,
@@ -428,23 +434,23 @@ html[data-font="mincho"]{--font-sans:var(--font-mincho)}
  },
  "player": {
   "name": "egatari-player",
-  "version": "1.16.0",
+  "version": "1.19.1",
   "title": "Egatari Player"
  },
  "generator": {
   "name": "egatari-studio",
-  "version": "0.7.0-rc.1",
+  "version": "0.7.0-rc.7",
   "title": "Egatari Studio"
  },
  "docId": "3f2c9a8e-1b2d-4c5e-9f00-112233445566",
  "entry": "deck.html",
- "sourceSha256": "da10cc22f6b72de7421209c9833ed05c905203fa108ea89537d5165505e73a83",
+ "sourceSha256": "f2eb0f5f7a4b553ee4284cf32bcdd6bd582148c41440ad6b8421cad5e17962d6",
  "files": {
   "audio/seg_a.m4a": "ed5a3ffdd9505f6ee2ef1e5822d1e0ab",
   "audio/seg_b.m4a": "ab427c810945e6cb0ee246d387798dfb",
-  "deck.html": "70a29847d0d54ecd097105c86a93fbf8",
+  "deck.html": "874d8bd139c56cb9b584ad2f45f00888",
   "egatari.json": "82aa69576b7bcc59bf15bf33ba6b9f38",
-  "narration.md": "b77a4e4b84c482d131a225bfa8566874"
+  "narration.md": "1e52ecbb26bb09dd984c072f60696886"
  },
  "blobs": {
   "ed5a3ffdd9505f6ee2ef1e5822d1e0ab": {
@@ -463,12 +469,12 @@ html[data-font="mincho"]{--font-sans:var(--font-mincho)}
     "egatari-b-ab427c810945e6cb0ee246d387798dfb-0"
    ]
   },
-  "70a29847d0d54ecd097105c86a93fbf8": {
+  "874d8bd139c56cb9b584ad2f45f00888": {
    "mime": "text/html",
    "bytes": 408,
-   "sha256": "70a29847d0d54ecd097105c86a93fbf88c4ca6494e35470cad10996b14c2a762",
+   "sha256": "874d8bd139c56cb9b584ad2f45f008889b05c8a8a4bb11995458e4022e6d2b64",
    "chunks": [
-    "egatari-b-70a29847d0d54ecd097105c86a93fbf8-0"
+    "egatari-b-874d8bd139c56cb9b584ad2f45f00888-0"
    ]
   },
   "82aa69576b7bcc59bf15bf33ba6b9f38": {
@@ -479,17 +485,17 @@ html[data-font="mincho"]{--font-sans:var(--font-mincho)}
     "egatari-b-82aa69576b7bcc59bf15bf33ba6b9f38-0"
    ]
   },
-  "b77a4e4b84c482d131a225bfa8566874": {
+  "1e52ecbb26bb09dd984c072f60696886": {
    "mime": "text/markdown",
    "bytes": 241,
-   "sha256": "b77a4e4b84c482d131a225bfa8566874318c994ec881af8986a73f722599056c",
+   "sha256": "1e52ecbb26bb09dd984c072f60696886a4078ccad10f086982079ef946116763",
    "chunks": [
-    "egatari-b-b77a4e4b84c482d131a225bfa8566874-0"
+    "egatari-b-1e52ecbb26bb09dd984c072f60696886-0"
    ]
   }
  },
  "audio": {
-  "s-65bdn5:0": {
+  "s-e76r2o:0": {
    "file": "audio/seg_a.m4a",
    "dur": 0.6,
    "cues": [],
@@ -505,7 +511,7 @@ html[data-font="mincho"]{--font-sans:var(--font-mincho)}
     "processing": "unknown"
    }
   },
-  "s-ar27rb:0": {
+  "s-x7jsxp:0": {
    "file": "audio/seg_b.m4a",
    "dur": 0.8,
    "cues": [],
@@ -551,7 +557,7 @@ html[data-font="mincho"]{--font-sans:var(--font-mincho)}
  "extensions": {
   "tutor": {
    "v": 1,
-   "s-65bdn5:0": {
+   "s-e76r2o:0": {
     "q": [
      "何の教材ですか？",
      "もう一つの問い"
@@ -561,19 +567,19 @@ html[data-font="mincho"]{--font-sans:var(--font-mincho)}
  },
  "exportedFrom": {
   "kind": "folder",
-  "sourceSha256": "da10cc22f6b72de7421209c9833ed05c905203fa108ea89537d5165505e73a83"
+  "sourceSha256": "f2eb0f5f7a4b553ee4284cf32bcdd6bd582148c41440ad6b8421cad5e17962d6"
  }
 }</script>
 <script type="application/octet-stream" id="egatari-b-ed5a3ffdd9505f6ee2ef1e5822d1e0ab-0">AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAAhmcmVlAAAAMW1kYXTeAgBMYXZjNjMuMjQuMTAwAAAAQA4AACAHAAAgBwAAIAcAACAHAAAgBwAAAwttb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAB9AAAASwAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACNXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAASwAAAAAAAAAAAAAAAAQEAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAACRlZHRzAAAAHGVsc3QAAAAAAAAAAQAAEsAAAAQAAAEAAAAAAa1tZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAAB9AAAAYAFXEAAAAAAAtaGRscgAAAAAAAAAAc291bgAAAAAAAAAAAAAAAFNvdW5kSGFuZGxlcgAAAAFYbWluZgAAABBzbWhkAAAAAAAAAAAAAAAkZGluZgAAABxkcmVmAAAAAAAAAAEAAAAMdXJsIAAAAAEAAAEcc3RibAAAAGpzdHNkAAAAAAAAAAEAAABabXA0YQAAAAAAAAABAAAAAAAAAAAAAQAQAAAAAB9AAAAAAAA2ZXNkcwAAAAADgICAJQABAASAgIAXQBUAAAAAALuAAAABqwWAgIAFFYhW5QAGgICAAQIAAAAYc3R0cwAAAAAAAAABAAAABgAABAAAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAYAAAABAAAALHN0c3oAAAAAAAAAAAAAAAYAAAAVAAAABAAAAAQAAAAEAAAABAAAAAQAAAAUc3RjbwAAAAAAAAABAAAALAAAABpzZ3BkAQAAAHJvbGwAAAACAAAAAf//AAAAHHNiZ3AAAAAAcm9sbAAAAAEAAAAGAAAAAQAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjMuMTYuMTAw</script>
 <script type="application/octet-stream" id="egatari-b-ab427c810945e6cb0ee246d387798dfb-0">AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAAhmcmVlAAAAOW1kYXTeAgBMYXZjNjMuMjQuMTAwAAAAQA4AACAHAAAgBwAAIAcAACAHAAAgBwAAIAcAACAHAAADE21vb3YAAABsbXZoZAAAAAAAAAAAAAAAAAAAH0AAABkAAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAI9dHJhawAAAFx0a2hkAAAAAwAAAAAAAAAAAAAAAQAAAAAAABkAAAAAAAAAAAAAAAABAQAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAJGVkdHMAAAAcZWxzdAAAAAAAAAABAAAZAAAABAAAAQAAAAABtW1kaWEAAAAgbWRoZAAAAAAAAAAAAAAAAAAAH0AAACAAVcQAAAAAAC1oZGxyAAAAAAAAAABzb3VuAAAAAAAAAAAAAAAAU291bmRIYW5kbGVyAAAAAWBtaW5mAAAAEHNtaGQAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAASRzdGJsAAAAanN0c2QAAAAAAAAAAQAAAFptcDRhAAAAAAAAAAEAAAAAAAAAAAABABAAAAAAH0AAAAAAADZlc2RzAAAAAAOAgIAlAAEABICAgBdAFQAAAAAAu4AAAAF+BYCAgAUViFblAAaAgIABAgAAABhzdHRzAAAAAAAAAAEAAAAIAAAEAAAAABxzdHNjAAAAAAAAAAEAAAABAAAACAAAAAEAAAA0c3RzegAAAAAAAAAAAAAACAAAABUAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAAFHN0Y28AAAAAAAAAAQAAACwAAAAac2dwZAEAAAByb2xsAAAAAgAAAAH//wAAABxzYmdwAAAAAHJvbGwAAAABAAAACAAAAAEAAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYzLjE2LjEwMA==</script>
-<script type="application/octet-stream" id="egatari-b-70a29847d0d54ecd097105c86a93fbf8-0">PCFkb2N0eXBlIGh0bWw+CjxodG1sIGxhbmc9ImphIiBkYXRhLXRoZW1lPSJkZWZhdWx0Ij4KPGhlYWQ+PG1ldGEgY2hhcnNldD0idXRmLTgiPjx0aXRsZT7oqabpqJPnlKjjga7lsI/jgZXjgarmlZnmnZA8L3RpdGxlPjwvaGVhZD4KPGJvZHk+CjxkaXYgaWQ9InN0YWdlIj4KPHNlY3Rpb24gY2xhc3M9InNsaWRlIGNvdmVyIiBpZD0icy02NWJkbjUiPjxoMT7jga/jgZjjgoHjgas8L2gxPjxwIGNsYXNzPSJzdWIiPuippumok+eUqDwvcD48L3NlY3Rpb24+CjxzZWN0aW9uIGNsYXNzPSJzbGlkZSIgaWQ9InMtYXIyN3JiIj48aDI+5LiA5q2p44Ga44GkPC9oMj48ZGl2IGNsYXNzPSJib2R5Ij48cCBkYXRhLXN0ZXA9IjEiPuasoeOBruautemajjwvcD48L2Rpdj48L3NlY3Rpb24+CjwvZGl2Pgo8L2JvZHk+CjwvaHRtbD4K</script>
+<script type="application/octet-stream" id="egatari-b-874d8bd139c56cb9b584ad2f45f00888-0">PCFkb2N0eXBlIGh0bWw+CjxodG1sIGxhbmc9ImphIiBkYXRhLXRoZW1lPSJkZWZhdWx0Ij4KPGhlYWQ+PG1ldGEgY2hhcnNldD0idXRmLTgiPjx0aXRsZT7oqabpqJPnlKjjga7lsI/jgZXjgarmlZnmnZA8L3RpdGxlPjwvaGVhZD4KPGJvZHk+CjxkaXYgaWQ9InN0YWdlIj4KPHNlY3Rpb24gY2xhc3M9InNsaWRlIGNvdmVyIiBpZD0icy1lNzZyMm8iPjxoMT7jga/jgZjjgoHjgas8L2gxPjxwIGNsYXNzPSJzdWIiPuippumok+eUqDwvcD48L3NlY3Rpb24+CjxzZWN0aW9uIGNsYXNzPSJzbGlkZSIgaWQ9InMteDdqc3hwIj48aDI+5LiA5q2p44Ga44GkPC9oMj48ZGl2IGNsYXNzPSJib2R5Ij48cCBkYXRhLXN0ZXA9IjEiPuasoeOBruautemajjwvcD48L2Rpdj48L3NlY3Rpb24+CjwvZGl2Pgo8L2JvZHk+CjwvaHRtbD4K</script>
 <script type="application/octet-stream" id="egatari-b-82aa69576b7bcc59bf15bf33ba6b9f38-0">ewogICJkb2NJZCI6ICIzZjJjOWE4ZS0xYjJkLTRjNWUtOWYwMC0xMTIyMzM0NDU1NjYiLAogICJtZXRhZGF0YSI6IHsKICAgICJsaWNlbnNlIjogIkNDLUJZLTQuMCIsCiAgICAiY29weXJpZ2h0IjogIsKpIDIwMjYgVGVzdCBBdXRob3IiLAogICAgImF0dHJpYnV0aW9uIjogIlRlc3QgQXV0aG9yLCBUZXN0IGxlc3NvbiIKICB9LAogICJ0aGVtZXMiOiB7CiAgICAiZGVmYXVsdCI6ICIxLjYuMCIKICB9Cn0K</script>
-<script type="application/octet-stream" id="egatari-b-b77a4e4b84c482d131a225bfa8566874-0">IyDlj6Pov7Dljp/nqL8KCiMjIOOBr+OBmOOCgeOBqyB7I3MtNjViZG41fQpbMF0g44GT44KM44Gv6Kmm6aiT55So44Gu5pWZ5p2Q44Gn44GZ44CCCkB4LXR1dG9yLXEg5L2V44Gu5pWZ5p2Q44Gn44GZ44GL77yfCkB4LXR1dG9yLXEg44KC44GG5LiA44Gk44Gu5ZWP44GECgojIyDkuIDmranjgZrjgaQgeyNzLWFyMjdyYn0KWzBdIOS4gOatqeOBmuOBpOmAsuOBv+OBvuOBmeOAggpbMV0g5qyh44Gu5q616ZqO44Gn44GZ44CCCg==</script>
-<script type="application/json" id="deck-narration">{"s-65bdn5":{"0":[{"role":"expert","text":"これは試験用の教材です。","ttsParts":["これは試験用の教材です。"]}]},"s-ar27rb":{"0":[{"role":"expert","text":"一歩ずつ進みます。","ttsParts":["一歩ずつ進みます。"]}],"1":[{"role":"expert","text":"次の段階です。","ttsParts":["次の段階です。"]}]}}</script>
+<script type="application/octet-stream" id="egatari-b-1e52ecbb26bb09dd984c072f60696886-0">IyDlj6Pov7Dljp/nqL8KCiMjIOOBr+OBmOOCgeOBqyB7I3MtZTc2cjJvfQpbMF0g44GT44KM44Gv6Kmm6aiT55So44Gu5pWZ5p2Q44Gn44GZ44CCCkB4LXR1dG9yLXEg5L2V44Gu5pWZ5p2Q44Gn44GZ44GL77yfCkB4LXR1dG9yLXEg44KC44GG5LiA44Gk44Gu5ZWP44GECgojIyDkuIDmranjgZrjgaQgeyNzLXg3anN4cH0KWzBdIOS4gOatqeOBmuOBpOmAsuOBv+OBvuOBmeOAggpbMV0g5qyh44Gu5q616ZqO44Gn44GZ44CCCg==</script>
+<script type="application/json" id="deck-narration">{"s-e76r2o":{"0":[{"role":"expert","text":"これは試験用の教材です。","ttsParts":["これは試験用の教材です。"]}]},"s-x7jsxp":{"0":[{"role":"expert","text":"一歩ずつ進みます。","ttsParts":["一歩ずつ進みます。"]}],"1":[{"role":"expert","text":"次の段階です。","ttsParts":["次の段階です。"]}]}}</script>
 <script type="application/json" id="deck-marks">{}</script>
-<script type="application/json" id="deck-audio">{"s-65bdn5:0":{"src":"egatari:ed5a3ffdd9505f6ee2ef1e5822d1e0ab","mime":"audio/mp4","dur":0.6,"cues":[]},"s-ar27rb:0":{"src":"egatari:ab427c810945e6cb0ee246d387798dfb","mime":"audio/mp4","dur":0.8,"cues":[]}}</script>
+<script type="application/json" id="deck-audio">{"s-e76r2o:0":{"src":"egatari:ed5a3ffdd9505f6ee2ef1e5822d1e0ab","mime":"audio/mp4","dur":0.6,"cues":[]},"s-x7jsxp:0":{"src":"egatari:ab427c810945e6cb0ee246d387798dfb","mime":"audio/mp4","dur":0.8,"cues":[]}}</script>
 <script type="application/json" id="deck-timing">{}</script>
-<script type="application/json" id="deck-meta">{"format":"egatari","version":{"major":1,"minor":0},"contracts":{"source":1},"player":{"name":"egatari-player","version":"1.16.0","title":"Egatari Player"},"generator":{"name":"egatari-studio","version":"0.7.0-rc.1","title":"Egatari Studio"},"docId":"3f2c9a8e-1b2d-4c5e-9f00-112233445566","title":"試験用の小さな教材","lang":"ja","portable":true,"sourceSha256":"da10cc22f6b72de7421209c9833ed05c905203fa108ea89537d5165505e73a83","tracking":["scorm12","postmessage","local"],"license":"CC-BY-4.0","copyright":"© 2026 Test Author","attribution":"Test Author, Test lesson"}</script>
+<script type="application/json" id="deck-meta">{"format":"egatari","version":{"major":1,"minor":0},"contracts":{"source":1},"player":{"name":"egatari-player","version":"1.19.1","title":"Egatari Player"},"generator":{"name":"egatari-studio","version":"0.7.0-rc.7","title":"Egatari Studio"},"docId":"3f2c9a8e-1b2d-4c5e-9f00-112233445566","title":"試験用の小さな教材","lang":"ja","portable":true,"sourceSha256":"f2eb0f5f7a4b553ee4284cf32bcdd6bd582148c41440ad6b8421cad5e17962d6","tracking":["scorm12","postmessage","local"],"license":"CC-BY-4.0","copyright":"© 2026 Test Author","attribution":"Test Author, Test lesson"}</script>
 <script>
 window.DECK = window.DECK || {}; DECK.VIEWER_INPUT = {}; DECK.FORMAT = {"id":"egatari","displayName":"Egatari","blobPrefix":"egatari-b-","uriScheme":"egatari:","readableId":"egatari-readable","indexId":"egatari-index","attachKey":"attachments","attachDir":"attachments","attachRoles":["source","pdf","code","data","supplement"],"versions":["1.0"],"playerSpec":"1.0","attachTypes":{"roles":{"pdf":"pdf","data":"txt text csv tsv tab json xlsx bst bib","code":"txt text ipynb bst bib toml yml yaml lock cfg ini py pyi r rmd qmd jl m c h cc cpp cxx hpp hh hxx cu cuh rs go java kt kts scala swift mjs cjs ts mts cts rb pl pm php lua hs lhs ml mli fs clj cljs ex exs erl hrl dart nim zig v sv vh vhd vhdl f f90 f95 f03 f08 for sql sh bash zsh fish do ado sas stan nix cmake mk groovy gradle cs lisp lsp scm rkt el asm s proto ipy rst","source":"txt text docx tex ltx sty cls bst bib md markdown","supplement":"pdf png jpg jpeg webp txt text bst bib"},"names":"dockerfile containerfile makefile pipfile pipfile.lock description gemfile gemfile.lock brewfile requirements.txt package.json package-lock.json pyproject.toml environment.yml environment.yaml renv.lock postbuild apt.txt runtime.txt install.r","mime":{"pdf":"application/pdf","png":"image/png","jpg":"image/jpeg","jpeg":"image/jpeg","webp":"image/webp","csv":"text/csv","tsv":"text/tab-separated-values","tab":"text/tab-separated-values","json":"application/json","xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","ipynb":"application/x-ipynb+json","tex":"text/x-tex","ltx":"text/x-tex","sty":"text/x-tex","cls":"text/x-tex","md":"text/markdown","markdown":"text/markdown"},"text":"text/plain","titleChars":120,"descriptionChars":300}};
 // 部品のデータの形（static shape）を確かめる小さな検査器。組み立てが実行系（deck.js）の前に入れ、DECK.shape になる。
@@ -1271,13 +1277,25 @@ function noteProblems(raw) {
 // 中に { } があるもの・閉じていないものは区切りにならず、元の字のまま残る（品質チェックが langSpanProblems で知らせる）
 const LANG_SPAN = /\{lang:([^{}|]*)\|([^{}]*)\}/g;
 const hasLangSpan = (raw) => /\{lang:[^{}|]*\|[^{}]*\}/.test(String(raw));
-// BCP 47（RFC 5646）の形として正しい言語タグか（大文字・小文字は問わない）。登録の有無と、variant・singleton の重なりは見ない
+// BCP 47（RFC 5646）の形として正しい言語タグか（大文字・小文字は問わない）。同じ variant・同じ singleton（拡張の 1 字）が 2 度出るものは断る（RFC 5646 §2.2.5・§2.2.6）。登録の有無は見ない
 const ALNUM = '[a-z0-9]';
 const LANGTAG = new RegExp('^(?:(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4}|[a-z]{5,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?'
   + `(?:-(?:${ALNUM}{5,8}|[0-9]${ALNUM}{3}))*(?:-[0-9a-wy-z](?:-${ALNUM}{2,8})+)*(?:-x(?:-${ALNUM}{1,8})+)?|x(?:-${ALNUM}{1,8})+)$`, 'i');
 const GRANDFATHERED = new Set(['en-gb-oed', 'i-ami', 'i-bnn', 'i-default', 'i-enochian', 'i-hak', 'i-klingon', 'i-lux', 'i-mingo', 'i-navajo', 'i-pwn', 'i-tao', 'i-tay', 'i-tsu',
   'sgn-be-fr', 'sgn-be-nl', 'sgn-ch-de', 'art-lojban', 'cel-gaulish', 'no-bok', 'no-nyn', 'zh-guoyu', 'zh-hakka', 'zh-min', 'zh-min-nan', 'zh-xiang']);
-const isLangTag = (s) => typeof s === 'string' && (LANGTAG.test(s) || GRANDFATHERED.has(s.toLowerCase()));
+// 私用（x- から後）より前の、variant（5〜8 字か、数字で始まる 4 字）と singleton の重なり（大文字・小文字は同じとみなす）
+function repeatsSubtag(s) {
+  const tags = s.toLowerCase().split('-'), seenV = new Set(), seenS = new Set();
+  let inExt = false;
+  for (let i = 1; i < tags.length; i++) {
+    const t = tags[i];
+    if (t === 'x') break;
+    if (t.length === 1){ if (seenS.has(t)) return true; seenS.add(t); inExt = true; continue; }
+    if (!inExt && (/^[a-z0-9]{5,8}$/.test(t) || /^[0-9][a-z0-9]{3}$/.test(t))){ if (seenV.has(t)) return true; seenV.add(t); }
+  }
+  return false;
+}
+const isLangTag = (s) => typeof s === 'string' && (GRANDFATHERED.has(s.toLowerCase()) || (LANGTAG.test(s) && !repeatsSubtag(s)));
 // 言語の区切りの書き損じ（品質チェック narrLangSpan、エラー）：kind 'tag'（言語タグが BCP 47 の形でない）・'empty'（文が空）・
 //   'brace'（文に { か } がある、または閉じていない）。と、台本の言語と同じ言語の区切り（kind 'same'、情報）。docLang は台本の言語（なければ見ない）
 const sameLang = (a, b) => String(a).toLowerCase().split('-')[0] === String(b).toLowerCase().split('-')[0];
@@ -3200,10 +3218,12 @@ function markPlan(i, k){
   }
   b.forEach(function(x, j){
     if (x.type !== "mark") return;
+    // 知らない効果（後のマイナーバージョンが足すもの）は underline として描く（format spec §8.5。線の太さ・濃さも underline と同じ）
+    if (MARK_EFFECT_NAMES.indexOf(x.effect) < 0) x = {type: x.type, id: x.id, effect: "underline", hold: x.hold};
     var st = times[j], hold = x.hold != null ? x.hold : x.effect === "laser" ? MK.laserHold : null;
     var en = hold != null ? st + Math.max(hold, MK.draw) : Infinity;
     for (var c = j + 1; c < b.length; c++) if (b[c].type === "clear" && times[c] < en){ en = Math.max(st, times[c]); break; }
-    out.marks.push({id: x.id, effect: x.effect || "underline", start: st, end: en, n: j});
+    out.marks.push({id: x.id, effect: x.effect, start: st, end: en, n: j});
   });
   // スポットとレーザーは 1 つずつ：次のものが出たら前のものはそこから動いていく
   ["spot", "laser"].forEach(function(ef){
@@ -3249,6 +3269,7 @@ function boxOf(e, sr, sc){
 }
 function f1(x){ return x.toFixed(1); }
 // 形（スライドの座標、1280×720）
+var MARK_EFFECT_NAMES = ["underline", "circle", "box", "spot", "laser"];   // format spec §8.5（kit/core/narration-parse.mjs の MARK_EFFECTS と同じ）
 var SHAPE = {
   underline: function(r, R){
     var x0 = r.x - 4, x1 = r.x + r.w + 4, y = r.y + r.h + 6, w = x1 - x0;
@@ -4483,13 +4504,20 @@ window.addEventListener("message", function(e){
   if (m.type === "deck-cmd"){
     if (!trustedCmd(e.source)) return;   // 知らない窓・枠からの命令は受けない
     // A presenter step key is a gesture too; resume may still be blocked by the browser.
-    if (["next", "prev", "auto", "key"].indexOf(m.cmd) >= 0) soundGesture();
+    if (["next", "prev", "auto", "key", "jump"].indexOf(m.cmd) >= 0) soundGesture();
     // 発表者ビューで手で送ったら、自動再生は止める（本体のキー操作と同じ）
     // 暗転の間の「次」「前」（発表者ビューの矢印・PageUp/PageDown・Space）は、本体のキーと同じく暗転を終えるだけで送らない
     if ((m.cmd === "next" || m.cmd === "prev") && isBlack()) setBlack(false);
     else if (m.cmd === "next"){ stopAuto(); next(); } else if (m.cmd === "prev"){ stopAuto(); prev(); }
     else if (m.cmd === "goto"){ POS.setCause("seek"); go(m.i, m.k, !!m.animate); POS.setCause(null); }
     else if (m.cmd === "link" && typeof m.frag === "string") DECK.follow(m.frag);   // 発表者ビューの中の画面で押したリンク
+    // 発表者ビューのスライド一覧・番号＋Enter（handoff #200）：本体だけをそのスライドの初めへ。リンクと同じ流れ（followLink）で「戻る」の跡を積むので、
+    // 質疑で飛んだ後も 戻る（発表者ビューのボタン・Backspace）で元の位置へ帰れる。今のスライド・範囲の外は動かない（位置を知らせ直すだけ）
+    else if (m.cmd === "jump"){
+      var ji = m.i;
+      if (typeof ji === "number" && ji === Math.floor(ji) && ji >= 0 && ji < slides.length && ji !== POS.i) followLink({i: ji, k: 0});
+      else POS.publish();
+    }
     else if (m.cmd === "back") back();
     else if (m.cmd === "bookmark"){ if (m.next) bookmarkNext(); else if (typeof m.n === "number") bookmarkGo(m.n); }   // 発表者ビューのしおりのボタンと q
     else if (m.cmd === "blackout"){ if (!EDIT) setBlack(!isBlack()); else e.source.postMessage({type: "deck-black", on: false}, "*"); }   // 発表者ビューの b（編集中は入らない）
@@ -5153,6 +5181,23 @@ function blackHint(){
 var BLACK_EXIT = /^(b|Escape|ArrowRight|ArrowLeft|ArrowUp|ArrowDown| |Spacebar|PageUp|PageDown|Home|End)$/;
 
 var buf = "";
+// 1 文字のキー（字・数字・記号。Space は含めない）の操作を切る（WCAG 2.1.4）。キーの一覧（kit/tools.js）で選び、この端末の localStorage に覚える。
+// 切ったときは、プレーヤーの全体のキー（送りの番号・a・b・f・p など、道具・本の窓の r）を使わない。矢印・Space・Enter・Esc・Tab と、ボタンは今までどおり。
+// フォーカスのある所だけで効くキー（パーツが受けるキー・開いた窓の中のキー）は切らない
+var CHARKEYS_KEY = "deck-charkeys";
+var CHAR_OFF = (function(){ try { return localStorage.getItem(CHARKEYS_KEY) === "off"; } catch (e) { return false; } })();
+// 選んだことを覚えられるか（キーの一覧の「この端末に覚えます」）：この文書の localStorage が使えるか。使えない枠（Egatari Viewer の教材の枠など）では、
+// 外の側が覚えて渡すときだけ true にする（play/lesson-shim.js 8）
+DECK.charKeysKept = (function(){ try { localStorage.setItem(CHARKEYS_KEY + "-t", "1"); localStorage.removeItem(CHARKEYS_KEY + "-t"); return true; } catch (e) { return false; } })();
+DECK.charKeys = function(on){
+  if (on === undefined) return !CHAR_OFF;
+  CHAR_OFF = !on;
+  try { if (on) localStorage.removeItem(CHARKEYS_KEY); else localStorage.setItem(CHARKEYS_KEY, "off"); } catch (e) {}
+  return !CHAR_OFF;
+};
+// 切っているときの 1 文字のキーか（修飾キー付きは 1 文字のキーでない）
+// ツールバーのボタンが投げるキー（kit/tools.js の press() が egatariButton の印を付ける）は止めない。Egatari Viewer が中継するキーは送りのキーだけで、印はない
+DECK.charKeyOff = function(e){ return CHAR_OFF && !!e && !e.egatariButton && typeof e.key === "string" && e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey; };
 // キーを受けた要素（影の木の中の欄も composedPath の先頭で見る）
 function keyTarget(e){
   var t = e.composedPath ? e.composedPath()[0] : e.target;
@@ -5282,6 +5327,7 @@ document.addEventListener("keydown", function(e){
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (DECK.charKeyOff(e)) return;   // 1 文字のキーを切っている（キーの一覧で選ぶ。WCAG 2.1.4）
   var k = e.key, j = document.getElementById("jump");
   // フォーカスのあるボタン・リンク・チェックボックス・ラジオは、Enter と Space でそれ自身を押す（送りに使わない）
   if (!buf && pressKey(e)) return;
@@ -5347,15 +5393,17 @@ var DECK = window.DECK;
 // 画面の言葉（<html lang> が ja 以外なら英語。deck.js の DECK.ja）
 var L = DECK.ja === false
   ? {cur: "Current slide", nextFrame: "Next slide", end: "End", auto: "Autoplay", stop: "Stop", autoKey: "Autoplay (a)", reset: "Reset timer", next: "Next slide", notes: "Script", slide: "Slide ", step: "Step ", none: "(no script)", nextStep: "Next step",
-     laser: "Laser pointer (x)", pen: "Pen (d)", color: "Pen color", vpen: "Fading pen (v)", clear: "Clear ink", over: "Overview on the main window (o)", lect: "Show later steps faintly (l)",
+     laser: "Laser pointer (x)", pen: "Pen (d)", color: "Pen color", vpen: "Fading pen (v)", clear: "Clear ink", over: "Slide overview (o)", lect: "Show later steps faintly (l)",
      feedback: "Send feedback", goPrev: "Previous", goNext: "Next", back: "Back", bmGroup: "Bookmarks", bm: "Bookmark: ", bmBack: "Back to where you were", close: "Close presenter view (p)", screen: "Show slides on the second screen", screenT: "Show the slides fullscreen on the other screen (projector), and this view on this screen", screenNo: "Could not show the slides on a second screen", endShow: "end the presentation", closeEnd: "Close presenter view (the slides stay fullscreen)",
      fileHint: "To show the slides fullscreen on a second screen (a projector) from a file, allow files to manage windows in Chrome: type chrome://settings/content/windowManagement in the address bar, then click Add next to the list of sites allowed to manage windows and enter file:///*. Then open the file again and press p.", fileHintEdge: "To show the slides fullscreen on a second screen (a projector) from a file, allow files to manage windows in Edge: type edge://settings/content/windowManagement in the address bar, add a site to the list of sites allowed to manage windows, and enter file:///*. Then open the file again and press p.", hintClose: "Close", tap: "Click here to control", black: "Black screen", blackT: "The audience screen is black (b, or click it, to return)",
-     legend: [["→/Space", "next"], ["←", "prev"], ["a", "autoplay"], ["b", "black screen"], ["x", "laser pointer"], ["d", "pen"], ["v", "fading pen"], ["o", "overview"], ["Esc", "exit tool / close"], ["p", "close"]]}
+     ovTitle: "Slide overview", ovHint: "Arrows to select · Enter / click to move the slides (this view stays) · Esc to close", ovCur: "current", ovBm: "Bookmark: ",
+     legend: [["→/Space", "next"], ["←", "prev"], ["a", "autoplay"], ["b", "black screen"], ["x", "laser pointer"], ["d", "pen"], ["v", "fading pen"], ["o", "overview"], ["Shift+o", "overview on the slides"], ["12 Enter", "go to slide"], ["Esc", "exit tool / close"], ["p", "close"]]}
   : {cur: "今の画面", nextFrame: "次のスライド", end: "終わり", auto: "自動再生", stop: "停止", autoKey: "自動再生（a）", reset: "経過時間を戻す", next: "次のスライド", notes: "台本", slide: "スライド ", step: "ステップ ", none: "（台本なし）", nextStep: "次のステップ",
-     laser: "レーザーポインター（x）", pen: "ペン（d）", color: "ペンの色", vpen: "消えるペン（v）", clear: "書き込みを消去", over: "本体でスライド一覧（o）", lect: "先のステップを薄く見せる（l）",
+     laser: "レーザーポインター（x）", pen: "ペン（d）", color: "ペンの色", vpen: "消えるペン（v）", clear: "書き込みを消去", over: "スライド一覧（o）", lect: "先のステップを薄く見せる（l）",
      feedback: "フィードバックを送信", goPrev: "前へ", goNext: "次へ", back: "戻る", bmGroup: "しおり", bm: "しおり：", bmBack: "元の位置に戻る", close: "発表者ビューを閉じる（p）", screen: "スライドを 2 つ目の画面に出す", screenT: "スライドをもう 1 つの画面（プロジェクター）に全画面で出し、この表示をこの画面に置く", screenNo: "スライドを 2 つ目の画面に出せませんでした", endShow: "発表を終える", closeEnd: "発表者ビューを閉じる（スライドの全画面は残る）",
      fileHint: "ファイルのままスライドを 2 つ目の画面（プロジェクター）に全画面で出すには、Chrome の設定で、ファイルにウィンドウの管理を許可します。アドレスバーに chrome://settings/content/windowManagement と入れ、「全ディスプレイのウィンドウ管理が許可されています」の「追加」で file:///* と入れてください。設定したら、ファイルを開き直して p を押してください。", fileHintEdge: "ファイルのままスライドを 2 つ目の画面（プロジェクター）に全画面で出すには、Edge の設定で、ファイルにウィンドウの管理を許可します。アドレスバーに edge://settings/content/windowManagement と入れ、許可するサイトの一覧にサイトを追加して file:///* と入れてください。設定したら、ファイルを開き直して p を押してください。", hintClose: "閉じる", tap: "ここを押すと操作できます", black: "暗転中", blackT: "本体の画面を暗転しています（b か、本体の画面のクリックで戻る）",
-     legend: [["→/Space", "次"], ["←", "前"], ["a", "自動再生"], ["b", "暗転"], ["x", "レーザーポインター"], ["d", "ペン"], ["v", "消えるペン"], ["o", "一覧"], ["Esc", "解除・閉じる"], ["p", "閉じる"]]};
+     ovTitle: "スライド一覧", ovHint: "矢印で選ぶ · Enter / クリックで本体のスライドだけが移る · Esc で閉じる", ovCur: "今のスライド", ovBm: "しおり：",
+     legend: [["→/Space", "次"], ["←", "前"], ["a", "自動再生"], ["b", "暗転"], ["x", "レーザーポインター"], ["d", "ペン"], ["v", "消えるペン"], ["o", "一覧"], ["Shift+o", "本体で一覧"], ["12 Enter", "そのスライドへ"], ["Esc", "解除・閉じる"], ["p", "閉じる"]]};
 // 道具のボタン：[絵の名前, キー（DECK.ptools.key に渡す）, 表示するキー]
 // Edge か（#145）：Edge にも getScreenDetails があり、設定の場所（edge://）と言葉が Chrome と違う。brands の無い版は UA の "Edg/" で見る
 function isEdge(){
@@ -5377,6 +5425,11 @@ DECK.presenterView = function(){
     update();
   }).catch(function(){});
   document.documentElement.classList.add("presenter");
+  // スライド一覧（handoff #200）の名前：body を置き換える前に、スライドの題としおりの名前を読んでおく（縮図は ?view= の枠で描く）
+  var OVS = [].map.call(document.querySelectorAll("#stage > .slide"), function(s){
+    var h = s.querySelector("h2, h1");
+    return {t: h ? (h.getAttribute("data-title") || h.textContent.replace(/\s+/g, " ").trim()) : "", bm: (s.getAttribute("data-bookmark") || "").replace(/\s+/g, " ").trim()};
+  });
   var base = location.href.replace(/[?#].*$/, "");
   var q = location.search.replace(/[?&]presenter=1/, "").replace(/^&/, "?");
   var sep = q ? "&" : "?";
@@ -5399,7 +5452,7 @@ DECK.presenterView = function(){
     (DECK.VERSION ? " · v" + DECK.VERSION : "") + "</a>";
   document.body.innerHTML =
     '<div id="pv">' +
-    ' <header><span id="pv-pos"></span><span id="pv-step"></span><span id="pv-black" role="status" title="' + L.blackT + '" hidden>■ ' + L.black + '</span><span class="sp"></span>' +
+    ' <header><span id="pv-pos"></span><span id="pv-step"></span><span id="pv-jump" aria-live="polite"></span><span id="pv-black" role="status" title="' + L.blackT + '" hidden>■ ' + L.black + '</span><span class="sp"></span>' +
     '  <button type="button" id="pv-back" aria-label="' + L.back + '" hidden>← ' + L.back + '</button>' +
     '  <span id="pv-bm" role="group" aria-label="' + L.bmGroup + '" hidden></span>' +
     '  <button type="button" id="pv-auto" title="' + L.autoKey + '" aria-pressed="false" aria-label="' + L.auto + '">▶ <span class="pv-lb">' + L.auto + '</span></button>' + tools +
@@ -5415,6 +5468,7 @@ DECK.presenterView = function(){
     '  <aside><div id="pv-next"><div class="lab">' + L.next + '</div><iframe id="f-next" title="' + L.nextFrame + '" tabindex="-1"></iframe><div id="pv-end" hidden>' + L.end + '</div></div>' +
     '   <div id="pv-notes"><div class="lab">' + L.notes + '</div><div id="pv-text"></div></div></aside></main>' +
     ' <footer id="pv-keys">' + legend + '</footer>' +
+    ' <div id="pv-ov" role="dialog" aria-modal="true" aria-label="' + L.ovTitle + '" hidden><div class="pv-ov-head"><b>' + L.ovTitle + '</b><span>' + L.ovHint + '</span></div><div id="pv-ov-grid"></div></div>' +
     '</div>';
   var st = document.createElement("style");
   st.textContent =
@@ -5466,6 +5520,16 @@ DECK.presenterView = function(){
     "#pv-tap[hidden]{display:none}" +
     "#pv-keys{display:flex;flex-wrap:wrap;gap:4px 18px;padding:5px 16px 7px;background:#111;color:#999;font-size:13px}" +
     "#pv-keys #pv-fb{margin-left:auto;color:#8ab4e8;text-decoration:none}#pv-keys #pv-fb:hover{text-decoration:underline}@media print{#pv-fb{display:none}}" +
+    // スライド一覧（発表者ビューだけ）：帯の下を覆う。縮図は名前つきのボタン、中の枠は絵として扱う
+    "#pv-ov{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:rgba(20,20,20,.97)}#pv-ov[hidden]{display:none}" +
+    "#pv-ov .pv-ov-head{display:flex;gap:18px;align-items:baseline;padding:12px 20px;background:#111}#pv-ov .pv-ov-head b{font-size:18px}#pv-ov .pv-ov-head span{color:#aaa;font-size:14px}" +
+    "#pv-ov-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding:16px 20px;align-content:start}" +
+    "#pv #pv-ov-grid button{display:flex;flex-direction:column;gap:6px;padding:6px;text-align:left;background:#262626;border:2px solid transparent;border-radius:8px}" +
+    "#pv #pv-ov-grid button.cur{border-color:#777}#pv #pv-ov-grid button.sel{border-color:#9cf}#pv #pv-ov-grid button:hover{background:#333}" +
+    "#pv-ov-grid .pv-ov-th{display:block;width:100%;aspect-ratio:16/9;background:#000;position:relative;overflow:hidden;border-radius:3px}" +
+    "#pv-ov-grid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}" +
+    "#pv-ov-grid .pv-ov-cap{display:flex;gap:8px;font-size:13px;color:#ddd;min-width:0}#pv-ov-grid .pv-ov-cap span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    "#pv-ov-grid .pv-ov-bm{color:#f2cf86}#pv-jump{color:#9cf;font-variant-numeric:tabular-nums}#pv-jump:empty{display:none}" +
     "#pv-keys kbd{display:inline-block;padding:0 5px;border:1px solid #444;border-radius:4px;background:#222;color:#ddd;font:600 11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}";
   document.head.appendChild(st);
   var fc = document.getElementById("f-cur"), fn = document.getElementById("f-next");
@@ -5660,6 +5724,11 @@ DECK.presenterView = function(){
   else setTimeout(function(){ if (!document.hasFocus()) tap.hidden = false; }, 300);
   document.addEventListener("keydown", function(e){
     var k = e.key;
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented){
+      if (/^[0-9]$/.test(k)){ e.preventDefault(); setBuf((buf + k).slice(-4)); return; }
+      if (k === "Enter" && buf){ e.preventDefault(); var n = parseInt(buf, 10) - 1; setBuf(""); jumpTo(n); return; }
+    }
+    if (buf && k !== "Shift") setBuf("");
     // フォーカスのあるボタンは Enter / Space でそれ自身を押す
     if ((k === " " || k === "Enter") && e.target && e.target.closest && e.target.closest("button, a[href]")) return;
     // Esc（道具を使っていれば tools.js が先に切る：defaultPrevented）と p：閉じる。全画面のときの Esc は止めない（ブラウザのもの）
@@ -5689,6 +5758,80 @@ DECK.presenterView = function(){
   [].forEach.call(document.querySelectorAll("#pv .pv-tools button"), function(b){
     b.onclick = function(e){ if (b.hasAttribute("data-c")) PT.color(+b.getAttribute("data-c")); else if (b.getAttribute("data-k") === "l") lectAudience(); else PT.key(b.getAttribute("data-k")); if (e.detail !== 0) b.blur(); };
   });
+  // ---- スライド一覧（handoff #200）：発表者ビューの中だけに出す。本体には何も出さない。選ぶと本体だけがそのスライドの初めへ飛ぶ（deck-cmd "jump"。
+  // 本体はリンクと同じく「戻る」の跡を積むので、質疑の後は 戻る で元の位置へ）。縮図は ?view= の枠で、見えてから読み込む（スライドの多いファイルでも重くしない）。
+  // 開いている間のキー：矢印・Home/End で選ぶ、Enter・Space で飛ぶ、Esc・o で閉じる。ほかのキーは止める
+  var ov = document.getElementById("pv-ov"), ovGrid = document.getElementById("pv-ov-grid"), ovCells = [], ovSel = 0, ovBack = null, ovIO = null;
+  function ovLoad(cell){
+    var f = cell.querySelector("iframe"), i = +cell.getAttribute("data-i");
+    if (!f || f.src) return;
+    var go = function(){ if (f.contentWindow) f.contentWindow.postMessage({type: "deck-goto", i: i, k: 1e9, animate: false}, "*"); };
+    f.addEventListener("load", function(){ setTimeout(go, 300); setTimeout(go, 1200); });
+    f.src = base + q + sep + "view=next";
+  }
+  function ovBuild(){
+    if (ovCells.length) return;
+    var n = pos ? pos.n : OVS.length;
+    for (var i = 0; i < n; i++){
+      var o = OVS[i] || {t: "", bm: ""}, name = (i + 1) + ". " + (o.t || L.slide + (i + 1)) + (o.bm ? (DECK.ja === false ? " (" : "（") + L.ovBm + o.bm + (DECK.ja === false ? ")" : "）") : "");
+      var c = document.createElement("button"); c.type = "button"; c.setAttribute("data-i", i); c.setAttribute("aria-label", name);
+      c.innerHTML = '<span class="pv-ov-th" aria-hidden="true"><iframe tabindex="-1" aria-hidden="true" title=""></iframe></span><span class="pv-ov-cap" aria-hidden="true"><b></b><span></span></span>';
+      c.querySelector(".pv-ov-cap b").textContent = i + 1;
+      c.querySelector(".pv-ov-cap span").textContent = o.t;
+      if (o.bm){ var bm = document.createElement("span"); bm.className = "pv-ov-bm"; bm.textContent = L.ovBm + o.bm; c.querySelector(".pv-ov-cap").appendChild(bm); }
+      c.addEventListener("mousedown", function(e){ e.preventDefault(); });
+      c.addEventListener("click", (function(i){ return function(){ ovPick(i); }; })(i));
+      ovGrid.appendChild(c); ovCells.push(c);
+    }
+    if (typeof IntersectionObserver === "function"){
+      ovIO = new IntersectionObserver(function(es){ es.forEach(function(x){ if (x.isIntersecting){ ovLoad(x.target); ovIO.unobserve(x.target); } }); }, {root: ovGrid, rootMargin: "200px 0px"});
+      ovCells.forEach(function(c){ ovIO.observe(c); });
+    } else ovCells.forEach(ovLoad);
+  }
+  function ovOpen(){
+    if (!ov.hidden) return;
+    ovBack = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+    ov.hidden = false; ovBuild();
+    var ci = pos ? pos.i : 0;
+    ovCells.forEach(function(c, j){ c.classList.toggle("cur", j === ci); if (j === ci) c.setAttribute("aria-current", "page"); else c.removeAttribute("aria-current"); });
+    ovSelect(ci);
+  }
+  function ovClose(){
+    if (ov.hidden) return;
+    ov.hidden = true;
+    var b = ovBack; ovBack = null;
+    if (b && b.isConnected && b.matches(":focus-visible")) try { b.focus({preventScroll: true}); } catch (e) {}
+    else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  }
+  function ovSelect(i){
+    if (!ovCells.length) return;
+    ovSel = Math.max(0, Math.min(ovCells.length - 1, i));
+    ovCells.forEach(function(c, j){ c.classList.toggle("sel", j === ovSel); });
+    ovCells[ovSel].focus({preventScroll: true});   // フォーカスも選んだ縮図へ（読み上げソフトが名前を読む）
+    ovCells[ovSel].scrollIntoView({block: "nearest"});
+  }
+  function ovCols(){ return getComputedStyle(ovGrid).gridTemplateColumns.split(" ").length || 1; }
+  function ovPick(i){ ovClose(); jumpTo(i); }
+  // 本体だけを飛ばす（一覧・番号＋Enter）。今のスライドなら何もしない
+  function jumpTo(i){ if (pos && i !== pos.i && i >= 0 && i < pos.n) send("jump", {i: i}); }
+  DECK.presenterOverview = function(on){ if (on === undefined) on = ov.hidden; if (on) ovOpen(); else ovClose(); };
+  window.addEventListener("keydown", function(e){
+    if (ov.hidden) return;
+    var k = e.key;
+    e.preventDefault(); e.stopImmediatePropagation(); unTap();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (k === "ArrowRight") ovSelect(ovSel + 1);
+    else if (k === "ArrowLeft") ovSelect(ovSel - 1);
+    else if (k === "ArrowDown") ovSelect(ovSel + ovCols());
+    else if (k === "ArrowUp") ovSelect(ovSel - ovCols());
+    else if (k === "Home") ovSelect(0);
+    else if (k === "End") ovSelect(ovCells.length - 1);
+    else if (k === "Enter" || k === " ") ovPick(ovSel);
+    else if (k === "Escape" || k === "o") ovClose();
+  }, true);
+  // 番号＋Enter（本体と同じ。handoff #200）：打った番号を帯に出し、Enter で本体だけをそのスライドへ（戻る で帰れる）
+  var buf = "", jb = document.getElementById("pv-jump");
+  function setBuf(v){ buf = v; jb.textContent = v; }
   // 先のステップを薄く見せる（l・そのボタン）：切り替えるのは本体の画面だけ。「今の画面」はいつも薄く見せるので、
   // tools.js が「今の画面」にも送る l の命令は送らせない（窓の捕捉の段で受けて、本体にだけ送る）。キーは増やさず、l の意味も変えない
   var audPrev = DECK.mode === "lecture";
@@ -5808,9 +5951,11 @@ if (Q.get("presenter")){
     else if (k === "Escape" && pmode){ pmode = null; post({cmd: "mode", mode: null}); }
     else if (k === "Backspace" && (pmode === "pen" || pmode === "vpen")) post({cmd: shift ? "clearAll" : "clear"});
     else if (k === "clear") post({cmd: "clear"});                 // 発表者ビューの「消す」ボタン（ペンでなくても消す）
-    else if (k === "o" || k === "l") post({cmd: "key", key: k});  // 一覧・授業モードは本体のキーとして押す
+    // o：発表者ビューだけのスライド一覧（presenter.js。選ぶと本体だけが飛ぶ。handoff #200）。Shift+o：本体のスライド一覧（本体の o）
+    else if (k === "o"){ if (DECK.presenterOverview) DECK.presenterOverview(); else return false; }
+    else if (k === "O" || k === "l") post({cmd: "key", key: k === "O" ? "o" : k});  // 本体の一覧・授業モードは本体のキーとして押す
     else return false;
-    if (k !== "o" && k !== "l") document.dispatchEvent(new CustomEvent("deck:ptool", {detail: {mode: pmode}}));
+    if (k !== "o" && k !== "O" && k !== "l") document.dispatchEvent(new CustomEvent("deck:ptool", {detail: {mode: pmode}}));
     return true;
   };
   // 発表者ビュー（presenter.js）のボタンから使う
@@ -5938,7 +6083,9 @@ css(
   "#dt-cb .dt-dot{position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}" +
   "#dt-cb .dt-sw{display:flex;align-items:center;gap:1px;margin:0 2px}#dt-cb .dt-sw[hidden]{display:none}" +
   "#dt-cb .dt-sw button{width:24px}#dt-cb .dt-sw i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 2px #fff}" +
-  "#dt-cb .dt-sw button[aria-pressed=true]{background:rgba(255,255,255,.2)}#dt-cb .dt-sw button[aria-pressed=true] i{box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(255,255,255,.35)}" +
+  // 選んでいる色：ボタンの内側に白の枠（2px）。帯（rgba(20,20,20,.62)）の上で白は、白いスライドの上でも約 5:1（WCAG 1.4.11 の 3:1 以上）。
+  // 地の白 20% だけでは約 1.5〜1.9:1 だった。フォーカスの枠（外側の outline と影）と重なっても内側の枠は残す
+  "#dt-cb .dt-sw button[aria-pressed=true]{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 2px #fff}#dt-cb .dt-sw button[aria-pressed=true]:focus-visible{box-shadow:inset 0 0 0 2px #fff,0 0 0 4px rgba(0,0,0,.55)}" +
   // キーの一覧（?）
   "#dt-help{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.32);padding:16px}" +
   "#dt-help.show{display:flex}" +
@@ -5954,6 +6101,8 @@ css(
   "#dt-help kbd{display:inline-block;min-width:20px;margin:0 1px;padding:1px 5px;border:1px solid rgba(255,255,255,.22);border-bottom-width:2px;border-radius:5px;" +
   " background:rgba(255,255,255,.07);font:600 11.5px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;color:#fff}" +
   "#dt-help .dt-foot{margin-top:12px;color:#888;font-size:11.5px;text-align:center}" +
+  "#dt-help .dt-charkeys{margin-top:12px;text-align:center;font-size:12px}#dt-help .dt-charkeys label{cursor:pointer}#dt-help .dt-charkeys input{margin:0 4px 0 0;vertical-align:-2px}" +
+  "#dt-help .dt-charkeys input:focus-visible{outline:2px solid #9cc8ff;outline-offset:2px}#dt-help .dt-charkeys-n{color:#888;font-size:11.5px}" +
   "#dt-help .dt-ai{margin:10px 0 0;text-align:center;font-size:12px;color:#c9ced8}" +
   "#dt-help .dt-fb{margin-top:8px;text-align:center;font-size:12px}#dt-help .dt-fb a{color:#9cc8ff;text-decoration:none}#dt-help .dt-fb a:hover{text-decoration:underline}" +
   "#dt-help .dt-ver{margin-left:10px;color:#777;font-variant-numeric:tabular-nums}" +
@@ -6539,7 +6688,8 @@ if (RA){
 
 // ---------------------------------------------------------------- 操作の帯とキーの一覧（?）
 // ボタンはキーを押したのと同じにする（deck.js のキーも、この道具のキーも、同じ経路を通る）
-function press(k, shift){ document.dispatchEvent(new KeyboardEvent("keydown", {key: k, shiftKey: !!shift, bubbles: true, cancelable: true})); }
+// ボタンから来たことを印にする（egatariButton）：1 文字のキーを切っていても、ボタンは効く（DECK.charKeyOff。切ったあと ? のボタンで戻せる。handoff #198）
+function press(k, shift){ var ev = new KeyboardEvent("keydown", {key: k, shiftKey: !!shift, bubbles: true, cancelable: true}); ev.egatariButton = true; document.dispatchEvent(ev); }
 var JA = DECK.ja !== false;
 var TIP = JA
   ? {prev: "前へ", next: "次へ", auto: "再生", laser: "レーザーポインター", pen: "ペン", vpen: "消えるペン", clear: "書き込みを消去", over: "スライド一覧", view: "表示",
@@ -7025,8 +7175,14 @@ function helpHtml(){
   var fbHtml = fb ? '<div class="dt-fb"><a href="' + fb.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '" target="_blank" rel="noopener">' +
     (j ? "フィードバックを送信" : "Send feedback") + "</a>" +
     (DECK.VERSION && !about ? '<span class="dt-ver">v' + DECK.VERSION + "</span>" : "") + "</div>" : "";
-  return '<div class="dt-card"><div class="dt-cols">' + cols.join("") + '</div><div class="dt-foot">' +
-    (j ? "ツールバーのボタンでも同じ操作ができます · ? / Esc で閉じる" : "The buttons in the toolbar do the same · ? / Esc to close") + "</div>" +
+  // 1 文字のキーの操作を切る（WCAG 2.1.4）：選んだことはこの端末に覚える（kit/deck.js の DECK.charKeys）
+  var ck = DECK.charKeys ? '<div class="dt-charkeys"><label><input type="checkbox" id="dt-charkeys"' + (DECK.charKeys() ? " checked" : "") + "> " +
+    (j ? "1 文字のキー（字・数字・記号）で操作する" : "Use single-character keys (letters, numbers, symbols)") + '</label><div class="dt-charkeys-n">' +
+    (j ? "外すと、矢印・Space・Enter・Esc とツールバーのボタンで操作します" + (DECK.charKeysKept ? "（この端末に覚えます）" : "")
+      : "When off, use the arrows, Space, Enter, Esc and the toolbar buttons" + (DECK.charKeysKept ? " (remembered on this device)" : "")) + "</div></div>" : "";
+  var charOn = !DECK.charKeys || DECK.charKeys();
+  return '<div class="dt-card"><div class="dt-cols">' + cols.join("") + "</div>" + ck + '<div class="dt-foot">' +
+    (j ? "ツールバーのボタンでも同じ操作ができます · " + (charOn ? "? / " : "") + "Esc で閉じる" : "The buttons in the toolbar do the same · " + (charOn ? "? / " : "") + "Esc to close") + "</div>" +
     // 発表者ビューから抜けられないとき（窓が前に出たまま・全画面のまま）の逃げ道
     '<div class="dt-foot dt-pres-tip">' + (j ? "発表者ビューから抜けられないとき：Mac は cmd+Tab で本体のウィンドウに戻って p（Windows は Alt+Tab）"
       : "Stuck in the presenter view? On a Mac, press cmd+Tab to get back to the main window, then p (on Windows, Alt+Tab)") + "</div>" + rightsHtml() + aiHtml() + attHtml() + about + fbHtml + "</div>";
@@ -7097,6 +7253,7 @@ function toggleHelp(on){
     helpBox = document.createElement("div"); helpBox.id = "dt-help"; helpBox.className = "deck-tools";
     helpBox.setAttribute("role", "dialog"); helpBox.setAttribute("aria-modal", "true"); helpBox.setAttribute("aria-label", TIP.help);
     helpBox.addEventListener("pointerdown", function(e){ e.stopPropagation(); });
+    helpBox.addEventListener("change", function(e){ if (e.target && e.target.id === "dt-charkeys" && DECK.charKeys) DECK.charKeys(e.target.checked); });
     helpBox.addEventListener("click", function(e){
       e.stopPropagation(); if (e.target === helpBox) toggleHelp(false);
       var d = e.target.closest && e.target.closest("[data-att]");
@@ -7108,8 +7265,9 @@ function toggleHelp(on){
   var was = helpBox.classList.contains("show");
   if (on) helpBox.innerHTML = helpHtml();
   helpBox.classList.toggle("show", on);
+  if (on && !was) helpBox._back = keepFocus();
+  if (cb && !ov) cb.inert = !!on;   // 一覧の間は下の帯を Tab でも読み上げでも選べない（スライド一覧と同じ）
   if (on && !was){
-    helpBox._back = keepFocus();
     var card = helpBox.querySelector(".dt-card"); card.tabIndex = -1; card.focus({preventScroll: true});
   } else if (on){ var c2 = helpBox.querySelector(".dt-card"); c2.tabIndex = -1; c2.focus({preventScroll: true}); }
   else if (was){ var back = helpBox._back; helpBox._back = null; restoreFocus(back); }
@@ -7129,7 +7287,17 @@ function toolKey(e){
     if (!typing(e)) window.parent.postMessage({type: "deck-tool-key", key: e.key, shift: e.shiftKey, alt: e.altKey, mod: e.metaKey || e.ctrlKey}, "*");
     return;
   }
+  // キーの一覧（role=dialog、aria-modal）を開いている間の Tab：一覧の中のリンク・ボタン・チェックボックスの間で回す（WCAG 2.4.3。スライド一覧と同じく外へ出さない）
+  if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey && helpBox && helpBox.classList.contains("show")){
+    var fs = [].filter.call(helpBox.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'), function(x){ return !x.disabled && x.getClientRects().length; });
+    var at = fs.indexOf(document.activeElement);
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!fs.length) helpBox.querySelector(".dt-card").focus({preventScroll: true});
+    else fs[e.shiftKey ? (at <= 0 ? fs.length - 1 : at - 1) : (at < 0 || at >= fs.length - 1 ? 0 : at + 1)].focus();
+    return;
+  }
   if (!layer || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (DECK.charKeyOff && DECK.charKeyOff(e)) return;   // 1 文字のキーを切っている（WCAG 2.1.4。開き直すのはツールバーの ? のボタン）
   if (bmMenuKey(e)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
   // 暗転の間（kit/deck.js の b）：道具のキーは使わない（b・Esc・クリックで戻すのは deck.js）
   if (document.documentElement.classList.contains("blackout")) return;
@@ -8260,13 +8428,13 @@ window.addEventListener("keydown", function(e){
       stop();
       (e.shiftKey ? bs[j <= 0 ? bs.length - 1 : j - 1] : bs[j < 0 || j >= bs.length - 1 ? 0 : j + 1]).focus();
     }
-    else if (k === "a"){ stop(); DECK.autoplay(); }
+    else if (k === "a" && !(DECK.charKeyOff && DECK.charKeyOff(e))){ stop(); DECK.autoplay(); }
     else if (!((k === "Enter" || k === " ") && onBtn)) e.stopPropagation();   // ほかの道具のキーは重ねの間は効かせない
     return;
   }
   if (mod) return;
   // r：スライド → スライドと本 → 本（編集のプレビューでは r は編集の画面のもの）
-  if (k === "r" && !e.shiftKey && !window.DECK_DEV){ stop(); cycle(); return; }
+  if (k === "r" && !e.shiftKey && !window.DECK_DEV && !(DECK.charKeyOff && DECK.charKeyOff(e))){ stop(); cycle(); return; }
   if (P.layout === "slides" || !P.pane) return;
   var inPane = P.pane.contains(e.target) || P.pane.contains(document.activeElement);
   if (P.layout === "book" || inPane){
