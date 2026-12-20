@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/egatari/examples",
-  "commit": "88d3088adbc624f4eca36c7b4800b5b9a2797dce",
+  "commit": "7a0f7af17d23567a6afcfbecc2eb2d6b387e6a82",
   "path": "lessons/parts-showcase",
   "files": {
     "LICENSES/strokesvg-LICENSE.txt": "034fbffd797849ae2717ae2f167315a59b0fc65b5c8339771e100341223fb881",
@@ -114,7 +114,7 @@
     "scripts/assemble.py": "86cf8c2bd7b92a87efe661024d36047c8e9a6bfd3bdff0b4e2c36184f8d554a8",
     "scripts/bars.py": "bf9634c273ed46252d2f699d6136d7d7d5760db48341192c0f9c60933ffa665f",
     "scripts/boxplot.py": "c85b12752eb20649b2b453b00a74be9337f21c289ffdcd08e02ddb9cc321c39c",
-    "scripts/build-themes.sh": "c53c9396b1513adae1aa6cb4ebaea6e7322a78c49aa6518fb0ec3f958f233609",
+    "scripts/build-themes.sh": "4f4fb776277fee49a73afe6c9d564d5addfa4c25f23e1d68dd11c1c862d04a7b",
     "scripts/cards.py": "1a39e0b6d53f481434df31e3f9971299813fd1dc55bc123240279352d02a4566",
     "scripts/classify2d.py": "cdbdf31ae44cfd9766cc49aa3eca5fcbd0245db40ae9594d74ff3fe0be970a43",
     "scripts/codetree.py": "e6aafefeac6290215d98cdc0fc1594cb6c0ecde0ebbd20f988ae9b92f47bc358",
