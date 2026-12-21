@@ -11,7 +11,8 @@
 //   (e) 同じ入力から同じバイト・入力を書き換えない・2 回かけても同じ（冪等）
 //   (f) 読めない形（切れた・長さの壊れた・違う種類・知らない mime）は null
 //   (g) 拡張 cast の stripImageMetadata は同じ関数
-import { stripImageMetadata, exifWithOrientation } from '../kit/core/image-meta.mjs';
+//   (i) imageMetadataFound：外すもののうち人・場所・道具の情報が入りうるものの種類（向きだけの Exif・ICC・tIME・MPF・SVG のただのコメント・作ったソフトの名前だけのものは数えない）。外した後は []
+import { stripImageMetadata, exifWithOrientation, imageMetadataFound } from '../kit/core/image-meta.mjs';
 import { stripImageMetadata as castStrip } from '../kit/core/cast.mjs';
 
 let fail = 0, count = 0;
@@ -238,6 +239,36 @@ const riff = (...chunks) => { const body = Buffer.concat(chunks), h = Buffer.all
   ok(svgOf(mixed) === mixed, '(h) SVG: a prefix declared once as Illustrator and once as something else is left alone');
   ok(svgOf('<svg xmlns="http://www.w3.org/2000/svg"><i:pgf>x</i:pgf><rect i:layer="yes"/></svg>') === '<svg xmlns="http://www.w3.org/2000/svg"><i:pgf>x</i:pgf><rect i:layer="yes"/></svg>',
     '(h) SVG: an undeclared i prefix is not touched');
+}
+
+// ---------------------------------------------------------------- (i) 見つけるだけ（imageMetadataFound。品質チェックの imgMeta、handoff #153 の 3）
+{
+  const F = (b, mime) => JSON.stringify(imageMetadataFound(b, mime));
+  ok(F(jpeg(tiff({ orientation: 1 })), 'image/jpeg') === '["gps","exif","xmp","iptc","text"]', '(i) JPEG: GPS, Exif, XMP, IPTC and the comment, in a fixed order (' + F(jpeg(tiff({ orientation: 1 })), 'image/jpeg') + ')');
+  ok(F(B(SOI, APP0, exifSeg(exifWithOrientation(6)), ICC, APP14, DQT, SOF, DHT, SOS, SCAN, EOI), 'image/jpeg') === '[]', '(i) JPEG: an orientation-only Exif, ICC, APP14 and MPF-free tables are not reported');
+  ok(F(B(SOI, APP0, MPF, DQT, SOF, SOS, SCAN, EOI, 'tail'), 'image/jpeg') === '[]', '(i) JPEG: MPF and data after EOI are not reported (no person or place in them by themselves)');
+  ok(F(jpeg(tiff({ orientation: 6, gps: false })), 'image/jpeg') === '["exif","xmp","iptc","text"]', '(i) JPEG: Exif with camera and name but no GPS is exif, not gps');
+  ok(F(stripImageMetadata(jpeg(tiff({ orientation: 6 })), 'image/jpeg'), 'image/jpeg') === '[]', '(i) JPEG: nothing is found after stripping');
+  ok(F(pngWith(tiff({ orientation: 1 })), 'image/png') === '["gps","exif","text"]', '(i) PNG: eXIf with GPS, and tEXt/iTXt/zTXt as text (tIME and private chunks not reported)');
+  ok(F(B(SIG, P.IHDR, chunk('iTXt', B('XML:com.adobe.xmp\0\0\0\0\0', '<x:xmpmeta/>')), P.IDAT1, P.IEND), 'image/png') === '["xmp"]', '(i) PNG: an iTXt with the XMP keyword is xmp');
+  ok(F(B(SIG, P.IHDR, P.iCCP, P.tIME, P.priv, P.IDAT1, P.IEND), 'image/png') === '[]', '(i) PNG: iCCP, tIME and private chunks alone: nothing');
+  ok(F(riff(vp8x(0x20 | 0x08 | 0x04), W.ICCP, W.VP8, W.EXIF, W.XMP), 'image/webp') === '["gps","exif","xmp"]', '(i) WebP: EXIF (with the Exif header) and XMP');
+  ok(F(riff(vp8x(0x08), W.VP8, rc('EXIF', exifWithOrientation(3))), 'image/webp') === '[]', '(i) WebP: an orientation-only EXIF chunk without the header: nothing');
+  const svg = (x) => Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"' + x + '</svg>');
+  ok(F(svg('><!-- drawn by hand --><rect/>'), 'image/svg+xml') === '[]', '(i) SVG: a plain comment is not reported');
+  ok(F(svg('><metadata><rdf:RDF>Fakename</rdf:RDF></metadata><rect/>'), 'image/svg+xml') === '["metadata"]', '(i) SVG: <metadata>');
+  ok(F(svg(' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:export-filename="exports/fakename.png"><rect/>'), 'image/svg+xml') === '["tool"]', '(i) SVG: Inkscape attributes are tool data');
+  ok(F(svg('><style><![CDATA[ metadata{} ]]></style><rect/>'), 'image/svg+xml') === '[]', '(i) SVG: the word metadata inside <style> is not reported');
+  // 作ったソフトの名前だけ（matplotlib の既定）は知らせない。名前の入ったものは知らせる
+  ok(F(B(SIG, P.IHDR, chunk('tEXt', 'Software\0Matplotlib version3.11.2, https://matplotlib.org/'), P.IDAT1, P.IEND), 'image/png') === '[]', '(i) PNG: a tEXt Software chunk alone is not reported');
+  ok(F(B(SIG, P.IHDR, chunk('tEXt', 'Software\0Matplotlib'), chunk('tEXt', 'Author\0Taro Fakename'), P.IDAT1, P.IEND), 'image/png') === '["text"]', '(i) PNG: Software and Author: text');
+  const mplMeta = (creator) => '><metadata><rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><cc:Work>'
+    + '<dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/><dc:date>2026-12-21T20:35:00.551609</dc:date><dc:format>image/svg+xml</dc:format>'
+    + `<dc:creator><cc:Agent><dc:title>${creator}</dc:title></cc:Agent></dc:creator></cc:Work></rdf:RDF></metadata><rect/>`;
+  ok(F(svg(mplMeta('Matplotlib v3.11.2, https://matplotlib.org/')), 'image/svg+xml') === '[]', '(i) SVG: matplotlib\'s default <metadata> (type, date, format, generator) is not reported');
+  ok(F(svg(mplMeta('Taro Fakename')), 'image/svg+xml') === '["metadata"]', '(i) SVG: <metadata> naming a person is reported');
+  ok(F(svg(mplMeta('Matplotlib').replace('<dc:format>', '<dc:rights>Fakename Lab</dc:rights><dc:format>')), 'image/svg+xml') === '["metadata"]', '(i) SVG: <metadata> with other elements (dc:rights) is reported');
+  for (const [b, m, why] of [[B(SOI, APP0), 'image/jpeg', 'a cut JPEG'], [B('GIF89a'), 'image/png', 'not a PNG'], [Buffer.from('x'), 'image/gif', 'an unknown mime']]) ok(imageMetadataFound(b, m) === null, `(i) ${why}: null`);
 }
 
 // ---------------------------------------------------------------- (g) 拡張 cast

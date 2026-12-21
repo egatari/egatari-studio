@@ -54,6 +54,7 @@
     "tools/sheet.mjs",
     "tools/pdf.mjs",
     "tools/redact.mjs",
+    "tools/strip-meta.mjs",
     "tools/join.mjs",
     "tools/comment-shots.mjs",
     "tools/video.mjs",

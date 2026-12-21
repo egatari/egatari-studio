@@ -70,6 +70,7 @@ import { bookmarkFindings } from './core/bookmark.mjs';
 import { tateMixFindings } from './core/tate-mix.mjs';
 import { scriptUnclosedFindings, withoutSwallowed } from './core/script-unclosed.mjs';
 import { imageSizeFindings } from './core/image-size.mjs';
+import { imageMetaFindings } from './core/image-meta-check.mjs';
 import { predictStepProblems } from './core/predict-steps.mjs';
 import { FONTS_EXTRA_WARN, FONTS_EXTRA_PKG, FONTS_EXTRA_INSTALL } from './core/build-core.mjs';
 import { uncoveredGlyphs } from './core/font-coverage.mjs';
@@ -155,6 +156,8 @@ const JA = isJapanese(lang);
 const ML = langArg === 'en' || langArg === 'ja' ? langArg : JA ? 'ja' : 'en';
 // ローカルの画像も data: URI になった後で数える（編集アプリと同じ関数）
 for (const f of imageSizeFindings(built.html)) report(f.i, f.sev, f.code, f.a);
+// 埋め込んだ画像に残る Exif・XMP など（ビルドでは外さない。編集アプリと同じ関数。handoff #153 の 3）
+for (const f of imageMetaFindings(built.html)) report(f.i, f.sev, f.code, f.a);
 // テーマの寸法の宣言（theme.json の metrics。kit/core/theme-metrics.mjs）：本文の場所の限りに使い、描いた箱と比べる（A）
 const themeInfo = built.theme || { name: built.stats.theme, metrics: null, declared: false };
 const metricsWarn = [], bodyStyleWarn = [];

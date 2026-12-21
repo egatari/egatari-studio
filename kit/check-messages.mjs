@@ -53,6 +53,12 @@ const geoNth = (id, lang) => {
 };
 const WHERE_JA = { slides: 'スライド', narration: '台本', article: '本' }, WHERE_EN = { slides: 'slides', narration: 'script', article: 'book' };
 const mibOf = (n) => (n / 1048576).toFixed(1) + ' MiB';
+// 画像の埋め込み情報の種類（kit/core/image-meta.mjs の imageMetadataFound の順）
+const META_KIND = {
+  gps: { ja: 'GPS の位置', en: 'GPS location' }, exif: { ja: 'Exif', en: 'Exif' }, xmp: { ja: 'XMP', en: 'XMP' }, iptc: { ja: 'IPTC', en: 'IPTC' },
+  text: { ja: '注記', en: 'text notes' }, metadata: { ja: 'SVG の metadata', en: 'SVG metadata' }, tool: { ja: '作図ツールの書き込み', en: 'drawing-tool data' },
+};
+const metaKinds = (l, kinds) => (kinds || []).map((k) => META_KIND[k]?.[l] || k).join(l === 'ja' ? '・' : ', ');
 // 添付（§3.8）の型と条件の言葉
 const ROLE_JA = { source: '元の原稿', pdf: 'PDF', code: 'コード', data: 'データ', supplement: '補足資料' };
 const ROLE_ALLOWED = {
@@ -429,6 +435,7 @@ export const MESSAGES = {
   morphDupSrc: { ja: (a) => `モーフ：元のスライドに data-id「${a.id}」が 2 つ以上ある（初めのものだけを使う）：1 つにする`, en: (a) => `morph: the source slide has data-id “${a.id}” more than once (only the first is used): keep one` },
   morphDupDst: { ja: (a) => `モーフ：data-id「${a.id}」が 2 つ以上ある（初めのものだけを使う）：1 つにする`, en: (a) => `morph: data-id “${a.id}” appears more than once (only the first is used): keep one` },
   imgTooLarge: { ja: (a) => `ファイルに埋め込む画像 ${a.image} が 1 MiB を超えている（${mibOf(a.n)}）：必要な部分を切り抜くか、幅 1600 px ほどの JPEG・WebP で保存する`, en: (a) => `the file’s embedded image ${a.image} is over 1 MiB (${mibOf(a.n)}): crop it or save it as JPEG/WebP about 1600 px wide` },
+  imgMeta: { ja: (a) => `ファイルに埋め込む画像 ${a.image} に埋め込み情報（${metaKinds('ja', a.kinds)}）が残っている：元の画像を egatari strip-meta <画像> --replace で外すか、編集アプリの「画像を挿入…」で入れ直す（どちらも画素は変えない）`, en: (a) => `the file’s embedded image ${a.image} still carries embedded information (${metaKinds('en', a.kinds)}): remove it from the original with egatari strip-meta <image> --replace, or insert the image again with Insert image… in the editor (neither changes the pixels)` },
   imgTotal: { ja: (a) => `ファイルに埋め込む画像は ${a.count} 枚、合計 ${mibOf(a.n)}（パーツ自身の画像を除く）`, en: (a) => `the file has ${a.count} embedded ${plural(a.count, 'image')}, totalling ${mibOf(a.n)} (excluding parts' own images)` },
   imgAlt: { ja: (a) => `alt の無い画像が ${a.n} 枚（${a.list}）：内容を alt="…" に書く（飾りなら alt=""）`, en: (a) => `${a.n} ${plural(a.n, 'image')} without alt (${a.list}): describe ${a.n === 1 ? 'it' : 'them'} in alt="…" (alt="" if decorative)` },
   svgName: { ja: (a) => `名前の無い SVG の図が ${a.n} 個：aria-label="…" か <title>…</title> を付ける（飾りなら aria-hidden="true"）`, en: (a) => `${a.n} SVG ${plural(a.n, 'figure')} without a name: add aria-label="…" or <title>…</title> (aria-hidden="true" if decorative)` },

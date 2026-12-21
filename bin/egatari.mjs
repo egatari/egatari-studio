@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // egatari コマンド（npm の包み egatari の bin。npx egatari …）：各スクリプトに振り分けるだけ
-//   egatari new|ids|ids-of|check|build|dev|sheet|pdf|redact|comment-shots|portable|video|tts|doctor|skills update [引数…]、egatari --version、egatari --help
+//   egatari new|ids|ids-of|check|build|dev|sheet|pdf|redact|strip-meta|comment-shots|portable|video|tts|doctor|skills update [引数…]、egatari --version、egatari --help
 // 引数はそのままスクリプトに渡す。相対パスは呼び出した場所（cwd）から解く（INIT_CWD も cwd にそろえる）
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,6 +24,7 @@ const SCRIPTS = {
   pdf: ['tools/pdf.mjs', 'PDF にする（各スライドの最終状態を 1 ページずつ。ブラウザが要る）/ save as PDF (each slide in its final state, one page per slide; needs a browser)', '<folder | deck.html | .ega.html> [out.pdf]'],
   'comment-shots': ['tools/comment-shots.mjs', '開発サーバーのコメントの画面を撮る / screenshots of open dev-server comments', '<folder | deck.html> [id …] [--all]'],
   redact: ['tools/redact.mjs', '画像の一部を塗りつぶす・ぼかす（画素に焼き込む。ブラウザが要る）/ fill or blur parts of an image, baked into the pixels (needs a browser)', '<image> --fill x,y,w,h [--fill …] [--blur x,y,w,h …] [-o out] [--replace]'],
+  'strip-meta': ['tools/strip-meta.mjs', '画像の埋め込み情報（Exif・GPS・XMP など）を外す（画素は変えない）/ remove embedded information (Exif, GPS, XMP and so on) from an image without changing its pixels', '<image> [-o out] [--replace]'],
   ids: ['tools/ids.mjs', 'スライドに安定した id を付ける / give slides stable ids', '<folder | deck.html> [--dry-run]'],
   'ids-of': ['tools/ids-of.mjs', 'Egatari ファイルの docId・sourceSha256・ファイル全体の SHA-256 を 1 行ずつ出す / print docId, sourceSha256 and the whole-file SHA-256 of Egatari files', '<file.ega.html> [<file> …] [--json]'],
   join: ['tools/join.mjs', 'Egatari ファイルを順につなぎ、新しい 1 ファイルにする / join Egatari files in order into a new one', '<a.ega.html> <b.ega.html> … [-o out.ega.html]'],

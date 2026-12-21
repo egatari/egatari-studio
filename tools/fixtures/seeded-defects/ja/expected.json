@@ -106,7 +106,8 @@
       "slideLength"
     ],
     "C-images": [
-      "imgTooLarge"
+      "imgTooLarge",
+      "imgMeta"
     ],
     "C-keys": [
       "keyLike"

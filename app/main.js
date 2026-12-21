@@ -49,6 +49,7 @@ import { sourceFindings } from '../kit/core/check-source.mjs';
 import { legacyPartsFindings } from '../kit/core/legacy-parts.mjs';
 import { scriptUnclosedFindings, withoutSwallowed } from '../kit/core/script-unclosed.mjs';
 import { imageSizeFindings } from '../kit/core/image-size.mjs';
+import { imageMetaFindings } from '../kit/core/image-meta-check.mjs';
 import { createBuildClient, BUILD_TIMEOUT_MS } from './build-client.js';
 import { FORMAT, specTagKind } from '../kit/core/format.mjs';
 import { colabVideoUrl } from '../kit/core/colab-core.mjs';
@@ -1487,7 +1488,7 @@ async function checkResults(rec) {
     // 1.x の形のパーツ（handoff #121 の 2）：組み立ての stats.legacyParts から。コマンド版と同じ（kit/core/legacy-parts.mjs）
     // 拡張 cast のキャラクター（handoff #142 の 1）：組み立ての stats.castFindings から。コマンド版と同じ（kit/core/cast.mjs）
     // 作業フォルダのパーツの止まらない繰り返しの動き（handoff #195）：組み立ての stats.motionLoopParts から。コマンド版と同じ（kit/core/motion-loop.mjs）
-    for (const f of [...await sourceChecks(), ...imageSizeFindings(S.base), ...legacyPartsFindings(S.legacyParts).map((f) => ({ ...f, i: null, step: null })), ...(S.castFindings || []).map((f) => ({ ...f, i: null, step: null })), ...(S.motionLoopParts || []).map((f) => ({ ...f, i: null, step: null }))]) results.push({ sev: f.sev, code: f.code, arg: f.a, step: f.step, i: f.i, title: title(f.i) });
+    for (const f of [...await sourceChecks(), ...imageSizeFindings(S.base), ...imageMetaFindings(S.base), ...legacyPartsFindings(S.legacyParts).map((f) => ({ ...f, i: null, step: null })), ...(S.castFindings || []).map((f) => ({ ...f, i: null, step: null })), ...(S.motionLoopParts || []).map((f) => ({ ...f, i: null, step: null }))]) results.push({ sev: f.sev, code: f.code, arg: f.a, step: f.step, i: f.i, title: title(f.i) });
   }
   // 音声が古い段階（§5.4）：この画面が作業場所から決めたもの（プレビューの答えではない）
   for (const k of S.stale || []) { const sk = k.slice(0, k.lastIndexOf(':')), i = (S.slides || []).findIndex((x) => x.key === sk); results.push({ sev: 'warn', code: 'audioStale', arg: k.slice(k.lastIndexOf(':') + 1), i: i < 0 ? null : i, title: i < 0 ? '' : S.slides[i].heading || '' }); }

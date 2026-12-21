@@ -74,7 +74,7 @@ export const RULES = Object.freeze([
   { id: 'C-build', kind: 'checker', phase: '読み込み', codes: ['build', 'consoleError', 'extensionVersion', 'component-requires-missing', 'component-not-in-catalogue'] },
   // しおり（format spec §8.0）の名前もスライドの宛先なので、id と同じ族（bookmarkDup・bookmarkLong）
   { id: 'C-ids', kind: 'checker', phase: '読み込み', codes: ['slideId', 'legacyDataKey', 'legacyIndex', 'bookmarkDup', 'bookmarkLong'] },
-  { id: 'C-images', kind: 'checker', phase: '読み込み', codes: ['imgTooLarge', 'imgTotal'] },
+  { id: 'C-images', kind: 'checker', phase: '読み込み', codes: ['imgTooLarge', 'imgTotal', 'imgMeta'] },
   { id: 'C-vocab', kind: 'checker', phase: '読み込み', codes: ['legacyColorClass', 'legacyStepAttr', 'legacyLectureMode', 'partsLibrary1', 'legacyLocalPart', 'legacyPartApi'] },
   // data-step の要素に書いた transform・opacity（handoff #128）：プレーヤーが書き換えるので効かない
   { id: 'C-stepstyle', kind: 'checker', phase: '読み込み', codes: ['stepStyleLost'] },

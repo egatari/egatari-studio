@@ -24,6 +24,12 @@
 //       向き：JPEG の Exif と PNG の eXIf の Orientation（2〜8）は、ブラウザが描くときに使う（スマートフォンの写真は 6 が多い）。外すと絵が回るので、
 //            Orientation だけを持つ最小の Exif（TIFF の IFD0 に 1 項目、ビッグエンディアン）を元の塊の場所に置く。GPS・端末・日時は入らない
 //   exifWithOrientation(v) → Uint8Array（Orientation だけを持つ TIFF の部分。向きを残すときに置くもの。試験も使う）
+//   imageMetadataFound(bytes, mime) → [種類 …] | null（品質チェックの imgMeta が使う。handoff #153 の 3。作業フォルダの画像はビルドで外さないので、
+//       知らせて作成者に外してもらう）。stripImageMetadata が外すもののうち、人や場所・道具の情報が入りうるものだけを、決まった順で返す：
+//       'gps'（Exif の GPS）・'exif'（向き以外の Exif の項目。日時・端末・名前など）・'xmp'・'iptc'（JPEG の APP13）・'text'（JPEG の COM、PNG の tEXt・iTXt・zTXt）・
+//       'metadata'（SVG の <metadata>）・'tool'（SVG の描いた道具の書き込み：Inkscape・Illustrator）。向きだけの Exif・tIME・知らない補助の塊・ICC・
+//       SVG のただのコメント、作ったソフトの名前だけのもの（PNG の tEXt Software、SVG の <metadata> の型・形式・日付・ソフトの名前。matplotlib のグラフ）は
+//       数えない。何もなければ []。形が読めない・知らない mime は null
 
 const u32 = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
 const le32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
@@ -246,4 +252,140 @@ export function stripImageMetadata(bytes, mime) {
   if (mime === 'image/jpeg') return stripJpeg(b);
   if (mime === 'image/webp') return stripWebp(b);
   return null;
+}
+
+// ---------------------------------------------------------------- 見つけるだけ（imageMetadataFound）
+const ORDER = ['gps', 'exif', 'xmp', 'iptc', 'text', 'metadata', 'tool'];
+const XMP_PNG = 'XML:com.adobe.xmp';
+const XMP_JPEG = 'http://ns.adobe.com/xap/1.0/\0';
+// 作ったソフトの名前だけのもの（matplotlib の PNG の tEXt Software、SVG の <metadata> の dc:creator と dc:date）は知らせない：グラフの図のほとんどに付き、
+// 人や場所の情報は入らない（外すときは stripImageMetadata が一緒に外す）
+const PNG_TOOL_KEYS = new Set(['Software']);
+const SVG_META_TOOL_ONLY = /^(?:image\/svg\+xml|http:\/\/purl\.org\/dc\/dcmitype\/StillImage|\d{4}-\d\d-\d\d(?:[T ][\d:.]+(?:Z|[+-]\d\d:?\d\d)?)?|(?:Matplotlib|Inkscape|Plotly|Graphviz|gnuplot|R|Mathematica|MATLAB)\b[^<>]*)$/i;
+// <metadata> の中身が、型・形式・日付・作ったソフトの名前だけか（要素の字と rdf:resource の値を 1 つずつ見る）
+function svgMetaToolOnly(m) {
+  const vals = [...m.matchAll(/>([^<]+)</g)].map((x) => x[1].trim()).filter(Boolean)
+    .concat([...m.matchAll(/\srdf:resource\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((x) => (x[1] ?? x[2]).trim()));
+  const names = [...m.matchAll(/<([\w-]+:[\w-]+|[\w-]+)\b/g)].map((x) => x[1]);
+  return names.every((n) => ['metadata', 'rdf:RDF', 'cc:Work', 'dc:type', 'dc:format', 'dc:date', 'dc:creator', 'cc:Agent', 'dc:title'].includes(n))
+    && vals.every((v) => SVG_META_TOOL_ONLY.test(v));
+}
+// TIFF の IFD0 の項目の番号（読めなければ null）
+function tiffTags(t) {
+  if (t.length < 8) return null;
+  const le = t[0] === 0x49 && t[1] === 0x49;
+  if (!le && !(t[0] === 0x4d && t[1] === 0x4d)) return null;
+  const r16 = (i) => (le ? t[i] | (t[i + 1] << 8) : (t[i] << 8) | t[i + 1]);
+  const r32 = (i) => (le ? le32(t, i) : u32(t, i));
+  if (r16(2) !== 42) return null;
+  const ifd = r32(4);
+  if (ifd + 2 > t.length) return null;
+  const n = r16(ifd), tags = [];
+  for (let k = 0; k < n && ifd + 2 + k * 12 + 2 <= t.length; k++) tags.push(r16(ifd + 2 + k * 12));
+  // 次の IFD（IFD1 は縮小した絵。撮った絵の写しが残る）
+  const nx = ifd + 2 + n * 12;
+  if (nx + 4 <= t.length && r32(nx) !== 0) tags.push(-1);
+  return tags;
+}
+// Exif の TIFF から：GPS の IFD があれば gps、向き以外の項目があれば exif（読めない TIFF も exif。中身が分からないので外してもらう）
+function exifKinds(t, found) {
+  const tags = tiffTags(t);
+  if (!tags) { found.add('exif'); return; }
+  if (tags.includes(0x8825)) found.add('gps');
+  if (tags.some((x) => x !== 0x0112)) found.add('exif');
+}
+function foundPng(b) {
+  if (!isPng(b)) return null;
+  const found = new Set();
+  let i = 8, end = false;
+  while (i < b.length) {
+    if (i + 12 > b.length) return null;
+    const len = u32(b, i), type = ascii(b, i + 4, 4), next = i + 12 + len;
+    if (next > b.length || !/^[A-Za-z]{4}$/.test(type)) return null;
+    const data = b.subarray(i + 8, i + 8 + len);
+    if (type === 'eXIf') exifKinds(data, found);
+    else if (type === 'iTXt' && ascii(data, 0, Math.min(XMP_PNG.length + 1, data.length)) === XMP_PNG + '\0') found.add('xmp');
+    else if ((type === 'tEXt' || type === 'iTXt' || type === 'zTXt') && !PNG_TOOL_KEYS.has(ascii(data, 0, Math.max(0, data.indexOf(0))))) found.add('text');
+    i = next;
+    if (type === 'IEND') { end = true; break; }
+  }
+  return end ? found : null;
+}
+function foundJpeg(b) {
+  if (!isJpeg(b)) return null;
+  const found = new Set();
+  let i = 2;
+  for (;;) {
+    if (i >= b.length || b[i] !== 0xff) return null;
+    let m = i + 1;
+    while (m < b.length && b[m] === 0xff) m++;
+    if (m >= b.length) return null;
+    const mk = b[m];
+    if (mk === 0xd9) return found;
+    if (mk === 0x00 || mk === 0xd8) return null;
+    if ((mk >= 0xd0 && mk <= 0xd7) || mk === 0x01) { i = m + 1; continue; }
+    if (m + 3 > b.length) return null;
+    const len = (b[m + 1] << 8) | b[m + 2];
+    if (len < 2) return null;
+    const end = m + 1 + len;
+    if (end > b.length) return null;
+    const body = b.subarray(m + 3, end);
+    if (mk === 0xe1) {
+      if (body.length >= 6 && EXIF_HEAD.every((x, k) => body[k] === x)) exifKinds(body.subarray(6), found);
+      else if (ascii(body, 0, Math.min(body.length, XMP_JPEG.length)) === XMP_JPEG || ascii(body, 0, Math.min(body.length, 29)) === 'http://ns.adobe.com/xmp/exten') found.add('xmp');
+    } else if (mk === 0xed) found.add('iptc');
+    else if (mk === 0xfe) found.add('text');
+    i = end;
+    if (mk === 0xda) {
+      let j = end;
+      for (;;) {
+        if (j + 1 >= b.length) return null;
+        if (b[j] === 0xff) {
+          const n = b[j + 1];
+          if (n === 0x00 || (n >= 0xd0 && n <= 0xd7)) { j += 2; continue; }
+          break;
+        }
+        j++;
+      }
+      i = j;
+    }
+  }
+}
+function foundWebp(b) {
+  if (!isWebp(b)) return null;
+  const total = Math.min(b.length, le32(b, 4) + 8), found = new Set();
+  let i = 12;
+  while (i < total) {
+    if (i + 8 > total) return null;
+    const type = ascii(b, i, 4), len = le32(b, i + 4), next = i + 8 + len + (len & 1);
+    if (i + 8 + len > total) return null;
+    const data = b.subarray(i + 8, i + 8 + len);
+    // WebP の EXIF の塊は TIFF から始まる（"Exif\0\0" を前に付けて書く道具もある）
+    if (type === 'EXIF') exifKinds(EXIF_HEAD.every((x, k) => data[k] === x) ? data.subarray(6) : data, found);
+    else if (type === 'XMP ') found.add('xmp');
+    i = next;
+  }
+  return found;
+}
+function foundSvg(b) {
+  let t;
+  try { t = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(b); } catch { return null; }
+  if (!/<svg[\s>/]/.test(t)) return null;
+  const found = new Set();
+  // コメントは数えない：コメントだけを外したものと、全部を外したものを比べる。<metadata> は外す前の字から（CDATA・<style> の外）
+  const noComments = outsideRaw(t, (x) => x.replace(/<!--[\s\S]*?-->/g, ''), false);
+  let meta = false;
+  outsideRaw(noComments, (x) => {
+    for (const m of x.matchAll(/<((?:[\w-]+:)?metadata)\b[^>]*\/>|<((?:[\w-]+:)?metadata)\b[^>]*>[\s\S]*?<\/\2\s*>/g)) if (!svgMetaToolOnly(m[0])) meta = true;
+    return x;
+  }, false);
+  if (meta) found.add('metadata');
+  const noMeta = outsideRaw(noComments, (x) => x.replace(/<((?:[\w-]+:)?metadata)\b[^>]*\/>|<((?:[\w-]+:)?metadata)\b[^>]*>[\s\S]*?<\/\2\s*>/g, ''), false);
+  if (stripSvgText(noMeta) !== noMeta) found.add('tool');
+  return found;
+}
+export function imageMetadataFound(bytes, mime) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  const f = mime === 'image/svg+xml' ? foundSvg(b) : mime === 'image/png' ? foundPng(b) : mime === 'image/jpeg' ? foundJpeg(b) : mime === 'image/webp' ? foundWebp(b) : null;
+  return f ? ORDER.filter((k) => f.has(k)) : null;
 }

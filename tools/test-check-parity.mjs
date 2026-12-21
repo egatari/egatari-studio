@@ -50,15 +50,17 @@ const image = (bytes) => {
 };
 fs.writeFileSync(path.join(IMAGES, 'small.svg'), image(1048575));
 fs.writeFileSync(path.join(IMAGES, 'large.svg'), image(1048577));
-fs.writeFileSync(path.join(IMAGES, 'deck.html'), '<!DOCTYPE html><html lang="en" data-theme="default"><head><meta charset="utf-8"><title>Images</title></head><body><div id="stage"><section class="slide noconcl" id="s-images"><h2>Images</h2><div class="body"><img src="small.svg" alt="Small image" width="16" height="16"><img src="large.svg" alt="Large image" width="16" height="16"></div></section></div></body></html>');
-fs.writeFileSync(path.join(IMAGES, 'narration.md'), '## Images {#s-images}\n[0] Two images.\n');
+// 作図ツールの書き込みが残る画像（imgMeta。コマンド版と編集アプリで同じ番号・種類）
+fs.writeFileSync(path.join(IMAGES, 'tool.svg'), '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="16" height="16" inkscape:export-filename="exports/a.png"><rect width="16" height="16"/></svg>\n');
+fs.writeFileSync(path.join(IMAGES, 'deck.html'), '<!DOCTYPE html><html lang="en" data-theme="default"><head><meta charset="utf-8"><title>Images</title></head><body><div id="stage"><section class="slide noconcl" id="s-images"><h2>Images</h2><div class="body"><img src="small.svg" alt="Small image" width="16" height="16"><img src="large.svg" alt="Large image" width="16" height="16"><img src="tool.svg" alt="Tool image" width="16" height="16"></div></section></div></body></html>');
+fs.writeFileSync(path.join(IMAGES, 'narration.md'), '## Images {#s-images}\n[0] Three images.\n');
 const FIXTURES = [{ name: 'en-rawmath', lang: 'en' }, { name: 'ja-mix', lang: 'ja' }, { name: 'ja-flow', lang: 'ja' }, { name: 'ja-geometry', lang: 'ja' }, { name: 'en-stale', lang: 'en', dir: STALE }, { name: 'ja-kicker', lang: 'ja' }, { name: 'en-kicker', lang: 'en' }];
 const GEO = ['geoEdgeThroughBox', 'geoLineOverLabel', 'geoLabelOverlap', 'geoLabelOutsideBox', 'geoOutsideFrame', 'geoBadMarkName', 'geoClippedStroke'];
 FIXTURES.push({ name: 'en-images', lang: 'en', dir: IMAGES });
 const dirOf = (f) => f.dir || path.join(FIX, f.name);
 // 見本が出すはずの code（見本を直して減ったら気づくように）
 const WANT = {
-  'en-images': ['imgTooLarge', 'imgTotal'],
+  'en-images': ['imgTooLarge', 'imgTotal', 'imgMeta'],
   'en-rawmath': ['rawMath', 'narrFormula', 'narrNote', 'narrOrphan', 'narrMissing', 'markMissing', 'imgAlt', 'svgName', 'linkUnknown', 'linkNumber', 'linkStepRange', 'linkCount', 'legacyColorClass', 'colorOutside'],
   'en-stale': ['audioStale', 'rawMath'],
   'ja-flow': ['compLayout'],
@@ -96,7 +98,7 @@ ok(Object.keys(CLI_ONLY_PREFIX).every((p) => Object.keys(MESSAGES).some((c) => c
   for (const c of codes) for (const k of classes(c)) counts[k]++;
   console.log('  info inventory: ' + Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', '));
   // 道筋：編集アプリが code を出すファイル（プレビューの中・原稿の文字列・作業場所の台本と音声）に、その code が文字列で現れる
-  const src = ['app/frame-shim.js', 'app/main.js', 'app/llm.js', 'kit/core/layout-scan.mjs', 'kit/core/geometry-check.mjs', 'kit/core/check-source.mjs', 'kit/core/motion-loop.mjs', 'kit/core/legacy-vocab.mjs', 'kit/core/step-style.mjs', 'kit/core/kicker.mjs', 'kit/core/caution.mjs', 'kit/core/bookmark.mjs', 'kit/core/tate-mix.mjs', 'kit/core/script-unclosed.mjs', 'kit/core/image-size.mjs', 'kit/core/legacy-parts.mjs', 'kit/core/cast.mjs']
+  const src = ['app/frame-shim.js', 'app/main.js', 'app/llm.js', 'kit/core/layout-scan.mjs', 'kit/core/geometry-check.mjs', 'kit/core/check-source.mjs', 'kit/core/motion-loop.mjs', 'kit/core/legacy-vocab.mjs', 'kit/core/step-style.mjs', 'kit/core/kicker.mjs', 'kit/core/caution.mjs', 'kit/core/bookmark.mjs', 'kit/core/tate-mix.mjs', 'kit/core/script-unclosed.mjs', 'kit/core/image-size.mjs', 'kit/core/image-meta-check.mjs', 'kit/core/legacy-parts.mjs', 'kit/core/cast.mjs']
     .map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   const unreached = IN_EDITOR.filter((c) => !new RegExp(`["'\`]${c}["'\`]`).test(src));
   ok(!unreached.length, `inventory: every IN_EDITOR code (${IN_EDITOR.length}) appears as a string in the editor's check path` + (unreached.length ? ': not found ' + unreached.join(', ') : ''));
@@ -230,7 +232,7 @@ try {
     const cliCodes = [...new Set(CLI[name].map((x) => x.code))].sort();
     const missing = cliCodes.filter((c) => !have.has(c) && !cliOnly(c));
     // バイト数・合計・画像の番号も、コマンド版と編集アプリで同じ
-    for (const code of ['imgTooLarge', 'imgTotal']) {
+    for (const code of ['imgTooLarge', 'imgTotal', 'imgMeta']) {
       const cli = CLI[name].filter((x) => x.code === code).map((x) => ({ i: x.slide === null ? null : x.slide - 1, sev: x.sev, a: x.data }));
       const editor = results.filter((x) => x.code === code).map((x) => ({ i: x.i, sev: x.sev, a: x.arg }));
       ok(JSON.stringify(cli) === JSON.stringify(editor), `parity ${name}: ${code} has the same bytes, slide and severity`);
