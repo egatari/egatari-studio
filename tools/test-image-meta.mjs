@@ -267,6 +267,10 @@ const riff = (...chunks) => { const body = Buffer.concat(chunks), h = Buffer.all
     + `<dc:creator><cc:Agent><dc:title>${creator}</dc:title></cc:Agent></dc:creator></cc:Work></rdf:RDF></metadata><rect/>`;
   ok(F(svg(mplMeta('Matplotlib v3.11.2, https://matplotlib.org/')), 'image/svg+xml') === '[]', '(i) SVG: matplotlib\'s default <metadata> (type, date, format, generator) is not reported');
   ok(F(svg(mplMeta('Taro Fakename')), 'image/svg+xml') === '["metadata"]', '(i) SVG: <metadata> naming a person is reported');
+  for (const who of ['R. Fakename', 'Matplotlib user Taro Fakename', 'Inkscape (Taro Fakename)', 'Matplotlib v3.11.2, https://example.com/fakename'])
+    ok(F(svg(mplMeta(who)), 'image/svg+xml') === '["metadata"]', `(i) SVG: a creator that only starts with a tool name is reported (${who})`);
+  for (const tool of ['Matplotlib', 'Matplotlib v3.11.2', 'Matplotlib v3.10.0.dev12+g1a2b3c, https://matplotlib.org', 'Inkscape 1.4', 'R'])
+    ok(F(svg(mplMeta(tool)), 'image/svg+xml') === '[]', `(i) SVG: a tool name with only a version and its URL is not reported (${tool})`);
   ok(F(svg(mplMeta('Matplotlib').replace('<dc:format>', '<dc:rights>Fakename Lab</dc:rights><dc:format>')), 'image/svg+xml') === '["metadata"]', '(i) SVG: <metadata> with other elements (dc:rights) is reported');
   for (const [b, m, why] of [[B(SOI, APP0), 'image/jpeg', 'a cut JPEG'], [B('GIF89a'), 'image/png', 'not a PNG'], [Buffer.from('x'), 'image/gif', 'an unknown mime']]) ok(imageMetadataFound(b, m) === null, `(i) ${why}: null`);
 }

@@ -261,7 +261,8 @@ const XMP_JPEG = 'http://ns.adobe.com/xap/1.0/\0';
 // 作ったソフトの名前だけのもの（matplotlib の PNG の tEXt Software、SVG の <metadata> の dc:creator と dc:date）は知らせない：グラフの図のほとんどに付き、
 // 人や場所の情報は入らない（外すときは stripImageMetadata が一緒に外す）
 const PNG_TOOL_KEYS = new Set(['Software']);
-const SVG_META_TOOL_ONLY = /^(?:image\/svg\+xml|http:\/\/purl\.org\/dc\/dcmitype\/StillImage|\d{4}-\d\d-\d\d(?:[T ][\d:.]+(?:Z|[+-]\d\d:?\d\d)?)?|(?:Matplotlib|Inkscape|Plotly|Graphviz|gnuplot|R|Mathematica|MATLAB)\b[^<>]*)$/i;
+const SVG_META_TOOL_ONLY = /^(?:image\/svg\+xml|http:\/\/purl\.org\/dc\/dcmitype\/StillImage|\d{4}-\d\d-\d\d(?:[T ][\d:.]+(?:Z|[+-]\d\d:?\d\d)?)?|(?:Matplotlib|Inkscape|Plotly|Graphviz|gnuplot|R|Mathematica|MATLAB)(?: v?\d[\w.+-]*)?(?:,? https?:\/\/(?:www\.)?(?:matplotlib\.org|inkscape\.org|plotly\.com|graphviz\.org|gnuplot\.info|r-project\.org)\/?)?)$/i;
+// ソフトの名前の後ろは版とそのソフトの URL だけを許す（「R. Tanaka」のような人の名前を通さない）
 // <metadata> の中身が、型・形式・日付・作ったソフトの名前だけか（要素の字と rdf:resource の値を 1 つずつ見る）
 function svgMetaToolOnly(m) {
   const vals = [...m.matchAll(/>([^<]+)</g)].map((x) => x[1].trim()).filter(Boolean)
