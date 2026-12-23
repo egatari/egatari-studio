@@ -538,7 +538,7 @@ function setNoteView(on) {
 function setInk(on, keepView) {
   if (on === INK.on) return;
   INK.on = on;
-  $('b-ink').setAttribute('aria-pressed', String(on));
+  $('b-ink').dataset.on = String(on);   // the name says it (手書き / 手書きを終了); aria-pressed would say the state twice
   document.body.classList.toggle('inking', on);
   if (on && !NOTE.view) { setNoteView(true); NOTE.byInk = true; }
   if (INK.ui) INK.ui.setActive(on);

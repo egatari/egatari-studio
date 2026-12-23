@@ -146,14 +146,14 @@ for (const w of [1133, 744]) {
   await until(() => p.isVisible('#b-markup'));
   await p.click('#b-markup');
   const m = await p.evaluate(() => { const bar = document.getElementById('bar'), b = document.getElementById('b-markup');
-    return { lang: document.documentElement.lang, pressed: b.getAttribute('aria-pressed'), fits: bar.scrollWidth <= bar.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+    return { lang: document.documentElement.lang, on: b.dataset.on, fits: bar.scrollWidth <= bar.clientWidth && document.documentElement.scrollWidth <= innerWidth,
       right: Math.round(Math.max(...[...document.querySelectorAll('#markup-bar > :not([hidden]), #b-markup')].map((e) => e.getBoundingClientRect().right))) }; });
   const name = END[m.lang.slice(0, 2)] || END.ja;
-  ok(m.pressed === 'true' && (await p.getByRole('button', { name, exact: true }).count()) === 1 && m.fits && m.right <= w,
+  ok(m.on === 'true' && (await p.getByRole('button', { name, exact: true }).count()) === 1 && m.fits && m.right <= w,
     `${w} px, markup open: the button is named 「${name}」 and the markup bar fits ` + JSON.stringify(m));
   await p.screenshot({ path: path.join(work, `markup-${w}.png`), clip: { x: 0, y: 0, width: w, height: 72 } });
   await p.click('#b-markup');
-  ok((await p.getAttribute('#b-markup', 'aria-pressed')) === 'false' && (await p.getByRole('button', { name, exact: true }).count()) === 0, `${w} px: pressed again, it closes and the name goes back`);
+  ok((await p.getAttribute('#b-markup', 'data-on')) === 'false' && (await p.getByRole('button', { name, exact: true }).count()) === 0, `${w} px: pressed again, it closes and the name goes back`);
 }
 await p.setViewportSize(vp0);
 b = await button();

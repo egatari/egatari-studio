@@ -218,9 +218,11 @@ const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 1280,
   const label = () => p.evaluate(() => [...document.querySelectorAll('#b-markup span')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent).join('|'));
   ok((await label()) === 'マークアップ', 'not pressed, the button says 「マークアップ」');
   await p.click('#b-markup');
-  ok(await p.isVisible('#markup-bar') && !(await p.isVisible('#b-close')) && (await p.getAttribute('#b-markup', 'aria-pressed')) === 'true', 'Markup swaps the header\'s content for the markup bar (pressed)');
+  ok(await p.isVisible('#markup-bar') && !(await p.isVisible('#b-close')) && (await p.getAttribute('#b-markup', 'data-on')) === 'true', 'Markup swaps the header\'s content for the markup bar (pressed)');
   // pressed, it says how to leave (#161), as 手書き says 「手書きを終了」; the name is the same
   ok((await label()) === 'マークアップを終了' && (await p.getByRole('button', { name: 'マークアップを終了', exact: true }).count()) === 1, 'pressed, the button says and is named 「マークアップを終了」');
+  // a name that changes and aria-pressed together would tell a screen reader the state twice
+  ok(await p.evaluate(() => ['b-markup', 'b-ink'].every((id) => !document.getElementById(id).hasAttribute('aria-pressed'))), 'Markup and Handwriting: the name says the state, no aria-pressed');
   ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'the longer label does not push the bar sideways');
   const box2 = await (await p.$('#lesson')).boundingBox();
   ok(box2.y === frameBox.y && box2.height === frameBox.height, `the lesson's frame does not move or shrink (${frameBox.y}/${frameBox.height} → ${box2.y}/${box2.height})`);

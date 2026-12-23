@@ -293,7 +293,7 @@ export function markup({ els, words, onPersist = () => {}, onToggle = () => {}, 
     if (els.list.open) els.list.close();
     if (els.confirm.open) els.confirm.close();
     L.bar = false; L.recall = false; L.hidden = []; L.recallColors = COLORS.slice(); L.available = false; L.supported = false; L.shown = true; L.frame = null; L.rec = null; L.loaded = false;
-    els.button.hidden = true; els.button.setAttribute('aria-pressed', 'false');
+    els.button.hidden = true; els.button.dataset.on = 'false';
     els.header.classList.remove('markup'); els.header.style.minHeight = ''; els.bar.hidden = true;
   }
 
@@ -307,7 +307,7 @@ export function markup({ els, words, onPersist = () => {}, onToggle = () => {}, 
     if (on) els.header.style.minHeight = els.header.getBoundingClientRect().height + 'px'; else els.header.style.minHeight = '';
     els.header.classList.toggle('markup', on);
     els.bar.hidden = !on;
-    els.button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    els.button.dataset.on = on ? 'true' : 'false';   // the name says it (マークアップ / マークアップを終了); aria-pressed would say the state twice
     renderBar(); pushView(); onToggle(on);
   }
   function renderBar() {

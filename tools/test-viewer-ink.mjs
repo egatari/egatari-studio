@@ -127,10 +127,10 @@ const painted = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame
   await open(p, LIGHT);
   ok(await p.evaluate(() => !document.getElementById('b-ink').hidden), 'the 手書き button is shown for a lesson without a Live');
   await p.click('#b-ink');
-  ok(await until(() => p.evaluate(() => document.getElementById('b-ink').getAttribute('aria-pressed') === 'true' && !!document.querySelector('.ink-surf'))), 'pressing it shows the surface');
+  ok(await until(() => p.evaluate(() => document.getElementById('b-ink').dataset.on === 'true' && !!document.querySelector('.ink-surf'))), 'pressing it shows the surface');
   // 手書きの間は「手書きを終了」と読め、上のもう一つのボタンは「ファイルを閉じる」（取り違えない。handoff #78、作者の iPad 11/22）。名前は見えている字のまま（axe の label-content-name-mismatch）
   const words = () => p.evaluate(() => { const b = document.getElementById('b-ink'); return { ink: b.innerText.trim(), name: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), close: document.getElementById('b-close').innerText.trim() }; });
-  { const w = await words(); ok(w.ink === '手書きを終了' && w.name === null && w.pressed === 'true' && w.close === 'ファイルを閉じる', 'while handwriting: 手書きを終了 (pressed) and ファイルを閉じる ' + JSON.stringify(w)); }
+  { const w = await words(); ok(w.ink === '手書きを終了' && w.name === null && w.pressed === null && w.close === 'ファイルを閉じる', 'while handwriting: 手書きを終了 (the name alone says it, no aria-pressed) and ファイルを閉じる ' + JSON.stringify(w)); }
   const g = await p.evaluate(() => {
     const f = document.getElementById('stage-wrap').getBoundingClientRect(), s = document.querySelector('.ink-surf').getBoundingClientRect(), b = document.querySelector('.ink-bar').getBoundingClientRect();
     return { fh: f.height, sw: s.width, sh: s.height, st: s.top, ft: f.top, bt: b.top, sb: s.bottom, vh: innerHeight, sx: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
@@ -217,7 +217,7 @@ const painted = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame
   // the strokes; turning it on again puts the player back in the slides view (play/lesson-shim.js 6, spec §9.4 layout)
   const view = async () => (await (await p.$('#lesson')).contentFrame()).evaluate(() => document.documentElement.getAttribute('data-deck-layout'));
   await p.evaluate(() => document.getElementById('lesson').contentWindow.postMessage({ egatari: 'layout', layout: 'split' }, '*'));
-  ok(await until(async () => (await view()) === 'split' && await p.evaluate(() => !document.querySelector('.ink-surf') && document.getElementById('b-ink').getAttribute('aria-pressed') === 'false')), 'the player in 「スライドと本」: the handwriting closes');
+  ok(await until(async () => (await view()) === 'split' && await p.evaluate(() => !document.querySelector('.ink-surf') && document.getElementById('b-ink').dataset.on === 'false')), 'the player in 「スライドと本」: the handwriting closes');
   await p.click('#b-ink');
   ok(await until(async () => (await view()) === 'slides' && (await strokes(p)) === 2), 'turning it on again: the slides view, the strokes again');
   // untrusted: a layout message of the wrong shape from the frame is ignored
@@ -227,13 +227,13 @@ const painted = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame
   // a dark slide: a dark memo area and the light shades
   await open(p, DARK);
   ok(await until(() => p.evaluate(() => !document.getElementById('b-ink').hidden)), 'the dark lesson: the button again');
-  if (await p.evaluate(() => document.getElementById('b-ink').getAttribute('aria-pressed') !== 'true')) await p.click('#b-ink');
+  if (await p.evaluate(() => document.getElementById('b-ink').dataset.on !== 'true')) await p.click('#b-ink');
   ok(await until(async () => near(await memoBg(p), [0x10, 0x14, 0x18], 3)), 'a dark slide: the memo area is dark ' + JSON.stringify(await memoBg(p)));
   ok(await p.evaluate(() => document.querySelector('.ink-bar').dataset.tone === 'dark'), 'a dark slide: the light shades');
   ok(await strokes(p) === 0, 'another lesson: its own pages');
   // 描く前に手書きが入っていることを待ち、描いた後は線が記録されるまで待つ（遅い macOS の CI では、すぐ見ると線がまだなく、
   // 下の「2 枚のスライド」も 1 枚になって落ちた）
-  await until(() => p.evaluate(() => document.getElementById('b-ink').getAttribute('aria-pressed') === 'true'));
+  await until(() => p.evaluate(() => document.getElementById('b-ink').dataset.on === 'true'));
   // 描き直しはしない：開いた直後、スライドの鍵が届く前に描いた線も残る（handoff #73。下の「鍵より前に描く」で確かめる）
   await painted(p);
   await draw(p, [[200, 1000], [400, 1000]]);
@@ -250,7 +250,7 @@ const painted = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame
   await p.click('#b-mconfirm-yes');
   await sleep(500);
   await open(p, LIGHT);
-  if (await p.evaluate(() => document.getElementById('b-ink').getAttribute('aria-pressed') !== 'true')) await p.click('#b-ink');
+  if (await p.evaluate(() => document.getElementById('b-ink').dataset.on !== 'true')) await p.click('#b-ink');
   await sleep(600);
   ok(await strokes(p) === 0, 'after 共有の端末: nothing kept');
   await draw(p, [[200, 1000], [400, 1000]]);
@@ -260,7 +260,7 @@ const painted = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame
   await p.click('#b-close');
   await sleep(300);
   await open(p, LIGHT);
-  if (await p.evaluate(() => document.getElementById('b-ink').getAttribute('aria-pressed') !== 'true')) await p.click('#b-ink');
+  if (await p.evaluate(() => document.getElementById('b-ink').dataset.on !== 'true')) await p.click('#b-ink');
   await sleep(600);
   ok(await strokes(p) === 0, 'on a shared device nothing is saved');
   await p.close();
@@ -300,7 +300,7 @@ const painted = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame
   await p.click('#b-close');
   await sleep(300);
   await open(p, LIGHT);
-  if (await p.evaluate(() => document.getElementById('b-ink').getAttribute('aria-pressed') !== 'true')) await p.click('#b-ink');
+  if (await p.evaluate(() => document.getElementById('b-ink').dataset.on !== 'true')) await p.click('#b-ink');
   ok(await until(async () => (await strokes(p)) === 1), 'opened again: the stroke drawn before the key was kept on that slide');
   await c.close();
 }
