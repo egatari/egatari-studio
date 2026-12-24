@@ -2559,6 +2559,7 @@ window.addEventListener("message", function(e){
     var newEntry = m.viewer && m.viewer.entry !== mirrorEntry;
     if (newEntry || m.i !== POS.i || m.k !== POS.k) go(m.i, m.k, !!m.animate, !newEntry && m.i === POS.i);
     if (m.viewer) mirrorInput(m.viewer);
+    if (m.ack) e.source.postMessage({type: "deck-shown", i: POS.i}, "*");   // 発表者ビューの一覧が枠を見せてよいと知る（presenter.js の ovGoto）
     // 同じスライドの中の送りは跳ばない（ctx.entered。本体の位置についていくだけ）
   } else if (m.type === "deck-input-state" && DECK.view === "follow" && e.source === window.parent){
     mirrorInput(m.viewer);

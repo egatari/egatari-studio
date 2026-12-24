@@ -139,11 +139,11 @@ DECK.presenterView = function(){
     // スライド一覧（発表者ビューだけ）：帯の下を覆う。縮図は名前つきのボタン、中の枠は絵として扱う
     "#pv-ov{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:rgba(20,20,20,.97)}#pv-ov[hidden]{display:none}" +
     "#pv-ov .pv-ov-head{display:flex;gap:18px;align-items:baseline;padding:12px 20px;background:#111}#pv-ov .pv-ov-head b{font-size:18px}#pv-ov .pv-ov-head span{color:#aaa;font-size:14px}" +
-    "#pv-ov-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding:16px 20px;align-content:start}" +
+    "#pv-ov-grid{position:relative;flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding:16px 20px;align-content:start}" +
     "#pv #pv-ov-grid button{display:flex;flex-direction:column;gap:6px;padding:6px;text-align:left;background:#262626;border:2px solid transparent;border-radius:8px}" +
     "#pv #pv-ov-grid button.cur{border-color:#777}#pv #pv-ov-grid button.sel{border-color:#9cf}#pv #pv-ov-grid button:hover{background:#333}" +
     "#pv-ov-grid .pv-ov-th{display:block;width:100%;aspect-ratio:16/9;background:#000;position:relative;overflow:hidden;border-radius:3px}" +
-    "#pv-ov-grid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}" +
+    "#pv-ov-grid iframe{position:absolute;border:0;border-radius:3px;pointer-events:none}" +
     "#pv-ov-grid .pv-ov-cap{display:flex;gap:8px;font-size:13px;color:#ddd;min-width:0}#pv-ov-grid .pv-ov-cap span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     "#pv-ov-grid .pv-ov-bm{color:#f2cf86}#pv-jump{color:#9cf;font-variant-numeric:tabular-nums}#pv-jump:empty{display:none}" +
     "#pv-keys kbd{display:inline-block;padding:0 5px;border:1px solid #444;border-radius:4px;background:#222;color:#ddd;font:600 11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}";
@@ -376,14 +376,61 @@ DECK.presenterView = function(){
   });
   // ---- スライド一覧（handoff #200）：発表者ビューの中だけに出す。本体には何も出さない。選ぶと本体だけがそのスライドの初めへ飛ぶ（deck-cmd "jump"。
   // 本体はリンクと同じく「戻る」の跡を積むので、質疑の後は 戻る で元の位置へ）。縮図は ?view= の枠で、見えてから読み込む（スライドの多いファイルでも重くしない）。
+  // 縮図の 1 つ 1 つがプレーヤーなので、枠は OV_KEEP 個までにして使い回す（handoff #205）：足りなくなったら、見えていない縮図のうち前に見たものの枠を
+  // 新しい縮図の上へ動かし、deck-goto で別のスライドを出す。枠は読み込み直さない（読み込み直すと、古い文書が残ってかえってメモリを使う）。DOM の中で動かすと
+  // 読み込み直しになるので、枠は一覧の直下に置いたまま CSS の位置だけを変える。描き終えた知らせ（deck-shown）が来るまで枠は隠す（前のスライドの絵を見せない）。
+  // 見えているもの（と前後 100 px）の枠は使わないので、大きな窓では OV_KEEP を超える。速く送って通り過ぎただけの縮図には枠を当てない（OV_WAIT ms 見えていたら当てる）
   // 開いている間のキー：矢印・Home/End で選ぶ、Enter・Space で飛ぶ、Esc・o で閉じる。ほかのキーは止める
   var ov = document.getElementById("pv-ov"), ovGrid = document.getElementById("pv-ov-grid"), ovCells = [], ovSel = 0, ovBack = null, ovIO = null;
+  var OV_KEEP = 30, OV_WAIT = 120, ovPool = [];   // ovPool：縮図の枠（前に見た順）。{f: 枠, cell: 当てている縮図}
   function ovLoad(cell){
-    var f = cell.querySelector("iframe"), i = +cell.getAttribute("data-i");
-    if (!f || f.src) return;
-    var go = function(){ if (f.contentWindow) f.contentWindow.postMessage({type: "deck-goto", i: i, k: 1e9, animate: false}, "*"); };
-    f.addEventListener("load", function(){ setTimeout(go, 300); setTimeout(go, 1200); });
+    var at = -1, j;
+    for (j = 0; j < ovPool.length && at < 0; j++) if (ovPool[j].cell === cell) at = j;
+    if (at >= 0){ ovPool.push(ovPool.splice(at, 1)[0]); return; }
+    if (ovIO && ovPool.length >= OV_KEEP) for (j = 0; j < ovPool.length && at < 0; j++) if (!ovPool[j].cell.ovSeen) at = j;
+    var t = at >= 0 ? ovPool.splice(at, 1)[0] : ovFrame();
+    t.cell = cell; t.f.style.visibility = "hidden"; t.f.setAttribute("data-i", cell.getAttribute("data-i"));
+    ovPool.push(t); ovPlace(t); ovGoto(t);
+  }
+  function ovFrame(){
+    var f = document.createElement("iframe"), t = {f: f, cell: null, up: false};
+    f.tabIndex = -1; f.title = ""; f.setAttribute("aria-hidden", "true");
+    f.addEventListener("load", function(){ t.up = true; ovGoto(t); });
     f.src = base + q + sep + "view=next";
+    ovGrid.appendChild(f);
+    return t;
+  }
+  // 枠の中の用意ができる前の知らせは捨てられるので、答えが来るまで送り直す（15 秒まで）
+  function ovGoto(t){
+    var i = +t.cell.getAttribute("data-i"), n = 0;
+    clearInterval(t.timer);
+    if (!t.up) return;
+    var go = function(){
+      if (++n > 50 || !t.f.contentWindow){ clearInterval(t.timer); return; }
+      t.f.contentWindow.postMessage({type: "deck-goto", i: i, k: 1e9, animate: false, ack: true}, "*");
+    };
+    t.timer = setInterval(go, 300); go();
+  }
+  function ovPlace(t){
+    var g = ovGrid.getBoundingClientRect(), b = t.cell.firstChild.getBoundingClientRect(), st = t.f.style;
+    if (!b.width) return;
+    st.left = b.left - g.left + ovGrid.scrollLeft + "px"; st.top = b.top - g.top + ovGrid.scrollTop + "px";
+    st.width = b.width + "px"; st.height = b.height + "px";
+  }
+  window.addEventListener("message", function(e){
+    var m = e.data || {};
+    if (m.type !== "deck-shown") return;
+    ovPool.forEach(function(t){
+      if (e.source !== t.f.contentWindow || m.i !== +t.cell.getAttribute("data-i")) return;
+      clearInterval(t.timer); t.f.style.visibility = "";
+    });
+  });
+  function ovWatch(es){
+    es.forEach(function(x){
+      var c = x.target;
+      c.ovSeen = x.isIntersecting; clearTimeout(c.ovTimer);
+      if (c.ovSeen) c.ovTimer = setTimeout(function(){ ovLoad(c); }, OV_WAIT);
+    });
   }
   function ovBuild(){
     if (ovCells.length) return;
@@ -391,7 +438,7 @@ DECK.presenterView = function(){
     for (var i = 0; i < n; i++){
       var o = OVS[i] || {t: "", bm: ""}, name = (i + 1) + ". " + (o.t || L.slide + (i + 1)) + (o.bm ? (DECK.ja === false ? " (" : "（") + L.ovBm + o.bm + (DECK.ja === false ? ")" : "）") : "");
       var c = document.createElement("button"); c.type = "button"; c.setAttribute("data-i", i); c.setAttribute("aria-label", name);
-      c.innerHTML = '<span class="pv-ov-th" aria-hidden="true"><iframe tabindex="-1" aria-hidden="true" title=""></iframe></span><span class="pv-ov-cap" aria-hidden="true"><b></b><span></span></span>';
+      c.innerHTML = '<span class="pv-ov-th" aria-hidden="true"></span><span class="pv-ov-cap" aria-hidden="true"><b></b><span></span></span>';
       c.querySelector(".pv-ov-cap b").textContent = i + 1;
       c.querySelector(".pv-ov-cap span").textContent = o.t;
       if (o.bm){ var bm = document.createElement("span"); bm.className = "pv-ov-bm"; bm.textContent = L.ovBm + o.bm; c.querySelector(".pv-ov-cap").appendChild(bm); }
@@ -400,9 +447,11 @@ DECK.presenterView = function(){
       ovGrid.appendChild(c); ovCells.push(c);
     }
     if (typeof IntersectionObserver === "function"){
-      ovIO = new IntersectionObserver(function(es){ es.forEach(function(x){ if (x.isIntersecting){ ovLoad(x.target); ovIO.unobserve(x.target); } }); }, {root: ovGrid, rootMargin: "200px 0px"});
+      ovIO = new IntersectionObserver(ovWatch, {root: ovGrid, rootMargin: "100px 0px"});
       ovCells.forEach(function(c){ ovIO.observe(c); });
     } else ovCells.forEach(ovLoad);
+    if (typeof ResizeObserver === "function") new ResizeObserver(function(){ ovPool.forEach(ovPlace); }).observe(ovGrid);
+    else window.addEventListener("resize", function(){ ovPool.forEach(ovPlace); });
   }
   function ovOpen(){
     if (!ov.hidden) return;

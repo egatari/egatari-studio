@@ -8,6 +8,8 @@
 //   #5  番号＋Enter（発表者ビュー）：本体だけが飛び、帯に打った番号が出る。ctx.entered が true、戻るで帰れる。範囲の外・今のスライドは動かない
 //   #6  Shift+o は本体に一覧を開く（本体の o と同じ）。Esc で一覧を閉じても発表者ビューは閉じない
 //   #7  クリックで選ぶ
+//   #8  60 枚のファイル：動かしておく縮図は 30 個まで（見えているものと前後の 1 行ほどは外さない）。End で飛んだときに通り過ぎた縮図は読み込まない。外した縮図は、また見えたら
+//       読み込み直して同じ姿を描く。窓の履歴は増えない（handoff #205）
 // --shots があれば、一覧を開いた発表者ビューを撮る（presenter-overview-ja.png・presenter-overview-en.png）
 import fs from 'node:fs';
 import os from 'node:os';
@@ -38,22 +40,22 @@ const slide = (n, extra = '') => `<section class="slide noconcl" id="s${n}"${n =
   <h2>Slide ${n}</h2>
   <div class="body"><p data-step="1">one ${n}</p><p data-step="2">two ${n}</p>${extra}</div>
 </section>`;
-const deck = (lang) => `<!DOCTYPE html>
+const deck = (lang, n = 5) => `<!DOCTYPE html>
 <html lang="${lang}" data-theme="default">
 <head><meta charset="utf-8"><title>overview</title></head>
 <body>
 <div id="stage">
-${[1, 2, 3, 4, 5].map((n) => slide(n, n === 3 ? '<m-po-log id="lg" style="display:block;height:40px"></m-po-log>' : '')).join('\n')}
+${Array.from({ length: n }, (_, j) => j + 1).map((n) => slide(n, n === 3 ? '<m-po-log id="lg" style="display:block;height:40px"></m-po-log>' : '')).join('\n')}
 </div>
 </body>
 </html>
 `;
-for (const lang of ['ja', 'en']) {
+for (const lang of ['ja', 'en', 'many']) {
   const dir = path.join(work, lang);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, 'components', 'po-log'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'components', 'po-log', 'index.js'), LOG);
-  fs.writeFileSync(path.join(dir, 'deck.html'), deck(lang));
+  fs.writeFileSync(path.join(dir, 'deck.html'), lang === 'many' ? deck('ja', 60) : deck(lang));
   execFileSync(process.execPath, [path.join(ROOT, 'kit/build.mjs'), path.join(dir, 'deck.html')], { stdio: 'pipe' });
 }
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg' };
@@ -99,8 +101,8 @@ try {
     ok(cells[3].label === (ja ? '4. Slide 4（しおり：Q&A）' : '4. Slide 4 (Bookmark: Q&A)'), `#2 ${lang}: the bookmark name is in the label ${JSON.stringify(cells[3].label)}`);
     const dlg = await pv.evaluate(() => { const o = document.getElementById('pv-ov'); return { role: o.getAttribute('role'), modal: o.getAttribute('aria-modal'), name: o.getAttribute('aria-label') }; });
     ok(dlg.role === 'dialog' && dlg.modal === 'true' && dlg.name === (ja ? 'スライド一覧' : 'Slide overview'), `#2 ${lang}: the overview is a named modal dialog ${JSON.stringify(dlg)}`);
-    const th = await pv.$('#pv-ov-grid button[data-i="2"] iframe');
-    await pv.waitForFunction(() => !!document.querySelector('#pv-ov-grid button[data-i="2"] iframe').src, null, { timeout: T });
+    const th = await pv.waitForSelector('#pv-ov-grid iframe[data-i="2"]', { state: 'attached', timeout: T });
+    
     const tf = await th.contentFrame();
     await tf.waitForFunction(() => window.DECK && DECK.ready && DECK.state().slide === 3, null, { timeout: scaled(10000) }).catch(() => {});
     const ts = await tf.evaluate(() => DECK.state());
@@ -164,6 +166,74 @@ try {
     await pv.click('#pv-ov-grid button[data-i="4"]');
     await p.waitForFunction(() => DECK.state().slide === 5, null, { timeout: T });
     ok((await st()).step === 0 && await pv.evaluate(() => document.getElementById('pv-ov').hidden), `#7 ${lang}: a click moves the slides to slide 5 and closes the overview`);
+    await ctx.close();
+  }
+
+  // #8 枚数の多いファイル（handoff #205）
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push('many: ' + e.message));
+    await p.goto(BASE + 'many/out/deck.html');
+    await p.waitForFunction(() => window.DECK && DECK.ready, null, { timeout: scaled(15000) });
+    const [pv] = await Promise.all([ctx.waitForEvent('page'), p.keyboard.press('p')]);
+    pv.on('pageerror', (e) => errs.push('many presenter: ' + e.message));
+    await pv.waitForLoadState(); await pv.setViewportSize({ width: 1400, height: 820 });
+    await pv.waitForFunction(() => /1 \/ 60/.test(document.getElementById('pv-pos').textContent), null, { timeout: T });
+    await pv.evaluate(() => window.focus());
+    let loads = 0;
+    pv.on('framenavigated', (f) => { if (f !== pv.mainFrame() && /view=next/.test(f.url())) loads++; });
+    const hist = await pv.evaluate(() => history.length);
+    const look = () => pv.evaluate(() => {
+      const g = document.getElementById('pv-ov-grid').getBoundingClientRect(), on = [], seen = []; let near = 0;
+      document.querySelectorAll('#pv-ov-grid button').forEach((c, i) => {
+        const b = c.getBoundingClientRect();
+        if (b.bottom > g.top && b.top < g.bottom) seen.push(i);
+        if (b.bottom >= g.top - 100 && b.top <= g.bottom + 100) near++;
+        const f = document.querySelector(`#pv-ov-grid iframe[data-i="${i}"]`);
+        if (!f) return;
+        const a = f.getBoundingClientRect(), t = c.firstChild.getBoundingClientRect();
+        if (getComputedStyle(f).visibility === 'visible' && Math.abs(a.left - t.left) + Math.abs(a.top - t.top) + Math.abs(a.width - t.width) + Math.abs(a.height - t.height) < 2) on.push(i);
+      });
+      return { on, seen, near, frames: document.querySelectorAll('#pv-ov-grid iframe').length };
+    });
+    // 見えている縮図がすべて読み込まれるまで待つ
+    const settle = async () => {
+      for (const t0 = Date.now(); Date.now() - t0 < T;) { const v = await look(); if (v.seen.length && v.seen.every((i) => v.on.includes(i))) break; await pv.waitForTimeout(50); }
+      await pv.waitForTimeout(300);
+      return look();
+    };
+    const drawn = async (i) => {
+      const f = await (await pv.$(`#pv-ov-grid iframe[data-i="${i}"]`)).contentFrame();
+      await f.waitForFunction((n) => window.DECK && DECK.ready && DECK.state().slide === n && DECK.state().step === DECK.state().max, i + 1, { timeout: scaled(10000) }).catch(() => {});
+      const s = await f.evaluate(() => DECK.state());
+      return s.slide === i + 1 && s.step === s.max;
+    };
+    await pv.keyboard.press('o');
+    let v = await settle();
+    ok(v.seen.includes(0) && v.on.length <= 30 && v.seen.every((i) => v.on.includes(i)), `#8 60 slides: the visible thumbnails load first ${JSON.stringify(v)}`);
+    await pv.keyboard.press('End');
+    v = await settle();
+    ok(v.seen.includes(59) && !v.on.some((i) => i >= 26 && i <= 32) && v.on.length <= 30, `#8 End: the thumbnails passed on the way are not loaded ${JSON.stringify(v.on)}`);
+    await pv.keyboard.press('Home'); await settle();
+    let most = 0, over = 0, blank = 0, near = 0;
+    for (let i = 0; i < 60; i += 4) {
+      await pv.evaluate((i) => document.querySelector(`#pv-ov-grid button[data-i="${i}"]`).scrollIntoView({ block: 'center' }), i);
+      v = await settle();
+      most = Math.max(most, v.frames); near = Math.max(near, v.near); if (v.frames > Math.max(30, near)) over++; if (!v.seen.every((j) => v.on.includes(j))) blank++;
+    }
+    ok(over === 0 && most < 45 && blank === 0, `#8 scrolling through all 60: at most 30, or those in and next to view, stay loaded, and none in view is blank (most ${most}, over ${over}, blank ${blank})`);
+    ok(!v.on.includes(0), '#8 the first thumbnail was let go');
+    await pv.keyboard.press('Home');
+    v = await settle();
+    ok(v.on.includes(0) && await drawn(0) && await drawn(1), '#8 back at the top: the thumbnails load again and show the last step');
+    ok(await pv.evaluate(() => history.length) === hist, '#8 the presenter window has no extra history entries');
+    ok(loads === v.frames, `#8 frames are reused, never loaded again (${loads} loads, ${v.frames} frames)`);
+    // 大きな画面で 30 個より多く見えるとき：見えているものは外さない
+    await pv.setViewportSize({ width: 2560, height: 1900 });
+    v = await settle(); await pv.waitForTimeout(500); v = await look();
+    ok(v.seen.length > 30 && v.seen.every((i) => v.on.includes(i)), `#8 a large window showing more than 30: all of them stay loaded (${v.seen.length} in view, ${v.on.length} loaded)`);
+    await pv.keyboard.press('Escape');
     await ctx.close();
   }
 } finally {
