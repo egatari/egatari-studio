@@ -71,7 +71,7 @@ When a dependency is added or bumped, check the list again (`npm query` as above
 
 ## Residual risks (accepted)
 
-After seven independent review rounds of this version line, no high-severity issue is known. The following are known limits that we accept for now; they concern resource use and local trust, not reading or writing outside a deck. Reports that show one of them leading to disclosure or to writing outside the deck are still welcome.
+Seven independent review rounds were made on the 0.2 line (October 2026), and the code that reads files from others was reviewed again before 0.7.0 (December 2026); what that review found is fixed in 0.7.0. No high-severity finding of these reviews is open. Advisories for dependencies are handled as they appear: 0.7.0 carries parse5 8.0.1, which is in the range of GHSA-wp8c-jm64-5g84 (high); `main` has the fixed 8.1.1, and the next release will carry it. The following are known limits that we accept for now; they concern resource use and local trust, not reading or writing outside a deck. Reports that show one of them leading to disclosure or to writing outside the deck are still welcome.
 
 - **Shared temporary caches assume a trusted local computer.** Audio compression works in a private folder (mode 0700, inputs created exclusively with mode 0600, removed afterwards; ffmpeg is started without a shell), but the shared caches for compressed audio and subset fonts in the system temp folder are not checked for ownership or links, and cached entries are reused without re-checking their content. Another local user could plant entries there.
 - **The raw-read check is a maintenance guard, not enforcement.** `tools/test-raw-reads.mjs` looks for direct reads outside the bounded readers by text. It can miss unusual spellings (for example extra spaces, computed property access, `FileHandle.read()`), and it does not scan tests, `vendor/` or non-JS code (the Python TTS tools read without these limits).
@@ -79,6 +79,12 @@ After seven independent review rounds of this version line, no high-severity iss
 - **Budgets limit what a deck can make the tools read and produce, not total process memory or time.** Several copies of the same data can exist at once during a build or export, some escaping is allocated before the exact size check, and ffmpeg has no timeout or output limit.
 - **Refused writes are not always free of side effects.** A dev-server save can create and prune a backup before the save itself is refused for size; `npm run ids` writes its files one after another, not as one transaction.
 - **Another local process changing the working folder while a tool runs** (for example swapping a folder for a link between a check and its use) is out of scope.
+
+## Supported versions
+
+Security fixes go into a new release of the newest line, now **0.7**; earlier lines get none. <https://studio.egatari.org/> always serves the newest release; with npm, use `npx egatari@0.7.x`. The frozen copies of earlier editors (`https://studio.egatari.org/vX.Y.Z/`) are kept as they were released and are never patched.
+
+An Egatari file carries the player it was made with, so a fix in the player reaches a file only when it is given the newer player: export it again with the newer Studio, or, where the editor offers it, choose **Update the player and save**.
 
 ## Reporting a vulnerability
 

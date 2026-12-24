@@ -29,10 +29,11 @@ Egatari ファイルは自己完結した 1 つの HTML で、ステップ表示
 
 次のどれか 1 つで始められる。
 
-- **編集アプリ（インストール不要）**：Chrome か Edge で <https://studio.egatari.org/> を開き、その場で Egatari ファイルを作成する・開く（[編集アプリ](#editor-app)）。
+- **編集アプリ（インストール不要）**：<https://studio.egatari.org/> を開き、その場で Egatari ファイルを作成する・開く。パソコンの Chrome か Edge がおすすめ（Safari・iPad でも Egatari ファイルの作成と編集はできる）（[編集アプリ](#editor-app)）。
 - **対話型 AI と**：Studio の **使い方（?）→ AI のスキルをダウンロード**、またはリリースの `egatari-make-<version>-ja.zip`／`-en.zip` を、スキルを追加できる対話型の生成 AI（Claude など）に追加し、作成を依頼する（[docs/with-claude.ja.md](docs/with-claude.ja.md)）。
 - **AI エージェントと**：Claude Code・Codex にスキルをインストールし、自動で更新されるようにして（Claude Code は `/plugin` → Marketplaces → egatari → Enable auto-update、Codex は Studio のリリースのたびに `npx egatari@0.7.x skills update`）、作成を依頼する（[Claude Code で使う](#claude-code)、[Codex で使う](#codex)）。
 - **受け取ったファイルを見る**：ダブルクリックでブラウザで開いて再生する。iPhone・iPad では [Egatari Viewer](https://viewer.egatari.org/) で開く（[開き方](docs/viewer-sharing.ja.md)）。
+- **旧形式（Egatari 1.0 より前）のファイル**：再生はそのままできる。今の編集アプリで編集するには、Egatari 1.0 に移行する（[docs/migrating-0.x.ja.md](docs/migrating-0.x.ja.md)）。
 - **配る**：[docs/distributing.ja.md](docs/distributing.ja.md)（再生専用・SCORM パッケージ・複数言語の `egatari build ja/ en/ --scorm`）。
 - **コマンドライン**：
 
@@ -86,7 +87,7 @@ Node.js 22.23.4 以上（22 系）・24.22.1 以上（24 系）・26.12.1 以上
 | 再生専用（`--play-only`） | 編集できるスライドと台本を持たない Egatari ファイル | 編集できない（元の Egatari ファイルか作業フォルダを開く） |
 | ビルドした HTML（`out/deck.html`） | `node kit/build.mjs` の発表用の出力 | 編集できない（作業フォルダを開く） |
 
-- **開く：** Chrome か Edge で **<https://studio.egatari.org/>** を開く（インストール不要）。または `npm run build:app` でビルドし、`dist/editor.html`（オフライン版のエディタ、約 10 MB）をダブルクリックで開く
+- **開く：** **<https://studio.egatari.org/>** を開く（インストール不要。パソコンの Chrome か Edge がおすすめ）。または `npm run build:app` でビルドし、`dist/editor.html`（オフライン版のエディタ、約 10 MB）をダブルクリックで開く
 - **Egatari ファイルを開く（フォルダなしで）：** スタート画面の「ファイルを開く（.ega.html）…」（またはファイルをドラッグ＆ドロップ）で[Egatari ファイル（`.ega.html`）](docs/reference.ja.md#1-ファイル--portable)を開き、メモリの上で編集する。ファイルは動かさずに Worker の中で取り出す。「保存」で同じファイルに（またはダウンロード）、「名前を付けて保存…」で別のファイルに（「新しいファイルとして保存する」にチェックを入れれば、元のファイルを記録した新しい識別子のファイルに）、「作業フォルダにエクスポート…」で空のフォルダにスライドと台本、音声をエクスポートする。ファイルの識別子と権利の表示は変えず、最初の編集の前にライセンスを見せる（改変を認めないライセンスは確認つき）。台本・音声・秒数の編集は再ビルドせずに保存し、ファイルのその所だけが変わる。スライドを編集したら、編集していないスライドの見え方が変わりうると知らせてから再ビルドする。フォルダを開いているときは「名前を付けて保存…」で Egatari ファイルに。今のどのブラウザでも使える（ファイルを選ぶダイアログがなければ保存はダウンロード）
 - **編集する：** 開発サーバーと同じキー。`e`＋ダブルクリックで HTML を編集、`n` で台本、Alt / ⌥ option＋クリックで コメント（`comments.json`）、`c` で一覧。バックアップはフォルダの `.cache/edits/` に保存する
 - **作業フォルダを開く：** 作業フォルダ（`deck.html` の入ったもの）をページにドラッグ＆ドロップするか「フォルダで作業する…」を押し、そのフォルダの編集を許可する。「新規作成…」は対話型 AI で新しい Egatari ファイルを作成する（新しい作業フォルダはコマンドの `npm run new`）。最近開いた作業フォルダはスタート画面に並ぶ
