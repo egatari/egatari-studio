@@ -32,7 +32,7 @@ Egatari ファイルは自己完結した 1 つの HTML で、ステップ表示
 - **編集アプリ（インストール不要）**：Chrome か Edge で <https://studio.egatari.org/> を開き、その場で Egatari ファイルを作成する・開く（[編集アプリ](#editor-app)）。
 - **対話型 AI と**：Studio の **使い方（?）→ AI のスキルをダウンロード**、またはリリースの `egatari-make-<version>-ja.zip`／`-en.zip` を、スキルを追加できる対話型の生成 AI（Claude など）に追加し、作成を依頼する（[docs/with-claude.ja.md](docs/with-claude.ja.md)）。
 - **AI エージェントと**：Claude Code・Codex にスキルをインストールし、自動で更新されるようにして（Claude Code は `/plugin` → Marketplaces → egatari → Enable auto-update、Codex は Studio のリリースのたびに `npx egatari@0.7.x skills update`）、作成を依頼する（[Claude Code で使う](#claude-code)、[Codex で使う](#codex)）。
-- **受け取ったファイルを見る**：ダブルクリックでブラウザで開いて再生する。iPhone・iPad 向けの [Egatari Viewer](docs/viewer.ja.md) は公開の準備中。
+- **受け取ったファイルを見る**：ダブルクリックでブラウザで開いて再生する。iPhone・iPad では [Egatari Viewer](https://viewer.egatari.org/) で開く（[開き方](docs/viewer-sharing.ja.md)）。
 - **配る**：[docs/distributing.ja.md](docs/distributing.ja.md)（再生専用・SCORM パッケージ・複数言語の `egatari build ja/ en/ --scorm`）。
 - **コマンドライン**：
 

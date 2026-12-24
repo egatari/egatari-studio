@@ -3,7 +3,7 @@
 
 English | [日本語](viewer.ja.md)
 
-Egatari Viewer is a web app that opens an [Egatari](https://github.com/egatari/egatari-spec) file (.ega.html) on the viewer's device and plays it. It is meant to live at `https://viewer.egatari.org/`; added to the Home Screen it is called **Ega Viewer**, with the え icon (the Egatari mark; Egatari Studio's own icon is す). **It is not deployed yet** (see [Deploying](#deploying-for-the-maintainer)).
+Egatari Viewer is a web app that opens an [Egatari](https://github.com/egatari/egatari-spec) file (.ega.html) on the viewer's device and plays it. It is at <https://viewer.egatari.org/>; added to the Home Screen it is called **Ega Viewer**, with the え icon (the Egatari mark; Egatari Studio's own icon is す).
 
 For people handing out files: [Opening an Egatari file on iPhone and iPad (Egatari Viewer)](viewer-sharing.md).
 
@@ -161,9 +161,9 @@ The page refuses to run in a frame: `Content-Security-Policy: frame-ancestors 'n
 
 ## Deploying (for the maintainer)
 
-Not done yet. Every deploy needs the owner's approval.
+The public site is deployed from release tags. Every deploy needs the owner's approval.
 
-1. `npm ci && npm test` on the commit to deploy (or at least `node tools/test-play.mjs`).
+1. `npm ci && npm test` on the release tag to deploy (or at least `node tools/test-play.mjs`).
 2. `node tools/build-play.mjs` (production: no `--dev-loopback`; the default Live endpoint `https://live.egatari.org`).
 3. Sign in if needed: `npx wrangler@4.124.0 login`. The `egatari.org` zone must be in the same Cloudflare account.
 4. `CLOUDFLARE_ACCOUNT_ID=<account id> npx wrangler@4.124.0 deploy -c play/wrangler.production.toml`. This creates (or updates) the Worker `egatari-viewer`; with `custom_domain = true` it also creates the DNS record and certificate for `viewer.egatari.org`. The account id is passed at deploy time, never committed.

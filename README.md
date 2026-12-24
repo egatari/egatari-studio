@@ -32,7 +32,7 @@ Pick one.
 - **Editor app, nothing to install**: open <https://studio.egatari.org/> in Chrome or Edge and make or open an Egatari file there ([Editor app](#editor-app-no-install)).
 - **With an AI chatbot**: in Studio, choose **Download the AI skill** in **Help (?)**, or get the release asset `egatari-make-<version>-ja.zip` / `-en.zip`, and add it to an AI chatbot that accepts skills, such as Claude ([docs/with-claude.md](docs/with-claude.md)).
 - **With AI agents**: install the Egatari skills for Claude Code or Codex, turn on their updates (Claude Code: `/plugin` → Marketplaces → egatari → Enable auto-update; Codex: `npx egatari@0.7.x skills update` after each Studio release) and ask for a file ([Claude Code](#using-it-with-claude-code), [Codex](#using-it-with-codex)).
-- **Opening a received file**: double-click it to open and play in a browser; [Egatari Viewer](docs/viewer.md) for iPhone and iPad is being prepared for release.
+- **Opening a received file**: double-click it to open and play in a browser; on iPhone and iPad, open it in [Egatari Viewer](https://viewer.egatari.org/) ([how](docs/viewer-sharing.md)).
 - **Handing a file out**: [docs/distributing.md](docs/distributing.md) (play-only copies, SCORM packages, multi-language `egatari build ja/ en/ --scorm`).
 - **Command line**:
 

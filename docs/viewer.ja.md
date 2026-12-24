@@ -3,7 +3,7 @@
 
 [English](viewer.md) | 日本語
 
-Egatari Viewer は、[Egatari](https://github.com/egatari/egatari-spec) のファイル（.ega.html）を、開く端末の中で開いて再生する Web アプリです。置き場所は `https://viewer.egatari.org/` の予定で、ホーム画面に追加したときの名前は **Ega Viewer**、アイコンは「え」（Egatari の印。Egatari Studio のアイコンは「す」）です。**まだ公開していません**（[公開の手順](#公開の手順管理者向け)）。
+Egatari Viewer は、[Egatari](https://github.com/egatari/egatari-spec) のファイル（.ega.html）を、開く端末の中で開いて再生する Web アプリです。<https://viewer.egatari.org/> で公開しています。ホーム画面に追加したときの名前は **Ega Viewer**、アイコンは「え」（Egatari の印。Egatari Studio のアイコンは「す」）です。
 
 配布する人向け：[iPhone・iPad で Egatari ファイルを開く（Egatari Viewer）](viewer-sharing.ja.md)。
 
@@ -161,9 +161,9 @@ node tools/build-play.mjs [--out _play] [--live-endpoint https://live.example.or
 
 ## 公開の手順（管理者向け）
 
-まだ行っていません。公開には毎回、持ち主の承認が要ります。
+公開中のページには、リリースのタグのものを出します。公開には毎回、持ち主の承認が要ります。
 
-1. 公開するコミットで `npm ci && npm test`（少なくとも `node tools/test-play.mjs`）。
+1. 公開するリリースのタグで `npm ci && npm test`（少なくとも `node tools/test-play.mjs`）。
 2. `node tools/build-play.mjs`（本番：`--dev-loopback` なし。ライブの endpoint は既定の `https://live.egatari.org`）。
 3. 必要なら `npx wrangler@4.124.0 login`。`egatari.org` のゾーンが同じ Cloudflare のアカウントにあること。
 4. `CLOUDFLARE_ACCOUNT_ID=<アカウントの ID> npx wrangler@4.124.0 deploy -c play/wrangler.production.toml`。Worker `egatari-viewer` が作られ（または更新され）、`custom_domain = true` なので `viewer.egatari.org` の DNS の記録と証明書も作られます。アカウントの ID は公開のときに渡し、リポジトリには入れません。
