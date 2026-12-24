@@ -61,7 +61,7 @@
     <div id="drop">
       <label class="pick" for="file"><span data-i18n="pick">ファイルを開く</span></label>
       <input type="file" id="file" accept=".html,.htm,text/html">
-      <p class="hint" data-i18n="dropHint">ここにファイルをドロップしても開けます。</p>
+      <p class="hint" data-i18n="dropHint">ここにファイルをドラッグ＆ドロップしても開けます。</p>
     </div>
     <p id="keep-line" class="small"><span id="keep-line-text"></span> <a href="#shared" id="a-keep-shared" data-i18n="shared">共有の端末</a><span id="keep-line-clear"> · <button type="button" id="b-keep-clear" class="linklike" data-i18n="clearAll">すべて削除</button></span></p>
     <p id="msg" role="alert"></p>
@@ -84,9 +84,9 @@
         <li data-i18n="about2">Egatari ファイルは、Egatari Viewer とは切り離された枠の中で動きます。ファイルからは、Egatari Viewer の保存場所とネットワークにはアクセスできません。</li>
         <li data-i18n="about3">ライブ（質問・投票）のあるファイルでは、「参加する」を押したときだけ、Egatari Viewer がファイルに書かれたライブに接続するか、ブラウザの新しいタブでライブを開きます。</li>
         <li data-i18n="about5">ホーム画面に追加すると、ネットワークがなくても開けます。新しいバージョンは、次に開いたときから使われます（再生中には入れ替わりません）。</li>
-        <li data-i18n="about4">Egatari ファイルの作成・編集は Egatari Studio で行います。</li>
+        <li><span data-i18n="about4a">Egatari ファイルの作成・編集は </span><a href="https://studio.egatari.org/" rel="noopener noreferrer" target="_blank">Egatari Studio</a><span data-i18n="about4b"> で行います。</span></li>
       </ul>
-      <p class="small"><a href="https://github.com/egatari/egatari-spec" rel="noopener noreferrer" target="_blank" data-i18n="specLink">Egatari の仕様</a> · <span data-i18n="version">バージョン</span> <span id="version"></span></p>
+      <p class="small"><a href="https://egatari.org/spec/" rel="noopener noreferrer" target="_blank" data-i18n="specLink">Egatari の仕様</a> · <span data-i18n="version">バージョン</span> <span id="version"></span></p>
     </section>
   </section>
   <section id="player" hidden aria-label="Egatari ファイル">
