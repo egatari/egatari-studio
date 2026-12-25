@@ -193,6 +193,11 @@ try {
   const openA = async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, locale: 'ja-JP' });
     const page = await ctx.newPage();
+    // 窓の高さは画面（viewport）と同じ 860 になるが、Chrome の窓はタブとアドレス欄の分（87 px）だけ中身が低い。その差が表に出ると、画面の下の 87 px で
+    // 押したものがプレビューの枠に届かず、外のページに届いた（操作の帯を押す #2 A が希に落ちた）。窓を画面より高くしておく
+    const cdp = await ctx.newCDPSession(page);
+    const { windowId } = await cdp.send('Browser.getWindowForTarget');
+    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { width: 1440, height: 1060 } });
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
     page.on('pageerror', (e) => errs.push('A: ' + e.message));
     const net = [];
