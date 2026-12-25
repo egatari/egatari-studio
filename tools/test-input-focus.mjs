@@ -195,8 +195,16 @@ try {
     const page = await ctx.newPage();
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
     page.on('pageerror', (e) => errs.push('A: ' + e.message));
+    const net = [];
+    page.on('requestfailed', (r) => net.push(`${r.url()} ${r.failure()?.errorText}`));
+    page.on('response', (r) => { if (r.url() === BASE + 'app.js') net.push(`app.js ${r.status()}`); });
     await page.goto(BASE);
     await page.waitForSelector('#drop');
+    // app.js は goto の間に読み終わるはずだが、Windows の CI で一度、開く関数が無かった（2026-12-25、原因は不明）。また起きたら理由を出して止める
+    const h0 = Date.now();
+    const hook = await page.waitForFunction(() => !!window.__APP_TEST_OPEN, null, { timeout: 30000 }).catch(() => null);
+    if (!hook) throw new Error(`the editor script did not run: ${JSON.stringify({ net, errs })}`);
+    if (Date.now() - h0 > 1000) console.log(`the editor script was late: ${Date.now() - h0} ms ${JSON.stringify({ net, errs })}`);
     await page.evaluate(async (files) => {
       const root = await navigator.storage.getDirectory();
       await root.removeEntry('fx', { recursive: true }).catch(() => {});
