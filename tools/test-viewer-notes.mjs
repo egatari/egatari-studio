@@ -191,8 +191,15 @@ async function press(p, sel) {
   ok(await q.isVisible('#b-note'), 'a phone: the メモ button');
   await q.click('#b-note');
   ok(await until(() => q.evaluate(() => { const a = document.getElementById('note-area'); return !a.hidden && a.classList.contains('narrow') && parseFloat(getComputedStyle(a).fontSize) === 16 && !a.style.transform; })), 'a phone: the memo area keeps the page text size (16 px, not scaled)');
-  await q.tap('#note-area textarea'); await q.keyboard.type('スマホのメモ');
-  ok(await until(async () => { const n = await notesOf(q); return n && n.some((x) => x.blocks.some((b) => b.text === 'スマホのメモ')); }), 'a phone: typed and saved');
+  // as above (handoff #118): tap once the memo area has stopped moving, and type only when the field has the focus
+  const boxQ = () => q.evaluate(() => JSON.stringify(document.querySelector('#note-area textarea').getBoundingClientRect()));
+  await until(async () => { const a = await boxQ(); await sleep(150); return a === await boxQ(); });
+  const typing = () => q.evaluate(() => !!document.activeElement && document.activeElement.matches('#note-area textarea'));
+  await q.tap('#note-area textarea');
+  if (!await until(typing, 1500)) { console.log('  [info] the tap on the note did not focus it; tapping again'); await q.tap('#note-area textarea'); await until(typing, 1500); }
+  await q.keyboard.type('スマホのメモ');
+  const savedQ = await until(async () => { const n = await notesOf(q); return n && n.some((x) => x.blocks.some((b) => b.text === 'スマホのメモ')); });
+  ok(savedQ, 'a phone: typed and saved' + (savedQ ? '' : ' ' + JSON.stringify({ notes: await notesOf(q), ...await q.evaluate(() => ({ focus: document.activeElement && document.activeElement.tagName + '#' + document.activeElement.id, field: [...document.querySelectorAll('#note-area textarea')].map((t) => t.value) })) })));
   ok(!(await q.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'a phone: no sideways scroll');
   await shot(q, 'notes-phone');
   await ctxP.close();
