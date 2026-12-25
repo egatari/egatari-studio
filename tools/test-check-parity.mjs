@@ -315,7 +315,7 @@ try {
   }
 
   // 5. プレビューの準備が遅い・終わらない・止まった（handoff #211）：調べていないのに「見た」としない。同時に確かめる
-  //    slow：13 秒で準備が終わる → 待ってから全部の指摘／never：終わらず、エラーもない → 確認できませんでした／broken：スクリプトのエラーで止まる → 途中まで
+  //    slow：13 秒で準備が終わる → 待ってから全部の指摘（途中でスクリプトのエラーが出ても同じ：slow-error）／never：終わらず、エラーもない → 確認できませんでした／broken：スクリプトのエラーで止まる → 途中まで
   const HOLD = (mode) => {
     if (window === top) return;
     if (mode === 'broken') { Object.defineProperty(window, 'DECK', { configurable: true, get: () => undefined, set() {} }); return; }
@@ -326,7 +326,8 @@ try {
     } });
     const send = document.dispatchEvent.bind(document), held = [];
     document.dispatchEvent = (e) => (e.type === 'deck:ready' && !open ? (held.push(e), true) : send(e));
-    if (mode === 'slow') setTimeout(() => { open = true; held.forEach(send); }, 13000);
+    if (mode === 'slow-error') window.addEventListener('load', () => console.error('held: a script error while the preview is slow'));
+    if (mode.startsWith('slow')) setTimeout(() => { open = true; held.forEach(send); }, 13000);
   };
   const fx = FIXTURES.find((f) => f.name === 'ja-mix');
   const files = Object.fromEntries(fs.readdirSync(dirOf(fx), { recursive: true }).filter((f) => fs.statSync(path.join(dirOf(fx), f)).isFile())
@@ -363,11 +364,15 @@ try {
     await ctx.close();
     return r;
   };
-  const [slow, never, broken, noWish, withWish] = await Promise.all([held('slow'), held('never'), held('broken'), held('never', ''), held('never', '例を身近にする')]);
+  const [slow, slowErr, never, broken, noWish, withWish] = await Promise.all([held('slow'), held('slow-error'), held('never'), held('broken'), held('never', ''), held('never', '例を身近にする')]);
   const FAILED = '確認できませんでした', PART = '品質チェックは途中までです';
-  ok(slow.found.some((t) => t.includes('です・ます')) && !slow.panel.includes(FAILED) && !slow.rules.includes(PART), `slow preview: the check waits and reports the slides (${slow.found.length} findings, “${slow.panel}”)`);
-  ok(never.panel.includes(FAILED) && !never.found.length && !never.rules, `preview never ready: says the check could not run, not “no findings” (“${never.panel}”)`);
-  ok(broken.rules.includes(PART) && broken.found.some((t) => t.includes('コンソールエラー')), `preview stopped by a script error: shows the error and says the check is incomplete (“${broken.rules}”)`);
+  const seen = (r) => JSON.stringify({ panel: r.panel, rules: r.rules, found: r.found.map((t) => t.slice(0, 160)) });
+  ok(slow.found.some((t) => t.includes('です・ます')) && !slow.panel.includes(FAILED) && !slow.rules.includes(PART), `slow preview: the check waits and reports the slides (${slow.found.length} findings, “${slow.panel}”)` + (slow.found.some((t) => t.includes('です・ます')) ? '' : ' ' + seen(slow)));
+  // エラーが 1 つも出ていなければ「確認できませんでした」、出ていれば「途中まで」。どちらも「見た」とは言わない
+  const unchecked = (r) => (r.panel.includes(FAILED) && !r.found.length && !r.rules) || (r.rules.includes(PART) && r.found.some((t) => t.includes('コンソールエラー')));
+  ok(unchecked(never), `preview never ready: says the check could not run or is incomplete, not “no findings” ${unchecked(never) ? `(“${never.panel}”)` : seen(never)}`);
+  ok(broken.rules.includes(PART) && broken.found.some((t) => t.includes('コンソールエラー')), `preview stopped by a script error: shows the error and says the check is incomplete ${broken.rules ? `(“${broken.rules}”)` : seen(broken)}`);
+  ok(slowErr.found.some((t) => t.includes('です・ます')) && !slowErr.rules.includes(PART), `slow preview with a script error: still waits and reports the slides (${slowErr.found.length} findings)` + (slowErr.found.some((t) => t.includes('です・ます')) ? '' : ' ' + seen(slowErr)));
   ok(noWish.startsWith('品質チェックができなかったため') && !noWish.includes('見つかりません'), `revise, preview never ready, nothing written: says the check could not run (“${noWish}”)`);
   ok(/^コピーしました（[\d.]+ KB）。品質チェックができなかったため、その指摘は入っていません。/.test(withWish) && !withWish.includes('0 件'), `revise, preview never ready, a wish written: copied, and says the findings are not in it (“${withWish}”)`);
 } finally {

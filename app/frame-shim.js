@@ -76,7 +76,7 @@ window.addEventListener("message", function(e){
   // 本からスライドへ（app/book.js：本のステップへのリンク）：リンクの行き先（"<slideKey>:<stepKey>"）へ
   else if (m.type === "app-goto" && window.DECK && window.DECK.resolveFragment) { var g = window.DECK.resolveFragment(String(m.f || "")); if (!g.error) window.DECK.go(g.i, g.k, false); }
   // 品質チェックは、テーマの寸法を測る字体を確かめてから（metricsFonts。読み込めなければ測らない）
-  else if (m.type === "app-check") whenCheckable(function(){
+  else if (m.type === "app-check") whenCheckable(m.wait == null ? 10000 : +m.wait, function(){
     var send = function(f){ parentWin.postMessage({type: "app-check-result", id: m.id, load: cfg.load, results: quickCheck(f)}, "*"); };
     metricsFonts(document).then(send, function(e){ send({ok: false, missing: [String(e && e.message || e)]}); });
   }, function(){
@@ -92,9 +92,10 @@ window.addEventListener("message", function(e){
   });
 });
 // 品質チェックは、実行系が組み上がってから（DECK.ready）。頼みが先に届いても待つ（空の結果を「エラー 0」として返さない。handoff #211）。
-// 10 秒たっても組み上がらず、スクリプトのエラーがあれば（実行系が止まったデッキ）、そのエラーだけを「途中まで」として返す（stopped）。
-// エラーがなければ遅いだけとみて待ち続ける（編集アプリは 20 秒で「確認できませんでした」にする）
-function whenCheckable(fn, stopped){
+// 組み上がらず、スクリプトのエラーがあれば、そのエラーだけを「途中まで」として返す（stopped）：再生器そのもの（DECK）がなければ 10 秒で、
+// あれば遅いだけかもしれないので、頼んだ側の期限の少し前（wait ミリ秒。app/main.js の askFrame）まで待ってから。
+// エラーがなければ待ち続ける（編集アプリは期限で「確認できませんでした」にする）
+function whenCheckable(wait, fn, stopped){
   var D = window.DECK, done = false, t0 = Date.now();
   if (D && D.ready && D.slides) return fn();
   var go = function(f){ if (!done) { done = true; clearInterval(timer); document.removeEventListener("deck:ready", ready); f(); } };
@@ -102,7 +103,7 @@ function whenCheckable(fn, stopped){
   var timer = setInterval(function(){
     var w = Date.now() - t0;
     if (w > 60000) { done = true; clearInterval(timer); document.removeEventListener("deck:ready", ready); return; }   // 頼んだ側はもう待っていない
-    if (w >= 10000 && jsErrors.length) go(stopped);
+    if (jsErrors.length && (w >= wait || (w >= 10000 && !window.DECK))) go(stopped);
   }, 250);
   document.addEventListener("deck:ready", ready);
 }

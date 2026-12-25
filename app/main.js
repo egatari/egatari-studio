@@ -1458,7 +1458,7 @@ async function askFrame(type, extra = {}, rec = { sends: 0, answered: false }) {
     const f = $('preview').contentWindow, load = S.loads, id = 'q' + Date.now() + '-' + load + '-' + (++askSeq);
     if (!f) { await tick(); continue; }
     const got = new Promise((res) => S.checks.set(id, { res, load }));
-    f.postMessage({ type, id, ...extra }, '*');
+    f.postMessage({ type, id, wait: Math.max(0, CHECK_MS - 2000 - (Date.now() - t0)), ...extra }, '*');   // wait：答えを待つ残りの時間（品質チェックが使う）
     rec.sends++;
     for (;;) {
       const r = await Promise.race([got, tick().then(() => undefined)]);
