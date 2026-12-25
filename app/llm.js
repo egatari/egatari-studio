@@ -187,6 +187,8 @@ const TX = {
     wish: '修正したいこと（なくてもよい）', wishPh: '例：2 枚目の例を身近なものに変更する',
     reviseHint: '修正依頼には、品質チェックの指摘、① に書いたこと、開いているコメント、今のスライドと台本が入ります（スライドが多いときは指摘のあるスライドだけ）',
     copyRevise: '修正依頼をコピー', reviseNothing: '修正することが見つかりません。① に修正したいことを書いてください',
+    reviseUnchecked: '品質チェックができなかったため、修正することが分かりません。① に修正したいことを書いてください',
+    revisedUnchecked: (kb) => `コピーしました（${kb} KB）。品質チェックができなかったため、その指摘は入っていません。対話型 AI に貼り付けて送信してください。AI が書き終えたら ③ へ`,
     revised: (kb, n, c) => `コピーしました（${kb} KB。指摘 ${n} 件${c ? `・コメント ${c} 件` : ''}）。対話型 AI に貼り付けて送信してください。AI が書き終えたら ③ へ`,
     wishHead: '## 修正したいこと', notesHead: '## 開いているメモ（コメント）', noteLine: (c) => commentNoteLine(c, 'ja'),
     err: {
@@ -346,6 +348,8 @@ const TX = {
     wish: 'What to change (optional)', wishPh: 'e.g. use a more familiar example on slide 2',
     reviseHint: 'The fix request includes the quality check findings, what you wrote in step 1, open comments and the current slides and script (when there are many slides, only the slides with findings).',
     copyRevise: 'Copy the fix request', reviseNothing: 'Nothing to fix was found. Write what to change in step 1.',
+    reviseUnchecked: 'The quality check could not run, so what to fix is not known. Write what to change in step 1.',
+    revisedUnchecked: (kb) => `Copied (${kb} KB). The quality check could not run, so its findings are not included. Paste it into your AI chatbot and send. When the AI has finished, go to step 3.`,
     revised: (kb, n, c) => `Copied (${kb} KB; ${n} ${plural(n, 'finding')}${c ? `, ${c} ${plural(c, 'comment')}` : ''}). Paste it into your AI chatbot and send. When the AI has finished, go to step 3.`,
     wishHead: '## What I want changed', notesHead: '## Open notes (comments)', noteLine: (c) => commentNoteLine(c, 'en'),
     err: {
@@ -974,11 +978,13 @@ export function setupLlm(app) {
       el('div', { cls: 'paste-field' }, [el('label', { for: 'paste-wish', text: X.wish }), wish]),
       el('div', { cls: 'paste-guide' }, [el('button', { type: 'button', id: 'paste-next-1', cls: 'pri', text: X.next, onclick: () => onNext() })])], [sum1]);
     const copy = copyButton(el('button', { type: 'button', id: 'paste-copy-guide', cls: 'pri', text: X.copyRevise, onclick: async () => {
-      const results = results0 || (app.checkResults ? await app.checkResults() : []) || [];
-      const r = await reviseRequest(results, wish.value);
+      // 品質チェックができなかったとき（null）は「修正することが見つかりません」とは言わない（handoff #211）
+      const checked = results0 || (app.checkResults ? await app.checkResults() : []);
+      const r = await reviseRequest(checked || [], wish.value);
+      if (!r && !checked) { copyMsg.box.hidden = true; copyMsg.hidden = false; copyMsg.classList.add('bad'); copyMsg.textContent = X.reviseUnchecked; onChange(0); return; }
       if (!r) { copyMsg.box.hidden = true; copyMsg.hidden = false; copyMsg.classList.add('bad'); copyMsg.textContent = X.reviseNothing; onChange(0); return; }
       const ok = await copyInStep(r.text, copyMsg, title[1]);
-      copyMsg.classList.remove('bad'); copyMsg.hidden = false; copyMsg.textContent = ok ? X.revised(kb(r.text), r.problems, r.notes) : X.fixCopyFailed;
+      copyMsg.classList.remove('bad'); copyMsg.hidden = false; copyMsg.textContent = !ok ? X.fixCopyFailed : checked ? X.revised(kb(r.text), r.problems, r.notes) : X.revisedUnchecked(kb(r.text));
       if (ok) { const shown = copiedOn(copy); if (onCopied) onCopied(shown); }   // ボタンの字を見せてから ② をたたむ（④ と同じ）
     } }));
     const sum2 = summaryLine('paste-step2', X.sendQ, () => X.copiedShort, () => onChange(1));

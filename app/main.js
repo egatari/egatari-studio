@@ -1296,7 +1296,8 @@ window.addEventListener('message', (e) => {
         if (m.type === 'app-shot-result') w.res(m.results && typeof m.results === 'object' && !Array.isArray(m.results) ? m.results : {});
         else if (m.type === 'app-steps-result') w.res(m.results && typeof m.results === 'object' && !Array.isArray(m.results) ? m.results : {});
         else if (m.type === 'app-readable-result') w.res(m.results && typeof m.results === 'object' && !Array.isArray(m.results) ? m.results : null);
-        else w.res(Array.isArray(m.results) ? m.results : []);
+        else if (!Array.isArray(m.results)) w.res(null);   // 調べられなかった（「指摘なし」にしない。handoff #211）
+        else { if (m.incomplete === true) m.results.incomplete = true; w.res(m.results); }
       }
     }
     else if (typeof m.type === 'string' && /^deck-/.test(m.type)) {
@@ -1551,7 +1552,7 @@ async function quickCheck() {
     el('div', { id: 'check-panel', cls: 'sum', text: T.checkSummary(errs, warns) }),
     buildWarnBox(),
     el('p', { cls: 'hint', text: T.checkNote(llm.texts.fix, fixable) }),
-    el('p', { id: 'check-rules', cls: 'hint', text: T.checkRules(rules.summary) }),
+    el('p', { id: 'check-rules', cls: 'hint', text: results.incomplete ? T.checkIncomplete : T.checkRules(rules.summary) }),
     // 修正…（チャットの AI に直してもらう。app/llm.js）：結果がなくても出す（① に直してほしいことを書ける）。道具の列は 1 行に収める決まりなので、ここに置く
     el('div', { cls: 'fixrow' }, [llm.reviseButton(), ...(fixable ? [llm.fixButton(results)] : [])]),
     copyButton(el('button', { type: 'button', id: 'b-copyshot', cls: 'fixreq', text: T.copyShot, 'aria-describedby': 'copyshot-hint', onclick: copyShot })),

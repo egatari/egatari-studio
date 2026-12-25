@@ -23,6 +23,7 @@ import { shareBrowser, launch, fileUrl } from '../kit/browser.mjs';
 import { message, MESSAGES } from '../kit/check-messages.mjs';
 import { IN_EDITOR, CLI_ONLY, CLI_ONLY_PREFIX, EDITOR_ALIAS, BUILD_WARN, cliOnly } from '../kit/core/check-parity.mjs';
 import { scaled } from './wait-scale.mjs';
+import { clickCommand, clickShows } from './click-retry.mjs';
 import { buildPortable } from '../kit/build.mjs';
 import { silentWav } from './portable-fixtures.mjs';
 
@@ -145,6 +146,19 @@ for (const name of ['ja-kicker', 'en-kicker']) {
   ok(bmk('bookmarkDup') === 's-good/warn' && bmk('bookmarkLong') === 's-after/warn', `cli ${name}: bookmarkDup and bookmarkLong on the intended slides (${bmk('bookmarkDup')} ${bmk('bookmarkLong')})`);
 }
 
+// 見本のフォルダを OPFS に書く（ページの中で動く）
+const OPFS_WRITE = async ([dir, files]) => {
+  const root = await navigator.storage.getDirectory();
+  await root.removeEntry(dir, { recursive: true }).catch(() => {});
+  const d = await root.getDirectoryHandle(dir, { create: true });
+  for (const [rel, b64] of Object.entries(files)) {
+    const parts = rel.split('/'); let dir = d;
+    for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create: true });
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const w = await (await dir.getFileHandle(parts[parts.length - 1], { create: true })).createWritable(); await w.write(bytes); await w.close();
+  }
+  window.__testDir = d;
+};
 // ---------------------------------------------------------------- 2. 編集アプリ
 execFileSync(process.execPath, [path.join(ROOT, 'tools/build-app.mjs'), '--out', DIST, '--no-examples'], { stdio: 'ignore' });
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -207,18 +221,7 @@ try {
     await page.waitForFunction(() => !!window.__APP_TEST && !!window.__APP_TEST_OPEN);
     const files = Object.fromEntries(fs.readdirSync(dirOf(fx), { recursive: true }).filter((f) => fs.statSync(path.join(dirOf(fx), f)).isFile())
       .map((f) => [f.split(path.sep).join('/'), fs.readFileSync(path.join(dirOf(fx), f)).toString('base64')]));
-    await page.evaluate(async ([dir, files]) => {
-      const root = await navigator.storage.getDirectory();
-      await root.removeEntry(dir, { recursive: true }).catch(() => {});
-      const d = await root.getDirectoryHandle(dir, { create: true });
-      for (const [rel, b64] of Object.entries(files)) {
-        const parts = rel.split('/'); let dir = d;
-        for (const p of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(p, { create: true });
-        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-        const w = await (await dir.getFileHandle(parts[parts.length - 1], { create: true })).createWritable(); await w.write(bytes); await w.close();
-      }
-      window.__testDir = d;
-    }, ['parity-' + name, files]);
+    await page.evaluate(OPFS_WRITE, ['parity-' + name, files]);
     ok((await page.evaluate(() => window.__APP_TEST_OPEN(window.__testDir))) === true, `editor ${name}: opened the working folder`);
     await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return s.allowed && !s.building && s.loads > 0 && s.frameLoaded === s.loads; }, null, { timeout: scaled(60000) });
     const results = await page.evaluate(() => window.__APP_TEST.checkResults());
@@ -310,6 +313,63 @@ try {
     }
     await ctx.close();
   }
+
+  // 5. プレビューの準備が遅い・終わらない・止まった（handoff #211）：調べていないのに「見た」としない。同時に確かめる
+  //    slow：13 秒で準備が終わる → 待ってから全部の指摘／never：終わらず、エラーもない → 確認できませんでした／broken：スクリプトのエラーで止まる → 途中まで
+  const HOLD = (mode) => {
+    if (window === top) return;
+    if (mode === 'broken') { Object.defineProperty(window, 'DECK', { configurable: true, get: () => undefined, set() {} }); return; }
+    let deck, ready = false, open = false;
+    Object.defineProperty(window, 'DECK', { configurable: true, get: () => deck, set(d) {
+      deck = d; ready = !!d.ready;
+      Object.defineProperty(d, 'ready', { configurable: true, get: () => open && ready, set(v) { ready = v; } });
+    } });
+    const send = document.dispatchEvent.bind(document), held = [];
+    document.dispatchEvent = (e) => (e.type === 'deck:ready' && !open ? (held.push(e), true) : send(e));
+    if (mode === 'slow') setTimeout(() => { open = true; held.forEach(send); }, 13000);
+  };
+  const fx = FIXTURES.find((f) => f.name === 'ja-mix');
+  const files = Object.fromEntries(fs.readdirSync(dirOf(fx), { recursive: true }).filter((f) => fs.statSync(path.join(dirOf(fx), f)).isFile())
+    .map((f) => [f.split(path.sep).join('/'), fs.readFileSync(path.join(dirOf(fx), f)).toString('base64')]));
+  // 組み立ての警告がない小さな教材（警告は品質チェックができなくても修正依頼に入るので、① が空でも依頼ができる）
+  const b64 = (t) => Buffer.from(t).toString('base64');
+  const plain = { 'deck.html': b64('<!DOCTYPE html><html lang="ja" data-theme="default"><head><meta charset="utf-8"><title>小さな教材</title></head><body><div id="stage"><section class="slide noconcl" id="s-a"><h2>見出し</h2><div class="body"><p>本文</p></div></section></div></body></html>'),
+    'narration.md': b64('## 見出し {#s-a}\n[0] 台本。\n') };
+  const held = async (mode, wish = null) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, locale: 'ja-JP', permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await ctx.newPage();
+    await page.addInitScript(HOLD, mode);
+    await page.goto(`${HOST}?lang=ja`);
+    await page.waitForFunction(() => !!window.__APP_TEST && !!window.__APP_TEST_OPEN);
+    await page.evaluate(OPFS_WRITE, ['parity-held', wish === null ? files : plain]);
+    await page.evaluate(() => window.__APP_TEST_OPEN(window.__testDir));
+    await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return s.allowed && !s.building && s.loads > 0 && s.frameLoaded === s.loads; }, null, { timeout: scaled(60000) });
+    if (wish !== null) {   // 「修正…」の ②
+      await clickCommand(page, '#b-revise-cmd');
+      await page.fill('#paste-wish', wish);
+      await clickShows(page, '#paste-next-1', '#paste-copy-guide');
+      await page.click('#paste-copy-guide');
+      const h = await page.waitForFunction(() => { const m = document.getElementById('paste-copied'); return !!m && !m.hidden && m.textContent; }, null, { timeout: scaled(40000) });
+      const said = await h.jsonValue();
+      await ctx.close();
+      return said;
+    }
+    await page.evaluate(() => document.getElementById('b-check').click());
+    await page.waitForFunction(() => { const p = document.getElementById('check-panel'); return !!p && !p.textContent.includes('確認しています'); }, null, { timeout: scaled(40000) });
+    const r = await page.evaluate(() => {
+      const text = (id) => (document.getElementById(id) || {}).textContent || '';
+      return { panel: text('check-panel'), rules: text('check-rules'), found: [...document.querySelectorAll('#panel .res')].map((e) => e.textContent) };
+    });
+    await ctx.close();
+    return r;
+  };
+  const [slow, never, broken, noWish, withWish] = await Promise.all([held('slow'), held('never'), held('broken'), held('never', ''), held('never', '例を身近にする')]);
+  const FAILED = '確認できませんでした', PART = '品質チェックは途中までです';
+  ok(slow.found.some((t) => t.includes('です・ます')) && !slow.panel.includes(FAILED) && !slow.rules.includes(PART), `slow preview: the check waits and reports the slides (${slow.found.length} findings, “${slow.panel}”)`);
+  ok(never.panel.includes(FAILED) && !never.found.length && !never.rules, `preview never ready: says the check could not run, not “no findings” (“${never.panel}”)`);
+  ok(broken.rules.includes(PART) && broken.found.some((t) => t.includes('コンソールエラー')), `preview stopped by a script error: shows the error and says the check is incomplete (“${broken.rules}”)`);
+  ok(noWish.startsWith('品質チェックができなかったため') && !noWish.includes('見つかりません'), `revise, preview never ready, nothing written: says the check could not run (“${noWish}”)`);
+  ok(/^コピーしました（[\d.]+ KB）。品質チェックができなかったため、その指摘は入っていません。/.test(withWish) && !withWish.includes('0 件'), `revise, preview never ready, a wish written: copied, and says the findings are not in it (“${withWish}”)`);
 } finally {
   await browser.close();
   srv.close();
