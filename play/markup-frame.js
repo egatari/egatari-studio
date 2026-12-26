@@ -171,15 +171,26 @@
   // The boxes of the text in a range, line by line. Not Range.getClientRects() alone: it also returns the box of every element the
   // range wholly contains (an <em>, a ruby), which would paint those parts twice. Text in the hidden MathML is left out
   function textRects(r) {
-    var out = [], root = r.commonAncestorContainer, rubies = [];
+    var out = [], root = r.commonAncestorContainer, rubies = [], rubyBlocks = [], blocks = new Map();
+    // the block a piece of text stands in (a paragraph, a table cell, a list item; in a figure, its <text>): only pieces of one block
+    // can be one line (handoff #212: two cells of a row became one box over the gap between them). Inline math starts from its .katex:
+    // KaTeX lays out sub- and superscripts in block and table boxes of its own
+    var blockOf = function (p) {
+      if (blocks.has(p)) return blocks.get(p);
+      var b = p.closest("svg text");
+      if (!b) { b = p.closest(".katex") || p; while (b.parentElement && b !== document.body && /^(inline|ruby|contents)/.test(getComputedStyle(b).display)) b = b.parentElement; }
+      blocks.set(p, b);
+      return b;
+    };
     // each piece is tagged with its display equation (if any), so that a whole equation becomes one box below
     var push = function (n, a, b) {
       var p = n.parentElement;
       if (inSlide && !seen(p)) return;   // a step not shown yet: its text is there, but not on screen
       var x = document.createRange(); x.setStart(n, a); x.setEnd(n, b); var rs = x.getClientRects();
       var g = p && (p.closest(".egatari-math") || p.closest(".katex-display")), rb = rubyOf(n), rt = rb ? rtAfter(rb, n) : null;
-      if (rt && rubies.indexOf(rt) < 0) rubies.push(rt);
-      for (var i = 0; i < rs.length; i++) if (rs[i].width >= 0.5 && rs[i].height >= 0.5) out.push({ q: rs[i], g: g, rt: rt });
+      var bl = blockOf(p);
+      if (rt && rubies.indexOf(rt) < 0) { rubies.push(rt); rubyBlocks.push(bl); }
+      for (var i = 0; i < rs.length; i++) if (rs[i].width >= 0.5 && rs[i].height >= 0.5) out.push({ q: rs[i], g: g, rt: rt, bl: bl });
     };
     if (root.nodeType === 3) push(root, r.startOffset, r.endOffset);
     else {
@@ -199,27 +210,27 @@
       }
     }
     // a highlighted ruby base takes its reading with it: 暗記 must hide the furigana too, or it gives the answer away
-    rubies.forEach(function (rt) { var rs = rt.getClientRects(); for (var i = 0; i < rs.length; i++) if (rs[i].width >= 0.5) out.push({ q: rs[i], g: null, rt: rt }); });
+    rubies.forEach(function (rt, j) { var rs = rt.getClientRects(); for (var i = 0; i < rs.length; i++) if (rs[i].width >= 0.5) out.push({ q: rs[i], g: null, rt: rt, bl: rubyBlocks[j] }); });
     return mergeRects(out);
   }
-  // One box per display equation, and one per line elsewhere (pieces whose spans across the line overlap: text, inline math with
+  // One box per display equation, and one per line of a block elsewhere (pieces of the same block whose spans across the line overlap: text, inline math with
   // its sub- and superscripts, a ruby base with its reading), so neither the colour nor a 暗記 band is jagged
   function mergeRects(list) {
-    var v = vertical(), groups = [], lines = [], rtsOf = [];   // rtsOf[k]: the ruby readings in line k (a base and its reading are one line)
+    var v = vertical(), groups = [], lines = [], blockAt = [], rtsOf = [];   // blockAt[k]: the block line k is in. rtsOf[k]: the ruby readings in line k (a base and its reading are one line)
     var U = function (a, q) { return a ? { left: Math.min(a.left, q.left), top: Math.min(a.top, q.top), right: Math.max(a.right, q.right), bottom: Math.max(a.bottom, q.bottom) } : { left: q.left, top: q.top, right: q.right, bottom: q.bottom }; };
     list.forEach(function (it) {
       if (it.g) { for (var i = 0; i < groups.length; i++) if (groups[i].g === it.g) { groups[i].b = U(groups[i].b, it.q); return; } groups.push({ g: it.g, b: U(null, it.q) }); return; }
       var q = it.q, a0 = v ? q.left : q.top, a1 = v ? q.right : q.bottom;
-      for (var k = 0; k < lines.length; k++) { var L0 = v ? lines[k].left : lines[k].top, L1 = v ? lines[k].right : lines[k].bottom; if ((a0 < L1 - 1 && a1 > L0 + 1) || (it.rt && rtsOf[k].indexOf(it.rt) >= 0)) { lines[k] = U(lines[k], q); if (it.rt && rtsOf[k].indexOf(it.rt) < 0) rtsOf[k].push(it.rt); return; } }
-      lines.push(U(null, q)); rtsOf.push(it.rt ? [it.rt] : []);
+      for (var k = 0; k < lines.length; k++) { var L0 = v ? lines[k].left : lines[k].top, L1 = v ? lines[k].right : lines[k].bottom; if ((blockAt[k] === it.bl && a0 < L1 - 1 && a1 > L0 + 1) || (it.rt && rtsOf[k].indexOf(it.rt) >= 0)) { lines[k] = U(lines[k], q); if (it.rt && rtsOf[k].indexOf(it.rt) < 0) rtsOf[k].push(it.rt); return; } }
+      lines.push(U(null, q)); blockAt.push(it.bl); rtsOf.push(it.rt ? [it.rt] : []);
     });
     // a line can grow into the next one through a tall piece: merge again until nothing overlaps
     for (var again = true; again;) {
       again = false;
       for (var x = 0; x < lines.length && !again; x++) for (var y = x + 1; y < lines.length && !again; y++) {
-        var A = lines[x], B = lines[y], o = v ? (A.left < B.right - 1 && A.right > B.left + 1) : (A.top < B.bottom - 1 && A.bottom > B.top + 1);
+        var A = lines[x], B = lines[y], o = blockAt[x] === blockAt[y] && (v ? (A.left < B.right - 1 && A.right > B.left + 1) : (A.top < B.bottom - 1 && A.bottom > B.top + 1));
         var joined = rtsOf[y].some(function (rt) { return rtsOf[x].indexOf(rt) >= 0; });
-        if (o || joined) { lines[x] = U(A, B); lines.splice(y, 1); rtsOf[x] = rtsOf[x].concat(rtsOf.splice(y, 1)[0]); again = true; }
+        if (o || joined) { lines[x] = U(A, B); lines.splice(y, 1); blockAt.splice(y, 1); rtsOf[x] = rtsOf[x].concat(rtsOf.splice(y, 1)[0]); again = true; }
       }
     }
     return lines.concat(groups.map(function (g) { return g.b; })).map(function (b) { return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.right - b.left, height: b.bottom - b.top }; });
@@ -690,15 +701,21 @@
     if (skS !== saidSlides && sk.length <= 5000) { saidSlides = skS; post({ egaViewer: "slides", list: sk }); }
     if (now !== said) { said = now; post({ egaViewer: "hello", supported: supported, article: has, shown: shown, slides: slides }); }
   }
+  var FIGURE_ATTRS = ["opacity", "transform", "visibility"], slideQueued = false;
+  function queueSlide() { if (slideQueued || queued) return; slideQueued = true; requestAnimationFrame(function () { slideQueued = false; if (SL.el) paintSlide(); }); }
   function start() {
     look();
     // a change in the book (rebuilt, or its font size, spacing or background): find the places again, and paint on the next frame
     new MutationObserver(function (recs) {
+      // a part draws its figure frame by frame with SVG attributes (m-flow's boxes appear and move so; no transition event tells it):
+      // the slide's highlights follow, and nothing else needs a look
+      var drawn = recs.every(function (m) { return m.type === "attributes" && FIGURE_ATTRS.indexOf(m.attributeName) >= 0; });
+      if (drawn) { if (SL.el && (Object.keys(SL.placed || {}).length || (SL.qPlaced || []).length) && recs.some(function (m) { return SL.el.contains(m.target); })) queueSlide(); return; }
       var mine = true;
       for (var i = 0; i < recs.length && mine; i++) if (recs[i].target !== L.host && recs[i].target !== SL.host && recs[i].target !== SL.host2 && !(recs[i].addedNodes.length === 1 && (recs[i].addedNodes[0] === L.host || recs[i].addedNodes[0] === SL.host || recs[i].addedNodes[0] === SL.host2))) mine = false;
       if (mine) return;
       clearTimeout(moTimer); moTimer = setTimeout(look, 150); queuePaint();
-    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "data-dx-bg", "hidden", "data-deck-layout"] });
+    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "data-dx-bg", "hidden", "data-deck-layout"].concat(FIGURE_ATTRS) });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 

@@ -9,6 +9,7 @@
 //  6. 一覧：この色だけ表示・この色を非表示・この色を全部消す（ページの中の確かめ）
 //  7. 共有の端末：保存しない
 //  1b. 狭い幅（560 px 以下）ではアイコンだけ：鉛筆ではなく蛍光ペンの形（手書きと紛れない。handoff #62）。名前は「マークアップ」のまま
+//  10. 表・流れ図・行内の数式（handoff #212）：となりのセル（箱）の字は、同じ行でも 1 つの箱につながない。ルビと行内の数式は 1 行 1 つのまま
 //  8. 枠からの偽の頼み（長すぎる引用・余分な項目・別の docId）は受け付けない
 // --shots：作業フォルダに画面の PNG を残す（目で見る用）
 import fs from 'node:fs';
@@ -58,6 +59,24 @@ await buildPortable(path.join(rubyDir, 'deck.html'), {});
 put('ruby.ega.html', (await buildPortable(path.join(rubyDir, 'deck.html'), {})).html);
 fs.cpSync(path.join(ROOT, 'examples', 'minimal'), path.join(work, 'minimal'), { recursive: true });
 put('nobook.play.ega.html', (await buildPortable(path.join(work, 'minimal', 'deck.html'), { playOnly: true })).html);
+// cells: slides with a table (a wrapped cell, a rowspan) and a flow chart, and a book with the table, ruby and inline math (handoff #212)
+const cellsDir = path.join(work, 'cells');
+fs.cpSync(path.join(ROOT, 'tools/fixtures/article-book'), cellsDir, { recursive: true });
+{ const file = path.join(cellsDir, 'deck.html'), d = fs.readFileSync(file, 'utf8');
+  const slides = `<section class="slide noconcl" id="s-tb7k2m"><h2>表</h2><div class="body"><table style="width:900px;table-layout:fixed">
+<tr><th rowspan="2" id="c-span">店の名前</th><th id="c-a">四月の数</th><th id="c-b">五月の数</th></tr>
+<tr><td id="c-c">百二十</td><td id="c-d">九十八と、折り返しが起きるだけの長さがある説明の文をここに入れておく</td></tr></table>
+<p id="c-p">行内の<em>強調</em>と<ruby>代表値<rt>だいひょうち</rt></ruby>と \\(x_i^2 + \\frac{a}{b}\\) を含む文。</p></div></section>
+<section class="slide noconcl" id="s-fw4n8q"><h2>流れ</h2><div class="body"><m-flow style="height:360px"><script type="application/json">
+{"nodes": [{"id": "a", "label": "落ち着きたい", "x": 0, "y": 100, "w": 240, "h": 90, "step": 1}, {"id": "b", "label": "静かな席", "x": 420, "y": 100, "w": 240, "h": 90, "step": 1}, {"id": "c", "label": "席の数", "x": 840, "y": 100, "w": 240, "h": 90, "step": 1}],
+ "edges": [{"from": "a", "to": "b", "step": 1}, {"from": "b", "to": "c", "step": 1}]}
+</script></m-flow></div></section>
+`;
+  const at = d.lastIndexOf('</div>\n</body>'); if (at < 0) throw new Error('fixture: no place for the slides');
+  fs.writeFileSync(file, d.slice(0, at) + slides + d.slice(at));
+  fs.appendFileSync(path.join(cellsDir, 'narration.md'), '\n## 表 {#s-tb7k2m}\n[0] 表です。\n\n## 流れ {#s-fw4n8q}\n[0] 流れです。\n[1] 出ます。\n');
+  await buildPortable(file, {}); }
+put('cells.ega.html', (await buildPortable(path.join(cellsDir, 'deck.html'), {})).html);
 
 // ---------------------------------------------------------------- the Viewer, served
 const OUT = path.join(work, '_play');
@@ -658,6 +677,78 @@ console.log('flip, print, cost');
   // 50 ms on a desktop; a shared CI runner is slower and uneven, so there the bound is looser (the number is printed either way)
   const LIMIT = process.env.CI ? 150 : 50;
   ok(Math.min(...times) < LIMIT, `at the ${N} cap a redraw after a font change takes under ${LIMIT} ms${process.env.CI ? ' (CI runner; 50 ms on a desktop)' : ''} (${times.join(' / ')} ms)`);
+  await c.close(); }
+
+// ---------------------------------------------------------------- 10. tables, figures and inline math: a box never spans two cells
+console.log('tables, figures and inline math (handoff #212)');
+{ const { c, p } = await page();
+  await p.setInputFiles('#file', FIX['cells.ega.html']);
+  const f = await lesson(p);
+  await until(() => p.isVisible('#b-markup'));
+  // select in `root` from the start of `from` to the end of `to` (ruby readings and MathML left out), and colour it from the window
+  const mark = async (root, from, to, color = 'y') => {
+    const had = (await mstate(p)).record.highlights.length;
+    const got = await f.evaluate(([root, from, to]) => {
+      const el = document.querySelector(root), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest('rt,rp,.katex-mathml,script,style,[aria-live]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      const at = []; let s = '', n; while ((n = w.nextNode())) { for (let i = 0; i < n.data.length; i++) at.push([n, i]); s += n.data; }
+      const i = s.indexOf(from), j = s.indexOf(to, i) + to.length; if (i < 0 || j < to.length) return null;
+      at[i][0].parentElement.scrollIntoView({ block: 'center' });
+      const r = document.createRange(); r.setStart(at[i][0], at[i][1]); r.setEnd(at[j - 1][0], at[j - 1][1] + 1);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); return r.toString();
+    }, [root, from, to]);
+    if (got === null) throw new Error(`cells: “${from}” to “${to}” is not in ${root}`);
+    await until(async () => (await popup(f)));
+    await press(f, color);
+    await until(async () => (await mstate(p)).record.highlights.length === had + 1);
+    return (await mstate(p)).record.highlights.at(-1).id;
+  };
+  // the boxes of highlight `id` (or its 暗記 bands), and for each the cells (`cells`: a selector) whose text it touches
+  const boxes = (id, cells, sel = '.h') => f.evaluate(([id, cells, sel]) => {
+    const bs = [...document.querySelectorAll('[data-egatari-viewer]')].flatMap((h) => (h.shadowRoot ? [...h.shadowRoot.querySelectorAll(sel === '.m' ? `.g[data-id="${id}"] .m` : `${sel}[data-id="${id}"]`)] : [])).map((e) => e.getBoundingClientRect());
+    const own = [...document.querySelectorAll(cells)].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return [e.id || e.textContent.trim().slice(0, 12), e.ownerSVGElement ? [e.getBoundingClientRect()] : [...r.getClientRects()]]; }).filter((x) => x[1].length && x[1][0].width > 0);
+    return bs.map((b) => ({ w: Math.round(b.width), h: Math.round(b.height), on: own.filter(([, rs]) => rs.some((q) => Math.min(b.right, q.right) - Math.max(b.left, q.left) > 2 && Math.min(b.bottom, q.bottom) - Math.max(b.top, q.top) > 2)).map((x) => x[0]) }));
+  }, [id, cells, sel]);
+  const perCell = (bs, want) => bs.length > 0 && bs.every((b) => b.on.length === 1) && [...new Set(bs.map((b) => b.on[0]))].sort().join() === [...want].sort().join();
+  const settled = async (id, cells, want, sel) => { let bs; await until(async () => perCell(bs = await boxes(id, cells, sel), want), 3000); return bs; };
+  const slide = async (key, step) => { await f.evaluate(([key, step]) => { const i = [...document.querySelectorAll('#stage > .slide')].findIndex((s) => s.id === key); DECK.go(i, step, false); }, [key, step]); await until(() => f.evaluate((key) => document.querySelector('#stage > .slide.active').id === key, key)); };
+  await p.evaluate(() => document.getElementById('lesson').contentWindow.postMessage({ egatari: 'layout', layout: 'slides' }, '*'));
+  await slide('s-tb7k2m', 0);
+  const T = '#s-tb7k2m th, #s-tb7k2m td', made = [];
+  for (const [from, to, want, n, what] of [['四月', '五月の数', ['c-a', 'c-b'], 2, 'two cells of one row'], ['店の名前', '四月の数', ['c-span', 'c-a'], 2, 'a cell with rowspan and the one next to it'], ['百二十', '入れておく', ['c-c', 'c-d'], 0, 'a cell next to a wrapped one'], ['四月の数', '百二十', ['c-a', 'c-b', 'c-c'], 3, 'cells of two rows']]) {
+    const id = await mark('#s-tb7k2m table', from, to), bs = await settled(id, T, want);
+    ok(perCell(bs, want) && (!n || bs.length === n), `slide table, ${what}: each box is on one cell (${JSON.stringify(bs)})`); made.push([id, want]);
+  }
+  { const id = await mark('#c-p', '行内の', 'を含む文', 'p'), bs = await boxes(id, '#c-p');
+    ok(bs.length === 1, `slide: a line with emphasis, ruby and inline math with sub- and superscripts and a fraction stays one box (${JSON.stringify(bs)})`); }
+  await shot(p, '12-table');
+  // 暗記 over cells
+  await p.click('#b-markup'); await p.click('#b-recall');
+  { const [id, want] = made[0], bs = await settled(id, T, want, '.m'); ok(perCell(bs, want), `slide table: each 暗記 band is on one cell (${JSON.stringify(bs)})`); }
+  await p.click('#b-recall'); await p.click('#b-markup');
+  // a flow chart: the words of each box apart; and coming back to the slide, the highlight comes with the words
+  await slide('s-fw4n8q', 1);
+  const FT = '#s-fw4n8q m-flow svg text';
+  await until(() => f.evaluate((FT) => [...document.querySelectorAll(FT)].filter((t) => t.textContent.trim()).every((t) => { for (let e = t; e && e.id !== 's-fw4n8q'; e = e.parentElement) if (+getComputedStyle(e).opacity < 0.99) return false; return true; }), FT));
+  { const want = ['落ち着きたい', '静かな席', '席の数'], id = await mark('#s-fw4n8q m-flow', '落ち着きたい', '席の数'), bs = await settled(id, FT, want);
+    ok(perCell(bs, want) && bs.length === 3, `flow chart: each box is on the words of one node (${JSON.stringify(bs)})`);
+    await shot(p, '13-flow');
+    await slide('s-tb7k2m', 0); await until(async () => (await boxes(id, FT)).length === 0);
+    // play the step in (not a jump to its end): time from the words being visible to their highlight
+    const late = await f.evaluate(async ([id, FT]) => {
+      const i = [...document.querySelectorAll('#stage > .slide')].findIndex((s) => s.id === 's-fw4n8q');
+      DECK.go(i, 0, false); DECK.next();
+      const words = [...document.querySelectorAll(FT)].filter((t) => t.textContent.trim());
+      const seen = () => words.every((t) => { for (let e = t; e && e.id !== 's-fw4n8q'; e = e.parentElement) if (+getComputedStyle(e).opacity < 0.5) return false; return true; });
+      const painted = () => [...document.querySelectorAll('[data-egatari-viewer]')].reduce((n, h) => n + (h.shadowRoot ? h.shadowRoot.querySelectorAll(`.h[data-id="${id}"]`).length : 0), 0) === words.length;
+      let a = 0; const t0 = performance.now();
+      for (;;) { await new Promise((r) => requestAnimationFrame(r)); const t = performance.now(); if (!a && seen()) a = t; if (a && painted()) return Math.round(t - a); if (t - t0 > 12000) return a ? 99999 : -1; }
+    }, [id, FT]);
+    ok(late >= 0 && late < scaled(500), `flow chart played in: the highlight comes with the words (${late} ms after them)`); }
+  // the book: its table, and a line with ruby
+  await p.evaluate(() => document.getElementById('lesson').contentWindow.postMessage({ egatari: 'layout', layout: 'book' }, '*'));
+  await f.waitForSelector('#egatari-article'); await until(() => f.evaluate(() => document.getElementById('egatari-article').getBoundingClientRect().height > 0));
+  { const want = ['北店', '120', '98'], id = await mark('#egatari-article table', '北店', '98'), bs = await settled(id, '#egatari-article th, #egatari-article td', want);
+    ok(perCell(bs, want) && bs.length === 3, `book table: each box is on one cell (${JSON.stringify(bs)})`); }
   await c.close(); }
 
 ok(errors.length === 0, `no page errors (${errors.join(' | ')})`);
