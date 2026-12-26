@@ -161,6 +161,7 @@ const steps = [
   ['test-page-number', ['tools/test-page-number.mjs', MIN, path.join(tmp, 'page-number')]],
   ['test-line-break', ['tools/test-line-break.mjs', MIN]],
   ['test-autoplay', ['tools/test-autoplay.mjs', MIN]],
+  ['test-autoplay-question', ['tools/test-autoplay-question.mjs', path.join(tmp, 'autoplay-question')]],   // 自動再生が問いの答えの前で止まる：位置・続け方・札・音・動画・埋め込み
   // 暗転（b）：窓全体が #000・戻すと同じ画面・クリックと Esc・キーの一覧より上・発表者ビューの札・印刷と動画は変わらない
   ['test-blackout', ['tools/test-blackout.mjs', MIN]],
   // スライドへのリンク（format spec §9.1A）と m-menu：開いたときの #・クリック・戻る・自動再生・埋め込み・発表者ビュー・品質チェック

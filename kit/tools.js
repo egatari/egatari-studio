@@ -164,6 +164,10 @@ css(
   // 出し方の 1 行（帯の上）と、帯が隠れている間の左下の取っ手
   "#dt-hint{position:fixed;left:50%;transform:translateX(-50%);z-index:35;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:5px 12px;border-radius:8px;" +
   " background:rgba(20,20,20,.72);color:#fff;font:13px/1.45 -apple-system,BlinkMacSystemFont,\"Hiragino Sans\",\"Segoe UI\",sans-serif;text-align:center;pointer-events:none}" +
+  // 問いで自動再生が止まった札（deck:wait）：帯の上。続けるか動くまで残る。指やマウスは下へ通す。スライドの重ね（#deck-ov）の上にも出す
+  "#dt-wait{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:43;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:5px 14px;border-radius:8px;" +
+  " background:rgba(20,20,20,.86);color:#fff;font:14px/1.45 -apple-system,BlinkMacSystemFont,\"Hiragino Sans\",\"Segoe UI\",sans-serif;text-align:center;pointer-events:none}" +
+  "#dt-wait:empty,html.deck-nocontrols #dt-wait{display:none}@media print{#dt-wait{display:none}}" +
   "#dt-handle{all:unset;position:fixed;left:8px;bottom:6px;z-index:34;box-sizing:border-box;width:34px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;" +
   " color:#fff;background:rgba(20,20,20,.45);opacity:0;cursor:pointer;transition:opacity .25s}" +
   "#dt-handle.show{opacity:.3}#dt-handle.show:hover,#dt-handle.show:focus-visible{opacity:.85}" +
@@ -996,6 +1000,7 @@ function buildBar(){
   document.addEventListener("deck:pos", syncBar);
   document.addEventListener("deck:sounds", syncBar);
   document.addEventListener("deck:rate", syncBar);
+  buildWait();
   new MutationObserver(syncBar).observe(document.documentElement, {attributes: true, attributeFilter: ["class", "data-mode"]});
   buildHandle();
   // 開いたときに 5 秒見せて、あることを知らせる。その端末で初めてなら、出し方の 1 行も
@@ -1124,6 +1129,7 @@ function placeBar(){
   cb._over = m < bh + 6;
   cb.style.bottom = (cb._over ? 10 : Math.max(5, Math.round((m - bh) / 2))) + "px";
   placeHint();
+  placeWait();
   liftCaptions();
   handleClear(sb, k, m);
 }
@@ -1141,9 +1147,11 @@ function bandLines(){ var de = document.documentElement, cap = document.getEleme
 function liftCaptions(){
   var cap = document.getElementById("deck-cap"), lift = 0;
   // 拡張 cast の band：台詞はバーの中に置いたまま（上げない。帯が出ている短い間だけ帯が重なる）
-  if (cb && cb.classList.contains("show") && cap && !cap.hidden && !bandLines()){
+  var waiting = !!(waitEl && waitEl.textContent);   // 問いで止まった札は帯の上にあるので、出ている間は札の上まで上げる
+  if (cb && (waiting || cb.classList.contains("show")) && cap && !cap.hidden && !bandLines()){
     var sb = sbox(), k = Math.min(sb.w / W, sb.h / H), m = (sb.h - H * k) / 2;
-    var need = (parseFloat(cb.style.bottom) || 0) + cb.offsetHeight + 6 - (m + (parseFloat(getComputedStyle(cap).bottom) || 0) * k);
+    var top = waiting ? (parseFloat(waitEl.style.bottom) || 0) + waitEl.offsetHeight : (parseFloat(cb.style.bottom) || 0) + cb.offsetHeight;
+    var need = top + 6 - (m + (parseFloat(getComputedStyle(cap).bottom) || 0) * k);
     if (need > 0) lift = Math.ceil(need / k);
   }
   var de = document.documentElement;
@@ -1187,6 +1195,27 @@ function showHint(){
   document.body.appendChild(hint);
   placeHint();
   try { localStorage.setItem(HINT_KEY, "1"); } catch (e) {}
+}
+// 問いで自動再生が止まった札（kit/deck.js の deck:wait）。読み上げ（role=status）は札の字が入ったときに 1 回。
+// 再生のボタンを押せるように、帯も出す。操作を隠した埋め込み（controls=0）では、押す所がないので字を入れない（知らせない）
+var waitEl = null;
+function buildWait(){
+  waitEl = document.createElement("div"); waitEl.id = "dt-wait"; waitEl.className = "deck-tools";
+  waitEl.setAttribute("role", "status"); waitEl.setAttribute("aria-live", "polite");
+  document.body.appendChild(waitEl);
+  document.addEventListener("deck:wait", function(e){
+    var on = !!(e.detail && e.detail.on) && !document.documentElement.classList.contains("deck-nocontrols");
+    waitEl.textContent = on ? (JA ? "問いで止まりました。答えたら、再生で続きへ" : "Paused for a question. Answer it, then press Play.") : "";
+    if (on){ if (hint){ hint.remove(); hint = null; } wake(); }
+    placeWait(); liftCaptions();
+  });
+}
+function placeWait(){
+  if (!waitEl || !waitEl.textContent || !cb) return;
+  var ob = document.querySelector("#deck-ov .dx-ovbot"), r = ob && ob.getBoundingClientRect();
+  if (r && r.height){ waitEl.style.left = Math.round(r.left + r.width / 2) + "px"; waitEl.style.bottom = Math.round(innerHeight - r.top + 6) + "px"; return; }
+  waitEl.style.left = cb.style.left || "50%";
+  waitEl.style.bottom = Math.round((parseFloat(cb.style.bottom) || 10) + (cb.offsetHeight || 38) + 8) + "px";
 }
 function placeHint(){ if (hint && cb) hint.style.left = cb.style.left || "50%"; if (hint && cb) hint.style.bottom = Math.round((parseFloat(cb.style.bottom) || 10) + (cb.offsetHeight || 38) + 8) + "px"; }
 // 帯が隠れている間の取っ手：左下の小さく薄いボタン（スライドの字にかからない）。押すと帯を出す。Tab で選べ、読み上げソフトには名前で読まれる。

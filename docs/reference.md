@@ -285,7 +285,7 @@ For 国語 files (kanbun, classical and modern Japanese). The example is [`examp
 | digits + Enter | go to that slide (while playing, playback goes on from there) |
 | f | fullscreen (where the browser has element fullscreen; on iPhone Safari, or framed without the fullscreen permission, the bar has no fullscreen button and the key list leaves f out; when the browser refuses, the player says “Could not go fullscreen”); f again leaves it. In fullscreen on Chrome and Edge, Esc only leaves the tool or closes the overview and other panels, and fullscreen stays (leave with f, by holding Esc, or with the browser's own controls; the player uses the Keyboard Lock API, `navigator.keyboard.lock`, also inside Egatari Viewer). On Safari and Firefox, Esc still leaves fullscreen as well |
 | p | presenter view (on Chrome and Edge with a second screen, such as a projector, connected: the slides go fullscreen there and the presenter view opens on this screen; see “Second screen” below. p again closes it; in the presenter view, Esc or p closes it, or only leaves fullscreen). Under the current slide, the presenter view has **Previous** and **Next** buttons that move like ← and → (during a black screen they only end it), so it can be moved on without keys (an Apple Pencil on an iPad with Sidecar, or a finger) |
-| a | play / pause from the current step (audio if any). Pause and play again continue from the same point. Any navigation key stops playback |
+| a | play / pause from the current step (audio if any). Pause and play again continue from the same point. Any navigation key stops playback. On a slide with a question it stops before the answer; press again to go on from the answer |
 | < / > | playback speed slower / faster (0.75, 1, 1.25, 1.5, 2×) |
 | l | show later steps faintly (on/off) |
 | q | next bookmark (`data-bookmark`): jumps to that slide's final state; after the last one, back to where you were. The bookmarks also have buttons with their names in the toolbar and the presenter view (when they do not fit the toolbar, one **Bookmarks ▾** button with a list of the names), with **Back to where you were** (or Backspace) after a jump. Not in video mode or print |
@@ -346,7 +346,7 @@ A host page that puts a file in an `<iframe>` with `?embed=1` drives it with `po
 | `{egatari:"position", slideKey, stepKey, t, cause}` | on every step change; `cause` is `play`, `seek`, `control` or `link` |
 | `{egatari:"stepEnded", slideKey, stepKey}` | playback has played that step to its end. Not for steps that were skipped (next, jump, `seek`), nor when playback was paused or stopped first |
 | `{egatari:"ended"}` | playback has played the last step of the timeline to its end; it comes after that step's `stepEnded` and the `state` with `playing: false` |
-| `{egatari:"state", playing, rate}` | whenever the playing state or the rate changes |
+| `{egatari:"state", playing, rate}` | whenever the playing state or the rate changes, also when playback stops before a question's answer (`playing: false` after that step's `stepEnded`; `play` goes on) |
 | `{egatari:"playBlocked"}` | audio could not start without a user gesture |
 | `{egatari:"linkRefused", slideKey, stepKey}` | a link to a slide was not followed (`?links=0` or `links` `follow:false`) |
 | `{egatari:"prefs", prefs}` | the viewer changed a preference with the player's own controls (layout, text size or background, captions or their size): all five preferences as in the `prefs` command. Not sent when a command changed them |
@@ -693,6 +693,7 @@ Outputs: `clip_NNNN.mp4`, `clip_NNNN.png`, `timeline.out.json` (`source, fps, sa
 | `node tools/test-tools.mjs <built.html> [outdir]` | overview, pens, laser pointer, print, presenter ink |
 | `node tools/test-controls.mjs <built.html> [outdir]` | toolbar, help, presenter buttons |
 | `node tools/test-autoplay.mjs <built.html>` | autoplay and its presenter-view button |
+| `node tools/test-autoplay-question.mjs [dir]` | autoplay stopping before a question's answer: which steps, how it goes on, the notice, sounds, video, embedding |
 | `node tools/test-links.mjs [dir]` | links to slides: fragments at load, clicks in each mode, Back (button, keys, browser history), autoplay kept, embedding (`position` with `cause: "link"`, `linkRefused`), presenter view, `m-menu`, quality checker errors |
 | `node tools/test-dev-server.mjs [workdir]` | dev server on a copy of `examples/minimal` |
 | `node tools/flake.mjs <built.html> <i> <k> <outdir>` | investigate a false "depends on call order" report |

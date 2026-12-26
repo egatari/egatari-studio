@@ -2198,6 +2198,7 @@ function go(i, k, animate, stepMove){
   var from = POS.i;
   // 一時停止した所は、見る人が動いたら捨てる（戻ってきて再生したら、その段階の初めから。再生が自分で進むときは autoGo）
   if (paused && !autoGo) paused = null;
+  setQuestionWait(null);
   i = Math.max(0, Math.min(slides.length - 1, i));
   if (!stepMove) jumpTo = i;   // 1 段階ずつの送り・戻し（自動再生を含む）でない動きは跳ぶ（ctx.entered）
   var sounds = !!(stepMove && animate && DECK.Sounds && DECK.hasComponentSounds());
@@ -2273,12 +2274,38 @@ function turnTick(){
   turnNow = key;
   document.dispatchEvent(new CustomEvent("deck:turn", {detail: {i: POS.i, k: POS.k, j: j}}));
 }
+// 問いで止まる（docs/contract.md §5）：問いのあるパーツが答えを出す段階の、1 つ前の段階を流し終えたら再生を止める。
+// 問いのあるパーツ＝questions を宣言したパーツと m-predict（宣言の前の版も）。答えの段階＝パーツの最後の段階（m-predict は answer-step）。
+// 止まらない：動画（?mode=video。見る人の video も書き出しも）、答えがスライドの最初の段階で出るとき、答えの段階までパーツが見えていないとき。
+// questionWait：止まっている段階 {i, k}。次の再生は次の段階の初めから。位置が動いたら（go）捨てる。知らせは deck:wait（kit/tools.js の札）
+var questionWait = null;
+function answerStepOf(c){
+  if (c.localName !== "m-predict") return questionsOf(c).length ? c.from + c.steps - 1 : 0;
+  var a = Math.max(1, Math.round(+c.getAttribute("answer-step")) || 2);   // kit/core/predict-steps.mjs と同じ読み方
+  return a <= c.steps ? c.from + a - 1 : 0;
+}
+function stopsForQuestion(i, k){
+  var s = slides[i];
+  return DECK.mode !== "video" && k < s._max && s._comps.some(function(c){
+    if (c._bad || answerStepOf(c) !== k + 1) return false;
+    var host = c.closest("[data-step]");
+    return !(host && s.contains(host) && +host.getAttribute("data-step") > k);
+  });
+}
+function setQuestionWait(w){
+  if (!w && !questionWait) return;
+  questionWait = w;
+  document.dispatchEvent(new CustomEvent("deck:wait", {detail: {on: !!w}}));
+}
 // here：今の位置（もう描いた段階）から始める。go で描き直さない（再生中に帯の前へ・次へ・跳ぶで送ったとき）
 function startAuto(here){
-  var rec = paused; paused = null;
+  var rec = paused, w = questionWait; paused = null;
+  setQuestionWait(null);
   if (auto){ clearTimeout(auto.timer); clearTimeout(auto.atimer); if (audioEl) audioEl.pause(); auto = null; }
   var tl = DECK.timeline(), idx = tl.findIndex(function(x){ return x.i === POS.i && x.k === POS.k; });
   if (idx < 0) idx = 0;
+  // 問いで止まった所から：その段階はもう流したので、次の段階（答え）の初めから
+  if (w && w.i === POS.i && w.k === POS.k && tl[idx + 1]){ idx++; rec = null; here = false; }
   auto = {tl: tl, idx: idx, e0: 0}; POS.setPlaying(true);
   document.documentElement.classList.add("autoplay");
   if (rec && tl[idx] && rec.key === tl[idx].key){ auto.started = true; runSeg(rec); }
@@ -2322,7 +2349,8 @@ function runSeg(rec){
   }
   if (!(g.i === POS.i && g.k === POS.k && auto.started)){
     var c0 = POS.cause; POS.setCause(c0 || "play");
-    autoGo = {i: g.i, k: g.k, start: auto.segStart, e0: auto.e0, dur: g.dur, next: auto.tl[auto.idx + 1] || null};
+    autoGo = {i: g.i, k: g.k, start: auto.segStart, e0: auto.e0, dur: g.dur,
+      next: stopsForQuestion(g.i, g.k) ? null : auto.tl[auto.idx + 1] || null};   // 問いで止まるなら、次の段階の音は予約しない
     try { go(g.i, g.k, true, true); } finally { autoGo = null; }
     POS.setCause(c0);
   }
@@ -2348,6 +2376,7 @@ function scheduleAutoEnd(){
     auto.segStart += Math.max(0, g.dur + DECK.stepExtension(g.i, g.k) - auto.e0) / RATE * 1000;
     // 埋め込み（Player P8）：再生でこの段階を終わりまで流した（飛ばした段階・手で送った段階には送らない）
     if (EMBED) post({egatari: "stepEnded", slideKey: g.slideKey, stepKey: stepKey(slides[g.i], g.k)});
+    if (stopsForQuestion(g.i, g.k)){ stopAuto(); setQuestionWait({i: g.i, k: g.k}); return; }
     auto.idx++; runSeg();
   }, Math.min(remaining * 1000, 2147483000));
 }
@@ -3261,6 +3290,7 @@ var EDIT = false;
 document.addEventListener("deck:edit", function(e){
   EDIT = !!(e.detail && e.detail.on);
   if (!EDIT) return;
+  setQuestionWait(null);
   stopAuto(); if (audioEl) audioEl.pause();
   buf = ""; var j = document.getElementById("jump"); if (j) j.textContent = "";
   setBlack(false);
