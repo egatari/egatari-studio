@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // egatari コマンド（npm の包み egatari の bin。npx egatari …）：各スクリプトに振り分けるだけ
-//   egatari new|ids|ids-of|check|build|dev|sheet|pdf|redact|strip-meta|comment-shots|portable|video|tts|doctor|skills update [引数…]、egatari --version、egatari --help
+//   egatari new|ids|ids-of|check|build|dev|sheet|pdf|redact|strip-meta|comment-shots|portable|video|tts|doctor|skills update [引数…]、egatari <命令> --help、egatari --version、egatari --help
 // 引数はそのままスクリプトに渡す。相対パスは呼び出した場所（cwd）から解く（INIT_CWD も cwd にそろえる）
 import fs from 'node:fs';
 import os from 'node:os';
@@ -32,20 +32,64 @@ const SCRIPTS = {
   video: ['render/render.mjs', '音声の入った Egatari ファイルを動画に（ffmpeg が要る。音声は作らない）/ export an Egatari file with its audio to video (needs ffmpeg; makes no audio)', '<folder | .ega.html>  または / or  <out/deck.html> --out <dir> [--full] [--only key,…]'],
 };
 
+// スクリプトを持たないか、この中で受ける命令 → [説明, 引数の形]
+const OTHERS = {
+  tts: ['台本を AI 音声にする（uv が要る）/ make AI voice audio from the script (needs uv)', '<folder> [--dry-run] [--voices expert=bob,novice=alice] [--format m4a] …'],
+  doctor: ['Node・uv・ffmpeg・ブラウザがあるか、パーツのコピーが正しいか、入れたスキルが古くないか調べる / check Node, uv, ffmpeg, a browser, the parts and the installed skills', ''],
+  skills: ['Claude Code・Codex に入れたスキルを更新する / update the skills installed in Claude Code and Codex', 'update'],
+};
+
+// egatari <命令> --help：全部の引数の形（一覧の形では足りない命令だけ。ないものは一覧の形）と補足。
+// スクリプトの引数を足したら、ここにも足す（tools/test-cli-help.mjs が突き合わせる）
+const USAGE = {
+  new: { use: ['<folder> [--lang en|ja] [--theme name] [--title "…"]'] },
+  build: { use: [
+    '<deck.html | folder> [-o out.html] [--theme name] [--dev] [--embed-audio] [--update-themes] [--components-catalogue 2 | <catalogue version>]',
+    '<deck.html | folder> --portable [-o out.ega.html]',
+    '<deck.html | folder> --play-only [--live room.json] [-o out.ega.html]',
+    '<deck.html | folder> [<deck.html | folder> …] --scorm [-o out.scorm.zip]'],
+  notes: ['--portable は Egatari ファイル（.ega.html）、--play-only は再生専用、--scorm は SCORM 1.2 のパッケージ（言語ごとのフォルダを並べると 1 つに）/ --portable makes an Egatari file (.ega.html), --play-only a file that can only be played, --scorm a SCORM 1.2 package (several folders, one per language, become one package)',
+    'ライブの結果は書き出したファイルに入らない（--without-live-results は何もしない）/ live session results are never put in the output (--without-live-results does nothing)'] },
+  check: { use: ['<deck.html | folder> [--theme name] [--lang ja|en] [--json] [--no-browser]'] },
+  sheet: { use: ['<folder | deck.html | built.html | .ega.html> [out.png] [--mode talk] [--cols 4] [--width 640] [--tiles] [--steps]'] },
+  ids: { use: ['<folder | deck.html> [--dry-run] [--confirm-links]'] },
+  portable: { use: [
+    'unpack <file> <dir> [--force]',
+    'pack <dir> [-o out] [--play-only]',
+    'attach <dir> <results.json> [--en]',
+    'compare <file> <dir>'],
+  notes: ['pack：ライブの結果はファイルに入らない / live session results are never put in the file',
+    'attach：結果を <dir>/live-results/ に置く / puts the results in <dir>/live-results/'] },
+  video: { use: [
+    '<folder | .ega.html>',
+    '<built.html | .ega.html> --out <dir> [--fps 30] [--scale 1.5] [--only key|id|key:step,…] [--full] [--force] [--captions] [--no-characters] [--music <file>]'] },
+  tts: { use: ['<folder> [--dry-run] [--voices expert=bob,novice=alice] [--ref-dir DIR] [--yomi FILE] [--only slide:step,…] [--engine name] [--tts-url URL] [--tts-model name] [--format wav|m4a] [--force] [--replace-recorded]'],
+  notes: ['--dry-run は音声を作らず、推定の長さの無音を置く / --dry-run writes silence of the estimated length instead of voice audio'] },
+};
+// 自分のスクリプトが、この打ち方で詳しい使い方を出し、終了コード 0 で終わる命令（そのまま渡す）
+const OWN_HELP = new Set(['pdf', 'redact', 'strip-meta', 'join']);
+const isHelp = (a) => a === '--help' || a === '-h';
+// egatari <命令> --help・-h か。2 つ目の言葉を取る命令（portable unpack・skills update）は、その後ろの --help も（skills update --help で更新を始めない）
+const wantsHelp = (name, args) => (Object.hasOwn(SCRIPTS, name) || Object.hasOwn(OTHERS, name)) && !OWN_HELP.has(name)
+  && (isHelp(args[0]) || ((name === 'portable' || name === 'skills') && isHelp(args[1])));
+function commandHelp(name) {
+  const [desc, short] = OTHERS[name] || SCRIPTS[name].slice(1);
+  const { use = [short], notes = [] } = USAGE[name] || {};
+  console.log(`使い方 / usage: ${use.map((u) => `egatari ${name}${u ? ' ' + u : ''}`).join('\n                ')}\n  ${[desc, ...notes].join('\n  ')}`);
+}
+
 function help() {
-  const w = Math.max(...Object.keys(SCRIPTS).map((k) => k.length), 'doctor'.length, 'skills'.length);
+  const w = Math.max(...Object.keys({ ...SCRIPTS, ...OTHERS }).map((k) => k.length));
   const line = (name, desc, use) => `  ${name.padEnd(w)}  ${desc}\n  ${''.padEnd(w)}    egatari ${name}${use ? ' ' + use : ''}`;
   console.log(`egatari ${PKG.version} — Egatari Studio
 
 使い方 / usage: egatari <command> [args…]
 
 ${Object.entries(SCRIPTS).map(([k, [, d, u]]) => line(k, d, u)).join('\n')}
-${line('tts', '台本を AI 音声にする（uv が要る）/ make AI voice audio from the script (needs uv)', '<folder> [--dry-run] [--voices expert=bob,novice=alice] [--format m4a] …')}
-${line('doctor', 'Node・uv・ffmpeg・ブラウザがあるか、パーツのコピーが正しいか、入れたスキルが古くないか調べる / check Node, uv, ffmpeg, a browser, the parts and the installed skills', '')}
-${line('skills', 'Claude Code・Codex に入れたスキルを更新する / update the skills installed in Claude Code and Codex', 'update')}
+${Object.entries(OTHERS).map(([k, [d, u]]) => line(k, d, u)).join('\n')}
 
   --version  版を出す / print the version
-  --help     この説明 / this help
+  --help     この説明 / this help（egatari <command> --help：そのコマンドの使い方 / usage of one command）
 
 相対パスは今いるフォルダから / relative paths are resolved from the current folder.
 詳しくは / more: ${PKG.homepage}`);
@@ -264,6 +308,7 @@ function isLesson(arg) {
 const [cmd, ...rest] = process.argv.slice(2);
 if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help') { help(); process.exit(cmd ? 0 : 1); }
 if (cmd === '-v' || cmd === '--version' || cmd === 'version') { console.log(PKG.version); process.exit(0); }
+if (wantsHelp(cmd, rest)) { commandHelp(cmd); process.exit(0); }
 if (cmd === 'doctor') await doctor();
 else if (cmd === 'skills') { if (rest[0] === 'update') skillsUpdate(); else { console.error('使い方 / usage: egatari skills update'); process.exit(1); } }
 else if (cmd === 'tts') {
