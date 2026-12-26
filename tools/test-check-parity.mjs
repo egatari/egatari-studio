@@ -316,8 +316,18 @@ try {
 
   // 5. プレビューの準備が遅い・終わらない・止まった（handoff #211）：調べていないのに「見た」としない。同時に確かめる
   //    slow：13 秒で準備が終わる → 待ってから全部の指摘（途中でスクリプトのエラーが出ても同じ：slow-error）／never：終わらず、エラーもない → 確認できませんでした／broken：スクリプトのエラーで止まる → 途中まで
+  // 仕掛け（HOLD）は、編集アプリが iframe に渡す文書（srcdoc）の最初のスクリプトの前に書き入れる。addInitScript で枠に差し込むと、負荷の高い Windows の CI では
+  // プレビューのスクリプトの途中か読み込みの後に入り、組み上がった DECK を隠してしまった（2026-12-26 に時刻の記録で確かめた）
+  const HOLD_IN_PREVIEW = (js) => {
+    const d = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'srcdoc');
+    window.__held = 0;
+    Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', { ...d, set(v) {
+      const out = String(v).replace('<script>', () => `<script>${js}</script><script>`);
+      if (this.id === 'preview' && out !== String(v)) window.__held++;
+      d.set.call(this, this.id === 'preview' ? out : v);
+    } });
+  };
   const HOLD = (mode) => {
-    if (window === top) return;
     if (mode === 'broken') { Object.defineProperty(window, 'DECK', { configurable: true, get: () => undefined, set() {} }); return; }
     let deck, ready = false, open = false;
     Object.defineProperty(window, 'DECK', { configurable: true, get: () => deck, set(d) {
@@ -339,12 +349,13 @@ try {
   const held = async (mode, wish = null) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 860 }, locale: 'ja-JP', permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await ctx.newPage();
-    await page.addInitScript(HOLD, mode);
     await page.goto(`${HOST}?lang=ja`);
     await page.waitForFunction(() => !!window.__APP_TEST && !!window.__APP_TEST_OPEN);
+    await page.evaluate(HOLD_IN_PREVIEW, `(${HOLD})(${JSON.stringify(mode)});`);
     await page.evaluate(OPFS_WRITE, ['parity-held', wish === null ? files : plain]);
     await page.evaluate(() => window.__APP_TEST_OPEN(window.__testDir));
     await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return s.allowed && !s.building && s.loads > 0 && s.frameLoaded === s.loads; }, null, { timeout: scaled(60000) });
+    if (!(await page.evaluate(() => window.__held))) throw new Error(`the hold script did not get into the preview (${mode})`);
     if (wish !== null) {   // 「修正…」の ②
       await clickCommand(page, '#b-revise-cmd');
       await page.fill('#paste-wish', wish);
