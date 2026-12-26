@@ -71,10 +71,12 @@ fs.cpSync(path.join(ROOT, 'tools/fixtures/article-book'), cellsDir, { recursive:
 {"nodes": [{"id": "a", "label": "落ち着きたい", "x": 0, "y": 100, "w": 240, "h": 90, "step": 1}, {"id": "b", "label": "静かな席", "x": 420, "y": 100, "w": 240, "h": 90, "step": 1}, {"id": "c", "label": "席の数", "x": 840, "y": 100, "w": 240, "h": 90, "step": 1}],
  "edges": [{"from": "a", "to": "b", "step": 1}, {"from": "b", "to": "c", "step": 1}]}
 </script></m-flow></div></section>
+<section class="slide noconcl" id="s-tr6v9z"><h2>回転</h2><div class="body"><svg viewBox="0 0 1000 420" width="1000" height="420" role="img" aria-label="向きのちがう字">
+<text id="t-flat" x="300" y="380" font-size="30">横に書いた長い字</text><text id="t-turn" x="80" y="380" font-size="30" transform="rotate(-90 80 380)">回した長い字</text><text id="t-tilt" x="600" y="300" font-size="30" transform="rotate(-20 600 300)">斜めの長い字</text></svg></div></section>
 `;
   const at = d.lastIndexOf('</div>\n</body>'); if (at < 0) throw new Error('fixture: no place for the slides');
   fs.writeFileSync(file, d.slice(0, at) + slides + d.slice(at));
-  fs.appendFileSync(path.join(cellsDir, 'narration.md'), '\n## 表 {#s-tb7k2m}\n[0] 表です。\n\n## 流れ {#s-fw4n8q}\n[0] 流れです。\n[1] 出ます。\n');
+  fs.appendFileSync(path.join(cellsDir, 'narration.md'), '\n## 表 {#s-tb7k2m}\n[0] 表です。\n\n## 流れ {#s-fw4n8q}\n[0] 流れです。\n[1] 出ます。\n\n## 回転 {#s-tr6v9z}\n[0] 向きです。\n');
   await buildPortable(file, {}); }
 put('cells.ega.html', (await buildPortable(path.join(cellsDir, 'deck.html'), {})).html);
 
@@ -744,6 +746,35 @@ console.log('tables, figures and inline math (handoff #212)');
       for (;;) { await new Promise((r) => requestAnimationFrame(r)); const t = performance.now(); if (!a && seen()) a = t; if (a && painted()) return Math.round(t - a); if (t - t0 > 12000) return a ? 99999 : -1; }
     }, [id, FT]);
     ok(late >= 0 && late < scaled(500), `flow chart played in: the highlight comes with the words (${late} ms after them)`); }
+  // a part of a figure's words: WebKit measures it at the wrong height (seen on the owner's iPad). The ruler is the characters' own boxes
+  const ruler = (from, root) => f.evaluate(([from, root]) => {
+    const t = [...document.querySelectorAll(root + ' svg text')].find((x) => x.textContent.includes(from)), m = t.getScreenCTM(), i0 = t.textContent.indexOf(from); let L = 1e9, T = 1e9, R = -1e9, B = -1e9;
+    for (let i = i0; i < i0 + from.length; i++) { const e = t.getExtentOfChar(i); for (const [x, y] of [[e.x, e.y], [e.x + e.width, e.y], [e.x, e.y + e.height], [e.x + e.width, e.y + e.height]]) { const q = new DOMPoint(x, y).matrixTransform(m); L = Math.min(L, q.x); R = Math.max(R, q.x); T = Math.min(T, q.y); B = Math.max(B, q.y); } }
+    return [L, T, R, B]; }, [from, root]);
+  const drawn = (id) => f.evaluate((id) => [...document.querySelectorAll('[data-egatari-viewer]')].flatMap((h) => (h.shadowRoot ? [...h.shadowRoot.querySelectorAll(`.h[data-id="${id}"]`)] : [])).map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }), id);
+  for (const [key, step, words] of [['s-fw4n8q', 1, ['落ち着', 'ち着き', '着きたい', 'かな席']], ['s-tr6v9z', 0, ['書いた', 'した長い', 'めの長']]]) {
+    await slide(key, step); await sleep(scaled(1200));
+    for (const w of words) {
+      const want = await ruler(w, '#' + key), had = (await mstate(p)).record.highlights.length;
+      await f.evaluate(() => getSelection().removeAllRanges()); await until(async () => !(await popup(f)));
+      // the window next to the selection, before it is coloured
+      await f.evaluate(([w, key]) => { const t = [...document.querySelectorAll('#' + key + ' svg text')].find((x) => x.textContent.includes(w)), n = document.createTreeWalker(t, NodeFilter.SHOW_TEXT).nextNode(), i = n.data.indexOf(w), r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + w.length); getSelection().addRange(r); }, [w, key]);
+      let win = null; await until(async () => (win = await popup(f)));
+      const gap = win ? (win.bottom <= want[1] + 2 ? want[1] - win.bottom : win.top >= want[3] - 2 ? win.top - want[3] : -1) : null;
+      ok(win && gap >= 0 && gap < 24, `figure, part “${w}”: the window opens next to the words (${gap === null ? 'no window' : Math.round(gap)} px)`);
+      await press(f, 'b'); await until(async () => (await mstate(p)).record.highlights.length === had + 1);
+      const id = (await mstate(p)).record.highlights.at(-1).id; await f.evaluate(() => getSelection().removeAllRanges());
+      let bs = []; await until(async () => (bs = await drawn(id)).length > 0, 3000);
+      const off = bs.length === 1 ? Math.max(...bs[0].map((v, i) => Math.abs(v - want[i]))) : null;
+      ok(off !== null && off <= 3, `figure, part “${w}”: the colour is on the words (${off === null ? bs.length + ' boxes' : off.toFixed(1)} px off)`);
+      // a tap on the words opens its window, and 消す removes it
+      await until(async () => !(await popup(f)));
+      await tapAt(p, (want[0] + want[2]) / 2, (want[1] + want[3]) / 2); let del = null; await until(async () => (del = await popup(f)), 2500);
+      if (del) { await press(f, 'del'); await until(async () => (await mstate(p)).record.highlights.length === had, 2500); }
+      ok(del && !(await mstate(p)).record.highlights.some((h) => h.id === id), `figure, part “${w}”: a tap on the words finds the highlight, and it can be deleted`);
+      if (!del) await f.evaluate(() => getSelection().removeAllRanges());
+    }
+  }
   // the book: its table, and a line with ruby
   await p.evaluate(() => document.getElementById('lesson').contentWindow.postMessage({ egatari: 'layout', layout: 'book' }, '*'));
   await f.waitForSelector('#egatari-article'); await until(() => f.evaluate(() => document.getElementById('egatari-article').getBoundingClientRect().height > 0));

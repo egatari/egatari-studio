@@ -168,6 +168,38 @@
     }
     return null;
   }
+  // The boxes of a part [a, b) of a text node in a figure. WebKit gives a wrong height for a part of an SVG text node (up to 295 px off,
+  // handoff #212: the owner's iPad); its width there is right, and so is the box of the whole node. So the height is the whole node's.
+  // Turned or vertical text has no such "height": its box is made of its characters' own boxes, when they can be counted
+  function figureRects(n, a, b) {
+    var x = document.createRange(); x.setStart(n, a); x.setEnd(n, b);
+    var rs = x.getClientRects(), t = n.parentElement.closest("svg text");
+    if (!t || (a === 0 && b === n.data.length)) return rs;
+    x.selectNodeContents(n);
+    var all = x.getClientRects(), m = null;
+    try { m = t.getScreenCTM(); } catch (e) { /* not drawn */ }
+    if (m && Math.abs(m.b) + Math.abs(m.c) < 0.001 && !/^(vertical|tb)/.test(getComputedStyle(t).writingMode)) {
+      return rs.length === 1 && all.length === 1 ? [{ left: rs[0].left, right: rs[0].right, top: all[0].top, bottom: all[0].bottom, width: rs[0].width, height: all[0].height }] : rs;
+    }
+    if (!m || t.getNumberOfChars() !== t.textContent.length) return all;
+    var off = 0, w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT), y, B = null;
+    while ((y = w.nextNode()) && y !== n) off += y.data.length;
+    for (var i = off + a; i < off + b; i++) {
+      var e = t.getExtentOfChar(i);
+      [[e.x, e.y], [e.x + e.width, e.y], [e.x, e.y + e.height], [e.x + e.width, e.y + e.height]].forEach(function (c) {
+        var X = m.a * c[0] + m.c * c[1] + m.e, Y = m.b * c[0] + m.d * c[1] + m.f;
+        B = B ? [Math.min(B[0], X), Math.min(B[1], Y), Math.max(B[2], X), Math.max(B[3], Y)] : [X, Y, X, Y];
+      });
+    }
+    return B ? [{ left: B[0], top: B[1], right: B[2], bottom: B[3], width: B[2] - B[0], height: B[3] - B[1] }] : all;
+  }
+  var inFigure = function (n) { var e = n && (n.nodeType === 1 ? n : n.parentElement); return e ? e.closest("svg text") : null; };
+  // where a range is, for the window next to a selection: its own boxes, or the corrected ones when it starts or ends in a figure
+  function rangeRects(r) {
+    if (!inFigure(r.startContainer) && !inFigure(r.endContainer)) return r.getClientRects();
+    var was = inSlide; inSlide = !!(SL.el && SL.el.contains(r.commonAncestorContainer));
+    try { var rs = textRects(r); return rs.length ? rs : r.getClientRects(); } finally { inSlide = was; }
+  }
   // The boxes of the text in a range, line by line. Not Range.getClientRects() alone: it also returns the box of every element the
   // range wholly contains (an <em>, a ruby), which would paint those parts twice. Text in the hidden MathML is left out
   function textRects(r) {
@@ -186,7 +218,7 @@
     var push = function (n, a, b) {
       var p = n.parentElement;
       if (inSlide && !seen(p)) return;   // a step not shown yet: its text is there, but not on screen
-      var x = document.createRange(); x.setStart(n, a); x.setEnd(n, b); var rs = x.getClientRects();
+      var rs = figureRects(n, a, b);
       var g = p && (p.closest(".egatari-math") || p.closest(".katex-display")), rb = rubyOf(n), rt = rb ? rtAfter(rb, n) : null;
       var bl = blockOf(p);
       if (rt && rubies.indexOf(rt) < 0) { rubies.push(rt); rubyBlocks.push(bl); }
@@ -252,7 +284,7 @@
     // positions along the reading direction: down the page, or leftward in vertical writing
     var lo = v ? -(vr.right + m) : vr.top - m, hi = v ? -(vr.left - m) : vr.bottom + m;
     var list = ORDER.filter(function (id) { return S.placed[id] && filter(id); });
-    var pos = function (id) { var b = S.placed[id].getBoundingClientRect(); return { a: v ? -b.right : b.top, z: v ? -b.left : b.bottom, empty: !b.width && !b.height }; };
+    var pos = function (id) { var R = S.placed[id], fig = inFigure(R.startContainer), b = (fig || R).getBoundingClientRect(); return { a: v ? -b.right : b.top, z: v ? -b.left : b.bottom, empty: !b.width && !b.height }; };
     var a = 0, z = list.length;
     while (a < z) { var mid = (a + z) >> 1, q = pos(list[mid]); if (q.z < lo) a = mid + 1; else z = mid; }
     var out = [];
@@ -637,19 +669,25 @@
       if (!t) { if (popFor && !popFor.id) hidePop(); return; }
       if (dismissed === JSON.stringify(t)) return;   // closed with × for this very selection
       dismissed = null;
-      var rects = r.getClientRects(), first = rects[0] || r.getBoundingClientRect(), last = rects[rects.length - 1] || first;
+      var rects = rangeRects(r), first = rects[0] || r.getBoundingClientRect(), last = rects[rects.length - 1] || first;
       if (touch()) showPop(last, { target: t }, true, first); else showPop(first, { target: t }, false);
     }, 220);
   });
   // a tap on a highlight: reveal it (暗記), or open the window to change its colour or delete it
+  // What is drawn is what can be tapped: the boxes on screen, not the ranges (WebKit measures a part of a figure's text wrongly).
+  // Where highlights overlap, the newest one
   function hitAt(x, y) {
-    var hit = null;
-    S.list.forEach(function (h) {
-      var r = S.placed[h.id] || SL.placed[h.id];
-      if (!r || hidden(h.color)) return;
-      var rs = r.getClientRects();
-      for (var i = 0; i < rs.length; i++) if (x >= rs[i].left && x <= rs[i].right && y >= rs[i].top && y <= rs[i].bottom) { hit = { h: h, rect: rs[i] }; return; }
+    var at = {}, hit = null;
+    [L, SL].forEach(function (Y) {
+      if (!Y.host || !Y.host.isConnected) return;
+      [Y.paint, Y.mk].forEach(function (box) {
+        Array.prototype.forEach.call(box.querySelectorAll(".h,.m"), function (e) {
+          var b = e.getBoundingClientRect(), id = e.getAttribute("data-id") || e.parentNode.getAttribute("data-id");
+          if (!at[id] && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) at[id] = b;
+        });
+      });
     });
+    S.list.forEach(function (h) { if (at[h.id] && !hidden(h.color)) hit = { h: h, rect: at[h.id] }; });
     return hit;
   }
   document.addEventListener("click", function (e) {
