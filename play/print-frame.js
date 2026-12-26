@@ -24,7 +24,7 @@
   // the player's print style (kit/base.css @media print), also on screen: every step shown, nothing moving
   var LAST = "[data-step]{opacity:1!important;transform:none!important;transition:none!important;animation:none!important}" +
     ".draw{stroke-dashoffset:0!important}*{transition:none!important;animation-play-state:paused!important}" +
-    "#bar,#jump,.edit-ui,svg.marks,#deck-cap,#deck-toast,#deck-back,#deck-extlink,#deck-black,#deck-black-hint,#pv-tap,.sr-only," +
+    "#bar,#jump,.edit-ui,svg.marks:not(.lab),svg.marks .nolab,#deck-cap,#deck-toast,#deck-back,#deck-extlink,#deck-black,#deck-black-hint,#pv-tap,.sr-only," +
     "#deck-text,#deck-split,#deck-readin,#deck-backplay,#deck-ov,#deck-layouts{display:none!important}";
   function keyOf(sl, i) { return String(sl._key || sl.getAttribute("data-key") || sl.id || "s" + (i + 1)); }
   function slides() { var st = document.getElementById("stage"); return st ? [].slice.call(st.querySelectorAll(":scope > .slide")) : []; }

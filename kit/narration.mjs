@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { readRegular, READ_LIMITS } from './bounded-read.mjs';
 import { parseNarration, segDigestInput } from './core/narration-core.mjs';
 
-export { NOTE, FACE, FACE_EXPRESSIONS, stripNotes, noteProblems, faceProblems, LANG_SPAN, hasLangSpan, isLangTag, langSpanProblems, inputCanonical, segDigestInput, spanLangs, presenterParts, normalizeKey, MARK_EFFECTS, parseBound, renderText, joinLines, parseNarration, narrationMap, marksMap,
+export { NOTE, FACE, FACE_EXPRESSIONS, stripNotes, noteProblems, faceProblems, LANG_SPAN, hasLangSpan, isLangTag, langSpanProblems, inputCanonical, segDigestInput, spanLangs, presenterParts, normalizeKey, MARK_EFFECTS, markFindings, parseBound, renderText, joinLines, parseNarration, narrationMap, marksMap,
   rewriteNarration, narrationRev, rawTurns, splitKey, SLIDE_ID, isSlideId, newSlideId, STEP_KEY, isStepKey, parseHeading,
   headingText, headingLine, EXT_LINE, parseExtLine } from './core/narration-core.mjs';
 

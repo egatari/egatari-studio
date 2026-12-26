@@ -459,7 +459,10 @@ function markCheck(add){
   D.slides.forEach(function(s, i){
     for (var k = 0; k <= s._max; k++) {
       var sk = D.stepKey(i, k).slice(s._key.length + 1);
-      D.marks(i, k).forEach(function(m){ if (!m.found) add(i, "warn", "markMissing", {id: m.id, step: sk}); });
+      var ms = D.marks(i, k);
+      ms.forEach(function(m){ if (!m.found) add(i, "warn", "markMissing", {id: m.id, step: sk}); });
+      if (D.markLabels && ms.some(function(m){ return m.label; }))
+        D.markLabels(i, k).forEach(function(l){ if (l.problem) add(i, "warn", "markLabelPlace", {id: l.id, t: l.label, why: l.problem, step: sk}); });
     }
   });
 }

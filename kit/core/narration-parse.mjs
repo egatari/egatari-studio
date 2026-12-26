@@ -65,7 +65,8 @@ const BOUND = /\{(cue|mark:[^{}]*)\}/g;
 const READING = /\{(?!lang:)([^{}|]+)\|([^{}]+)\}/g;
 export const MARK_EFFECTS = ['underline', 'circle', 'box', 'spot', 'laser'];
 
-// "cue" / "mark:ID|effect|hold=2" / "mark:clear" → {type:'cue'} / {type:'mark', id, effect, hold} / {type:'clear'}
+// "cue" / "mark:ID|effect|hold=2|label=字" / "mark:clear" → {type:'cue'} / {type:'mark', id, effect, hold, label?} / {type:'clear'}
+// label（吹き出しの字。format spec §8.5 Labels）は空なら書かない（markFindings が知らせる）。読まれず、inputHash にも入らない（boundToken）
 export function parseBound(tok) {
   if (tok === 'cue') return { type: 'cue' };
   const [id, ...opts] = tok.slice(5).split('|').map((x) => x.trim());
@@ -73,10 +74,33 @@ export function parseBound(tok) {
   const b = { type: 'mark', id, effect: 'underline', hold: null };
   for (const o of opts) {
     const h = o.match(/^hold\s*=\s*([\d.]+)$/);
+    const l = o.match(/^label\s*=\s*(.*)$/s);
     if (h) b.hold = +h[1];
+    else if (l) { if (l[1]) b.label = l[1]; }
     else if (o) b.effect = o;
   }
   return b;
+}
+
+// 強調の書き方の知らせ（format spec §8.5。品質チェックの 2 つの道筋 kit/check.mjs・kit/core/check-source.mjs が使う）：[{sev, code, a}]
+// markEffect：5 つにない効果、markOption：hold・label のほかの「名前=」（note=・text= など）、markLabelEmpty：字のない label=、
+// markLabelLong：全角 20 字を超える吹き出し（半角は 0.5 字）、markLabelLaser：hold のない laser に付けた吹き出し（1.5 秒で消えて読めない）
+export const MARK_LABEL_MAX = 20;
+const labelWidth = (s) => [...s].reduce((n, c) => n + (c.codePointAt(0) < 0x2000 ? 0.5 : 1), 0);
+export function markFindings(seg) {
+  const out = [];
+  const add = (sev, code, b, more) => out.push({ sev, code, a: { id: b.id, ...more, line: seg.line } });
+  for (const b of seg.bounds || []) {
+    if (b.type !== 'mark') continue;
+    const opt = b.effect.match(/^([^=]*?)\s*=/);
+    if (opt && opt[1] !== 'hold') add('error', 'markOption', b, { opt: b.effect, name: opt[1] });
+    else if (!MARK_EFFECTS.includes(b.effect)) add('error', 'markEffect', b, { effect: b.effect });
+    if (b.label === undefined) continue;
+    if (labelWidth(b.label) > MARK_LABEL_MAX) add('warn', 'markLabelLong', b, { t: b.label, max: MARK_LABEL_MAX });
+    if (b.effect === 'laser' && b.hold === null) add('warn', 'markLabelLaser', b, { t: b.label });
+  }
+  for (const t of seg.turns || []) for (const m of stripNotes(t.raw || '').matchAll(/\{mark:([^{}|]*)[^{}]*\|\s*label\s*=\s*(?=[|}])/g)) add('warn', 'markLabelEmpty', { id: m[1].trim() }, {});
+  return out;
 }
 
 // 発表者への指示。最初の } までで、入れ子は不可。読み・区切りより先に除く。

@@ -381,6 +381,24 @@ ok('断る：スライドの原稿が変わった（段 B へ）・組んだ教�
   assert.ok(deepEqual(plain(b.index.audio), plain(r.index.audio)), 'audio records restored');
 });
 
+// 強調の吹き出しの字だけを変えた（format spec §8.5 Labels）：deck-marks と読める層のその段階だけが変わり、口述原稿の塊・inputHash・音声の記録はそのまま
+ok('a label-only change rewrites deck-marks and the readable step, never the narration or the audio', async () => {
+  const d = decks.minimal, r = d.r;
+  const ws = workspace(r), narr = getText(ws, 'narration.md');
+  const seg = parseNarration(narr)[3], lines = narr.split('\n'), k = `${seg.slideKey}:${seg.stepKey}`;
+  const put = (label) => { const l = [...lines]; l[seg.line - 1] = l[seg.line - 1].replace(/^(\[[^\]]*\]\s*)/, `$1{mark:lbl|box|label=${label}}`); setText(ws, 'narration.md', l.join('\n')); };
+  put('A'); const a = await tierA(d.html, ws, { fonts: FONTS_SRC });
+  assert.ok(a.ok, `[${a.code}] ${a.reason}`);
+  put('B'); const b = await tierA(a.html, ws, { fonts: FONTS_SRC });
+  assert.ok(b.ok, `[${b.code}] ${b.reason}`);
+  const blk = (h, id) => { const L = scanLayout(h); return h.slice(L.blocks.get(id).cStart, L.blocks.get(id).cEnd); };
+  const rd = (h) => { const L = scanLayout(h); return h.slice(L.readable.start, L.readable.end); };
+  assert.ok(rd(a.html).includes('<p data-mark-label="lbl">A</p>') && rd(b.html).includes('<p data-mark-label="lbl">B</p>') && !rd(b.html).includes('">A</p>'), 'readable layer');
+  assert.equal(JSON.parse(blk(b.html, 'deck-marks'))[k][0].label, 'B');
+  for (const id of ['deck-narration', 'deck-audio', 'deck-timing']) assert.equal(blk(b.html, id), blk(a.html, id), id);
+  assert.ok(deepEqual(plain(b.index.audio), plain(a.index.audio)), 'audio records');
+});
+
 // ---------------------------------------------------------------- 字の補い（§7.2）：番号・位置・埋め込んである字ごと
 ok('書き手：埋め込む @font-face はどれも unicode-range を持つ（段 A が字の範囲から分かるように）', async () => {
   for (const name of Object.keys(decks)) {

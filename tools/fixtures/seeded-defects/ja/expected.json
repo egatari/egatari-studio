@@ -49,7 +49,12 @@
     ],
     "R-marks": [
       "markMissing",
-      "markEffect"
+      "markEffect",
+      "markOption",
+      "markLabelEmpty",
+      "markLabelLong",
+      "markLabelLaser",
+      "markLabelPlace"
     ],
     "R-steps": [
       "predictAnswerWithCount"

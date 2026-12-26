@@ -53,7 +53,7 @@ await t('編集アプリの道筋（sourceFindings）：知らない効果だけ
 
 await t('コマンド版（kit/check.mjs）も同じ MARK_EFFECTS・code・値の形で出し、組み立ての知らせ（mark: 効果…）は重ねない。rule は R-marks', () => {
   const cli = fs.readFileSync(path.join(ROOT, 'kit/check.mjs'), 'utf8');
-  assert.ok(cli.includes("if (b.type === 'mark' && !MARK_EFFECTS.includes(b.effect)) report(i, 'error', 'markEffect', { id: b.id, effect: b.effect, line: seg.line }, seg.stepKey);"));
+  assert.ok(cli.includes('for (const f of markFindings(seg)) report(i, f.sev, f.code, f.a, seg.stepKey);'));
   assert.ok(cli.includes('if (!noBrowser && /^mark: 効果/.test(w)) continue;'));
   const llm = fs.readFileSync(path.join(ROOT, 'app/llm.js'), 'utf8');
   assert.ok(llm.includes('!/^mark: (目印|効果)/.test(w)'));

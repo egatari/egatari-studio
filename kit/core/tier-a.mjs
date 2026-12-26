@@ -352,6 +352,11 @@ async function run(original, filesIn, opts) {
   }
   const marksChanged = [...new Set([...Object.keys(oldMarks), ...Object.keys(newMarks)])].filter((k) => !deepEqual(oldMarks[k], newMarks[k]));
 
+  // 読める層の div を書き直す段階：表示の文が変わったものと、強調の吹き出しの字（§2.1 の data-mark-label）だけが変わったもの
+  const labelsIn = (m, k) => (m[k] || []).filter((b) => b.label).map((b) => [b.id, b.label]);
+  const readChanged = narrChanged.concat(marksChanged.filter((k) => !narrChanged.some((x) => x.k === k) && !deepEqual(labelsIn(oldMarks, k), labelsIn(newMarks, k)))
+    .map((k) => { const at = k.lastIndexOf(':'); return { k, s: k.slice(0, at), st: k.slice(at + 1) }; }));
+
   // 3. 秒数の上書き（deck-timing は timeline.json そのもの。§5.5 の長さは実行系が上書きから計算する）
   const timing = (m) => {
     const t = text(m, 'timeline.json');
@@ -708,13 +713,13 @@ async function run(original, filesIn, opts) {
   const orphans = newSegs.filter((sg) => !L.slideKeys.has(sg.slideKey) && !(L.readable && L.readable.articles.has(sg.slideKey)));
   for (const sg of orphans) warnings.push(`narration for "${sg.slideKey}:${sg.stepKey}" matches no slide; omitted from the readable layer`);
   // 読める層：変わった段階の div（足す・書き直す・消す）
-  if (narrChanged.length) {
+  if (readChanged.length) {
     const R = L.readable;
     if (!R) refuse('layout', `readable layer (#${RD_ID}) not found`);
     const inserts = new Map();
     const newBySlide = new Map();
     for (const sg of newSegs) { if (!newBySlide.has(sg.slideKey)) newBySlide.set(sg.slideKey, []); newBySlide.get(sg.slideKey).push(sg); }
-    for (const { k, s, st } of narrChanged) {
+    for (const { k, s, st } of readChanged) {
       const art = R.articles.get(s);
       if (!art) { if (L.slideKeys.has(s)) refuse('layout', `readable layer has no article for slide "${s}"`); continue; }
       if (R.dupArticles.has(s) || art.dupDivs.has(k)) refuse('layout', `readable layer has duplicate entries for "${k}"`);

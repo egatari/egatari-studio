@@ -48,7 +48,7 @@ import { referenceVoices, matchReference } from './core/ref-voice.mjs';
 import { excludedReason } from './core/portable.mjs';
 import { FORMAT } from './core/format.mjs';
 import { planAttachments, inspectAttachment, ATTACH_LIMITS } from './core/attachments.mjs';
-import { normalizeKey, noteProblems, faceProblems, langSpanProblems, MARK_EFFECTS } from './narration.mjs';
+import { normalizeKey, noteProblems, faceProblems, langSpanProblems, markFindings } from './narration.mjs';
 import { readingProblems, readingGaps, orphanSteps, orphanDetail, formulaLike, formulaText, narrationLang, textLang } from './core/narration-lint.mjs';
 import { cleanErrorText, componentError } from './core/error-text.mjs';
 import { partReportFinding, message, where, ruleOf, renderNoiseMessage } from './check-messages.mjs';
@@ -671,8 +671,8 @@ for (const seg of built.segs) {
   for (const t of seg.turns) for (const p of noteProblems(t.raw)) {
     report(i, 'error', 'narrNote', { t: p.text, line: seg.line }, seg.stepKey);
   }
-  // 強調の効果 {mark:…|効果}（format spec §8.2。5 つのほかはエラー。kit/core/check-source.mjs と同じ）
-  for (const b of seg.bounds || []) if (b.type === 'mark' && !MARK_EFFECTS.includes(b.effect)) report(i, 'error', 'markEffect', { id: b.id, effect: b.effect, line: seg.line }, seg.stepKey);
+  // 強調の書き方 {mark:…|効果|hold=秒|label=字}（format spec §8.5。kit/core/check-source.mjs と同じ markFindings）
+  for (const f of markFindings(seg)) report(i, f.sev, f.code, f.a, seg.stepKey);
   // 表情 {face:…}（format spec §8.2。kit/core/check-source.mjs と同じ）
   for (const t of seg.turns) for (const p of faceProblems(t.raw)) {
     report(i, p.kind === 'form' ? 'error' : 'warn', p.kind === 'form' ? 'narrFace' : 'narrFaceUnknown', { t: p.text, line: seg.line, ...(p.kind === 'form' ? {} : { expr: p.expr }) }, seg.stepKey);
@@ -806,15 +806,16 @@ const markInfo = await page.evaluate(() => {
   DECK.slides.forEach((s, i) => {
     for (let k = 0; k <= s._max; k++) {
       const m = DECK.marks(i, k);
-      if (m.length) out.push({ i, key: DECK.stepKey(i, k), marks: m });
+      if (m.length) out.push({ i, key: DECK.stepKey(i, k), marks: m, labels: m.some((x) => x.label) ? DECK.markLabels(i, k) : [] });
     }
   });
   return out;
 });
 const fmtT = (x) => (x === null || x === Infinity ? 'ステップの終わり' : `${(+x).toFixed(2)} s`);
-for (const { i, key, marks } of markInfo) {
+for (const { i, key, marks, labels } of markInfo) {
   const sk = key.slice(meta[i].key.length + 1);
   for (const m of marks) if (!m.found) report(i, 'warn', 'markMissing', { id: m.id }, sk);
+  for (const l of labels) if (l.problem) report(i, 'warn', 'markLabelPlace', { id: l.id, t: l.label, why: l.problem }, sk);
   report(i, 'info', 'marks', { list: marks.map((m) => `${m.id}/${m.effect} ${fmtT(m.start)}〜${fmtT(m.end)}`).join(', ') }, sk);
 }
 

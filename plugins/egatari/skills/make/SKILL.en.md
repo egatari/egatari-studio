@@ -11,7 +11,7 @@ Always reply in the language the user writes in. Write slides and narration in t
 
 Egatari is a format that bundles slides, script, audio and a book into a single HTML file. It plays in any browser, and generative AI can write and edit it ([specification](https://github.com/egatari/egatari-spec)). Egatari Studio is its editor: <https://studio.egatari.org/>.
 
-**Instruction version: da08147b**
+**Instruction version: e85bdf8e**
 **Skill version: 0.7.1**
 
 If this differs from the version of the instructions copied in Studio, tell the user “new parts are available”.
@@ -86,7 +86,7 @@ When the user says “send feedback” or “report a bug”, or at the end of t
 
 # Instructions for the AI
 
-Pack version: `da08147b`
+Pack version: `e85bdf8e`
 
 You will write one short **Egatari file**: HTML slides with step-by-step reveals (`deck.html`) and a spoken script for it (`narration.md`). Both are built and quality-checked automatically; only what is described here is available. Write slides and script in the language the user asks for. Standards have ids such as **R-fit**; a fix request names the standards a draft broke. The user's request is in **What I want** at the end (or in the conversation before it): choose sensibly for any field that is empty or missing, and if both A and B are left, follow the one with content.
 
@@ -157,7 +157,7 @@ You will write one short **Egatari file**: HTML slides with step-by-step reveals
 
 ### 2.5 Attention marks and morphs
 
-- **R-marks** The script’s `{mark:ID}` (§4) marks a target on the **same slide**. Targets: an element in the slide with `id="ID"` or `data-mark="ID"`. For part of an equation, KaTeX's `\htmlId{ID}{…}` / `\htmlData{mark=ID}{…}` (the build allows only these two and `\htmlClass`). If the same ID is used on several slides, use `data-mark` (ids must be unique in the document)
+- **R-marks** The script’s `{mark:ID}` (§4) marks a target on the **same slide**. Targets: an element in the slide with `id="ID"` or `data-mark="ID"`. For part of an equation, KaTeX's `\htmlId{ID}{…}` / `\htmlData{mark=ID}{…}`. If the same ID is used on several slides, use `data-mark` (ids must be unique in the document) Labels: `{mark:ID|label=short text}` shows, for example, what a term of an equation means beside it (up to 40 characters, 1–2 per step); say it in the script too
 - Morph (optional): `<section class="slide" data-morph>` slides elements from the previous slide into place; pair elements with the same `data-id="…"` on both slides, or equation parts with `\morph{ID}{…}` on both. Only elements visible at step 0 move.
 
 ### 2.6 Parts
@@ -220,7 +220,7 @@ Read only the parts you need from the set references above.
   - Never a turn that is only “I see”, or that repeats the previous turn. Example: `Novice: So a larger rate always gets there faster?` `Expert: Not always. Too large, and each step jumps across the valley, like striding downhill onto the opposite slope.`
 - `{note:…}`: presenter directions.
 - `{cue}`: a sync point inside a step, one per entry of the part’s `cues(k)` (only where a part’s README asks for it; otherwise omit).
-- `{mark:ID}`, `{mark:ID|effect}`, `{mark:ID|effect|hold=seconds}`, `{mark:clear}`: placed **right before** the words about the target; at most 1–2 per step; still say the thing in words. Effects: `underline` (default; a hand-drawn underline from left to right), `circle` (a hand-drawn circle), `box` (a rounded frame), `spot` (dims the body except the area around the target with the background color), `laser` (a dot of light slides to below the target and stays briefly)
+- `{mark:ID}`, `{mark:ID|effect}`, `{mark:ID|effect|hold=seconds}`, `{mark:clear}`: placed **right before** the words about the target; at most 1–2 per step; still say the thing in words. Effects: `underline` (default), `circle`, `box` (a rounded frame), `spot` (dims the body except around the target), `laser` (a dot of light below the target, for a moment)
 - `{lang:tag|text}`: wraps a passage in another language than the script (such as an English sentence in a Japanese script); it is spoken with a voice for that language. Write one word's reading with `{display|reading}`.
 - **R-reading** `{display|reading}` gives the reading of **one symbol or one term**: `{θ|theta}`, `{N₀|N naught}`, `{x̄|x bar}`, `{論語|ろんご}`. One symbol may carry a star, a prime, a subscript or superscript, or a hat/bar/tilde (`{Q*|Q star}`, `{x′|x prime}`, `{θ̂|theta hat}`). Write the display part in plain Unicode, not LaTeX, and never as an expression or several symbols (`{1-η|…}`, `{a*b|…}` and `{θとη|…}` are wrong: give each symbol its own reading and say the relation in words). Give a reading only to a term misread without one, and then everywhere it appears.
 - **R-formula** **Never read an equation aloud**: no LaTeX, no `\`, `^`, `_`, and no strings such as `a + b = c` in the narration. Say what the equation means (“the number left is the starting number times a shrinking exponential”).

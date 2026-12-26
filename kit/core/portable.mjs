@@ -1788,7 +1788,10 @@ function escAttrLength(s) {
 }
 const readableStepLength = (s) => '<div data-step-key=""></div>'.length + escAttrLength(`${s.slideKey}:${s.stepKey}`) +
   s.turns.reduce((n, t) => n + '<p data-role=""></p>'.length + String(t.role).length + (Array.isArray(t.displaySegments)
-    ? t.displaySegments.reduce((m, x) => m + escTextLength(x.text) + (x.lang ? '<span lang=""></span>'.length + escAttrLength(x.lang) : 0), 0) : escTextLength(t.display)), 0);
+    ? t.displaySegments.reduce((m, x) => m + escTextLength(x.text) + (x.lang ? '<span lang=""></span>'.length + escAttrLength(x.lang) : 0), 0) : escTextLength(t.display)), 0) +
+  labelsOf(s).reduce((n, b) => n + '<p data-mark-label=""></p>'.length + escAttrLength(b.id) + escTextLength(b.label), 0);
+// 強調の吹き出しの字（format spec §2.1・§8.5 Labels）：段階の発言の後に、出る順に
+const labelsOf = (s) => (s.bounds || []).filter((b) => b.type === 'mark' && b.label);
 // JSON.stringify(v) の字数の下限（文字列を作らずに数える。字下げと実体参照の分は数えない）。cap を超えたらそこで止めて返す
 export function jsonLowerBound(v, cap = Infinity) {
   let n = 0;
@@ -1810,7 +1813,8 @@ export function jsonLowerBound(v, cap = Infinity) {
 
 // 読める層の 1 段階（段 A の編集が、変わった段階の div だけをこれで書き直す）
 export const readableStep = (s) => `<div data-step-key="${escAttr(`${s.slideKey}:${s.stepKey}`)}">` +
-  s.turns.map((t) => `<p data-role="${t.role}">${readableText(t)}</p>`).join('') + '</div>';
+  s.turns.map((t) => `<p data-role="${t.role}">${readableText(t)}</p>`).join('') +
+  labelsOf(s).map((b) => `<p data-mark-label="${escAttr(b.id)}">${escText(b.label)}</p>`).join('') + '</div>';
 // 発言の表示の文。言語の区切り（format spec §8.2）は <span lang="…"> で包む（画面読み上げ機能がその言語で読む）
 const readableText = (t) => (Array.isArray(t.displaySegments)
   ? t.displaySegments.map((x) => (x.lang ? `<span lang="${escAttr(x.lang)}">${escText(x.text)}</span>` : escText(x.text))).join('') : escText(t.display));

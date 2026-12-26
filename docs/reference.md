@@ -127,6 +127,7 @@ Normative: format spec §8.1–§8.3.
 | `{mark:ID}` | underline the target at this word |
 | `{mark:ID\|effect}` | effect: `underline`, `circle`, `box`, `spot`, `laser` |
 | `{mark:ID\|effect\|hold=2}` | disappear after 2 s (default: end of step; `laser` 1.5 s) |
+| `{mark:ID\|effect\|label=sum of the weights}` | show a short text beside the target. Goes with any effect, in any order with `hold`. Not spoken; never makes audio stale |
 | `{mark:clear}` | remove this step's emphasis now |
 | `{φ\|ファイ}` | shown as φ, read as ファイ |
 | `{lang:en\|My brother plays tennis.}` | language span (format §8.2): shown and spoken as is, with a voice for that language when there is one (`lang:` is never a reading) |
@@ -521,6 +522,8 @@ The result also accounts for every rule of the checker (`kit/core/check-rules.mj
 | a language span `{lang:<tag>\|<text>}` (format §8.2) with an invalid BCP 47 tag, empty text or `{` `}` inside (`narrLangSpan`) | error |
 | a language span in the script's own language (`narrLangSpanSame`) | info |
 | an emphasis `{mark:ID\|effect}` with an effect other than `underline`, `circle`, `box`, `spot` or `laser` (format §8.5; `markEffect`) | error |
+| an emphasis with an option other than `label=` and `hold=`, such as `note=` (`markOption`) | error |
+| the label (`label=`) of an emphasis is empty (`markLabelEmpty`), is longer than about 40 characters (`markLabelLong`), is on a `laser` without `hold` (`markLabelLaser`), or covers other text or its target or does not fit the width (`markLabelPlace`) | warning |
 | contrast of `--fg --term --emph --title --accent2` vs `--bg` < 4.5:1; `--muted` < 3:1 | error; warn |
 | colours outside the theme's vocabulary in the source (format spec §8.4, R-colors), in `<style>` values, `style` attributes and the colour attributes of SVG and HTML (`fill`, `stroke`, `stop-color`, `flood-color`, `lighting-color`, `color`, `bgcolor`; not `<script>`): colours written directly (hex, `rgb()` `hsl()` `hwb()` `lab()` `lch()` `oklab()` `oklch()` `color()`, colour names in colour properties, a literal fallback in `var(--x, …)`), and colours derived by changing the hue with relative colour syntax: in `oklch` `lch` `hsl` `hwb` a hue channel other than `h` itself (`calc(h + 30)`, a number), in `rgb` and `color()` any channel other than its own name, in `lab` `oklab` `a` or `b` changed. Allowed: `var(--…)` of any role (`--lit` and the object colours `--obj-*` too), a literal fallback in `var(--obj-…, …)` (format spec §8.4 lets an object colour fall back to a literal colour of that name; whether it matches the name is not checked), `color-mix()` of roles and `--bg`, and relative colours that keep the hue and change only lightness, chroma or alpha (as `default` derives `--title`) — `colorOutside`, one per kind with the values (`kit/core/color-vocab.mjs`); information only, so it is not part of fix requests | info |
 | on each slide, text of a heading or the body against the background behind it (computed colours; not over images or gradients, not faint text) < 4.5:1, the lowest one per slide — `textContrast` | warn |
@@ -693,6 +696,7 @@ Outputs: `clip_NNNN.mp4`, `clip_NNNN.png`, `timeline.out.json` (`source, fps, sa
 | `node tools/test-tools.mjs <built.html> [outdir]` | overview, pens, laser pointer, print, presenter ink |
 | `node tools/test-controls.mjs <built.html> [outdir]` | toolbar, help, presenter buttons |
 | `node tools/test-autoplay.mjs <built.html>` | autoplay and its presenter-view button |
+| `node tools/test-mark-label.mjs [dir]` | labels on emphasis marks: syntax, place, timing, screen readers, print, embedded glyphs |
 | `node tools/test-autoplay-question.mjs [dir]` | autoplay stopping before a question's answer: which steps, how it goes on, the notice, sounds, video, embedding |
 | `node tools/test-links.mjs [dir]` | links to slides: fragments at load, clicks in each mode, Back (button, keys, browser history), autoplay kept, embedding (`position` with `cause: "link"`, `linkRefused`), presenter view, `m-menu`, quality checker errors |
 | `node tools/test-dev-server.mjs [workdir]` | dev server on a copy of `examples/minimal` |

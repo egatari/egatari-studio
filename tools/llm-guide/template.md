@@ -103,7 +103,7 @@ You will write one short **Egatari file**: HTML slides with step-by-step reveals
 
 ### 2.5 Attention marks<!--paid--> and morphs<!--/paid-->
 
-- **R-marks** The script’s `{mark:ID}` (§4) marks a target on the **same slide**. {{contract §7 "Targets:"}}
+- **R-marks** The script’s `{mark:ID}` (§4) marks a target on the **same slide**. {{contract §7 "Targets:"}} {{contract §7 "Labels:"}}
 <!--paid-->- Morph (optional): `<section class="slide" data-morph>` slides elements from the previous slide into place; pair elements with the same `data-id="…"` on both slides, or equation parts with `\morph{ID}{…}` on both. Only elements visible at step 0 move.
 <!--/paid-->
 ### 2.6 Parts

@@ -160,6 +160,7 @@ const steps = [
   ['test-bar-hint', ['tools/test-bar-hint.mjs', MIN, path.join(tmp, 'bar-hint')]],
   ['test-page-number', ['tools/test-page-number.mjs', MIN, path.join(tmp, 'page-number')]],
   ['test-line-break', ['tools/test-line-break.mjs', MIN]],
+  ['test-mark-label', ['tools/test-mark-label.mjs', path.join(tmp, 'mark-label')]],   // 強調の吹き出し（{mark:ID|label=字}。format spec §8.5 Labels）：書き方・置き場所・時刻・読み上げ・印刷・字の埋め込み
   ['test-autoplay', ['tools/test-autoplay.mjs', MIN]],
   ['test-autoplay-question', ['tools/test-autoplay-question.mjs', path.join(tmp, 'autoplay-question')]],   // 自動再生が問いの答えの前で止まる：位置・続け方・札・音・動画・埋め込み
   // 暗転（b）：窓全体が #000・戻すと同じ画面・クリックと Esc・キーの一覧より上・発表者ビューの札・印刷と動画は変わらない

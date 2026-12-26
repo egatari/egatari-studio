@@ -1231,7 +1231,8 @@ export function build(env0, srcPath, opts = {}) {
   const uiText = subsetOn && isJapanese(lang) ? playerUiGlyphs((f) => read(KIT, f)) : '';
   // 使うパーツが宣言する字（§7.2 の glyphs：パーツが自分で描き、教材の字には出てこない字。m-map-japan の島の名前など）
   const partText = parts2 ? pickGlyphs(parts2.parts.flatMap((p) => p.glyphDecls || []), lang) : '';
-  const textForFont = glyphText(html + articleHtml, narrationMap(segs, !!opts.dev, false), compJs, lang) + uiText + partText;
+  const textForFont = glyphText(html + articleHtml, narrationMap(segs, !!opts.dev, false), compJs, lang) + uiText + partText
+    + segs.flatMap((s) => s.bounds.map((b) => b.label || '')).join('');   // 強調の吹き出しの字（format spec §8.5 Labels）
   const fonts = fontCss(env, textForFont, subsetOn, lang, usesMincho(html, theme.css, compJs) || /class="egatari-vertical"/.test(articleHtml), warn,
     { chosen: chosenFonts(theme.css + '\n' + deckCss(html), theme.cfg && theme.cfg.fonts), italic: italicText(html, compJs, isJapanese(lang)), body: bodyFont(theme.css, theme.cfg && theme.cfg.fonts) });
   // 信頼する部分（字・テーマ・実行系の CSS と、実行系のスクリプト）の中身は、それを入れた要素から抜け出せないようにする（</style・</script・<!--）

@@ -24,19 +24,19 @@ This file and the part set packs together are the **full pack**: the standards, 
 
 | Pack | Size | Cap | Paste length | Cap |
 |---|---:|---:|---:|---:|
-| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.4 KB | 45 KB | 30,191 | 31,000 |
-| Light instructions: standard + stats (the core four shortened too; m-seq, m-heatmap shortened to one catalogue line) | 31.7 KB | 45 KB | 30,804 | 31,000 |
-| Light instructions: standard + data (the core four shortened too) | 29.7 KB | 45 KB | 30,461 | 31,000 |
-| Light instructions: standard + algo (the core four shortened too) | 26.9 KB | 45 KB | 27,536 | 31,000 |
-| Light instructions: standard + ml (the core four shortened too) | 28.6 KB | 45 KB | 29,270 | 31,000 |
-| Light instructions: standard + math (the core four shortened too; m-construct, m-numberline, m-hissan, m-tape shortened to one catalogue line) | 31.2 KB | 45 KB | 30,682 | 31,000 |
-| Light instructions: standard + maps (the core four shortened too) | 32.0 KB | 45 KB | 30,977 | 31,000 |
-| Light instructions: standard + kokugo (the core four shortened too; m-gendai shortened to one catalogue line) | 32.8 KB | 45 KB | 30,653 | 31,000 |
-| Light instructions: standard + english (the core four shortened too) | 26.9 KB | 45 KB | 27,075 | 31,000 |
-| Light instructions: standard + music (the core four shortened too) | 28.5 KB | 45 KB | 28,205 | 31,000 |
-| Light instructions: standard + business (the core four shortened too) | 29.6 KB | 45 KB | 29,385 | 31,000 |
-| Light instructions: standard + tools (the core four shortened too; m-fieldmap, m-focus, m-order, m-numeric, m-scroll, m-timer shortened to one catalogue line) | 29.9 KB | 45 KB | 30,464 | 31,000 |
-| Light instructions: standard + science (the core four shortened too; m-orbit shortened to one catalogue line) | 32.5 KB | 45 KB | 29,928 | 31,000 |
+| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.4 KB | 45 KB | 30,188 | 31,000 |
+| Light instructions: standard + stats (the core four shortened too; m-seq, m-heatmap shortened to one catalogue line) | 31.7 KB | 45 KB | 30,801 | 31,000 |
+| Light instructions: standard + data (the core four shortened too) | 29.7 KB | 45 KB | 30,458 | 31,000 |
+| Light instructions: standard + algo (the core four shortened too) | 26.9 KB | 45 KB | 27,533 | 31,000 |
+| Light instructions: standard + ml (the core four shortened too) | 28.6 KB | 45 KB | 29,267 | 31,000 |
+| Light instructions: standard + math (the core four shortened too; m-construct, m-numberline, m-hissan, m-tape shortened to one catalogue line) | 31.2 KB | 45 KB | 30,679 | 31,000 |
+| Light instructions: standard + maps (the core four shortened too) | 32.0 KB | 45 KB | 30,974 | 31,000 |
+| Light instructions: standard + kokugo (the core four shortened too; m-gendai shortened to one catalogue line) | 32.8 KB | 45 KB | 30,650 | 31,000 |
+| Light instructions: standard + english (the core four shortened too) | 26.9 KB | 45 KB | 27,072 | 31,000 |
+| Light instructions: standard + music (the core four shortened too) | 28.5 KB | 45 KB | 28,202 | 31,000 |
+| Light instructions: standard + business (the core four shortened too) | 29.6 KB | 45 KB | 29,382 | 31,000 |
+| Light instructions: standard + tools (the core four shortened too; m-fieldmap, m-focus, m-order, m-numeric, m-scroll, m-timer shortened to one catalogue line) | 29.9 KB | 45 KB | 30,461 | 31,000 |
+| Light instructions: standard + science (the core four shortened too; m-orbit shortened to one catalogue line) | 32.5 KB | 45 KB | 29,925 | 31,000 |
 | Detailed instructions: every standard part | 56.3 KB | 150 KB | — | — |
 | Detailed instructions: every part set (this file and every set pack) | 136.5 KB | 150 KB | — | — |
 
@@ -48,7 +48,7 @@ The Expert/Novice dialogue of R-dialogue (written only when asked for) follows t
 
 # Instructions for the AI
 
-Pack version: `da08147b`
+Pack version: `e85bdf8e`
 
 You will write one short **Egatari file**: HTML slides with step-by-step reveals (`deck.html`) and a spoken script for it (`narration.md`). Both are built and quality-checked automatically; only what is described here is available. Write slides and script in the language the user asks for. Standards have ids such as **R-fit**; a fix request names the standards a draft broke. The user's request is in **What I want** at the end (or in the conversation before it): choose sensibly for any field that is empty or missing, and if both A and B are left, follow the one with content.
 
@@ -119,7 +119,7 @@ You will write one short **Egatari file**: HTML slides with step-by-step reveals
 
 ### 2.5 Attention marks and morphs
 
-- **R-marks** The script’s `{mark:ID}` (§4) marks a target on the **same slide**. Targets: an element in the slide with `id="ID"` or `data-mark="ID"`. For part of an equation, KaTeX's `\htmlId{ID}{…}` / `\htmlData{mark=ID}{…}` (the build allows only these two and `\htmlClass`). If the same ID is used on several slides, use `data-mark` (ids must be unique in the document)
+- **R-marks** The script’s `{mark:ID}` (§4) marks a target on the **same slide**. Targets: an element in the slide with `id="ID"` or `data-mark="ID"`. For part of an equation, KaTeX's `\htmlId{ID}{…}` / `\htmlData{mark=ID}{…}`. If the same ID is used on several slides, use `data-mark` (ids must be unique in the document) Labels: `{mark:ID|label=short text}` shows, for example, what a term of an equation means beside it (up to 40 characters, 1–2 per step); say it in the script too
 - Morph (optional): `<section class="slide" data-morph>` slides elements from the previous slide into place; pair elements with the same `data-id="…"` on both slides, or equation parts with `\morph{ID}{…}` on both. Only elements visible at step 0 move.
 
 ### 2.6 Parts
@@ -687,7 +687,7 @@ Shared and distinct traits. Per-point values: `m-compare`.
   - Never a turn that is only “I see”, or that repeats the previous turn. Example: `Novice: So a larger rate always gets there faster?` `Expert: Not always. Too large, and each step jumps across the valley, like striding downhill onto the opposite slope.`
 - `{note:…}`: presenter directions.
 - `{cue}`: a sync point inside a step, one per entry of the part’s `cues(k)` (only where a part’s README asks for it; otherwise omit).
-- `{mark:ID}`, `{mark:ID|effect}`, `{mark:ID|effect|hold=seconds}`, `{mark:clear}`: placed **right before** the words about the target; at most 1–2 per step; still say the thing in words. Effects: `underline` (default; a hand-drawn underline from left to right), `circle` (a hand-drawn circle), `box` (a rounded frame), `spot` (dims the body except the area around the target with the background color), `laser` (a dot of light slides to below the target and stays briefly)
+- `{mark:ID}`, `{mark:ID|effect}`, `{mark:ID|effect|hold=seconds}`, `{mark:clear}`: placed **right before** the words about the target; at most 1–2 per step; still say the thing in words. Effects: `underline` (default), `circle`, `box` (a rounded frame), `spot` (dims the body except around the target), `laser` (a dot of light below the target, for a moment)
 - `{lang:tag|text}`: wraps a passage in another language than the script (such as an English sentence in a Japanese script); it is spoken with a voice for that language. Write one word's reading with `{display|reading}`.
 - **R-reading** `{display|reading}` gives the reading of **one symbol or one term**: `{θ|theta}`, `{N₀|N naught}`, `{x̄|x bar}`, `{論語|ろんご}`. One symbol may carry a star, a prime, a subscript or superscript, or a hat/bar/tilde (`{Q*|Q star}`, `{x′|x prime}`, `{θ̂|theta hat}`). Write the display part in plain Unicode, not LaTeX, and never as an expression or several symbols (`{1-η|…}`, `{a*b|…}` and `{θとη|…}` are wrong: give each symbol its own reading and say the relation in words). Give a reading only to a term misread without one, and then everywhere it appears.
 - **R-formula** **Never read an equation aloud**: no LaTeX, no `\`, `^`, `_`, and no strings such as `a + b = c` in the narration. Say what the equation means (“the number left is the starting number times a shrinking exponential”).

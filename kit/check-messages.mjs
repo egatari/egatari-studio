@@ -381,6 +381,14 @@ export const MESSAGES = {
     en: (a) => `the language span ${a.t} is in the script’s own language (${a.tag}; the script is ${a.lang}) (narration.md line ${a.line}): it is not needed, keep just the text` },
   // 強調の効果（format spec §8.2。kit/core/narration-parse.mjs の MARK_EFFECTS）：5 つのほかはエラー
   markEffect: { rule: 'R-marks', ja: (a) => `強調 {mark:${a.id}|${a.effect}} の効果「${a.effect}」はない（narration.md ${a.line} 行目）：underline・circle・box・spot・laser のどれかにするか、効果を省いて下線（underline）にする`, en: (a) => `the emphasis {mark:${a.id}|${a.effect}} has an unknown effect “${a.effect}” (narration.md line ${a.line}): use underline, circle, box, spot or laser, or leave the effect out for an underline` },
+  // 強調の選択肢と吹き出し（format spec §8.5 Labels。kit/core/narration-parse.mjs の markFindings、置き場所は DECK.markLabels）
+  markOption: { rule: 'R-marks', ja: (a) => `強調 {mark:${a.id}|…} に「${a.name}=」という指定はない（narration.md ${a.line} 行目）：目印のそばに字を出すなら label=、消えるまでの秒数なら hold= と書く`, en: (a) => `the emphasis {mark:${a.id}|…} has no option “${a.name}=” (narration.md line ${a.line}): write label= for a text beside the target, or hold= for the seconds it stays` },
+  markLabelEmpty: { rule: 'R-marks', ja: (a) => `強調 {mark:${a.id}|…|label=} の吹き出しに字がない（narration.md ${a.line} 行目）：短い言葉を書くか、label= を削除する`, en: (a) => `the label of the emphasis {mark:${a.id}|…|label=} is empty (narration.md line ${a.line}): write a few words, or remove label=` },
+  markLabelLong: { rule: 'R-marks', ja: (a) => `強調 {mark:${a.id}} の吹き出し「${a.t}」が長い（narration.md ${a.line} 行目）：全角 ${a.max} 字までの短い言葉にし、説明は台本で話す`, en: (a) => `the label “${a.t}” of the emphasis {mark:${a.id}} is long (narration.md line ${a.line}): keep it to about 40 characters and explain the rest in the script` },
+  markLabelLaser: { rule: 'R-marks', ja: (a) => `強調 {mark:${a.id}|laser} の吹き出し「${a.t}」は 1.5 秒で消える（narration.md ${a.line} 行目）：hold=4 のように秒数を書くか、laser のほかの効果にする`, en: (a) => `the label “${a.t}” of the emphasis {mark:${a.id}|laser} disappears after 1.5 s (narration.md line ${a.line}): give a time such as hold=4, or use another effect` },
+  markLabelPlace: { rule: 'R-marks',
+    ja: (a) => `強調 {mark:${a.id}} の吹き出し「${a.t}」が${{ text: 'ほかの字に重なる', target: '目印に重なる', wide: 'スライドの幅に入らず、字を小さくした' }[a.why]}：字を短くするか、目印のまわりを空ける`,
+    en: (a) => `the label “${a.t}” of the emphasis {mark:${a.id}} ${{ text: 'covers other text', target: 'covers its target', wide: 'is wider than the slide and was made smaller' }[a.why]}: shorten it, or leave some space around the target` },
   narrMissing: { rule: 'R-narr-steps', ja: (a) => `このステップの台本がない：narration.md のこのスライドの節に [${a.step}] の行を書く（そのステップで現れるものについて話す）`, en: (a) => `no script for this step: add a [${a.step}] line to this slide’s section of narration.md (about what appears at that step)` },
   // 予想（m-predict）の答えが、数の棒と −1・＋1 の操作（パーツのステップ 1）と同時かそれより前に開く（kit/core/predict-steps.mjs。answer-step が 1 以下）
   predictAnswerWithCount: { rule: 'R-steps',

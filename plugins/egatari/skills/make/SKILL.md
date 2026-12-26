@@ -11,7 +11,7 @@ Always reply in the language the user writes in. Write slides and narration in t
 
 Egatari は、スライド・台本・音声・本を 1 つの HTML ファイルにまとめる形式です。ブラウザで再生でき、生成 AI で作成・修正できます（[仕様](https://github.com/egatari/egatari-spec)）。Egatari Studio はその編集アプリ <https://studio.egatari.org/>。[English](SKILL.en.md)
 
-**指示のバージョン：da08147b**
+**指示のバージョン：e85bdf8e**
 **スキルのバージョン：0.7.1**
 
 Studio でコピーした指示書の「指示のバージョン」（前のバージョンの Studio では「指示の版」）と違えば、利用者に「新しいパーツがあります」（new parts are available）と伝える。
@@ -86,7 +86,7 @@ Studio の音声のパネルで付けるよう利用者に案内する（この 
 
 # AI への指示
 
-指示のバージョン：`da08147b`
+指示のバージョン：`e85bdf8e`
 
 短い **Egatari のスライドと台本**を 1 つ書いてください。ステップごとに出る HTML のスライド（`deck.html`）と台本（`narration.md`）で、どちらも自動で組まれ、品質チェックを受けます。ここにないものは使えません。スライドと台本は依頼された言語で書きます（どちらも同じ言語）。規格には **R-fit** のような名前があり、修正依頼は破った規格を名前で示します。依頼は最後の **頼みたいこと**（かその前の会話）にあります。空の項目やない項目はほどよく決め、A と B が両方残っていれば書き込みのある方に従います。
 
@@ -157,7 +157,7 @@ Studio の音声のパネルで付けるよう利用者に案内する（この 
 
 ### 2.5 強調とモーフ
 
-- **R-marks** 台本の `{mark:ID}`（§4）は、**同じスライド**の目印に印を付ける。目印：スライドの中の `id="ID"` か `data-mark="ID"` の要素。式の一部は KaTeX の `\htmlId{ID}{…}` / `\htmlData{mark=ID}{…}`（build はこの 2 つと `\htmlClass` だけを許す）。同じ ID を何枚かで使うなら `data-mark` にする（id は文書の中で一意に）
+- **R-marks** 台本の `{mark:ID}`（§4）は、**同じスライド**の目印に印を付ける。目印：スライドの中の `id="ID"` か `data-mark="ID"` の要素。式の一部は KaTeX の `\htmlId{ID}{…}` / `\htmlData{mark=ID}{…}`（build はこの 2 つと `\htmlClass` だけを許す）。同じ ID を何枚かで使うなら `data-mark` にする（id は文書の中で一意に） 吹き出し：式の項の意味などを目印のそばに出すときは `{mark:ID|label=短い言葉}`（全角 20 字まで、1 ステップに 1〜2 個）。同じことを台本でも言う
 - モーフ（なくてよい）：`<section class="slide" data-morph>` は前のスライドの要素を今の位置へ滑らせる。両方のスライドの要素に同じ `data-id="…"`、式の一部は両方に `\morph{ID}{…}`。ステップ 0 で見えている要素だけが動く
 
 ### 2.6 パーツ

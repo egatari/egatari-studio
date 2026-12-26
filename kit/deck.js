@@ -417,7 +417,7 @@ function dict(o){ var d = Object.create(null); if (o && typeof o === "object") f
 DECK.NARRATION = dict(json("deck-narration"));   // {slideKey: {stepKey: [{role, text, ttsParts?, ttsSegments?}]}}（ttsParts：読みを当てた話す部品。ttsSegments：言語の区切りのある発言の片ごとの [{lang?, text}]。読み上げが使う。字幕は text）
 for (var narrKey in DECK.NARRATION) DECK.NARRATION[narrKey] = dict(DECK.NARRATION[narrKey]);
 DECK.AUDIO = dict(json("deck-audio"));           // {"slideKey:stepKey": {src, dur, cues:[秒…]}}
-DECK.MARKS = dict(json("deck-marks"));           // {"slideKey:stepKey": [{type:"cue"} | {type:"mark", id, effect, hold} | {type:"clear"}]}
+DECK.MARKS = dict(json("deck-marks"));           // {"slideKey:stepKey": [{type:"cue"} | {type:"mark", id, effect, hold, label?} | {type:"clear"}]}
 DECK.TIMING = dict(json("deck-timing"));         // {"slideKey:stepKey": {dur, hold, lead, pad_after}}
 // deck-meta：持ち運べる形式の書き出しでは {format:<形式の名前>, version:{major,minor}, player:{name, version, title}, generator:{name, version, title}, docId, …}、
 // ふつうの build では {version:"0.2.1"}。DECK.VERSION は今動いている実行系（プレーヤー）の版：player.version（format spec §4.1）。
@@ -566,7 +566,7 @@ DECK.feedbackUrl = function(){
 // PositionStore（kit/core/position.mjs。build が DECK.PositionStore として前に入れる）が持つ。舞台は描いた位置を書き、知らせは購読者が送る
 if (typeof DECK.PositionStore !== "function") throw new Error("deck.js: DECK.PositionStore がない（kit/core/position.mjs を先に読み込む） / missing DECK.PositionStore (load kit/core/position.mjs first)");
 var POS = DECK.PositionStore();
-var slides = [], fadeFrom = -1, raf = 0, auto = null, lastPos = null;
+var slides = [], fadeFrom = -1, raf = 0, auto = null, lastPos = null, lastT = Infinity;
 // ctx.entered（format spec §8.4）：別のスライドから入ったか、跳んで入った（リンク・一覧・ページ番号・発表者ビューや編集の goto・開いたとき）あとの最初の描画で true。
 // jumpTo：跳んだ先のスライド（go が step でない動きで書き、seek の最初の描画が読んで消す）
 var jumpTo = -1;
@@ -978,6 +978,12 @@ function seek(i, k, t, from, cont){
   if ((fading || morph) && !(slides[from]._final)){
     asideBegin(); try { seek(from, slides[from]._max, Infinity); } finally { asideEnd(false); }
   }
+  // 強調の吹き出しの置き場所は (i, k, ∞) の配置で決める（format spec §8.5）：まだなら、最後の姿を 1 度描いて測っておく（drawMarks が覚える）
+  if (t !== Infinity && labelsPending(i, k)){
+    var la = s._legacyAt;
+    asideBegin(); try { seek(i, k, Infinity); } finally { asideEnd(false); }
+    s._legacyAt = la;
+  }
   viewerAt(i, k, entered);
   slides.forEach(function(x, j){
     var on = j === i, under = (fading || morph) && j === from;
@@ -1038,7 +1044,7 @@ function seek(i, k, t, from, cont){
   });
   if (lastPos && lastPos.i !== i){ var ls = slides[lastPos.i]; ls._tok++; ls._legacyAt = undefined; }
   legacy(s, k, t === Infinity);
-  drawMarks(s, i, k, lecture ? Infinity : t);
+  drawMarks(s, i, k, lecture ? Infinity : t, t === Infinity);
   if (morph) applyMorph(morphPlan(from, i), t);
   s._final = k === s._max && t === Infinity;
   POS.at(i, k);
@@ -1046,7 +1052,7 @@ function seek(i, k, t, from, cont){
   if (CST.el && CAST_ON) castDraw(i, k, t);
   var bar = document.getElementById("bar");
   if (bar) bar.style.width = ((i + 1) / slides.length * 100) + "%";
-  lastPos = {i: i, k: k};
+  lastPos = {i: i, k: k}; if (!ASIDE) lastT = tReal;
 }
 // 見ている人が部品を手で変えた状態（m-kobun の札を開く、回す、値をずらす）は (i, k, t) の外（format spec §8.4）。
 // 部品の中で押す・触る・キーを打つ・ホイールを回すと印を付け、次に段階に入るとき（seek。実時間の再生の続きのコマは除く）に
@@ -1246,11 +1252,12 @@ function markPlan(i, k){
   b.forEach(function(x, j){
     if (x.type !== "mark") return;
     // 知らない効果（後のマイナーバージョンが足すもの）は underline として描く（format spec §8.5。線の太さ・濃さも underline と同じ）
-    if (MARK_EFFECT_NAMES.indexOf(x.effect) < 0) x = {type: x.type, id: x.id, effect: "underline", hold: x.hold};
+    if (MARK_EFFECT_NAMES.indexOf(x.effect) < 0) x = {type: x.type, id: x.id, effect: "underline", hold: x.hold, label: x.label};
     var st = times[j], hold = x.hold != null ? x.hold : x.effect === "laser" ? MK.laserHold : null;
     var en = hold != null ? st + Math.max(hold, MK.draw) : Infinity;
     for (var c = j + 1; c < b.length; c++) if (b[c].type === "clear" && times[c] < en){ en = Math.max(st, times[c]); break; }
     out.marks.push({id: x.id, effect: x.effect, start: st, end: en, n: j});
+    if (typeof x.label === "string" && x.label.trim()){ out.marks[out.marks.length - 1].label = x.label.trim(); out.labels = true; }
   });
   // スポットとレーザーは 1 つずつ：次のものが出たら前のものはそこから動いていく
   ["spot", "laser"].forEach(function(ef){
@@ -1331,9 +1338,130 @@ function rr(x, y, w, h, q){
     "V" + f1(y + h - q) + "Q" + f1(x + w) + "," + f1(y + h) + " " + f1(x + w - q) + "," + f1(y + h) + "H" + f1(x + q) +
     "Q" + f1(x) + "," + f1(y + h) + " " + f1(x) + "," + f1(y + h - q) + "V" + f1(y + q) + "Q" + f1(x) + "," + f1(y) + " " + f1(x + q) + "," + f1(y) + "Z";
 }
-function drawMarks(s, i, k, t){
+// ---- 強調の吹き出し（{mark:ID|効果|label=字}。format spec §8.5 Labels）
+// 置き場所はその段階の最後の姿（t = ∞）の配置だけで決め、s._lp[k] に覚える（seek の初めの labelsPending）。字の読み込みで捨てる
+var LB = {size: 24, pad: 11, h: 38, edge: 8};
+// 強調の形が目印の外へ出る分（上・右・下・左）：吹き出しの線は形の外から出す
+var LB_OUT = {underline: [4, 6, 13, 6], circle: [13, 14, 13, 14], box: [10, 7, 10, 7], spot: [10, 8, 10, 8], laser: [4, 6, 30, 6]};
+function labelsPending(i, k){ return !!markPlan(i, k).labels && !(slides[i]._lp && slides[i]._lp[k]); }
+// 吹き出しの字を先に読み込む（初めて出たときに読み始めると、幅を測り直して動く）
+function labelFonts(){
+  var t = "";
+  for (var key in DECK.MARKS) (DECK.MARKS[key] || []).forEach(function(b){ if (b && typeof b.label === "string") t += b.label; });
+  if (!t || !document.fonts || !document.fonts.load) return;
+  try { document.fonts.load("600 " + LB.size + "px " + (getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim() || "sans-serif"), t).catch(function(){}); } catch (e) { /* 端末の字で出る */ }
+}
+function labelsForget(){ slides.forEach(function(s){ s._lp = null; }); }
+// 避ける字の枠：段階 k で見えている字（見出し・結論の行は重く）。目印の中の字は目印の枠として避ける
+function labelObstacles(s, k, sr, sc){
+  var out = [], memo = new Map(), rg = document.createRange(), n;
+  var seen = function(e){
+    if (e === s) return true;
+    if (memo.has(e)) return memo.get(e);
+    var n = e.getAttribute("data-step"), cs = getComputedStyle(e);
+    var v = !(n !== null && +n > k) && cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > .05 && seen(e.parentElement);
+    memo.set(e, v); return v;
+  };
+  var tw = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+  while ((n = tw.nextNode())){
+    var p = n.parentElement;
+    if (!n.textContent.trim() || !p || p.closest("svg.marks,.katex-mathml,.sr-only,script,style,template") || !seen(p)) continue;
+    rg.selectNodeContents(n);
+    var heavy = p.closest("h1,h2,.concl") ? 3 : 1;
+    [].forEach.call(rg.getClientRects(), function(r){
+      if (r.width && r.height) out.push({x: (r.left - sr.left) / sc, y: (r.top - sr.top) / sc, w: r.width / sc, h: r.height / sc, q: heavy, text: true});
+    });
+  }
+  // 見出しの帯と結論の行は、字のない所も避ける
+  [].forEach.call(s.querySelectorAll(":scope > h1, :scope > h2, :scope > .concl"), function(e){
+    var r = e.getBoundingClientRect();
+    if (r.width && seen(e)) out.push({x: (r.left - sr.left) / sc, y: (r.top - sr.top) / sc, w: r.width / sc, h: r.height / sc, q: .006, band: true});
+  });
+  [].forEach.call(s.querySelectorAll("img, canvas, video"), function(e){
+    var r = e.getBoundingClientRect();
+    if (r.width && seen(e)) out.push({x: (r.left - sr.left) / sc, y: (r.top - sr.top) / sc, w: r.width / sc, h: r.height / sc, q: .05});
+  });
+  return out;
+}
+function interArea(a, b){ return Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)); }
+function clampTo(v, lo, hi){ return Math.max(lo, Math.min(Math.max(lo, hi), v)); }
+function placeLabels(s, k, plan, svg, rect, sr, sc){
+  var obs = labelObstacles(s, k, sr, sc), out = [], W = 1280, H = 720;
+  // ほかの吹き出しの目印も、隠さないように避ける
+  plan.marks.forEach(function(m){ var r = m.label && rect(m.id); if (r) obs.push({x: r.x, y: r.y, w: r.w, h: r.h, q: 1}); });
+  plan.marks.forEach(function(m, n){
+    var r = m.label && rect(m.id);
+    if (!r) return;
+    var tx = el("text", {style: "font:600 " + LB.size + "px var(--font-sans,sans-serif)"}, svg);
+    tx.textContent = m.label;
+    var tw = tx.getComputedTextLength(), most = W - 2 * (LB.edge + LB.pad), fs = tw > most ? LB.size * most / tw : LB.size;
+    svg.removeChild(tx);
+    var w = Math.min(tw, most) + 2 * LB.pad, h = LB.h, o = LB_OUT[m.effect] || LB_OUT.underline, best = null;
+    var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    var tryAt = function(x, y, side, bias){
+      x = clampTo(x, LB.edge, W - LB.edge - w); y = clampTo(y, LB.edge, H - LB.edge - h);
+      var b = {x: x, y: y, w: w, h: h}, hit = interArea(b, r), text = 0, cost = bias, a, z;
+      // つなぐ線：目印の側の端（a）→ 吹き出しの縁（z）
+      if (side === "up" || side === "down"){
+        var ax = clampTo(x + w / 2, r.x + Math.min(6, r.w / 2), r.x + r.w - Math.min(6, r.w / 2));
+        a = {x: ax, y: side === "up" ? r.y - o[0] : r.y + r.h + o[2]}; z = {x: clampTo(ax, x + 12, x + w - 12), y: side === "up" ? y + h : y};
+        if (side === "up" ? z.y > a.y : z.y < a.y) cost += 4000;
+      } else {
+        a = {x: side === "right" ? r.x + r.w + o[1] : r.x - o[3], y: cy}; z = {x: side === "right" ? x : x + w, y: clampTo(cy, y + 8, y + h - 8)};
+        if (side === "right" ? z.x < a.x : z.x > a.x) cost += 4000;
+      }
+      obs.forEach(function(q){
+        var v = interArea({x: x - 4, y: y - 3, w: w + 8, h: h + 6}, q);
+        if (v > 0) cost += (q.q >= 1 ? 300 : q.band ? 50 : 0) + v * q.q;
+        if (q.text) text += interArea(b, q);
+        if (q.q >= 1 && !(q.x >= r.x - 2 && q.y >= r.y - 2 && q.x + q.w <= r.x + r.w + 2 && q.y + q.h <= r.y + r.h + 2))
+          for (var j = 1; j < 8; j++){ var px = lerp(a.x, z.x, j / 8), py = lerp(a.y, z.y, j / 8); if (px > q.x && px < q.x + q.w && py > q.y && py < q.y + q.h) cost += 200 * q.q; }
+      });
+      cost += hit * 1000 + Math.hypot(z.x - a.x, z.y - a.y) * .8 + (hit > 0 ? 1e7 : 0);
+      if (!best || cost < best.cost - 1e-6) best = {cost: cost, x: x, y: y, a: a, z: z, hit: hit, text: text};
+    };
+    var gaps = [14, 24, 36, 50, 70, 95, 125, 160, 200, 250, 310, 380, 460, 550], dxs = [0, -.25, .25, -.5, .5, -.75, .75];
+    gaps.forEach(function(g){
+      dxs.forEach(function(d){
+        var x = cx - w / 2 + d * w, off = Math.abs(d) * 8;
+        tryAt(x, r.y - o[0] - g - h, "up", off);
+        tryAt(x, r.y + r.h + o[2] + g, "down", 2 + off);
+      });
+      [0, -1, 1, -2, 2].forEach(function(d){
+        tryAt(r.x + r.w + o[1] + g, cy - h / 2 + d * h * .8, "right", 12 + Math.abs(d) * 4);
+        tryAt(r.x - o[3] - g - w, cy - h / 2 + d * h * .8, "left", 14 + Math.abs(d) * 4);
+      });
+    });
+    out[n] = {id: m.id, label: m.label, x: best.x, y: best.y, w: w, h: h, fs: fs, a: best.a, z: best.z,
+      problem: best.hit > 1 ? "target" : best.text > 12 ? "text" : fs < LB.size ? "wide" : null};
+    obs.push({x: best.x, y: best.y, w: w, h: h, q: 2});
+  });
+  return out;
+}
+function drawLabel(p, o, g){
+  g = el("g", {class: "mk-label", opacity: o.toFixed(3)}, g);
+  el("line", {x1: f1(p.a.x), y1: f1(p.a.y), x2: f1(p.z.x), y2: f1(p.z.y), stroke: "var(--term)", "stroke-width": 2.5, "stroke-linecap": "round"}, g);
+  el("rect", {x: f1(p.x), y: f1(p.y), width: f1(p.w), height: f1(p.h), rx: 8, fill: "var(--bg)", stroke: "var(--term)", "stroke-width": 2}, g);
+  el("text", {x: f1(p.x + p.w / 2), y: f1(p.y + p.h / 2 + p.fs * .35), "text-anchor": "middle", fill: "var(--term)",
+    style: "font:600 " + p.fs.toFixed(2) + "px var(--font-sans,sans-serif)"}, g).textContent = p.label;
+}
+// 読み上げソフト：吹き出しが出たら知らせ、出ている間は読める（Player P9）。svg.marks は aria-hidden なので、同じ字を画面の外に置く
+function sayLabels(s, list){
+  if (!A11Y || ASIDE) return;
+  if (!s._mksr){
+    s._mksr = document.createElement("div"); s._mksr.className = "sr-only";
+    s._mksr.setAttribute("aria-live", "polite"); s.appendChild(s._mksr);
+  }
+  var key = JSON.stringify(list);
+  if (s._mksr._key === key) return;
+  s._mksr._key = key; s._mksr.textContent = "";
+  list.forEach(function(x){ var p = document.createElement("p"); p.textContent = x; s._mksr.appendChild(p); });
+}
+// final：この描画が (i, k, ∞) の配置か（吹き出しの置き場所を測ってよいか）
+function drawMarks(s, i, k, t, final){
   var plan = markPlan(i, k), svg = s._mksvg;
-  if (!plan.marks.length){ if (svg) svg.textContent = ""; return; }
+  if (s._mksr && !plan.labels) sayLabels(s, []);
+  if (!plan.marks.length){ if (svg){ svg.textContent = ""; svg.classList.remove("lab"); } return; }
   if (!svg){
     svg = s._mksvg = el("svg", {class: "marks", viewBox: "0 0 1280 720", "aria-hidden": "true"}, s);
   }
@@ -1350,7 +1478,13 @@ function drawMarks(s, i, k, t){
     var o = t < m.end ? 1 : m.handoff ? 0 : 1 - clamp01((t - m.end) / MK.fadeOut);
     return o > 0 ? {p: prog(t, m.start, MK.draw), o: o} : null;
   }
-  var C = "var(--emph)", layers = {spot: el("g", {}, svg), line: el("g", {}, svg), laser: el("g", {}, svg)};
+  var places = null, said = [];
+  if (plan.labels){
+    places = s._lp && s._lp[k];
+    if (!places){ places = placeLabels(s, k, plan, svg, rect, sr, sc); if (final && sr.width) (s._lp = s._lp || {})[k] = places; }
+  }
+  var C = "var(--emph)", all = {spot: el("g", {}, svg), line: el("g", {}, svg), laser: el("g", {}, svg), label: el("g", {}, svg)}, layers = all;
+  svg.classList.toggle("lab", false);
   // スポットが沈めるのは本文（.body）だけ。見出しの帯・結論の行・テーマの飾りは覆わない（handoff #128）。.body のないスライドは全体
   var veilClip = null;
   function veilArea(){
@@ -1362,9 +1496,13 @@ function drawMarks(s, i, k, t){
     el("rect", {x: f1(x0), y: f1(y0), width: f1(br.width / sc + 32), height: f1(br.height / sc + 24)}, cp);
     return (veilClip = "url(#" + id + ")");
   }
-  plan.marks.forEach(function(m){
+  plan.marks.forEach(function(m, mi){
     var st = state(m), r = rect(m.id);
     if (!st || !r) return;
+    // 吹き出しのある段階では、吹き出しのない強調に .nolab を付ける（印刷では吹き出しのある強調だけを刷る：base.css）
+    layers = all;
+    if (places && !m.label){ var ln = m.effect === "spot" || m.effect === "laser" ? m.effect : "line"; layers = {}; layers[ln] = el("g", {class: "nolab"}, all[ln]); }
+    if (places && places[mi] && st.p * st.o > 0){ svg.classList.add("lab"); drawLabel(places[mi], st.p * st.o, all.label); said.push(m.label); }
     var R = rng(s._key + ":" + k + ":" + m.n + ":" + m.id);
     if (m.effect === "spot"){
       // 対象のまわりだけ残して、本文のほかを白く沈める。前のスポットがあれば穴がそこから動く
@@ -1399,10 +1537,19 @@ function drawMarks(s, i, k, t){
     el("path", {d: mk(r, R), pathLength: 1, fill: "none", stroke: C, "stroke-width": wdt, "stroke-linecap": "round", "stroke-linejoin": "round",
       "stroke-dasharray": "1 2", "stroke-dashoffset": (1 - st.p).toFixed(4), "stroke-opacity": ((m.effect === "underline" ? .85 : .9) * st.o).toFixed(3)}, layers.line);
   });
+  if (places) sayLabels(s, said);
 }
 // 検査用：段階 (i, k) の印の予定と、目印が見つかるか
 DECK.marks = function(i, k){
-  return markPlan(i, k).marks.map(function(m){ return {id: m.id, effect: m.effect, start: m.start, end: m.end, found: !!markTarget(slides[i], m.id)}; });
+  return markPlan(i, k).marks.map(function(m){ return Object.assign({id: m.id, effect: m.effect, start: m.start, end: m.end, found: !!markTarget(slides[i], m.id)}, m.label ? {label: m.label} : {}); });
+};
+// 検査用：段階 (i, k) の吹き出しの置き場所（スライドの座標）。problem は "target"（目印に重なる）・"text"（ほかの字に重なる）・"wide"（幅に入らず字を小さくした）・null
+DECK.markLabels = function(i, k){
+  if (!markPlan(i, k).labels) return [];
+  return DECK.aside(function(){
+    seek(i, k, Infinity);
+    return ((slides[i]._lp && slides[i]._lp[k]) || []).filter(Boolean).map(function(p){ return {id: p.id, label: p.label, x: p.x, y: p.y, w: p.w, h: p.h, problem: p.problem}; });
+  });
 };
 
 // ---------------------------------------------------------------- タイムライン（自動再生と動画の書き出しが共有する）
@@ -3079,6 +3226,7 @@ function init(){
   document.documentElement.setAttribute("data-mode", DECK.mode);
   // 部品の mount は舞台が並べ終わってから（docs/contract.md §3）。並んでいれば今すぐ（ふつうの起動は順序もコマも変えない）、
   // display:none の iframe・後で出すタブの中など、まだ並んでいなければ大きさが付くまで待つ
+  labelFonts();
   if (laidOut()) start(); else whenLaidOut(start);
 }
 // 舞台が並んでいるか：大きさ（transform の前の、レイアウトの幅と高さ）があり、描かれる箱がある
@@ -3426,7 +3574,11 @@ window.addEventListener("afterprint", function(){
 window.addEventListener("resize", function(){ fit(); morphCache = {}; relayout(); });
 // 隠れていた文書（別のタブ・最小化）が見えた（format spec §8.4 Layout：隠れている間は字の大きさが測れないことがある）
 document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "visible") relayout(); });
-if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", function(){ morphCache = {}; relayout(); });
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", function(){
+  morphCache = {}; labelsForget(); relayout();
+  // 今の段階に吹き出しがあれば、新しい字の幅で置き直す（時刻はそのまま。動画の書き出しのコマも変えない。流れている間は次のコマが描く）
+  if (started && DECK.ready && lastPos && labelsPending(lastPos.i, lastPos.k) && !liveRun) seek(lastPos.i, lastPos.k, lastT, undefined, true);
+});
 // 手で書き換えた #（番号・スライドの id・id:段階）へ。リンクの「戻る」の履歴とは別（popstate が先に位置を戻すので、ここでは動かない）
 window.addEventListener("hashchange", function(){
   if (!DECK.ready) return;

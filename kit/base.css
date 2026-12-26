@@ -41,7 +41,8 @@ body{font-family:var(--font-sans);font-weight:var(--weight-body,400);color:var(-
 .autoplay #bar{background:var(--term)}
 /* 注目の演出（{mark:…}）の重ね描き。スライドの座標（1280×720）で描く。印刷には出さない */
 .slide > svg.marks{position:absolute;left:0;top:0;width:1280px;height:720px;pointer-events:none;z-index:30;overflow:visible}
-.printing svg.marks{display:none}
+/* 印刷：最後の姿で吹き出し（{mark:…|label=…}）のある強調だけを刷る（format spec §8.5）。.nolab は kit/deck.js の drawMarks が付ける */
+.printing svg.marks:not(.lab),.printing svg.marks .nolab{display:none}
 /* 読み上げソフトだけに届く文字（#deck-live）。画面の画素には効かない */
 .sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 /* 字幕（s / ?captions=1）：舞台の下端に、テーマの文字色を地に、地の色で書く（--fg と --bg のコントラストは品質チェックが見ている） */
@@ -96,7 +97,7 @@ body{font-family:var(--font-sans);font-weight:var(--weight-body,400);color:var(-
   [data-step]{opacity:1!important}
   [data-step]:not(svg):not(svg *){transform:none!important}   /* SVG の中は transform 属性を残す（handoff #128） */
   .draw{stroke-dashoffset:0!important}
-  #bar,#jump,.edit-ui,svg.marks,#deck-cap,#deck-toast,#deck-back,#deck-extlink,#deck-black,#deck-black-hint,#pv-tap{display:none!important}
+  #bar,#jump,.edit-ui,svg.marks:not(.lab),svg.marks .nolab,#deck-cap,#deck-toast,#deck-back,#deck-extlink,#deck-black,#deck-black-hint,#pv-tap{display:none!important}
   /* 読み上げだけの文字（#deck-live など .sr-only 全部）：画面外の絶対配置が最後のページの後ろに空白ページを作るので、印刷では消す（backlog #162） */
   .sr-only{display:none!important}
 }
