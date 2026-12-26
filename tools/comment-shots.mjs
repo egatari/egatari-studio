@@ -12,6 +12,7 @@
 // 既定は status が open のものだけ。id を並べればそれだけ、--all なら解決済みも
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { build, resolveDeckArg } from '../kit/build.mjs';
 import { launch, fileUrl, stableCapture } from '../kit/browser.mjs';
 import { safeWriteFile, readContained } from '../kit/safe-fs.mjs';
@@ -135,7 +136,7 @@ export async function commentShots(arg, o = {}) {
   return { dir, out, shots };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2), ids = [];
   let arg = null, all = false;
   for (const x of a) { if (x === '--all') all = true; else if (arg === null) arg = x; else ids.push(x); }
