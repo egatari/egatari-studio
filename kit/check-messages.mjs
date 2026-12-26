@@ -387,8 +387,8 @@ export const MESSAGES = {
   markLabelLong: { rule: 'R-marks', ja: (a) => `強調 {mark:${a.id}} の吹き出し「${a.t}」が長い（narration.md ${a.line} 行目）：全角 ${a.max} 字までの短い言葉にし、説明は台本で話す`, en: (a) => `the label “${a.t}” of the emphasis {mark:${a.id}} is long (narration.md line ${a.line}): keep it to about 40 characters and explain the rest in the script` },
   markLabelLaser: { rule: 'R-marks', ja: (a) => `強調 {mark:${a.id}|laser} の吹き出し「${a.t}」は 1.5 秒で消える（narration.md ${a.line} 行目）：hold=4 のように秒数を書くか、laser のほかの効果にする`, en: (a) => `the label “${a.t}” of the emphasis {mark:${a.id}|laser} disappears after 1.5 s (narration.md line ${a.line}): give a time such as hold=4, or use another effect` },
   markLabelPlace: { rule: 'R-marks',
-    ja: (a) => `強調 {mark:${a.id}} の吹き出し「${a.t}」が${{ text: 'ほかの字に重なる', target: '目印に重なる', wide: 'スライドの幅に入らず、字を小さくした' }[a.why]}：字を短くするか、目印のまわりを空ける`,
-    en: (a) => `the label “${a.t}” of the emphasis {mark:${a.id}} ${{ text: 'covers other text', target: 'covers its target', wide: 'is wider than the slide and was made smaller' }[a.why]}: shorten it, or leave some space around the target` },
+    ja: (a) => `強調 {mark:${a.id}} の吹き出し「${a.t}」${{ text: 'がほかの字に重なる', target: 'が目印に重なる', line: 'と目印をつなぐ線が、ほかの字の上を通る', wide: 'がスライドの幅に入らず、字を小さくした' }[a.why]}：字を短くするか、目印のまわりを空ける`,
+    en: (a) => `the label “${a.t}” of the emphasis {mark:${a.id}} ${{ text: 'covers other text', target: 'covers its target', line: 'is joined to its target by a line that crosses other text', wide: 'is wider than the slide and was made smaller' }[a.why]}: shorten it, or leave some space around the target` },
   narrMissing: { rule: 'R-narr-steps', ja: (a) => `このステップの台本がない：narration.md のこのスライドの節に [${a.step}] の行を書く（そのステップで現れるものについて話す）`, en: (a) => `no script for this step: add a [${a.step}] line to this slide’s section of narration.md (about what appears at that step)` },
   // 予想（m-predict）の答えが、数の棒と −1・＋1 の操作（パーツのステップ 1）と同時かそれより前に開く（kit/core/predict-steps.mjs。answer-step が 1 以下）
   predictAnswerWithCount: { rule: 'R-steps',

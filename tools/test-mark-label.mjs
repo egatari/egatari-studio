@@ -57,12 +57,12 @@ const NARR = `## 重みの式 {#s-eq}
 [2] 終わりです。
 [concl] 印のない段階です。
 `;
-const make = (name, theme, { narr = NARR, lang = 'ja' } = {}) => {
+const make = (name, theme, { narr = NARR, lang = 'ja', slides = SLIDES } = {}) => {
   const dir = path.join(work, name);
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'deck.html'), `<!DOCTYPE html>
 <html lang="${lang}" data-theme="${theme}"><head><meta charset="utf-8"><title>吹き出し</title></head><body><div id="stage">
-${SLIDES.map(([id, h, body]) => `<section class="slide" id="${id}"><h2>${h}</h2><div class="body">${body}</div><div class="concl"><span>結論の行です</span></div></section>`).join('\n')}
+${slides.map(([id, h, body]) => `<section class="slide" id="${id}"><h2>${h}</h2><div class="body">${body}</div><div class="concl"><span>結論の行です</span></div></section>`).join('\n')}
 </div></body></html>
 `);
   fs.writeFileSync(path.join(dir, 'narration.md'), narr);
@@ -160,6 +160,27 @@ for (const theme of THEMES) {
   const p = await open(f, '?layout=slides');
   const r = (await p.evaluate(() => DECK.markLabels(0, 0)))[0];
   ok(r.problem && r.x >= 0 && r.x + r.w <= 1280, `a label wider than the slide is made smaller and reported (${J(r)})`);
+  await p.context().close();
+}
+// 式の中のすき間に置かない・つなぐ線がほかの字を通るなら知らせる
+{
+  const f = make('hard', 'default', { slides: [
+    ['s-tight', '2 次方程式の解', String.raw`<p style="font-size:44px;margin:0">\[ x = \frac{\htmlId{qb}{-b} \pm \sqrt{\htmlId{qd}{b^2-4ac}}}{\htmlId{qa}{2a}} \]</p><p style="margin:0">判別式の符号で、解の数が決まる。</p>`],
+    ['s-dense', '詰まった本文', `<p style="line-height:1.5">${[...'あいうえおかきくけ'].map((c, i) => `${i === 4 ? '<span id="dt">注目する語</span>を含む' : ''}${c}の項目は、横に長く続く説明の文で、行の端のほうまで字が入っていて空きがない。`).join('')}</p>`],
+  ], narr: '## 2 次方程式の解 {#s-tight}\n[0] {mark:qb|box|label=軸の位置}b と、{mark:qd|circle|label=判別式}判別式と、{mark:qa|label=幅の割り算}2a です。\n\n## 詰まった本文 {#s-dense}\n[0] {mark:dt|label=ここが大事}ここです。\n' });
+  const p = await open(f, '?layout=slides');
+  const r = await p.evaluate(() => {
+    const labels = DECK.markLabels(0, 0); DECK.seek(0, 0, Infinity);
+    const s = DECK.slides[0], sb = s.getBoundingClientRect(), rg = document.createRange(), w = document.createTreeWalker(s.querySelector('.katex-html'), 4), k = [1e9, 1e9, 0, 0]; let n;
+    while ((n = w.nextNode())) { rg.selectNodeContents(n); const q = rg.getBoundingClientRect(); if (q.width) { k[0] = Math.min(k[0], q.left - sb.left); k[1] = Math.min(k[1], q.top - sb.top); k[2] = Math.max(k[2], q.right - sb.left); k[3] = Math.max(k[3], q.bottom - sb.top); } }
+    return { labels, inside: labels.filter((l) => l.x < k[2] && l.x + l.w > k[0] && l.y < k[3] && l.y + l.h > k[1]).map((l) => l.label) };
+  });
+  ok(r.labels.length === 3 && !r.inside.length && r.labels.every((l) => !l.problem), `no label sits in a gap of the equation (${J(r)})`);
+  if (SHOTS) await p.screenshot({ path: path.join(work, `tight${WK ? '-wk' : ''}.png`) });
+  const d = (await p.evaluate(() => DECK.markLabels(1, 0)))[0];
+  ok(d.problem === 'line', `a line that crosses other text is reported (${J(d)})`);
+  for (const l of ['ja', 'en']) ok(!/undefined/.test(message(l, 'markLabelPlace', { id: 'dt', t: 'x', why: 'line' })), `its message in ${l}`);
+  if (SHOTS) { await p.evaluate(() => DECK.go(1, 0, false)); await p.screenshot({ path: path.join(work, `dense${WK ? '-wk' : ''}.png`) }); }
   await p.context().close();
 }
 // 字の埋め込み：台本の文にもスライドにもない字

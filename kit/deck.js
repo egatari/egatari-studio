@@ -1372,6 +1372,18 @@ function labelObstacles(s, k, sr, sc){
       if (r.width && r.height) out.push({x: (r.left - sr.left) / sc, y: (r.top - sr.top) / sc, w: r.width / sc, h: r.height / sc, q: heavy, text: true});
     });
   }
+  // 式の外枠（見えている字の和）：字のないすき間（分母の横など）に置くと、吹き出しが式の一部に見える
+  [].forEach.call(s.querySelectorAll(".katex-html"), function(e){
+    if (!seen(e)) return;
+    var L = Infinity, T = Infinity, R = -Infinity, B = -Infinity, w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), m;
+    while ((m = w.nextNode())){
+      if (!seen(m.parentElement)) continue;
+      rg.selectNodeContents(m);
+      var r = rg.getBoundingClientRect();
+      if (r.width && r.height){ L = Math.min(L, r.left); T = Math.min(T, r.top); R = Math.max(R, r.right); B = Math.max(B, r.bottom); }
+    }
+    if (R > L) out.push({x: (L - sr.left) / sc, y: (T - sr.top) / sc, w: (R - L) / sc, h: (B - T) / sc, q: 0, math: true});
+  });
   // 見出しの帯と結論の行は、字のない所も避ける
   [].forEach.call(s.querySelectorAll(":scope > h1, :scope > h2, :scope > .concl"), function(e){
     var r = e.getBoundingClientRect();
@@ -1384,6 +1396,16 @@ function labelObstacles(s, k, sr, sc){
   return out;
 }
 function interArea(a, b){ return Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)); }
+// 線分 a→z が枠 q の中を通る長さ
+function lineIn(a, z, q){
+  var u0 = 0, u1 = 1, dx = z.x - a.x, dy = z.y - a.y;
+  var cut = function(p, d, lo, hi){
+    if (Math.abs(d) < 1e-9) return p > lo && p < hi;
+    var u = (lo - p) / d, v = (hi - p) / d;
+    u0 = Math.max(u0, Math.min(u, v)); u1 = Math.min(u1, Math.max(u, v)); return u0 < u1;
+  };
+  return cut(a.x, dx, q.x, q.x + q.w) && cut(a.y, dy, q.y, q.y + q.h) ? (u1 - u0) * Math.hypot(dx, dy) : 0;
+}
 function clampTo(v, lo, hi){ return Math.max(lo, Math.min(Math.max(lo, hi), v)); }
 function placeLabels(s, k, plan, svg, rect, sr, sc){
   var obs = labelObstacles(s, k, sr, sc), out = [], W = 1280, H = 720;
@@ -1400,7 +1422,7 @@ function placeLabels(s, k, plan, svg, rect, sr, sc){
     var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
     var tryAt = function(x, y, side, bias){
       x = clampTo(x, LB.edge, W - LB.edge - w); y = clampTo(y, LB.edge, H - LB.edge - h);
-      var b = {x: x, y: y, w: w, h: h}, hit = interArea(b, r), text = 0, cost = bias, a, z;
+      var b = {x: x, y: y, w: w, h: h}, hit = interArea(b, r), text = 0, line = 0, cost = bias, a, z;
       // つなぐ線：目印の側の端（a）→ 吹き出しの縁（z）
       if (side === "up" || side === "down"){
         var ax = clampTo(x + w / 2, r.x + Math.min(6, r.w / 2), r.x + r.w - Math.min(6, r.w / 2));
@@ -1413,12 +1435,18 @@ function placeLabels(s, k, plan, svg, rect, sr, sc){
       obs.forEach(function(q){
         var v = interArea({x: x - 4, y: y - 3, w: w + 8, h: h + 6}, q);
         if (v > 0) cost += (q.q >= 1 ? 300 : q.band ? 50 : 0) + v * q.q;
+        if (q.math && interArea(b, q) > 0) cost += 3000 + interArea(b, q) * .05;   // 外に置けるなら、線が長くなっても式の外へ
         if (q.text) text += interArea(b, q);
         if (q.q >= 1 && !(q.x >= r.x - 2 && q.y >= r.y - 2 && q.x + q.w <= r.x + r.w + 2 && q.y + q.h <= r.y + r.h + 2))
-          for (var j = 1; j < 8; j++){ var px = lerp(a.x, z.x, j / 8), py = lerp(a.y, z.y, j / 8); if (px > q.x && px < q.x + q.w && py > q.y && py < q.y + q.h) cost += 200 * q.q; }
+        {
+          // 字の枠は行の高さなので、上下を 2 割ずつ除いて、線が字を通るかを見る
+          var n = lineIn(a, z, {x: q.x, y: q.y + q.h * .2, w: q.w, h: q.h * .6});
+          if (n > 0) cost += (200 + n * 4) * q.q;
+          if (q.text) line += n;
+        }
       });
       cost += hit * 1000 + Math.hypot(z.x - a.x, z.y - a.y) * .8 + (hit > 0 ? 1e7 : 0);
-      if (!best || cost < best.cost - 1e-6) best = {cost: cost, x: x, y: y, a: a, z: z, hit: hit, text: text};
+      if (!best || cost < best.cost - 1e-6) best = {cost: cost, x: x, y: y, a: a, z: z, hit: hit, text: text, line: line};
     };
     var gaps = [14, 24, 36, 50, 70, 95, 125, 160, 200, 250, 310, 380, 460, 550], dxs = [0, -.25, .25, -.5, .5, -.75, .75];
     gaps.forEach(function(g){
@@ -1433,7 +1461,7 @@ function placeLabels(s, k, plan, svg, rect, sr, sc){
       });
     });
     out[n] = {id: m.id, label: m.label, x: best.x, y: best.y, w: w, h: h, fs: fs, a: best.a, z: best.z,
-      problem: best.hit > 1 ? "target" : best.text > 12 ? "text" : fs < LB.size ? "wide" : null};
+      problem: best.hit > 1 ? "target" : best.text > 12 ? "text" : best.line > 3 ? "line" : fs < LB.size ? "wide" : null};
     obs.push({x: best.x, y: best.y, w: w, h: h, q: 2});
   });
   return out;
@@ -1543,7 +1571,7 @@ function drawMarks(s, i, k, t, final){
 DECK.marks = function(i, k){
   return markPlan(i, k).marks.map(function(m){ return Object.assign({id: m.id, effect: m.effect, start: m.start, end: m.end, found: !!markTarget(slides[i], m.id)}, m.label ? {label: m.label} : {}); });
 };
-// 検査用：段階 (i, k) の吹き出しの置き場所（スライドの座標）。problem は "target"（目印に重なる）・"text"（ほかの字に重なる）・"wide"（幅に入らず字を小さくした）・null
+// 検査用：段階 (i, k) の吹き出しの置き場所（スライドの座標）。problem は "target"（目印に重なる）・"text"（ほかの字に重なる）・"line"（つなぐ線がほかの字を通る）・"wide"（幅に入らず字を小さくした）・null
 DECK.markLabels = function(i, k){
   if (!markPlan(i, k).labels) return [];
   return DECK.aside(function(){

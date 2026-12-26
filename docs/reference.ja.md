@@ -522,7 +522,7 @@ Egatari の品質管理は、**規格**（[書き方の指示](authoring-with-ll
 | 台本と同じ言語の指定（`narrLangSpanSame`） | 情報 |
 | 強調 `{mark:ID\|効果}` の効果が `underline`・`circle`・`box`・`spot`・`laser` のほか（形式 §8.5。`markEffect`） | エラー |
 | 強調に `label=`・`hold=` のほかの `名前=` がある（`note=` など。`markOption`） | エラー |
-| 強調の吹き出し（`label=`）が空（`markLabelEmpty`）・全角 20 字を超える（`markLabelLong`）・`hold` のない `laser` に付いている（`markLabelLaser`）・ほかの字や目印に重なるか、幅に入らない（`markLabelPlace`） | 警告 |
+| 強調の吹き出し（`label=`）が空（`markLabelEmpty`）・全角 20 字を超える（`markLabelLong`）・`hold` のない `laser` に付いている（`markLabelLaser`）・ほかの字や目印に重なるか、つなぐ線がほかの字の上を通るか、幅に入らない（`markLabelPlace`） | 警告 |
 | `--fg --term --emph --title --accent2` と `--bg` のコントラストが 4.5:1 未満。`--muted` が 3:1 未満 | エラー。警告 |
 | 原稿の中の、テーマの色の語彙の外の色（format spec §8.4、R-colors）。見るのは `<style>` の値・`style` 属性・SVG と HTML の色の属性（`fill`・`stroke`・`stop-color`・`flood-color`・`lighting-color`・`color`・`bgcolor`。`<script>` は見ない）。色をじかに書いたもの（16 進、`rgb()` `hsl()` `hwb()` `lab()` `lch()` `oklab()` `oklch()` `color()`、色を取るプロパティの中の色の名前、`var(--x, …)` のじかに書いた予備の値）と、相対色の構文で色相を変えた色（`oklch` `lch` `hsl` `hwb` は色相の成分が `h` そのもの以外（`calc(h + 30)`・数）、`rgb` と `color()` は成分のどれかが自分の名前以外、`lab` `oklab` は `a` か `b` を変えたもの）。許すもの：どの役割の `var(--…)`（`--lit` も、物の色 `--obj-*` も）、`var(--obj-…, …)` のじかに書いた予備の値（format spec §8.4 は、物の色の予備にその名前の色をじかに書くことを許す。名前に合う色かどうかは見ない）、役割どうし・役割と `--bg` を混ぜる `color-mix()`、色相を保って明るさ・鮮やかさ・不透明度だけを変えた相対色（`default` が `--title` を作るのと同じ） — `colorOutside`。種類ごとに 1 つで、値を並べる（`kit/core/color-vocab.mjs`）。情報なので修正依頼には入らない | 情報 |
 | スライドごとに、見出しと本文の字と、その後ろの地のコントラスト（計算した色。画像・グラデーションの上と薄く見せている字は測らない）が 4.5:1 未満。いちばん低いものを 1 つ — `textContrast` | 警告 |
