@@ -1024,6 +1024,7 @@ const api = createDevApi({
 });
 const ui = createEditorUI({
   frame: () => $('preview'),
+  load: () => S.loads,   // 今は何回目の読み込みか（前の文書の ready を見分ける）
   api: (method, url, body) => (S.ws ? api(method, url, body) : { _status: 404 }),
   lang: EN ? 'en' : 'ja',
   drawerHost: $('deck'),

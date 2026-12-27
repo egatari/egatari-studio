@@ -86,6 +86,7 @@ export async function testAppSlides({ browser, BASE, ok, watch, work, shotDir })
   try {
     await page.goto(BASE);
     await page.waitForSelector('#drop');
+    await page.evaluate(() => window.addEventListener('message', (e) => { const m = e.data; if (m && m.type === 'edit-hint' && m.kind === 'ready' && e.isTrusted) window.__lastReady = m; }));
     // OPFS に作業フォルダを書く
     await page.evaluate(async (files) => {
       const root = await navigator.storage.getDirectory();
@@ -167,6 +168,12 @@ export async function testAppSlides({ browser, BASE, ok, watch, work, shotDir })
       for (const kind of TEMPLATES) {
         const before = await snap(), n = keys(before.deck).length, sel = (await sl()).sel;
         const b0 = (await state()).builds;
+        // 前の読み込みの ready が、次の読み込みを始めた後に届く（続けて 2 回読み込み直すと起きる）：足したスライドの位置を失わない（下の landed が確かめる）
+        if (kind === 'section') await page.evaluate(() => {
+          window.__lateReady = 0;
+          new MutationObserver((_, ob) => { ob.disconnect(); setTimeout(() => { window.__lateReady++; window.dispatchEvent(new MessageEvent('message', { data: window.__lastReady, source: document.getElementById('preview').contentWindow })); }, 0); })
+            .observe(document.getElementById('preview'), { attributes: true, attributeFilter: ['srcdoc'] });
+        });
         await clickMenuOpen(page, '#sl-add');
         await clickMenuItem(page, `#sl-add-${kind}`);
         // 1 ファイル：最初の編集の前に権利の確認（format spec §7.3）
@@ -196,6 +203,7 @@ export async function testAppSlides({ browser, BASE, ok, watch, work, shotDir })
         ok(errs.length === 0 && mine.every(([sv]) => sv === 'warn') && mine.filter(([, t]) => /テンプレートの字のまま/.test(t)).length === 1 && mine.filter(([, t]) => /仮の行（✎）のまま/.test(t)).length === nSteps && mine.length === nSteps + 1,
           `${tag}: add "${kind}": no errors; the new slide gets the template warnings only (template text 1, placeholder narration ${nSteps})${errs.length || mine.length !== nSteps + 1 ? ' ' + JSON.stringify([errs, mine]) : ''}`);
         ok(sec.every((g) => g.turns.length === 1 && g.turns[0].raw.startsWith('✎ ')), `${tag}: add "${kind}": every placeholder line starts with the fixed mark "✎ "`);
+        if (kind === 'section') ok(await page.evaluate(() => window.__lateReady === 1 && window.__lastReady && window.__lastReady.kind === 'ready'), `${tag}: a late "ready" from the previous load was delivered during this add`);
         if (kind === 'title-body') ok(/挿入しました/.test(await announced()), `${tag}: the add is announced (aria-live)`);
         added.push(id);
         if (mode === 'folder' && kind === 'figure') await shot('slides-add.png');

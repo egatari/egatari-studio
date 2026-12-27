@@ -5,6 +5,7 @@
 //
 //   const ui = createEditorUI({
 //     frame: () => iframe,                       プレビューの iframe
+//     load?: () => number,                         今は何回目の読み込みか（編集アプリ。前の文書の ready を捨てる。開発サーバーには無い：どの ready も受ける）
 //     api(method, url, body) → Promise<{…, _status}>   /__dev/source?range=… などの開発サーバーと同じ問い合わせ（合言葉は外で付ける）
 //     lang: 'ja' | 'en',
 //     drawerHost: 要素,                            口述原稿の引き出しを入れる横並びの箱（iframe の隣に並ぶ）
@@ -1150,6 +1151,9 @@ export function createEditorUI(o) {
       return true;
     }
     if (m.kind === 'ready') {
+      // 続けて 2 回読み込み直すと、前の文書の ready が次の読み込みを始めた後に届くことがある（枠は同じなので e.source では見分けられない）。
+      // 使うと戻す位置を失い、新しい文書が 1 枚目に残る。番号のない ready（開発サーバー）はそのまま受ける
+      if (o.load && m.load !== undefined && m.load !== o.load()) return true;
       const r = restorePos; restorePos = null; frameReloading = false;
       if (r) post({ type: 'deck-cmd', cmd: 'goto', i: r.i, k: r.k });
       sendState(); drawBadge(); drawMode();

@@ -4,7 +4,7 @@
 // 読む・確かめる・見せる・保存するのは親の画面で、保存は親の画面のボタン（⌘/Ctrl+Enter）を押したときだけ
 //
 // デッキ → 親：{type: "edit-hint", kind, …}
-//   ready                           実行系の準備ができた（親は位置を戻し、編集モードの状態を送り返す）
+//   ready    {load}                 実行系の準備ができた（親は位置を戻し、編集モードの状態を送り返す）
 //   key      {key}                  e・n・c・Escape が押された（入力中でないとき）
 //   tool     {mode}                 発表の道具が変わった（"laser"・"pen"・"vpen"、編集中のマーカー "ink" か null。kit/tools.js の deck:tool。親は画面の端に今のモードを出す）
 //   edit     {src, h, tag, rect}     編集モードでダブルクリックした要素（data-src の範囲と data-src-h）
@@ -263,7 +263,7 @@ document.addEventListener("keydown", function(e){
 });
 document.addEventListener("deck:tool", function(e){ send({kind: "tool", mode: e.detail ? e.detail.mode : null}); });
 function ready(){
-  send({kind: "ready"});
+  send({kind: "ready", load: window.__APP_LOAD});   // load：何回目の読み込みか（編集アプリだけ。app/frame-shim.js。開発サーバーにはない）
   var T = window.DECK && window.DECK.tools;
   send({kind: "tool", mode: T && T.mode ? T.mode() : null});
 }
