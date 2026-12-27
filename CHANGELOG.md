@@ -8,6 +8,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- Unreleased changes are fragments in changes/*.md (see CONTRIBUTING.md "Changelog"); node tools/changelog.mjs --release X.Y.Z moves them here. -->
 
+## [0.7.1] - 2026-12-28
+
+### Added
+
+- Quality check: `imgMeta` warns when an image embedded from the working folder still carries Exif (other than orientation), GPS, XMP, IPTC,
+  text notes, SVG metadata or drawing-tool data (format §3.3); the name of the software alone, as matplotlib writes it, is not reported.
+  The CLI and the editor app report it alike. Building does not strip it
+- `egatari strip-meta <image> [-o out] [--replace]` removes that information the same way Insert image… does, without changing the pixels
+
+### Changed
+
+- Egatari Player 1.19.2 (the bundled player that files carry, `player` in the index and `deck-meta`): patch release. The presenter view's slide overview (`o`) reuses about 30 frames for its thumbnails instead of keeping one for every slide shown, so a lesson with many slides uses less memory. How lessons look and play is unchanged
+- Presenter view: the slide overview (`o`) draws its thumbnails in about 30 player frames that it reuses, instead of one for every slide it has shown, so a file with many slides uses less memory. Thumbnails in view are never taken away, and those passed quickly (for example with End) are not drawn.
+- Help, "Hand out to participants": says that participants on iPhone and iPad open the file in Egatari Viewer, with a link to the steps.
+- Viewer: "About Egatari Viewer" links to Egatari Studio, and its specification link goes to egatari.org/spec/. The start screen says "drag a file here" (in Japanese, ドラッグ＆ドロップ), as Egatari Studio does.
+
+### Fixed
+
+- Quality check in the editor: when the preview was not ready within 10 seconds, the check listed the slides as checked without looking at them. It now waits longer, says when it could not run, and, when a script error stopped the preview, says that the check is incomplete.
+- `egatari <command> --help` (or `-h`) prints the usage of that command, written as `egatari …`, and exits with 0 for every command. `egatari build --help` used to stop with a Node.js error, `dev`, `sheet` and `comment-shots` took `--help` for a file or an unknown option, and `skills update --help` started the update.
+- `egatari comment-shots` did nothing on Windows, or when Egatari Studio was in a folder whose path has a space or a non-ASCII character. It now takes the screenshots there too.
+- In the editor, the preview and the slide list could rarely jump to the first slide after you added, copied, moved or deleted a slide in a working folder. The next slide you added then went in the wrong place. The position is now kept.
+- Egatari Viewer: a highlight across table cells, or across the boxes of a flow chart, is drawn on the words of each cell or box. Before, words on the same line were joined into one box over the gaps and arrows between them. Recall bands and the dotted line under quoted words follow the same rule.
+- Egatari Viewer: a highlight in a figure that is drawn step by step now appears together with its words, not a few seconds later.
+- Egatari Viewer: in Safari and on iPad, a highlight on a part of the words in a figure is drawn on those words, and a tap on it finds it. Before, it could be drawn far above them.
+- Viewer: a screen reader no longer hears the state of Markup and Handwriting twice. While they are on, their names already say it ("End markup", "End handwriting"), so the buttons no longer report being pressed as well.
+
+### Security
+
+- parse5 updated to 8.1.1 for GHSA-wp8c-jm64-5g84 (also used by the editor app and the HTML checks); hast-util-from-html updated to 2.1.0.
+
 ## [0.7.0] - 2026-12-20
 
 ### Added
@@ -1974,7 +2005,8 @@ First public release.
 - Docs: README (English and Japanese), the contract (`docs/contract.md`), a reference of every option, syntax and key (`docs/reference.md`, `docs/reference.ja.md`), guides for the dev server and video, CONTRIBUTING, SECURITY, issue forms
 - Tests (`npm test`) and GitHub Actions running them on Node 22 and 24, plus a TTS dry-run through video export
 
-[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/egatari/egatari-studio/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/egatari/egatari-studio/compare/v0.6.26...v0.7.0
 [0.6.26]: https://github.com/egatari/egatari-studio/compare/v0.6.25...v0.6.26
 [0.6.25]: https://github.com/egatari/egatari-studio/compare/v0.6.24...v0.6.25
