@@ -89,7 +89,7 @@ t('egatari video <作業フォルダ> に --music・--no-characters を付けら
     assert.match(r.stderr, /ffmpeg is required/, a.join(' '));
   }
   // 描き出しの引数があれば、これまでどおり render/render.mjs
-  for (const a of [[d, '--fps', '30'], [d, d], ['--music', d]]) assert.match(cli('video', ...a).stderr, /usage: egatari video <built\.html>/, a.join(' '));
+  for (const a of [[d, '--fps', '30'], [d, d], ['--music', d]]) assert.match(cli('video', ...a).stderr, /usage: egatari video <folder \| \.ega\.html> .*\nusage: egatari video <built\.html> /, a.join(' '));
 });
 
 t('--help の付かない動きは前のまま：引数なしは終了コード 0 でない、知らないコマンドは 1', () => {

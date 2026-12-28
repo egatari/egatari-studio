@@ -50,7 +50,7 @@ function parseArgs(argv) {
     else o.src = a;
   }
   if (!o.src || !o.out) {
-    console.error(cliUsage('video', 'usage: node render/render.mjs <built.html> --out <dir> [--fps 30] [--scale 1.5] [--only key|id|key:step,...] [--full] [--force] [--captions] [--no-characters] [--music <file>]'));
+    console.error((process.env.EGATARI_CLI ? 'usage: egatari video <folder | .ega.html> [--no-characters] [--music <file>]\n' : '') + cliUsage('video', 'usage: node render/render.mjs <built.html> --out <dir> [--fps 30] [--scale 1.5] [--only key|id|key:step,...] [--full] [--force] [--captions] [--no-characters] [--music <file>]'));
     process.exit(1);
   }
   if (!Number.isInteger(o.fps) || o.fps < 1 || o.fps > 120) { console.error(`--fps は 1〜120 の整数 / --fps must be an integer in 1..120（${o.fps}）`); process.exit(1); }
