@@ -29,7 +29,7 @@
 //   narration.md（口述原稿）、timeline.json（秒数の調整）、audio/manifest.json（TTS の出力）、macros.tex（数式のマクロ）
 //
 // 組む本体は kit/core/build-core.mjs（ブラウザの編集アプリと共有）。ここは Node の読み書き・字の絞り込み（fonttools）・音声の圧縮（ffmpeg）・CLI
-import { cliHints } from './cli-hint.mjs';
+import { cliHints, cliUsage } from './cli-hint.mjs';
 import { plural } from './core/plural.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -408,7 +408,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if (a[i] === '--components-catalogue') opts.componentsCatalogue = a[++i];
     else { src = a[i]; srcs.push(a[i]); }
   }
-  if (!src) { console.error('usage: node kit/build.mjs <deck.html | working folder> [-o out.html] [--theme name] [--dev] [--embed-audio] [--portable] [--play-only [--live room.json]] [--scorm] [--update-themes] [--components-catalogue 2 | <catalogue version>]\n       (live session results are never put in the output; --without-live-results is accepted and does nothing)\n       node kit/build.mjs <working folder | deck.html> <working folder | deck.html> … --scorm [-o out.scorm.zip]   (several languages in one SCORM package)'); process.exit(1); }
+  if (!src) { console.error(cliUsage('build', 'usage: node kit/build.mjs <deck.html | working folder> [-o out.html] [--theme name] [--dev] [--embed-audio] [--portable] [--play-only [--live room.json]] [--scorm] [--update-themes] [--components-catalogue 2 | <catalogue version>]\n       (live session results are never put in the output; --without-live-results is accepted and does nothing)\n       node kit/build.mjs <working folder | deck.html> <working folder | deck.html> … --scorm [-o out.scorm.zip]   (several languages in one SCORM package)')); process.exit(1); }
   if (srcs.length > 1 && !opts.scorm) { console.error('build: several working folders only with --scorm (one SCORM package with several languages)'); process.exit(1); }
   if (srcs.length === 1) try { src = resolveDeckArg(src); } catch (e) { console.error(`build: ${e.message}`); process.exit(1); }
   if (opts.updateThemes && srcs.length === 1) {

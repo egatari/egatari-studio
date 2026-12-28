@@ -37,7 +37,7 @@
 //       口述原稿の言語はスライドと別に決め（voice.json の "lang" ＞ 発言の文字 ＞ <html lang>）、式らしさと長いターンは発言ごとにその言語の規則で見る
 import { findRawMath } from './core/raw-math.mjs';
 import { plural } from './core/plural.mjs';
-import { cliHints } from './cli-hint.mjs';
+import { cliHints, cliUsage } from './cli-hint.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -84,7 +84,7 @@ const ti = args.indexOf('--theme'), theme = ti >= 0 ? args[ti + 1] : undefined;
 const li = args.indexOf('--lang'), langArg = li >= 0 ? args[li + 1] : undefined;   // 知らせの言葉（ja | en。既定は教材の言語）
 const arg0 = args.find((a, i) => !a.startsWith('--') && !(ti >= 0 && i === ti + 1) && !(li >= 0 && i === li + 1));
 if (!arg0) {
-  console.error('usage: node kit/check.mjs <deck.html | working folder> [--theme name] [--lang ja|en] [--json] [--no-browser]');
+  console.error(cliUsage('check', 'usage: node kit/check.mjs <deck.html | working folder> [--theme name] [--lang ja|en] [--json] [--no-browser]'));
   process.exit(1);
 }
 // 組み立てた後の 1 ファイル（.ega.html）は原稿ではない：デッキとして読むと、はみ出し・台本なし・重なりを誤って出す。断る（終了コード 2：

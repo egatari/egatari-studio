@@ -29,6 +29,7 @@ import { readRegular, READ_LIMITS } from '../kit/bounded-read.mjs';
 import { resolveOnly, unknownOnlyMessage } from './only.mjs';
 import { collectVideoEvents, videoSoundEvents, renderStepSounds } from './sounds.mjs';
 import { VIDEO_SR, trackLayout, placeNarration, narrationWindows, musicGain, musicBase, limitPeaks } from './audio-track.mjs';
+import { cliUsage } from '../kit/cli-hint.mjs';
 
 const RENDER_VERSION = 6;   // 書き出しの方法を変えたら上げる（キャッシュを捨てる）
 const CACHE_FILE = '.render-cache.json';
@@ -49,7 +50,7 @@ function parseArgs(argv) {
     else o.src = a;
   }
   if (!o.src || !o.out) {
-    console.error('usage: node render/render.mjs <built.html> --out <dir> [--fps 30] [--scale 1.5] [--only key|id|key:step,...] [--full] [--force] [--captions] [--no-characters] [--music <file>]');
+    console.error(cliUsage('video', 'usage: node render/render.mjs <built.html> --out <dir> [--fps 30] [--scale 1.5] [--only key|id|key:step,...] [--full] [--force] [--captions] [--no-characters] [--music <file>]'));
     process.exit(1);
   }
   if (!Number.isInteger(o.fps) || o.fps < 1 || o.fps > 120) { console.error(`--fps は 1〜120 の整数 / --fps must be an integer in 1..120（${o.fps}）`); process.exit(1); }

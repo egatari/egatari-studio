@@ -27,6 +27,7 @@ import { buildPortable, defaultPortableOut, writeOutput, nodeEnv } from '../kit/
 import { titleOf } from '../kit/core/export-name.mjs';
 import { safeWriteFile, checkWritable, readContained } from '../kit/safe-fs.mjs';
 import { parseResults, skippedNotice, resultsPath, roomMatch, summarizeResults, relocateResults, gitignoreCovers, gitignoreNotice, RESULTS_MAX_BYTES } from '../kit/core/live-results.mjs';
+import { cliUsage } from '../kit/cli-hint.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -297,7 +298,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.warn('  ⚠ the results contain what participants typed (questions, names if they gave one); they stay in this working folder and are sent nowhere');
       for (const w of r.warnings) console.warn('  ⚠ ' + w);
     } else {
-      console.error('usage: npm run portable -- unpack <file> <dir> [--force]\n       npm run portable -- pack <dir> [-o out] [--play-only]   (live session results are never put in the file)\n       npm run portable -- attach <dir> <results.json> [--en]   (puts the results in <dir>/live-results/)\n       npm run portable -- compare <file> <dir>');
+      console.error(cliUsage('portable', 'usage: npm run portable -- unpack <file> <dir> [--force]\n       npm run portable -- pack <dir> [-o out] [--play-only]   (live session results are never put in the file)\n       npm run portable -- attach <dir> <results.json> [--en]   (puts the results in <dir>/live-results/)\n       npm run portable -- compare <file> <dir>'));
       process.exit(2);
     }
   } catch (e) {

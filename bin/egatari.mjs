@@ -61,7 +61,7 @@ const USAGE = {
   notes: ['pack：ライブの結果はファイルに入らない / live session results are never put in the file',
     'attach：結果を <dir>/live-results/ に置く / puts the results in <dir>/live-results/'] },
   video: { use: [
-    '<folder | .ega.html>',
+    '<folder | .ega.html> [--music <file>] [--no-characters]',
     '<built.html | .ega.html> --out <dir> [--fps 30] [--scale 1.5] [--only key|id|key:step,…] [--full] [--force] [--captions] [--no-characters] [--music <file>]'] },
   tts: { use: ['<folder> [--dry-run] [--voices expert=bob,novice=alice] [--ref-dir DIR] [--yomi FILE] [--only slide:step,…] [--engine name] [--tts-url URL] [--tts-model name] [--format wav|m4a] [--force] [--replace-recorded]'],
   notes: ['--dry-run は音声を作らず、推定の長さの無音を置く / --dry-run writes silence of the estimated length instead of voice audio'] },
@@ -301,9 +301,14 @@ async function doctor() {
 }
 
 // ---------------------------------------------------------------- 振り分け
-// video の引数 1 つが作業フォルダか 1 ファイル（.ega.html）か
+// 作業フォルダか 1 ファイル（.ega.html）か
 function isLesson(arg) {
   try { return fs.statSync(path.resolve(arg)).isDirectory() || /\.ega\.html$/i.test(arg); } catch { return false; }
+}
+// video の引数が、作業フォルダか 1 ファイルと、tools/video.mjs の受ける引数（--music・--no-characters）だけか
+function isLessonVideo(args) {
+  const left = args.filter((a, i) => a !== '--no-characters' && a !== '--music' && args[i - 1] !== '--music');
+  return left.length === 1 && !left[0].startsWith('-') && isLesson(left[0]);
 }
 const [cmd, ...rest] = process.argv.slice(2);
 if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help') { help(); process.exit(cmd ? 0 : 1); }
@@ -318,8 +323,8 @@ else if (cmd === 'tts') {
   if (!process.env.UV_PROJECT_ENVIRONMENT) extra.UV_PROJECT_ENVIRONMENT = path.join(cacheDir(), 'egatari', `tts-venv-${PKG.version}`);
   if (!process.env.PYTHONDONTWRITEBYTECODE) extra.PYTHONDONTWRITEBYTECODE = '1';
   run('uv', ['run', '--frozen', '--project', tts, 'python', path.join(tts, 'synth.py'), ...rest], childEnv(extra));
-} else if (cmd === 'video' && rest.length === 1 && !rest[0].startsWith('-') && isLesson(rest[0])) {
-  // 作業フォルダか 1 ファイル（.ega.html）だけなら tools/video.mjs（組んでから --full で書き出す。Colab のノートと同じ入口）
+} else if (cmd === 'video' && isLessonVideo(rest)) {
+  // 作業フォルダか 1 ファイル（.ega.html）（と --music・--no-characters）だけなら tools/video.mjs（組んでから --full で書き出す。Colab のノートと同じ入口）
   run(process.execPath, [path.join(ROOT, 'tools/video.mjs'), ...rest], childEnv());
 } else if (Object.hasOwn(SCRIPTS, cmd)) run(process.execPath, [path.join(ROOT, SCRIPTS[cmd][0]), ...rest], childEnv());
 else { console.error(`知らないコマンド / unknown command: ${cmd}\n`); help(); process.exit(1); }

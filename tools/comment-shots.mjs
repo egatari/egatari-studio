@@ -18,6 +18,7 @@ import { launch, fileUrl, stableCapture } from '../kit/browser.mjs';
 import { safeWriteFile, readContained } from '../kit/safe-fs.mjs';
 import { READ_LIMITS } from '../kit/bounded-read.mjs';
 import { normPin, entryStrokes, SLIDE_W, SLIDE_H } from '../kit/core/comment-core.mjs';
+import { cliUsage } from '../kit/cli-hint.mjs';
 
 const CROP_W = 480, CROP_H = 300, CROP_SCALE = 2, STROKE_MARGIN = 48;
 // 切り抜く範囲（スライドの座標）：点を真ん中にした 480×300。線（strokes、何本でも）があれば、全部の線（と点）の外接矩形＋余白を真ん中にして、480×300 より小さくしない
@@ -140,7 +141,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const a = process.argv.slice(2), ids = [];
   let arg = null, all = false;
   for (const x of a) { if (x === '--all') all = true; else if (arg === null) arg = x; else ids.push(x); }
-  if (!arg) { console.error('usage: node tools/comment-shots.mjs <working folder | deck.html> [id …] [--all]'); process.exit(1); }
+  if (!arg) { console.error(cliUsage('comment-shots', 'usage: node tools/comment-shots.mjs <working folder | deck.html> [id …] [--all]')); process.exit(1); }
   const rel = (f) => { const r = path.relative(process.cwd(), f); return !r ? '.' : r.startsWith('..') ? f : r; };
   let res;
   try { res = await commentShots(arg, { ids, all }); } catch (e) { console.error('comment-shots: ' + e.message); process.exit(1); }

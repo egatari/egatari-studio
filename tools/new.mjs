@@ -11,9 +11,10 @@ import { choosableOf, RETIRED } from '../kit/core/themes-list.mjs';
 import { newDeckFiles } from '../kit/templates/new-deck.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { withNewLessonCatalogue } from '../kit/core/config-file.mjs';
+import { cliUsage } from '../kit/cli-hint.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const USAGE = 'usage: npm run new -- <folder> [--lang en|ja] [--theme name] [--title "…"]';
+const USAGE = cliUsage('new', 'usage: npm run new -- <folder> [--lang en|ja] [--theme name] [--title "…"]');
 
 function fail(msg) {
   console.error(`new: ${msg}`);

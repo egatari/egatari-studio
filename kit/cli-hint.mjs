@@ -25,3 +25,8 @@ export function cliHints(text, env, cwd) {
     return c.endsWith(' --') && !/ --$/.test(m) ? c.slice(0, -3) : c;
   });
 }
+// 引数なしなどで出す usage の「npm run <名前> --」「node <道具>.mjs」を、egatari コマンドから（EGATARI_CLI）は「egatari <名前>」にする
+export function cliUsage(name, text, env = process.env) {
+  if (!env.EGATARI_CLI) return text;
+  return text.replace(new RegExp(`npm run ${name} --|node [\\w/-]+\\.mjs`, 'g'), `${env.EGATARI_CLI} ${name}`);
+}

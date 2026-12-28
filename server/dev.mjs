@@ -22,6 +22,7 @@ import { safeWriteFile, readContained, backupFile, pruneBackups } from '../kit/s
 import { READ_LIMITS, ReadOverError, utf8Length } from '../kit/bounded-read.mjs';
 import { normPin, entryStrokes, strokesCentroid, normPart } from '../kit/core/comment-core.mjs';
 import { userThemeDirs } from '../kit/theme-dirs.mjs';
+import { cliUsage } from '../kit/cli-hint.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
@@ -36,7 +37,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--theme') theme = args[++i];
   else srcArg = args[i];
 }
-if (!srcArg) { console.error('usage: node server/dev.mjs <deck.html> [--port 8730] [--theme name]'); process.exit(1); }
+if (!srcArg) { console.error(cliUsage('dev', 'usage: node server/dev.mjs <deck.html> [--port 8730] [--theme name]')); process.exit(1); }
 const SRC = path.resolve(srcArg);
 if (!fs.existsSync(SRC)) { console.error('not found: ' + SRC); process.exit(1); }
 const DIR = path.dirname(SRC);

@@ -29,8 +29,9 @@ import { configObject, updateConfig } from '../kit/core/config-file.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { ARTICLE_LIMITS } from '../kit/core/article-text.mjs';
 import { articleMessage } from '../kit/core/article-messages.mjs';
+import { cliUsage } from '../kit/cli-hint.mjs';
 
-const USAGE = 'usage: npm run ids -- <working folder | deck.html> [--dry-run] [--confirm-links]';
+const USAGE = cliUsage('ids', 'usage: npm run ids -- <working folder | deck.html> [--dry-run] [--confirm-links]');
 const KEEP_EDITS = 30;
 const fail = (msg) => { console.error(`ids: ${msg}`); process.exit(1); };
 const shown = (p) => { const r = path.relative(process.env.INIT_CWD || process.cwd(), p); return !r || r.startsWith('..') || path.isAbsolute(r) ? p : r; };

@@ -70,13 +70,26 @@ t('スクリプトの usage にある引数は、すべて --help にある', ()
     const r = cli(name);
     assert.notEqual(r.status, 0, name);
     const usage = r.stdout + r.stderr;
-    assert.match(usage, /usage/i, name);
+    assert.match(usage, new RegExp(`usage: egatari ${name} `, 'i'), name);
+    assert.doesNotMatch(usage, /npm run|node (kit|tools|server|render)\//, name);
     for (const o of opts(usage)) if (!opts(helps[name]).includes(o)) missing.push(`${name} ${o}`);
   }
   const py = [...fs.readFileSync(path.join(ROOT, 'tts/synth.py'), 'utf8').matchAll(/add_argument\("(--[a-z-]+)"/g)].map((m) => m[1]);
   assert.ok(py.length > 5);
   for (const o of py) if (!opts(helps.tts).includes(o)) missing.push(`tts ${o}`);
   assert.deepEqual(missing, []);
+});
+
+// 作業フォルダに --music・--no-characters を付けても tools/video.mjs へ（ここの ffmpeg は偽物なので、ffmpeg が要る知らせで止まる）
+t('egatari video <作業フォルダ> に --music・--no-characters を付けられる', () => {
+  const d = path.join(tmp, 'lesson'); fs.mkdirSync(d);
+  for (const a of [[d], [d, '--no-characters'], ['--no-characters', d], [d, '--music', 'm.mp3'], ['--music', 'm.mp3', '--no-characters', d]]) {
+    const r = cli('video', ...a);
+    assert.equal(r.status, 1, a.join(' '));
+    assert.match(r.stderr, /ffmpeg is required/, a.join(' '));
+  }
+  // 描き出しの引数があれば、これまでどおり render/render.mjs
+  for (const a of [[d, '--fps', '30'], [d, d], ['--music', d]]) assert.match(cli('video', ...a).stderr, /usage: egatari video <built\.html>/, a.join(' '));
 });
 
 t('--help の付かない動きは前のまま：引数なしは終了コード 0 でない、知らないコマンドは 1', () => {

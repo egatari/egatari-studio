@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { build, resolveDeckArg } from '../kit/build.mjs';
 import { readRegular, READ_LIMITS } from '../kit/bounded-read.mjs';
 import { launch, fileUrl, stableCapture } from '../kit/browser.mjs';
+import { cliUsage } from '../kit/cli-hint.mjs';
 
 export const SLIDE_W = 1280, SLIDE_H = 720;
 export const PAD = 16, GAP = 12;
@@ -128,7 +129,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     else if (a[i].startsWith('--')) { console.error('unknown option ' + a[i]); process.exit(1); }
     else pos.push(a[i]);
   }
-  if (!pos.length) { console.error('usage: node tools/sheet.mjs <deck folder | deck.html | built.html | .ega.html> [out.png] [--mode talk] [--cols 4] [--width 640] [--tiles] [--steps]'); process.exit(1); }
+  if (!pos.length) { console.error(cliUsage('sheet', 'usage: node tools/sheet.mjs <deck folder | deck.html | built.html | .ega.html> [out.png] [--mode talk] [--cols 4] [--width 640] [--tiles] [--steps]')); process.exit(1); }
   o.out = pos[1];
   try {
     const r = await sheet(pos[0], o);

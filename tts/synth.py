@@ -54,7 +54,7 @@ ROLE_LABEL = {"expert": "Expert", "novice": "Novice"}
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(prog="egatari tts" if os.environ.get("EGATARI_CLI") else None, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("deckdir")
     p.add_argument("--voices", default=None, help="expert=bob,novice=alice")
     p.add_argument("--ref-dir", default=None, help="参照音声（<名前>.wav）のフォルダ（既定 IRODORI_REF_DIR か tts/voices）")
