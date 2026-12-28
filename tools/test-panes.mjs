@@ -235,6 +235,28 @@ const markColor = (p) => p.evaluate(() => { const m = document.querySelector('#d
   ok(Math.abs((await st(p)).ratio - 280 / 1280) < .01, 'the divider position is remembered on this device');
   await p.dblclick('#deck-split');
   ok(Math.abs((await st(p)).ratio - r0) < .01, 'double-click resets the divider');
+  // ドラッグしなくても動かせる（WCAG 2.5.7）：境目を押すと 2 つのボタンが出る。押してもフォーカスは移らず、→ はスライドを進める
+  const sb = () => p.evaluate(() => { const b = [...document.querySelectorAll('#deck-splitb button')]; return { on: b.every((x) => getComputedStyle(x).visibility === 'visible'), names: b.map((x) => x.textContent).join(), foc: document.activeElement && document.activeElement.id, min: Math.min(...b.map((x) => { const r = x.getBoundingClientRect(); return Math.min(r.width, r.height); })) }; });
+  await p.mouse.move(100, 300);
+  ok(!(await sb()).on, 'the divider buttons are hidden until the divider is pressed, focused or hovered');
+  await p.click('#deck-split', { position: { x: 4, y: 100 } });
+  const pressed = (await st(p)).ratio; await p.mouse.move(100, 300);
+  const b1 = await sb();
+  ok(b1.on && b1.names === '本を広く,スライドを広く' && b1.min >= 24 && b1.foc !== 'deck-split' && Math.abs(pressed - r0) < .001, `a press on the divider shows two buttons (${b1.names}, ${b1.min}px) and does not move it or take the focus`);
+  await p.click('#deck-splitb button:nth-child(1)');
+  const n1 = (await st(p)).ratio; await p.click('#deck-splitb button:nth-child(1)'); await p.click('#deck-splitb button:nth-child(2)');
+  ok(Math.abs(n1 - (r0 - .1)) < .01 && Math.abs((await st(p)).ratio - n1) < .01, `they widen the book or the slides by a tenth (${r0.toFixed(2)} → ${n1.toFixed(2)})`);
+  for (let i = 0; i < 6; i++) await p.click('#deck-splitb button:nth-child(1)');
+  await p.click('#deck-splitb button:nth-child(2)');
+  ok(Math.abs((await st(p)).ratio - (280 / 1280 + .1)) < .01, 'pressing past the limit does not add up: the next press the other way moves at once');
+  await p.mouse.move(100, 300);
+  const k0 = await p.evaluate(() => { const s = DECK.state(); return s.slide * 100 + s.step; }), rk = (await st(p)).ratio;
+  await p.keyboard.press('ArrowRight');
+  ok(await p.evaluate(() => { const s = DECK.state(); return s.slide * 100 + s.step; }) > k0 && (await st(p)).ratio === rk, 'after pressing them, → still goes to the next step');
+  await p.mouse.click(100, 300);
+  ok(!(await sb()).on, 'a press elsewhere hides them');
+  await p.dblclick('#deck-split', { position: { x: 4, y: 100 } });
+  ok(Math.abs((await st(p)).ratio - r0) < .01, 'double-click still resets the divider');
   ok(await p.evaluate(() => { const d = document.getElementById('deck-split'); return d.getAttribute('role') === 'separator' && +d.getAttribute('aria-valuenow') > 0 && d.getAttribute('aria-label') === 'スライドと本の境目'; }), 'the divider is a separator named スライドと本の境目 with a value');
   await p.context().close();
 }

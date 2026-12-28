@@ -76,6 +76,7 @@ function words(){
     book: HAS_ART ? L("本", "Book") : L("台本で読む", "Read with script"),
     split: HAS_ART ? L("スライドと本", "Slides and book") : L("スライドと台本", "Slides and script"),
     divider: HAS_ART ? L("スライドと本の境目", "Divider between slides and book") : L("スライドと台本の境目", "Divider between slides and script"),
+    widerStage: L("スライドを広く", "Widen the slides"), widerText: HAS_ART ? L("本を広く", "Widen the book") : L("台本を広く", "Widen the script"),
     readIn: L("本で読む", "Read in the book"), watch: L("スライドで見る", "Watch on slides"),
     backPlay: L("再生中の所に戻る", "Back to the playing part"), back: L("戻る", "Back"), close: L("閉じる", "Close"),
     prev: L("前へ", "Previous"), next: L("次へ", "Next"), play: L("再生", "Play"), stop: L("一時停止", "Pause"),
@@ -265,11 +266,12 @@ function ensurePane(){
   d.addEventListener("pointerdown", function(e){
     if (e.button) return;
     e.preventDefault(); e.stopPropagation(); d.setPointerCapture(e.pointerId); d.classList.add("drag");
-    var mv = function(ev){ setRatio(ev.clientX / innerWidth); };
-    var up = function(){ d.classList.remove("drag"); d.removeEventListener("pointermove", mv); d.removeEventListener("pointerup", up); d.removeEventListener("pointercancel", up); store("split", String(P.ratio)); };
+    var x0 = e.clientX, moved = false;
+    var mv = function(ev){ if (!moved && Math.abs(ev.clientX - x0) < 4) return; moved = true; setRatio(ev.clientX / innerWidth); };   // 押すだけでは動かさない
+    var up = function(){ d.classList.remove("drag"); d.removeEventListener("pointermove", mv); d.removeEventListener("pointerup", up); d.removeEventListener("pointercancel", up); if (moved) store("split", String(P.ratio)); else d.classList.add("sel"); };
     d.addEventListener("pointermove", mv); d.addEventListener("pointerup", up); d.addEventListener("pointercancel", up);
   });
-  d.addEventListener("dblclick", function(e){ e.preventDefault(); P.ratio = null; store("split", null); place(true); });
+  d.addEventListener("dblclick", function(e){ e.preventDefault(); d.classList.remove("sel"); P.ratio = null; store("split", null); place(true); });
   d.addEventListener("keydown", function(e){
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var step = e.shiftKey ? .1 : .02, r = P.splitStage.w / innerWidth;
@@ -280,7 +282,17 @@ function ensurePane(){
     e.preventDefault(); e.stopPropagation();
     setRatio(r); store("split", String(P.ratio));
   });
-  document.body.appendChild(d);
+  // ドラッグしなくても動かせる（WCAG 2.5.7）：境目を押すか、キーボードで選ぶか、マウスを重ねると、左に「本を広く」、右に「スライドを広く」。
+  // 押すたびに幅の 1 割。キーボードは境目の ←→ なので、Tab の順には入れない。
+  // 押してもフォーカスは移さない（その後の → は、いつもどおりスライドを進める）
+  var db = P.divBtns = el("div"); db.id = "deck-splitb"; db.hidden = true;
+  [[-.1, T.widerText, "M10 3L5 8l5 5"], [.1, T.widerStage, "M6 3l5 5-5 5"]].forEach(function(x){
+    var b = btn("", x[1], '<path d="' + x[2] + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>', function(){ setRatio((P.splitStage.w / innerWidth) + x[0]); store("split", String(P.splitStage.w / innerWidth)); });
+    b.title = x[1]; b.tabIndex = -1; db.appendChild(b);
+  });
+  ["pointerdown", "pointerup", "mousedown"].forEach(function(n){ db.addEventListener(n, function(e){ e.stopPropagation(); if (n === "mousedown") e.preventDefault(); }); });   // フォーカスを動かさない
+  document.addEventListener("pointerdown", function(e){ if (e.target !== d && !db.contains(e.target)) d.classList.remove("sel"); }, true);
+  document.body.appendChild(d); document.body.appendChild(db);
   // 再生中の所に戻る（窓の外に置く：台本の縮図に置いた舞台より上に出す）
   var bp = P.bp = btn("", T.backPlay, ICON.follow, function(){ resumeFollow(true); });
   bp.id = "deck-backplay"; bp.hidden = true;
@@ -296,7 +308,7 @@ function place(refit){
     var r = P.ratio === null ? defaultRatio() : P.ratio, w = Math.round(Math.max(MIN_STAGE, Math.min(vw - MIN_TEXT - DIV, r * vw)));
     P.splitStage = {x: 0, y: 0, w: w, h: vh};
     P.pane.style.left = (w + DIV) + "px"; P.pane.style.width = (vw - w - DIV) + "px";
-    P.div.style.left = w + "px";
+    P.div.style.left = w + "px"; P.divBtns.style.left = (w + DIV / 2) + "px";
     P.div.setAttribute("aria-valuenow", String(Math.round(w / vw * 100)));
     P.div.setAttribute("aria-valuetext", Math.round(w / vw * 100) + "%");
   } else if (P.pane){ P.pane.style.left = "0px"; P.pane.style.width = vw + "px"; }
@@ -340,7 +352,7 @@ function setLayout(name, o){
   if (o.persist && before !== name && DECK.prefsChanged) DECK.prefsChanged();
   if (P.pane){
     P.pane.hidden = name === "slides";
-    P.div.hidden = name !== "split";
+    P.div.hidden = P.divBtns.hidden = name !== "split"; P.div.classList.remove("sel");
     P.head.querySelector(".dx-play").hidden = name !== "book";
   }
   var st = document.getElementById("stage");
@@ -602,7 +614,7 @@ function openOverlay(i, k, from){
     }};
   html.classList.add("deck-ov-open");
   if (st){ st.inert = false; st.removeAttribute("aria-hidden"); }
-  [P.pane, P.div, document.getElementById("dt-cb"), document.getElementById("dt-handle")].forEach(function(x){ if (x) x.inert = true; });
+  [P.pane, P.div, P.divBtns, document.getElementById("dt-cb"), document.getElementById("dt-handle")].forEach(function(x){ if (x) x.inert = true; });
   setLive();
   DECK.autoplay(false);
   DECK.move(i, k, !REDUCE, "link");
@@ -619,7 +631,7 @@ function closeOverlay(){
   html.classList.remove("deck-ov-open");
   var st = document.getElementById("stage");
   if (st && P.layout === "book"){ st.inert = true; st.setAttribute("aria-hidden", "true"); }
-  [P.pane, P.div, document.getElementById("dt-cb"), document.getElementById("dt-handle")].forEach(function(x){ if (x) x.inert = false; });
+  [P.pane, P.div, P.divBtns, document.getElementById("dt-cb"), document.getElementById("dt-handle")].forEach(function(x){ if (x) x.inert = false; });
   setLive();
   window.dispatchEvent(new Event("resize"));
   // 読んでいた所へ戻す（位置は重ねの中で動いたままでも、本の窓は動かさない）
@@ -918,7 +930,7 @@ function openFig(img){
   ov.addEventListener("click", function(e){ if (e.target === ov || e.target === dlg) closeFig(); });
   ["pointerdown", "mousedown", "wheel"].forEach(function(n){ ov.addEventListener(n, function(e){ e.stopPropagation(); }); });
   document.body.appendChild(ov);
-  var others = [P.pane, P.div, document.getElementById("stage"), document.getElementById("dt-cb"), document.getElementById("dt-handle"), P.bp, P.readIn].filter(Boolean);
+  var others = [P.pane, P.div, P.divBtns, document.getElementById("stage"), document.getElementById("dt-cb"), document.getElementById("dt-handle"), P.bp, P.readIn].filter(Boolean);
   P.fig = {el: ov, from: img, close: close, inert: others.map(function(x){ var was = x.inert; x.inert = true; return [x, was]; })};
   dlg.focus({preventScroll: true});
 }
@@ -1172,6 +1184,10 @@ function css(){
   "#deck-split:hover::after,#deck-split.drag::after,#deck-split:focus-visible::after{background:#fff}" +
   // 指で掴めるように、粗いポインター（タッチ）では仕切りの当たり判定を左右に広げる（見た目の線は細いまま。9px では指で掴めない。44px 以上に）
   "@media (pointer:coarse){#deck-split::before{content:'';position:absolute;top:0;bottom:0;left:-18px;right:-18px}}" +
+  // 境目のボタン：境目を選んでいる間と、マウスを重ねている間だけ
+  "#deck-splitb{position:fixed;top:50%;z-index:22;transform:translate(-50%,-50%);display:flex;gap:18px;visibility:hidden;pointer-events:none}#deck-splitb[hidden]{display:none}" +
+  "#deck-split.sel~#deck-splitb,#deck-split:focus-visible~#deck-splitb,#deck-split:hover~#deck-splitb,#deck-splitb:hover{visibility:visible}#deck-split.drag~#deck-splitb{visibility:hidden}" +
+  "#deck-splitb button{pointer-events:auto;width:44px;height:44px;padding:9px;border-radius:50%;color:#fff;background:rgba(20,20,20,.86);border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.3)}#deck-splitb button:hover{background:#000}#deck-splitb svg{display:block;width:100%;height:100%}#deck-splitb .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}" +
   // 本で読む（舞台の右上）・再生中の所に戻る（本の窓の下）
   // 本で読む：発表の画面に出たままにしない。ツールバーと一緒に出て隠れる（キーボードで選んだときは出す）。埋め込みで操作を隠したときは出さない
   "#dt-cb:not(.show)~#deck-readin:not(:focus-visible){opacity:0;pointer-events:none}html.deck-nocontrols #deck-readin,html.deck-nocontrols #deck-text .dx-play,html.deck-nocontrols #deck-text .dx-view{display:none}" +
@@ -1235,7 +1251,7 @@ function css(){
   // 読み上げている話（台本で読む）
   "#deck-text .dx-step p.dx-say{background:color-mix(in srgb,var(--emph,#f59e0b) 16%,transparent);box-shadow:-6px 0 0 color-mix(in srgb,var(--emph,#f59e0b) 16%,transparent),6px 0 0 color-mix(in srgb,var(--emph,#f59e0b) 16%,transparent);border-radius:2px}" +
   "@media (forced-colors:active){#deck-text .dx-step p.dx-say{outline:2px solid Highlight}::highlight(dx-find-cur){background-color:Highlight;color:HighlightText}}" +
-  "@media print{#deck-text,#deck-split,#deck-readin,#deck-backplay,#deck-ov,#deck-layouts,#deck-fig,#deck-resume,.dx-pop{display:none!important}html[data-deck-layout] #stage{clip-path:none!important}}";
+  "@media print{#deck-text,#deck-split,#deck-splitb,#deck-readin,#deck-backplay,#deck-ov,#deck-layouts,#deck-fig,#deck-resume,.dx-pop{display:none!important}html[data-deck-layout] #stage{clip-path:none!important}}";
   document.head.appendChild(s);
 }
 
