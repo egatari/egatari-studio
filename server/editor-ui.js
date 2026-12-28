@@ -365,7 +365,8 @@ export function createEditorUI(o) {
 
   // ---------------------------------------------------------------- 状態
   let frameReloading = false;
-  let editOn = false, pos = null, restorePos = null, info = null, target = null, ignored = 0;
+  // restorePos：読み込んだ後に動く先。going：goto を送って、着いた知らせ（deck-pos）がまだの行き先
+  let editOn = false, pos = null, restorePos = null, going = null, info = null, target = null, ignored = 0;
   let editor = null, cbox = null, cpanel = null, commentsOpen = false, narrOpen = false, drawer = null, narr = null, narrFocus = false;
   // 点の印：一覧の未対応のコメントのうち点のあるもの（{id, n, key, pin}）、書いている途中の指示の点（{key, pin}）、光らせる印
   let pinList = [], pending = null, flash = null;
@@ -1077,12 +1078,13 @@ export function createEditorUI(o) {
     const i = info ? info.slides.findIndex((s) => s.key === slideKey) : -1;
     if (i < 0) return false;
     const k = stepKey === 'concl' ? 9999 : /^\d+$/.test(String(stepKey)) ? +stepKey : 0;
-    if (restorePos) restorePos = { i, k }; else post({ type: 'deck-cmd', cmd: 'goto', i, k });
+    if (restorePos) restorePos = { i, k }; else goTo(i, k);
     return true;
   }
+  function goTo(i, k) { going = { i, k }; post({ type: 'deck-cmd', cmd: 'goto', i, k }); }
   // 番号でその枚へ（スライド一覧の足す・削除・並べ替えの後）。読み込み直している間（frameLoading の後、ready の前）は、読み込んだ後の位置にする
   function goIndex(i, k = 0) {
-    if (frameReloading) restorePos = { i, k }; else post({ type: 'deck-cmd', cmd: 'goto', i, k });
+    if (frameReloading) restorePos = { i, k }; else goTo(i, k);
   }
   // ---------------------------------------------------------------- 鍵盤（このページで押したものと、デッキから知らされたもの）
   function key(k, fromDeck, shift = false) {
@@ -1137,6 +1139,7 @@ export function createEditorUI(o) {
     if (m.type === 'deck-pos') {
       if (typeof m.key !== 'string' || m.key.length > 400 || !m.key.includes(':')) return true;
       if (restorePos) return true;     // 読み込み直した直後の最初の位置（1 枚目）では、覚えている位置を上書きしない
+      going = null;
       pos = { i: Math.max(0, Math.floor(num(m.i))), k: Math.max(0, Math.floor(num(m.k))), key: m.key, nextKey: typeof m.nextKey === 'string' ? m.nextKey : null };
       store.set('dev-pos', { i: pos.i, k: pos.k });
       if (narrOpen) narrFollow();
@@ -1155,7 +1158,7 @@ export function createEditorUI(o) {
       // 使うと戻す位置を失い、新しい文書が 1 枚目に残る。番号のない ready（開発サーバー）はそのまま受ける
       if (o.load && m.load !== undefined && m.load !== o.load()) return true;
       const r = restorePos; restorePos = null; frameReloading = false;
-      if (r) post({ type: 'deck-cmd', cmd: 'goto', i: r.i, k: r.k });
+      if (r) goTo(r.i, r.k);
       sendState(); drawBadge(); drawMode();
       loadInfo().then(() => { if (narrOpen && (!narr || !(narr.dirty || narrFocus))) narrFollow(true); });
       if (commentsOpen) loadComments();
@@ -1174,14 +1177,16 @@ export function createEditorUI(o) {
   }
   // 読み込み直す前に：位置を覚えておき、読み込んだ後の ready で戻す。開いたままの欄で未保存でないものは閉じる（場所が変わるので）
   function frameLoading(keepPos) {
-    restorePos = keepPos && pos ? { i: pos.i, k: pos.k } : null;
+    // まだ着いていない行き先（足したスライドなど）があれば、それを残す。pos は、そこへ動く前の位置
+    const to = keepPos ? restorePos || going || pos : null;
+    restorePos = to ? { i: to.i, k: to.k } : null; going = null;
     frameReloading = true;
     closeEditor(false);
   }
   function reset() {
     closeEditor(true); closeComment(true);
     if (narr) narr.dirty = false;
-    pos = null; restorePos = null; frameReloading = false; info = null; target = null; pinList = []; pending = null; flash = null;
+    pos = null; restorePos = null; going = null; frameReloading = false; info = null; target = null; pinList = []; pending = null; flash = null;
     if (drawer) { drawer.remove(); drawer = null; narr = null; }
     narrOpen = false; editOn = false; toolMode = null;
     if (cpanel) { cpanel.remove(); cpanel = null; } commentsOpen = false;

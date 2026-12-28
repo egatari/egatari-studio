@@ -174,6 +174,14 @@ export async function testAppSlides({ browser, BASE, ok, watch, work, shotDir })
           new MutationObserver((_, ob) => { ob.disconnect(); setTimeout(() => { window.__lateReady++; window.dispatchEvent(new MessageEvent('message', { data: window.__lastReady, source: document.getElementById('preview').contentWindow })); }, 0); })
             .observe(document.getElementById('preview'), { attributes: true, attributeFilter: ['srcdoc'] });
         });
+        // 足した後の読み込みの ready が届くときに、もう一度読み込み直す：足す前の位置に戻らない（これも下の landed が確かめる）。
+        // title-body は ready を使う前、two-cols は使った後（goto を送って、着いた知らせがまだのとき）
+        if (kind === 'title-body' || kind === 'two-cols') await page.evaluate((after) => {
+          window.__extraReload = 0;
+          const on = (e) => { const m = e.data; if (!m || m.type !== 'edit-hint' || m.kind !== 'ready' || e.source !== document.getElementById('preview').contentWindow) return;
+            window.removeEventListener('message', on, true); window.__extraReload++; if (after) setTimeout(() => window.__APP_TEST.reloadPreview(), 0); else window.__APP_TEST.reloadPreview(); };
+          window.addEventListener('message', on, true);
+        }, kind === 'two-cols');
         await clickMenuOpen(page, '#sl-add');
         await clickMenuItem(page, `#sl-add-${kind}`);
         // 1 ファイル：最初の編集の前に権利の確認（format spec §7.3）
@@ -204,6 +212,7 @@ export async function testAppSlides({ browser, BASE, ok, watch, work, shotDir })
           `${tag}: add "${kind}": no errors; the new slide gets the template warnings only (template text 1, placeholder narration ${nSteps})${errs.length || mine.length !== nSteps + 1 ? ' ' + JSON.stringify([errs, mine]) : ''}`);
         ok(sec.every((g) => g.turns.length === 1 && g.turns[0].raw.startsWith('✎ ')), `${tag}: add "${kind}": every placeholder line starts with the fixed mark "✎ "`);
         if (kind === 'section') ok(await page.evaluate(() => window.__lateReady === 1 && window.__lastReady && window.__lastReady.kind === 'ready'), `${tag}: a late "ready" from the previous load was delivered during this add`);
+        if (kind === 'title-body' || kind === 'two-cols') ok(await page.evaluate(() => window.__extraReload === 1), `${tag}: add "${kind}": the preview was reloaded once more during this add`);
         if (kind === 'title-body') ok(/挿入しました/.test(await announced()), `${tag}: the add is announced (aria-live)`);
         added.push(id);
         if (mode === 'folder' && kind === 'figure') await shot('slides-add.png');
