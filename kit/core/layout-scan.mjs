@@ -71,8 +71,10 @@ export function layoutScan(s, o) {
 
   // ---------------------------------------------------------------- 属性に書かれたパーツのデータ（partDataAttr）
   // パーツは宣言した属性（static props）だけを読む。データの項目を属性に書くと（<m-bars line='{…}'>）、その項目は知らせもなく消える。
-  // 宣言にない属性で、名前がデータのいちばん外の項目と同じか、値が JSON の object・配列のものを知らせる。どの要素にもある属性と data-*・aria-* は見ない
+  // 宣言にない属性で、名前がデータのいちばん外の項目と同じか、値が JSON の object・配列のものを知らせる。どの要素にもある属性と data-*・aria-* は見ない。
+  // 値が空か true か名前と同じ（<m-bars line>）で、同じ項目が子の JSON にあれば、内容は描かれているので知らせない
   const GLOBAL = ['id', 'class', 'style', 'title', 'lang', 'dir', 'role', 'hidden', 'tabindex', 'slot', 'part', 'steps', 'step', 'at'];
+  const dataOf = (el) => { const j = [...el.children].find((x) => x.localName === 'script' && x.type === 'application/json'); try { return Object(j && JSON.parse(j.textContent)); } catch { return {}; } };
   for (const el of s.querySelectorAll('*')) {
     if (!el.localName.includes('-')) continue;
     const C = el.constructor, props = C && C.props, sh = (C && C.shape) || {};
@@ -83,6 +85,7 @@ export function layoutScan(s, o) {
       const n = at.name.toLowerCase();
       if (known.includes(n) || GLOBAL.includes(n) || /^(data-|aria-|on)/.test(n)) continue;
       const field = fields.find((x) => x.toLowerCase() === n);
+      if (field && ['', 'true', n].includes(at.value.trim().toLowerCase()) && dataOf(el)[field] !== undefined) continue;
       let json = false;
       if (/^\s*[[{]/.test(at.value)) { try { json = typeof JSON.parse(at.value) === 'object'; } catch { /* JSON ではない */ } }
       if (field || json) hit.push({ name: at.name, field: field || null });
