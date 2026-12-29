@@ -11,7 +11,7 @@
 
    **同梱のプレーヤー。** ファイルは `player` {name, version} を持つ（形式の仕様 §4.1）。`kit/player.json` に Egatari Player のバージョン、`kit/player.lock.json` に最後にリリースしたプレーヤーのバージョンと SHA-256（`kit/core/player.mjs` の `PLAYER_FILES` のファイル：`kit/deck.js` とそれが入れる `kit/core` のモジュール、`presenter.js`・`tools.js`・`shape.js`、実行系の CSS、ライブのプレーヤー）がある。本の組版の CSS（`kit/core/article-render.mjs` の `ARTICLE_CSS`）は、テーマやスライドの CSS と同じく、組み立てが教材の中に書き出すものなので、プレーヤーのハッシュではなく `generator` のバージョンで区別する。プレーヤーのファイルが lock と同じ組み立てはバージョンをそのまま書き、ほかは `<版>+dev.<commit>`（git がなければ `+dev`）を書く。候補のタグを付ける前に `npm run player:check -- --strict` を走らせ、前のリリースからプレーヤーが変わっていれば `npm run player:bump -- patch|minor|major`（最初のリリースは `major` で 1.0.0）、`changes/player-<版>.md` を書き足し、`npm run gen:check` してコミットする（候補のファイルがバージョンをそのまま持つように）。ブランチでは `npm run player:check` は知らせるだけ。
 
-   **仕様の日付のバージョン。** 候補のタグを付ける前に、`vendor/egatari-spec` が egatari-spec の最新の `wd-*` のバージョンと同じであること（`vendor/egatari-spec/SOURCE.json` に `"snapshot": "wd-YYYY-MM-DD"` があり、`node tools/spec-snapshot.mjs --check` が `ok` と出す）。写すには `node tools/sync-spec.mjs <仕様の clone> --ref wd-YYYY-MM-DD`。最新のバージョンのあとで仕様が変わっていたら、先に仕様の担当者に新しいバージョンを切ってもらう。
+   **仕様の写し。** 候補のタグを付ける前に、`vendor/egatari-spec` が egatari-spec のタグと同じであること：最新のリリース（`v1.1.0`）か、その後の作業草案（`wd-YYYY-MM-DD`）。`vendor/egatari-spec/SOURCE.json` の `"snapshot"` がタグの名前で、`node tools/spec-snapshot.mjs --check` が `ok` と出す。写すには `node tools/sync-spec.mjs <仕様の clone> --ref v1.1.0`。最新のタグのあとで仕様が変わっていたら、先に仕様の担当者に新しいタグを付けてもらう。
 
    **字の切り出しのツール。** `harfbuzzjs` と `wawoff2` は `package.json` でバージョンをちょうどに固定する（`kit/core/font-subset-core.mjs` の `SUBSET_PINS`）。これらと `@fontsource` の包みが、埋め込む字のバイトを決める。バージョンを上げると出力が変わる（KaTeX のバージョンを上げるのと同じ）：`SUBSET_PINS` と `tools/test-font-subset.mjs` の固定した sha256 を直し（`PRINT_PINS=1 node tools/test-font-subset.mjs` で出る）、`changes/` に書く。
 
@@ -62,7 +62,7 @@
    git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z
    ```
 
-7. **リリースの説明**を CHANGELOG の節から作る。v0.7.0 からは、冒頭に短い要約（作成者・参加者・配る人にとって何が変わったか、2〜5 行）と入れ方（`npx egatari@X.Y.Z`、編集アプリ https://studio.egatari.org/ 、下の make スキルの ZIP）を書き、その後に CHANGELOG の節を続ける。説明には従う仕様のバージョンを書く：「Egatari 1.0 WD YYYY-MM-DD に従う」（英語では “Follows Egatari 1.0 Working Draft YYYY-MM-DD”）。例外があれば書く。見本のファイル、両言語の make スキルの ZIP（`npm run release:assets` が作る `egatari-make-X.Y.Z-ja.zip` と `egatari-make-X.Y.Z-en.zip`）、編集アプリのサイトを添える。編集アプリのサイト `editor-site-vX.Y.Z.tar.gz` はこのリリースの `dist/` で、タグの一時的な git worktree で組む。後の deploy がこれを `/vX.Y.Z/` に置き、説明の sha256 の行と合うか確かめる（[docs/editor.ja.md](docs/editor.ja.md#バージョンごとの-url凍結したコピー)）：
+7. **リリースの説明**を CHANGELOG の節から作る。v0.7.0 からは、冒頭に短い要約（作成者・参加者・配る人にとって何が変わったか、2〜5 行）と入れ方（`npx egatari@X.Y.Z`、編集アプリ https://studio.egatari.org/ 、下の make スキルの ZIP）を書き、その後に CHANGELOG の節を続ける。説明には従う仕様のバージョンを書く：「Egatari 1.1（egatari-spec v1.1.0）に従う」（英語では “Follows Egatari 1.1 (egatari-spec v1.1.0)”）。例外があれば書く。見本のファイル、両言語の make スキルの ZIP（`npm run release:assets` が作る `egatari-make-X.Y.Z-ja.zip` と `egatari-make-X.Y.Z-en.zip`）、編集アプリのサイトを添える。編集アプリのサイト `editor-site-vX.Y.Z.tar.gz` はこのリリースの `dist/` で、タグの一時的な git worktree で組む。後の deploy がこれを `/vX.Y.Z/` に置き、説明の sha256 の行と合うか確かめる（[docs/editor.ja.md](docs/editor.ja.md#バージョンごとの-url凍結したコピー)）：
 
    ```bash
    awk '/^## \[X\.Y\.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > /tmp/notes.md
