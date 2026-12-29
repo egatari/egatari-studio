@@ -254,6 +254,10 @@ ok(`ja packs byte-identical to v0.6.6 (${V066.slice(0, 8)}) apart from the versi
       assert.ok(re.test(cur.ja.common), what);
       cur.ja.common = cur.ja.common.replace(re, '');
     }
+    // v0.8.0：R-marks に、印のラベル（吹き出し、`{mark:ID|label=…}`）の 1 文を足した（contract §7）。同じく外して比べる
+    const LABEL_JA = / 吹き出し：[^\n]*(?=\n)/;
+    assert.ok(cur.ja.common.split('\n').some((l) => l.startsWith('- **R-marks** ') && LABEL_JA.test(l + '\n')), 'the ja mark label sentence');
+    cur.ja.common = cur.ja.common.replace(LABEL_JA, '');
     // §6 は v0.6.6 のものを入れ、古い側と同じ言い換え（FOLLOW）を組み立てた後の §6 に掛ける（例の文はパーツの印を外した後でないと FOLLOW に合わない）
     cur.ja.common = cur.ja.common.slice(0, cur.ja.common.indexOf('## 6.')) + oldData.ja.common.slice(oldData.ja.common.indexOf('## 6.'));
     // 言い換えを掛けるのは §6 だけ（セットの指示と「# 頼みたいこと」には掛けない。掛けると、新しい側が古い言い方に戻っても見逃す）
