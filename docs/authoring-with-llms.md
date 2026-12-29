@@ -20,25 +20,25 @@ For a free AI chatbot, choose the light instructions in the editor’s “New”
 
 A registered pack does not update itself. Its first lines say **Pack version: …**; after the editor is updated, compare that with a freshly copied pack and replace the registered one when they differ. The make skill (`plugins/egatari/skills/make/`) is generated from the same source. It writes the two files; the separate studio skill (`skills/studio/`) guides local quality checks, builds and adding audio.
 
-This file and the part set packs together are the **full pack**: the standards, the output format and every standard and specialized part (extra parts, used only for very particular material, are never in the pack). This file always describes the standard parts. Each **part set pack** adds the specialized parts of one kind of material: [stats](llm-parts/stats.md) (`m-boxplot`, `m-heatmap`, `m-hist`, `m-seq`); [data](llm-parts/data.md) (`m-balance`, `m-ci`, `m-code`, `m-folds`, `m-mapping`, `m-sampling`); [algo](llm-parts/algo.md) (`m-network`); [ml](llm-parts/ml.md) (`m-classify2d`, `m-contour`, `m-nnet`); [math](llm-parts/math.md) (`m-construct`, `m-hissan`, `m-numberline`, `m-sweep`, `m-tape`); [maps](llm-parts/maps.md) (`m-map-japan`, `m-map-world`); [kokugo](llm-parts/kokugo.md) (`m-gendai`, `m-kanbun`, `m-kobun`); [english](llm-parts/english.md) (`m-syntax`); [music](llm-parts/music.md) (`m-keyboard`, `m-score`); [business](llm-parts/business.md) (`m-diverge`, `m-market`); [tools](llm-parts/tools.md) (`m-callout`, `m-checklist`, `m-fieldmap`, `m-focus`, `m-numeric`, `m-order`, `m-scroll`, `m-timer`); [science](llm-parts/science.md) (`m-orbit`, `m-particles`). The editor's New… copies the standard parts and the sets of the parts ticked in its parts list; in the light instructions, the standard parts other than the four core ones get only their one-line catalogue entry (`m-predict` is described in full too when New… step 1 is Teaching or “Predict, then check” is ticked in step 4), so that every standard part fits the light instructions' limit: 45 KB and 31,000 for the paste length (UTF-16 code units plus line feeds, about where Gemini cuts a paste), whichever is reached first. `node kit/llm-pack.mjs --sets stats,math --lang en` prints the light instructions with those sets; add `--plan paid` to describe every part in full, and `--sets all --plan paid` for the full pack. Sizes (KB = UTF-8 bytes / 1024; paste length = UTF-16 code units + line feeds, since a paste may arrive with CRLF):
+This file and the part set packs together are the **full pack**: the standards, the output format and every standard and specialized part (extra parts, used only for very particular material, are never in the pack). This file always describes the standard parts. Each **part set pack** adds the specialized parts of one kind of material: [stats](llm-parts/stats.md) (`m-boxplot`, `m-heatmap`, `m-hist`, `m-seq`); [data](llm-parts/data.md) (`m-balance`, `m-ci`, `m-code`, `m-folds`, `m-mapping`, `m-sampling`); [algo](llm-parts/algo.md) (`m-network`); [ml](llm-parts/ml.md) (`m-classify2d`, `m-contour`, `m-nnet`); [math](llm-parts/math.md) (`m-construct`, `m-hissan`, `m-numberline`, `m-sweep`, `m-tape`); [maps](llm-parts/maps.md) (`m-map-japan`, `m-map-world`); [kokugo](llm-parts/kokugo.md) (`m-gendai`, `m-kanbun`, `m-kobun`); [english](llm-parts/english.md) (`m-syntax`); [music](llm-parts/music.md) (`m-keyboard`, `m-score`); [business](llm-parts/business.md) (`m-diverge`, `m-market`); [tools](llm-parts/tools.md) (`m-callout`, `m-chat`, `m-chat-choice`, `m-checklist`, `m-fieldmap`, `m-focus`, `m-numeric`, `m-order`, `m-scroll`, `m-timer`); [science](llm-parts/science.md) (`m-orbit`, `m-particles`). The editor's New… copies the standard parts and the sets of the parts ticked in its parts list; in the light instructions, the standard parts other than the four core ones get only their one-line catalogue entry (`m-predict` is described in full too when New… step 1 is Teaching or “Predict, then check” is ticked in step 4), so that every standard part fits the light instructions' limit: 45 KB and 31,000 for the paste length (UTF-16 code units plus line feeds, about where Gemini cuts a paste), whichever is reached first. `node kit/llm-pack.mjs --sets stats,math --lang en` prints the light instructions with those sets; add `--plan paid` to describe every part in full, and `--sets all --plan paid` for the full pack. Sizes (KB = UTF-8 bytes / 1024; paste length = UTF-16 code units + line feeds, since a paste may arrive with CRLF):
 
 | Pack | Size | Cap | Paste length | Cap |
 |---|---:|---:|---:|---:|
-| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.4 KB | 45 KB | 30,188 | 31,000 |
-| Light instructions: standard + stats (the core four shortened too; m-seq, m-heatmap shortened to one catalogue line) | 31.7 KB | 45 KB | 30,801 | 31,000 |
-| Light instructions: standard + data (the core four shortened too) | 29.7 KB | 45 KB | 30,458 | 31,000 |
-| Light instructions: standard + algo (the core four shortened too) | 26.9 KB | 45 KB | 27,533 | 31,000 |
-| Light instructions: standard + ml (the core four shortened too) | 28.6 KB | 45 KB | 29,267 | 31,000 |
-| Light instructions: standard + math (the core four shortened too; m-construct, m-numberline, m-hissan, m-tape shortened to one catalogue line) | 31.2 KB | 45 KB | 30,679 | 31,000 |
-| Light instructions: standard + maps (the core four shortened too) | 32.0 KB | 45 KB | 30,974 | 31,000 |
-| Light instructions: standard + kokugo (the core four shortened too; m-gendai shortened to one catalogue line) | 32.8 KB | 45 KB | 30,650 | 31,000 |
-| Light instructions: standard + english (the core four shortened too) | 26.9 KB | 45 KB | 27,072 | 31,000 |
-| Light instructions: standard + music (the core four shortened too) | 28.5 KB | 45 KB | 28,202 | 31,000 |
-| Light instructions: standard + business (the core four shortened too) | 29.6 KB | 45 KB | 29,382 | 31,000 |
-| Light instructions: standard + tools (the core four shortened too; m-fieldmap, m-focus, m-order, m-numeric, m-scroll, m-timer shortened to one catalogue line) | 29.9 KB | 45 KB | 30,461 | 31,000 |
-| Light instructions: standard + science (the core four shortened too; m-orbit shortened to one catalogue line) | 32.5 KB | 45 KB | 29,925 | 31,000 |
-| Detailed instructions: every standard part | 56.4 KB | 150 KB | — | — |
-| Detailed instructions: every part set (this file and every set pack) | 136.6 KB | 150 KB | — | — |
+| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.4 KB | 45 KB | 30,134 | 31,000 |
+| Light instructions: standard + stats (the core four shortened too; m-seq, m-heatmap shortened to one catalogue line) | 31.7 KB | 45 KB | 30,821 | 31,000 |
+| Light instructions: standard + data (the core four shortened too) | 29.8 KB | 45 KB | 30,478 | 31,000 |
+| Light instructions: standard + algo (the core four shortened too) | 26.9 KB | 45 KB | 27,553 | 31,000 |
+| Light instructions: standard + ml (the core four shortened too) | 28.6 KB | 45 KB | 29,287 | 31,000 |
+| Light instructions: standard + math (the core four shortened too; m-construct, m-numberline, m-hissan, m-tape shortened to one catalogue line) | 31.2 KB | 45 KB | 30,699 | 31,000 |
+| Light instructions: standard + maps (the core four shortened too) | 32.0 KB | 45 KB | 30,994 | 31,000 |
+| Light instructions: standard + kokugo (the core four shortened too; m-gendai shortened to one catalogue line) | 32.9 KB | 45 KB | 30,670 | 31,000 |
+| Light instructions: standard + english (the core four shortened too) | 26.9 KB | 45 KB | 27,092 | 31,000 |
+| Light instructions: standard + music (the core four shortened too) | 28.5 KB | 45 KB | 28,222 | 31,000 |
+| Light instructions: standard + business (the core four shortened too) | 29.6 KB | 45 KB | 29,402 | 31,000 |
+| Light instructions: standard + tools (the core four shortened too; m-fieldmap, m-focus, m-order, m-numeric, m-scroll, m-timer, m-checklist, m-callout shortened to one catalogue line) | 30.4 KB | 45 KB | 30,962 | 31,000 |
+| Light instructions: standard + science (the core four shortened too; m-orbit shortened to one catalogue line) | 32.5 KB | 45 KB | 29,945 | 31,000 |
+| Detailed instructions: every standard part | 57.5 KB | 150 KB | — | — |
+| Detailed instructions: every part set (this file and every set pack) | 139.8 KB | 150 KB | — | — |
 
 All of them are generated by `node tools/make-llm-guide.mjs` from [contract.md](contract.md), the part READMEs and `tools/llm-guide/`; do not edit them by hand.
 
@@ -48,7 +48,7 @@ The Expert/Novice dialogue of R-dialogue (written only when asked for) follows t
 
 # Instructions for the AI
 
-Pack version: `35cc391f`
+Pack version: `555450da`
 
 You will write one short **Egatari file**: HTML slides with step-by-step reveals (`deck.html`) and a spoken script for it (`narration.md`). Both are built and quality-checked automatically; only what is described here is available. Write slides and script in the language the user asks for. Standards have ids such as **R-fit**; a fix request names the standards a draft broke. The user's request is in **What I want** at the end (or in the conversation before it): choose sensibly for any field that is empty or missing, and if both A and B are left, follow the one with content.
 
@@ -151,7 +151,7 @@ You will write one short **Egatari file**: HTML slides with step-by-step reveals
 
 Some parts are not included in these instructions. Do not use them; if one would fit, say in a one-line note what you would show (the author can add parts when making a new file).
 
-Each part's description (pinned version): https://github.com/egatari/components/blob/v2.28.1/components/<name>/README.md (the name without `m-`)
+Each part's description (pinned version): https://github.com/egatari/components/blob/v2.29.0/components/<name>/README.md (the name without `m-`)
 
 - **R-whole** Lists, KPI cards and pies are shown whole; do not reveal them line by line unless the script discusses each item in turn (for a list, give it one `data-step` or put `nostep` on the slide).
 
@@ -180,7 +180,7 @@ Standard parts fit any file; a part set after §6 adds the parts for its materia
 
 | part | what it shows | steps | data shape |
 |---|---|---|---|
-| `<m-bars>` | Bars grow from 0 by step (vertical, horizontal, grouped, stacked); axis max can widen | max group/scale step (default 1 group per step) | `{groups:[{label?,value?:num,values?:num[],err?:num\|any[],step?,at?,tone?} (value or values),…],sig?:{from:int,to:int,group?:int,label?,step?}[],series?:{label?,tone?}[],scale?:{step,max?:num,at?}[],max?:num}` |
+| `<m-bars>` | Bars grow from 0 by step (vertical, horizontal, grouped, stacked, climate graph, population pyramid); axis max can widen | max group/scale step (default 1 group per step) | `{groups:[{label?,value?:num,values?:num[],err?:num\|any[],step?,at?,tone?,show?:"value"} (value or values),…],line?:{label,unit:str,values:(num\|null)[],range?:[num,num],digits?:int,tone?,step?},sig?:{from:int,to:int,group?:int,label?,step?}[],series?:{label?,tone?}[],scale?:{step,max?:num,at?}[],max?:num}` |
 | `<m-cards>` | Icon cards in a row or 2 rows, by step; arrows for order | largest card step (default 1 card = 1 step) | `{cards:{n?:str,icon?:str,title:str,text?:str,step?,tone?}[]}` |
 | `<m-compare>` | Table comparing 2–3 things: one column, the other, then row differences | columns + 1 (diff step, if any diff/better) | `{sides:{label,tone?,step?}[],rows:{label?,values:(str\|num)[],diff?:str,better?:int}[]}` |
 | `<m-contrast>` | Positioning figure: per question, earlier vs this work's answer (unknown dashed), or assumption chips with this work's dropped and added; by step | answers: questions → earlier answers → arrows and this work (order="row": per row). assumptions: studies → this work kept, dropped → added → yields. order="whole": 1 | `{kind?:"answers"\|"assumptions",heads?:[str,str,str],selfLabel?:str,rows?:{q:str,after:str,basis?:str,before:{text?:str,by?:str,unknown?:bool,near?:str}}[],studies?:{label,chips:str[],result:str}[],self?:{dropped?:str[],kept?:str[],added?:str[],result:str}}` — answers: rows [{"q", "before": {"text", "by"} or {"unknown": true, "near"}, "after", "basis"?}]. assumptions: studies [{"label", "chips", "result"}], self {"kept", "dropped", "added", "result"} |
@@ -217,6 +217,7 @@ Data example (child `<script type="application/json">`): `{"series":[{"label":"S
 | `al` | string | `""` | axis title |
 | `stack` | bool | `false` | stack values; "percent" = 100 % |
 | `mark` | string | `"bar"` | bar or dot (a point with its error bar) |
+| `mirror` | bool | `false` | 2 series back to back |
 
 For quantities shown and compared one at a time: yearly sales, ranked answers, before/after.
 
@@ -227,6 +228,10 @@ For quantities shown and compared one at a time: yearly sales, ranked answers, b
 - scale: `[{"step": 3, "max": 27, "at": 0.4}]`: the max moves to `max` over `zoom` s; the old range stays as a faint band; taller bars stop at the top and grow as it widens
 - `orient="h"`: names left, values right; `ticks="false"` for ranks
 - `stack="true"` (`"percent"` = 100 %): a group's `values` in one bar; total at the end, values inside segments; values ≥ 0
+
+- Climate graph: `"line": {"label": "Temperature", "unit": "°C", "values": [3.2, …], "range": [-10, 30]}` over bars (with `al`, `unit`); line axis left, bar axis right; one value per group (`null` = gap); drawn one step after the bars (`step`). Same `max` and `range` across cities. Only for charts read this way by convention; otherwise use two charts
+- Population pyramid: `mirror="true"`, 2 series, positive values; **the first group is at the bottom** (youngest first, unlike `orient="h"`); all in step 1. Same `max` across charts
+- `line` and `mirror` hide values except in groups with `"show": "value"`
 
 Notes
 
@@ -330,6 +335,7 @@ Data example (child `<script type="application/json">`): `[{"label":"Demand D","
 | `yf` | number |  | y tick decimals |
 | `xl` | string | `""` | x title |
 | `yl` | string | `""` | y title |
+| `equal` | bool | `false` | equal units |
 | `n` | number | `300` | samples |
 | `lw` | number | `3.5` | line width |
 | `size` | number | `0` | text px (≥ 24; 0 = default) |
@@ -347,6 +353,8 @@ Series: a JSON array in a child script. One series = one step; same `step` = tog
 | `dash` | dashed |
 | `area` / `areaLabel` | shaded span `[a, b]` (several; null = edge), labels |
 | `labelAt` / `anchor` / `dx` / `dy` / `ly` | name at x = `labelAt` (default: end); `anchor` `right` `left` `above` `below`; `ly` = y |
+
+`equal`: x and y units equally long (a square for 0–1). For calibration, ROC; text beside. Keep line names short: they go to the right of the axes.
 
 Text ticks: `xt='["Apr","May"]'` (x = 1, 2) or `[[0, "FY2023"], …]`.
 
@@ -552,6 +560,7 @@ Data example (child `<script type="application/json">`): `{"series":[{"label":"S
 | `yf` | number |  | y tick decimals |
 | `xl` | string | `""` | x title |
 | `yl` | string | `""` | y title |
+| `equal` | bool | `false` | equal units |
 | `r` | number | `9` | point radius px |
 
 Relation of two quantities (heat vs sales). Points, then trend.
@@ -565,6 +574,7 @@ Relation of two quantities (heat vs sales). Points, then trend.
   - `step`: default after the last series
   - Clipped to the plot; lines outside reported. Vertical `pts`: `{a}` `{b}` empty; `{r}` only for fits
 - Axes: `xr` `yr` range, `xt` `yt` ticks, `xf` `yf` decimals, `xl` `yl` titles; range/ticks auto if omitted
+- `equal`: x and y units equally long. Predicted vs actual: same `xr`, `yr` (square), diagonal = `trend` `pts`, text beside
 - `variant`: `fade`, `sweep`, `grow`
 - Show later steps faintly (`ctx.preview`): later points and lines faint
 

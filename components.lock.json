@@ -115,7 +115,8 @@
         "2.0.3",
         "2.1.0",
         "2.1.1",
-        "2.1.2"
+        "2.1.2",
+        "2.2.0"
       ],
       "sha256": {
         "1.0.0": "98fa3cd96d3e6ef5af64815d307ded17b9afcab87f4798c9b6eca6a1bd4b4c09",
@@ -146,7 +147,8 @@
         "2.0.3": "03b81df37c3af09772e244721fc082940c595d01b4e676f7e6116cd0ebdc917d",
         "2.1.0": "0d2d14c89f217d82946c3bacb7d9a48a3df8a0aac0c11ea2e8f6edf0f35b165d",
         "2.1.1": "987443368820f43c9ff70b2a172e6f7c75294ebc03ff3484614b48ca5e4f7f75",
-        "2.1.2": "c4298578678762eb9902f0b3dac8fda0bcbe21cae076c66ad6b77ab5beba9fef"
+        "2.1.2": "c4298578678762eb9902f0b3dac8fda0bcbe21cae076c66ad6b77ab5beba9fef",
+        "2.2.0": "11cb5952e725edd4e443d49ef2512ed342bf98a3de753be9d853b08001015df0"
       },
       "crlfSha256": {
         "1.0.0": "bb4a4fcc01c79ecadabc59e210741f5d9fba0a5e891057dda4104b2029a16b92",
@@ -201,7 +203,8 @@
         "2.0.3": "12b1b32eb3a75e9f11eff407b7876473674ae996d7ce276e2ab6ffaf41ad4376",
         "2.1.0": "6e9d8d26ba0427f26a8143ecaf1ff3a3fec1a6cb114ef5feed15a62f6a6e77c2",
         "2.1.1": "90415da5ad04e1944258e29c929c5de65c8152c829414e911ba55a84ac89f348",
-        "2.1.2": "c6d7fba8a4a49448680aa9eafb7ed6061e4f75e47abaa3abbe9cd64b62e80c3c"
+        "2.1.2": "c6d7fba8a4a49448680aa9eafb7ed6061e4f75e47abaa3abbe9cd64b62e80c3c",
+        "2.2.0": "35a926342779e19412e95e53dc26c7d50cb0e35b2b289ba60d25fa2654d92fd5"
       }
     },
     "base": {
@@ -708,7 +711,8 @@
         "2.3.0",
         "2.3.1",
         "2.4.0",
-        "2.4.1"
+        "2.4.1",
+        "2.5.0"
       ],
       "sha256": {
         "1.0.0": "87140b4461fe1595514c712cf1a0c87b0e7fe4607138702df4d950dd6984144c",
@@ -743,7 +747,8 @@
         "2.3.0": "82f1709940274bc27835e072a54e9750feb219dd521051dd0ce3c90898444f31",
         "2.3.1": "a0ea0cc418325f42295f989047098bff3b48f64ea5f06921ccd7e65f889220d8",
         "2.4.0": "f2872e3984125b1539a6385df781bbbe8407045c101ce8d5fe810c36b879c1a7",
-        "2.4.1": "c91b53581390b7271fedd71a6d32fec6345c378dab5653455b018f82f8c661bc"
+        "2.4.1": "c91b53581390b7271fedd71a6d32fec6345c378dab5653455b018f82f8c661bc",
+        "2.5.0": "0e421d23f0034162ae4d66ffc8ab49952b497c87e4f0effc5c33b30feb0ef197"
       },
       "crlfSha256": {
         "1.0.0": "39e1b134ad1c6a99cb3b108953e05c29b703473babc575bf09e201fcf17eaac9",
@@ -802,7 +807,8 @@
         "2.3.0": "2c68c355d60fdc879728c39245b7cf964b193628b63e9ab87df09c6bc2bfa7d3",
         "2.3.1": "2fd81df4107ecb28c0dcecfdb3fd8fb9a474b5a7e0aeb16d8c0c6b1275c3a178",
         "2.4.0": "3be5f64deb1951327b614b29a9b632878fab362687c76e3f48f3af1d1ebbb1cf",
-        "2.4.1": "efd7b3aaf7b8800d520de7735650d0896bf3fdcb6f9467af7062dcdfc774bfb8"
+        "2.4.1": "efd7b3aaf7b8800d520de7735650d0896bf3fdcb6f9467af7062dcdfc774bfb8",
+        "2.5.0": "2bf2032e16d786db915328b281ca433356635a06571aaf6f03f6b0db9e8741f5"
       }
     },
     "cycle": {
@@ -2762,7 +2768,8 @@
         "2.0.5",
         "2.0.6",
         "2.1.0",
-        "2.1.1"
+        "2.1.1",
+        "2.2.0"
       ],
       "sha256": {
         "1.2.0": "d30ca0a69f953cfc8a3da2fb37bc014fd866ffa8cd252e5e1110b51b0df6071f",
@@ -2790,7 +2797,8 @@
         "2.0.5": "12b5d44228efd91cd4bf808b720a8260ec1bbb39a7138efbd92996a2c5791fa3",
         "2.0.6": "34a4dab0ad408e6ffea10727db941bd0d7ccea80a0810626189d56b9ef8d277b",
         "2.1.0": "de567bb285f54b6bd990b06d1d0790aaca6fdfaeac0f82fe4b5758503d45e87a",
-        "2.1.1": "266be61829a56a6fe201540f931add05747a123e7d2d5036d553735f1aa72c25"
+        "2.1.1": "266be61829a56a6fe201540f931add05747a123e7d2d5036d553735f1aa72c25",
+        "2.2.0": "4ea3dc766a2d7f136b9122ecb0609d38ba57684bca6bc54af4ff18634239c370"
       },
       "crlfSha256": {
         "1.2.0": "26d1a172a673f6c8770c3f0cc2168970970f42b507983a9a2af84f3c031e272a",
@@ -2837,7 +2845,8 @@
         "2.0.5": "f9159c87fa998487787f738fdfab52aa2483f52f170fc258840b127f6ed06051",
         "2.0.6": "8beed7e471fa0d6b801b5c540f69ab77220e228c58ff16b0bc2b1a6eef30800e",
         "2.1.0": "07479cb6e5194a01b2a8a9029f3646060f0dbb673f2737d2132738af2eb379e5",
-        "2.1.1": "0a113b9acd3d32d672fb57d90564dc01e7de50127474c49346d0b64a57c3ebf1"
+        "2.1.1": "0a113b9acd3d32d672fb57d90564dc01e7de50127474c49346d0b64a57c3ebf1",
+        "2.2.0": "52c32167f92b6c5aa04f145351c7b57c1a96fa02e9d08a54e01a9abb31cce0d5"
       }
     },
     "score": {
@@ -4211,15 +4220,18 @@
       "default": "2.0.0",
       "versions": [
         "2.0.0",
-        "2.0.1"
+        "2.0.1",
+        "2.1.0"
       ],
       "sha256": {
         "2.0.0": "60ae30fcbdd0e3361bd5c6523ef85c5f9a5209c972c4592e541d310c8e2b648a",
-        "2.0.1": "f37f19df5c68db24765f44e426352e589e1fc825da4234ee93fe88fc4d91d348"
+        "2.0.1": "f37f19df5c68db24765f44e426352e589e1fc825da4234ee93fe88fc4d91d348",
+        "2.1.0": "2b51586c6539eb85ab2b6a70229e26ab4ba0441da823e018c7214c8ccdb9a394"
       },
       "content": {
         "2.0.0": "25e82657b746d2d31ff034e43bb8f2bdb184c4c16a666485f8107a805dc21501",
-        "2.0.1": "119a3511739f9977b6fb02f6ec765d5eacf1a51193504e95811f13dfb97d3826"
+        "2.0.1": "119a3511739f9977b6fb02f6ec765d5eacf1a51193504e95811f13dfb97d3826",
+        "2.1.0": "8768a55febe8260236764ff8189824846a2c51a72c24d9c377b114b9dd848cff"
       },
       "catalogue": "2"
     },
@@ -4280,26 +4292,84 @@
     "molecule": {
       "default": "2.0.0",
       "versions": [
-        "2.0.0"
+        "2.0.0",
+        "2.1.0"
       ],
       "sha256": {
-        "2.0.0": "df205d637eafbaaa2dd371b40344b27f1af477483ee886e16a8052c63a1c8854"
+        "2.0.0": "df205d637eafbaaa2dd371b40344b27f1af477483ee886e16a8052c63a1c8854",
+        "2.1.0": "948bf2c864c585b4ff7e4594115a023fd16ed877994b265c1784b355bd8d3257"
       },
       "content": {
-        "2.0.0": "72f809603e22d668cb44da1a37ef1e491b34617ab60ed26bf157041a724dc2c1"
+        "2.0.0": "72f809603e22d668cb44da1a37ef1e491b34617ab60ed26bf157041a724dc2c1",
+        "2.1.0": "be7069dc05d10c68a07205c2ba21fbaa7aa2d703c6a5f6246ead7e4f377dc39d"
       },
       "catalogue": "2"
     },
     "view3d": {
       "default": "1.0.0",
       "versions": [
+        "1.0.0",
+        "1.1.0"
+      ],
+      "sha256": {
+        "1.0.0": "ef9002a1e66cf52f5e12859eccf4bf73abd04cbc165f2d614bb7cd4f042986ca",
+        "1.1.0": "004b74dbefb2d7a2bbd5d7d93016bdb706c6013940a3c9829e61e2b82f89940b"
+      },
+      "content": {
+        "1.0.0": "cdd96209abaca597e0e0445d79a44b56246433a088843c626fe5839fd320ff7d",
+        "1.1.0": "a2f2dd2040d13dfeca9146cfb5f9ab2fb5e4c7a9da491ea8f6bcd2eb122d4eb6"
+      },
+      "catalogue": "2"
+    },
+    "chat": {
+      "default": "2.0.0",
+      "versions": [
+        "2.0.0"
+      ],
+      "sha256": {
+        "2.0.0": "73c03ed3c9bf95a53af877edbc2b216c8ccdfdf8b89ed472018f13f1bd454eae"
+      },
+      "content": {
+        "2.0.0": "45c8e3c32bb93425c53196b1485f0d071b7e65c2902ac6abac0bfa7b52452466"
+      },
+      "catalogue": "2"
+    },
+    "chat-choice": {
+      "default": "2.0.0",
+      "versions": [
+        "2.0.0"
+      ],
+      "sha256": {
+        "2.0.0": "0411707753222f146fd5e0a64b5c3838c072f9be544c560ec035cb780ca7ea4e"
+      },
+      "content": {
+        "2.0.0": "762d261368a20c8c7209398ccb9370d682cfd5d335533b4b8a69b2b9b5ae2518"
+      },
+      "catalogue": "2"
+    },
+    "chat-core": {
+      "default": "1.0.0",
+      "versions": [
         "1.0.0"
       ],
       "sha256": {
-        "1.0.0": "ef9002a1e66cf52f5e12859eccf4bf73abd04cbc165f2d614bb7cd4f042986ca"
+        "1.0.0": "0e373ad084d4c4dd2f09664de568601674051bdfb8775e2430bc7290a82e4f60"
       },
       "content": {
-        "1.0.0": "cdd96209abaca597e0e0445d79a44b56246433a088843c626fe5839fd320ff7d"
+        "1.0.0": "bc4ac0a0578dd46952b46e1557b102890b66538bf049ba425c98c9b7ba42046e"
+      },
+      "catalogue": "2"
+    },
+    "model3d": {
+      "default": "2.0.0",
+      "versions": [
+        "2.0.0"
+      ],
+      "sha256": {
+        "2.0.0": "2f874d62cdac82392d5ccb796134f85c0d7f26aa2c1919059e59fe7b8299804e"
+      },
+      "content": {
+        "2.0.0": "34fe8f8371260eb1e3e5164c1634e42e24a741c1ab50ae578ebdaa92fcb25ca8"
       },
       "catalogue": "2"
     }

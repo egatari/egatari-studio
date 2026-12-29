@@ -816,11 +816,18 @@ for (const [code, what] of [
   const added2280 = Object.keys(v2280.parts).filter((n) => !(n in v2272.parts)).sort().join(' ');
   ok(Object.keys(v2272.parts).every((n) => v2280.parts[n] === v2272.parts[n]) && added2280 === 'molecule view3d' && v2280.parts.molecule === '2.0.0' && v2280.parts.view3d === '1.0.0',
     `2.28.0: adds ${added2280}; every 2.27.2 part keeps its version`);
-  // 2.28.1：パーツのコードは同じ（版も同じ）。m-molecule の表示名（分子の模型 / Molecule model）を manifest に入れた。既定
+  // 2.28.1：パーツのコードは同じ（版も同じ）。m-molecule の表示名（分子の模型 / Molecule model）を manifest に入れた
   const v2281 = lock2.catalogues['2.28.1'];
-  ok(lock2.default === '2.28.1' && v2281 && v2281.tag === 'v2.28.1' && v2281.tarballSha256 === '73d363af2fd6bbd976a458a36dd3c03279605f61108793a6b60bbe732ed23cd0' && v2281.manifestSha256 === 'ade844fba3b80fb3bf6e4d7366ac0cc85cd46da2491ae09ae7afc46c7075fba5',
-    '2.28.1: the default; pinned to the released tarball and manifest (v2.28.1)');
+  ok(v2281 && v2281.tag === 'v2.28.1' && v2281.tarballSha256 === '73d363af2fd6bbd976a458a36dd3c03279605f61108793a6b60bbe732ed23cd0' && v2281.manifestSha256 === 'ade844fba3b80fb3bf6e4d7366ac0cc85cd46da2491ae09ae7afc46c7075fba5',
+    '2.28.1: pinned to the released tarball and manifest (v2.28.1)');
   ok(JSON.stringify(v2281.parts) === JSON.stringify(v2280.parts), '2.28.1: the same part versions as 2.28.0');
+  // 2.29.0：会話（m-chat・m-chat-choice と土台 chat-core）と 3D モデル（m-model3d、extra）を足し、6 つのパーツの版を上げた。既定
+  const v2290 = lock2.catalogues['2.29.0'];
+  ok(lock2.default === '2.29.0' && v2290 && v2290.tag === 'v2.29.0' && v2290.tarballSha256 === '362fde96593cecc4d2fb3c55a330470bac24c3cce7e49fdcfc237adf52e00d90' && v2290.manifestSha256 === 'd9c0d8aa7ba192acef1415d2cf0071dd34bfec13b081ce8f785399090ae4c112',
+    '2.29.0: the default; pinned to the released tarball and manifest (v2.29.0)');
+  const diff2290 = Object.keys(v2290.parts).filter((n) => v2290.parts[n] !== v2281.parts[n]).sort().map((n) => `${n}@${v2290.parts[n]}`).join(' ');
+  ok(Object.keys(v2281.parts).every((n) => n in v2290.parts) && diff2290 === 'bars@2.2.0 chat@2.0.0 chat-choice@2.0.0 chat-core@1.0.0 curves@2.5.0 model3d@2.0.0 molecule@2.1.0 order@2.1.0 scatter@2.2.0 view3d@1.1.0',
+    `2.29.0: new or changed since 2.28.1: ${diff2290}`);
   // 2.0 のパーツは再生器のグローバル（DECK）を使わない（注釈の外）
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'\\])\/\/.*$/gm, '$1');
   const uses = Object.entries(rc.parts).filter(([n, v]) => /\bDECK\s*\./.test(strip(fs.readFileSync(partFile(n, v), 'utf8')))).map(([n]) => n);

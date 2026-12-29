@@ -761,6 +761,8 @@ export function setupLlm(app) {
     checklist: '<path d="M12 9h15M12 16h15M12 23h15"/><path d="M4 9l2 2 3-4M4 16l2 2 3-4"/><rect x="4" y="21" width="5" height="5" rx=".5"/>',
     // m-callout：画面に番号の丸、引き出し線で横の説明へ
     callout: '<rect x="3" y="6" width="16" height="20" rx="1.5"/><circle cx="8" cy="12" r="2.2"/><circle cx="13" cy="20" r="2.2"/><path d="M10.2 12H23M15.2 20H23M25 12h4M25 20h4"/>',
+    // m-chat・m-chat-choice：左右の吹き出し
+    chat: '<path d="M4 5h15v9H10l-3 3v-3H4z"/><path d="M28 16H13v9h9l3 3v-3h3z"/>',
     other: '<rect x="6" y="6" width="20" height="20" rx="3"/>',
   };
   function icon(k) {

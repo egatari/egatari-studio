@@ -1,11 +1,13 @@
 <!-- generated; do not edit by hand -->
 # tools のパーツ
 
-指示のバージョン：35cc391f
+指示のバージョン：555450da
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|
 | `<m-callout>` | 画面の画像に番号の丸を置き、引き出し線で横の説明につなぐ。ステップごとに 1 つずつ | 説明の step の最大（既定は説明 1 つ = 1 ステップ。per-step で n 個ずつ） | `{callouts:{x:num,y:num,text:str,box?:[num,num,num,num],step?,at?,gesture?:str}[]}` |
+| `<m-chat>` | 会話を 1 行ずつ、吹き出しで見せる。話す人の名前と顔、左右の位置、場面の一言 | 行の数（per-step で n 行ずつ、行の step で直接） | `{people?:object,lines:[]}` |
+| `<m-chat-choice>` | 会話の途中で、次に言うことを学習者が選ぶ。選ぶとその後の会話が出て、ほかの選択肢と見比べられる | 問いの前の行の数、問い、まとめ（見本の続き） | `{people?:object,lines?:[],ask:str,who:str,choices:{text:str,face?:,then:[],note?}[],example:int,answer?:int}` |
 | `<m-checklist>` | 確かめる項目を並べ、ステップごとに 1 つずつ印（✓・×）を描く。印はスライドの中身で、見ている人の操作を保存しない | 項目の step の最大（既定は項目 1 つ = 1 ステップ。per-step で n 個ずつ） | `{items:{label,note?,mark?:"check"\|"cross"\|"none",step?,at?}[]}` |
 | `<m-fieldmap>` | 書類（源泉徴収票など）の欄と入力の画面の欄を、番号の付いた枠と線で 1 組ずつ結ぶ（手続きの手引き・操作の説明） | 組の step の最大（既定は組 1 つ = 1 ステップ。per-step で n 組ずつ） | `{pairs:{from:[num,num,num,num],to:[num,num,num,num],text?:str,step?,at?}[],labels?:str[]}` |
 | `<m-focus>` | スクリーンショットや大きな図の一部へ、ステップごとに寄る。最初は全体、寄っている間は右に全体の小さな図と今の場所。下に場所の名前 | views の step の最大（既定は場所 1 つ = 1 ステップ。ステップ 0 は全体） | `{views:{box:[num,num,num,num],mark?:[num,num,num,num],label?,step?}[]}` |
@@ -41,6 +43,35 @@
 
 - 1 枚に 6 つくらいまで。手順が多ければ画面を分ける
 - 丸が操作する所を隠さず、引き出し線がその上を通らないよう、x・y はボタンや欄の、説明の側の端に置く（side="right" なら右の端）
+
+### `<m-chat>`
+
+データ（子の `<script type="application/json">`）の例: `{"people":{"a":{"name":"A さん"},"b":{"name":"B さん"}},"lines":[{"who":"a","text":"おはよう。"},{"who":"b","text":"おはよう。"}]}`
+
+| 値 | 型 | 既定 | 意味 |
+|---|---|---|---|
+| `per-step` | number | `1` | 1 ステップに出す行の数（0 = 全部をステップ 1 で） |
+
+接客・面談・問い合わせの受け答えなど、言葉のやりとりそのものを見せるときに使う。学習者に続きを選ばせるなら `m-chat-choice`。
+
+- people：キーが `who` に書く id。`name`、`side`（`left`・`right`。省けば順に左右）、`tone`（`term`・`accent2` など）、`look`（描いた顔：`round`・`square`・`drop`）。教材のキャラクター（`egatari.json` の `cast`）と同じ id なら、名前・色・顔はそこから取るので書かなくてよい
+- lines：`who` と `text`（`\n` で改行）、`face`（表情：`neutral`・`happy`・`sad`・`angry`・`surprised`・`fear`・`relaxed`）。台詞でない場面の説明は `{"note": "…"}`。`step`・`at` も書ける
+- 高さ 440 px で 6 行ほど。長い会話はスライドを分ける
+- 台本は台詞をそのまま読まず、間の説明を話す。台詞を声で聞かせるなら `cast` を使う。その場合、`form: band` は今の台詞を下のバーにも出すので、`form: face` か `form` なしにする
+
+### `<m-chat-choice>`
+
+データ（子の `<script type="application/json">`）の例: `{"people":{"a":{"name":"店員"},"b":{"name":"お客さま"}},"lines":[{"who":"b","text":"動きません。"}],"ask":"何と言う？","who":"a","choices":[{"text":"保証書は？","then":[{"who":"b","text":"先に謝って。"}]},{"text":"すみません。","then":[{"who":"b","text":"直りますか。"}]}],"example":1}`
+
+接客・相談・ハラスメント防止の研修など、言い方で相手の反応が変わることを、学習者に選ばせて見せるときに使う。会話を見せるだけなら `m-chat`。
+
+- people・lines は `m-chat` と同じ。lines は問いの前の会話（1〜2 行）
+- choices：2〜4 個。`text`（`who` が言う台詞）、`then`（その後の会話、1〜3 行）、`note`（一言の振り返り）、`face`
+- 高さ：`height:380px` に、lines 1 行・選択肢 3〜4 個・`then` 1 行・`note` まで。行を 1 つ足すごとに +60 px。380 px を超えるなら結論の行のないスライド（`noconcl`、500 px まで）に置く。選択肢の `text` は 15 字、行は 25 字まで
+- `example`（必ず書く）：まとめのステップ・動画・印刷で見せる続きの番号（0 から）。台本はこの続きに合わせて書く
+- `answer`：正解があるときだけ、その番号。正解のない問いなら書かない
+- 印刷と本では `example` の続きしか読めない。ほかの続きも学ばせたいときは、本の文章に書く
+- 台本の書き方と `cast` の `form` は `m-chat` と同じ。選んだ先でもう一度選ばせるときは、スライドを分けて `m-menu` でつなぐ
 
 ### `<m-checklist>`
 
@@ -134,7 +165,7 @@
 | `size` | number | `30` | 字の大きさ（px、24 以上） |
 
 - `items` は正しい順に書く。始めの並びは `start`（`items` の番号、0 から）か、書かなければ 1 つずつずらした並び（どのカードも正しい位置にない）
-- 学習者はカードをドラッグするか、Tab でカードを選び Space で持ち上げ、↑ ↓ で動かし、Space で置く
+- 学習者はカードをドラッグするか、カードを押して持ち上げてから入れたい所のカードを押すか、Tab でカードを選び Space で持ち上げ、↑ ↓ で動かし、Space で置く
 - 答えはファイルに入っていて、正誤は学習者の端末で決まる。理解を確かめる問いに使い、試験には使わない
 
 ### `<m-scroll>`

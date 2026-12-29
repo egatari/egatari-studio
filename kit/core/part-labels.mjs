@@ -49,7 +49,7 @@ const LOCAL = {
   'm-hissan': { ja: '筆算', en: 'Column arithmetic', icon: 'hissan', desc: { ja: '筆算を 1 けたずつ', en: 'Column arithmetic, one digit at a time' } },
   'm-numberline': { ja: '数直線', en: 'Number line', icon: 'numberline', desc: { ja: '数の位置と動きを数直線に', en: 'Numbers and moves on a number line' } },
   'm-tape': { ja: 'テープ図', en: 'Tape diagram', icon: 'tape', desc: { ja: '量の関係をテープ図・線分図で', en: 'Quantities as tape or line diagrams' } },
-  'm-kakijun': { ja: '書き順', en: 'Stroke order', icon: 'kakijun', desc: { ja: '漢字の書き順を 1 画ずつ', en: 'Stroke order, one stroke at a time' } },
+  'm-kakijun': { ja: '書き順', en: 'Stroke order', icon: 'kakijun', desc: { ja: 'かなの書き順を 1 画ずつ', en: 'Stroke order of kana, one stroke at a time' } },
   'm-keyboard': { ja: '鍵盤', en: 'Keyboard', icon: 'keyboard', desc: { ja: '鍵盤で音階や和音を示す', en: 'Scales and chords on a piano keyboard' } },
   'm-syntax': { ja: '英文の構造', en: 'Sentence structure', icon: 'syntax', desc: { ja: '英文の S V O C M と句・節', en: 'S V O C M, phrases and clauses of a sentence' } },
   'm-heatmap': { ja: 'ヒートマップ', en: 'Heatmap', icon: 'heatmap', desc: { ja: '表の値を色の濃さで', en: 'Values in a grid, as shades' } },
@@ -84,6 +84,10 @@ const LOCAL = {
   // パーツ集 2.25.0
   'm-fieldmap': { icon: 'flow', desc: { ja: '書類の欄と入力の画面の欄を、番号と線で 1 組ずつ結ぶ', en: 'Joins a field on a document to its field on the input screen, one numbered pair at a time' } },
   'm-focus': { icon: 'callout', desc: { ja: '画面の画像や大きな図の一部へ、ステップごとに寄る', en: 'Zooms in on parts of a screenshot or large figure, one place per step' } },
+  // パーツ集 2.29.0
+  'm-chat': { icon: 'chat', desc: { ja: '会話を 1 行ずつ、吹き出しで見せる', en: 'A conversation in speech balloons, one line at a time' } },
+  'm-chat-choice': { icon: 'chat', desc: { ja: '会話の途中で次に言うことを選び、その後の会話を見比べる', en: 'Choose what to say next in a conversation and compare how it goes on' } },
+  'm-model3d': { icon: 'other', desc: { ja: '3D モデルのファイル（.glb・.stl）を、向きを変え、分け、切って見せる', en: 'A 3D model from a file (.glb, .stl), turned, pulled apart or cut step by step' } },
 };
 // 名前は manifest の display を先に。display だけあって表にない部品も名前を出す（絵は汎用）
 export const PART_LABELS = Object.freeze(Object.fromEntries([...Object.keys(LOCAL), ...Object.keys(MANIFEST_NAMES).filter((t) => !LOCAL[t])]

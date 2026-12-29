@@ -67,6 +67,20 @@ function objectsOf(row) {
   return out;
 }
 const MARKED = ['at?', 'step?', 'tone?'];
+// 無料の一覧の行だけの言い換え（make-llm-guide の FREE_ROW_EDITS）：m-bars は、軸の細かい指定（sig・scale）と、組の show、線の digits・tone・step、いちばん外の max を書かない
+const FREE_ROW = {
+  'm-bars': { objects: [['from', 'group?', 'label?', 'step?', 'to'], ['at?', 'max?', 'step']], fields: { groups: ['show?'], line: ['digits?', 'step?', 'tone?'], top: ['max?', 'scale?', 'sig?'] } },
+  // choices の face は形に型がなく（face?:）、無料の行では落ちる
+  'm-chat-choice': { objects: [], fields: { choices: ['face?'] } },
+};
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function shortened(t, objects) {
+  const e = FREE_ROW[t];
+  if (!e) return objects;
+  for (const x of e.objects) assert.equal(objects.filter((o) => same(o.names, x)).length, 1, `${t}: the paid row has the object ${x}`);
+  const kind = (o) => (o.names.includes('show?') ? 'groups' : o.names.includes('unit') ? 'line' : o.names.includes('groups') ? 'top' : o.names.includes('then') ? 'choices' : '');
+  return objects.filter((o) => !e.objects.some((x) => same(o.names, x))).map((o) => ({ ...o, names: o.names.filter((n) => !(e.fields[kind(o)] || []).includes(n)) }));
+}
 
 await ok('2. free: † marks exactly the items that take all of step?, at?, tone? (removed there, kept everywhere else); label is never removed; the line once above the catalog; paid unchanged', () => {
   const LINE = { en: 'Items marked † also take step, at and tone.', ja: '† の項目には step・at・tone も書ける。' };
@@ -84,7 +98,7 @@ await ok('2. free: † marks exactly the items that take all of step?, at?, tone
     // 部品ごとに、有料のプランの行と無料のプランの行の object を順に比べる
     let marked = 0, unmarked = 0;
     for (const [t, c] of Object.entries(PACK[lang].components)) {
-      const a = objectsOf(c.row), b = objectsOf(c.freeRow || c.row);
+      const a = shortened(t, objectsOf(c.row)), b = objectsOf(c.freeRow || c.row);
       assert.equal(a.length, b.length, `${lang} ${t}: the same objects`);
       assert.ok(!a.some((o) => o.marked), `${lang} ${t}: no mark on the paid row`);
       a.forEach((o, i) => {

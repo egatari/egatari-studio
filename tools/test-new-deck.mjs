@@ -70,8 +70,9 @@ for (const lang of ['en', 'ja']) for (const s of SETS) SINGLE_SET_EXPECTED[lang]
 // 束を 1 つ選んだ無料のプランの指示で、一覧の 1 行に縮める専門のパーツ（SET_BRIEF_ORDER の順、収まったところで止める。v0.7.0、handoff #170）
 const SINGLE_SET_BRIEF = {
   en: { stats: ['m-seq', 'm-heatmap'], math: ['m-construct', 'm-numberline', 'm-hissan', 'm-tape'], kokugo: ['m-gendai'],
-    tools: ['m-fieldmap', 'm-focus', 'm-order', 'm-numeric', 'm-scroll', 'm-timer'], science: ['m-orbit'] },
-  ja: { tools: ['m-fieldmap'] },
+    // パーツ集 2.29.0：m-chat・m-chat-choice が入り、m-checklist と m-callout も縮める
+    tools: ['m-fieldmap', 'm-focus', 'm-order', 'm-numeric', 'm-scroll', 'm-timer', 'm-checklist', 'm-callout'], science: ['m-orbit'] },
+  ja: { tools: ['m-fieldmap', 'm-focus', 'm-order'] },
 };
 for (const lang of ['en', 'ja']) for (const s of SETS) SINGLE_SET_BRIEF[lang][s] ||= [];
 const PAID_ONLY = Object.keys(PACK_DATA.en.components).filter((t) => PACK_DATA.en.components[t].paidOnly).sort();
@@ -533,8 +534,8 @@ ok('purposes: the tiles are the default catalogue manifest\'s own purposes (17),
   // m-callout・m-checklist（部品庫 2.9.0、束 tools）の札も process だけ
   // m-network（束 algo）・m-nnet（束 ml）の札も process だけ（model は札なし）
   // m-construct（パーツ集 2.24.0、束 math）の札も process だけ（model は札なし）。m-order は predict の札でも残る
-  // m-fieldmap・m-focus（パーツ集 2.25.0、束 tools）の札も process だけ
-  assert.deepEqual(componentsOff(['process'], PURPOSES), ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-construct', 'm-fieldmap', 'm-flow', 'm-focus', 'm-hissan', 'm-network', 'm-nnet']);   // m-code（束 data）の札は process だけ
+  // m-fieldmap・m-focus（パーツ集 2.25.0、束 tools）と m-chat（2.29.0、束 tools）の札も process だけ。m-chat-choice は predict の札でも残る
+  assert.deepEqual(componentsOff(['process'], PURPOSES), ['m-callout', 'm-cards', 'm-chat', 'm-checklist', 'm-code', 'm-construct', 'm-fieldmap', 'm-flow', 'm-focus', 'm-hissan', 'm-network', 'm-nnet']);   // m-code（束 data）の札は process だけ
   assert.deepEqual(componentsOff(['deviation'], PURPOSES), [], 'm-diverge also serves compare');
   assert.deepEqual(componentsOff(['compare', 'deviation'], PURPOSES).filter((t) => t === 'm-diverge'), ['m-diverge'], 'm-diverge goes when both its tiles are off');
   assert.deepEqual(componentsOff([], PURPOSES), []);
@@ -848,7 +849,7 @@ ok('purpose table (d5 2026-11-15): in every pack (each language, plan, no set, e
 });
 ok('pack: turning purposes off removes the parts used only for them from the catalog (standard and sets) and tells the AI', () => {
   const off = componentsOff(['key-number', 'process', 'contents'], PURPOSES);
-  assert.deepEqual(off, ['m-callout', 'm-cards', 'm-checklist', 'm-code', 'm-construct', 'm-fieldmap', 'm-flow', 'm-focus', 'm-hissan', 'm-kpi', 'm-menu', 'm-network', 'm-nnet']);   // m-construct：パーツ集 2.24.0。m-fieldmap・m-focus：パーツ集 2.25.0
+  assert.deepEqual(off, ['m-callout', 'm-cards', 'm-chat', 'm-checklist', 'm-code', 'm-construct', 'm-fieldmap', 'm-flow', 'm-focus', 'm-hissan', 'm-kpi', 'm-menu', 'm-network', 'm-nnet']);   // m-construct：パーツ集 2.24.0。m-fieldmap・m-focus：パーツ集 2.25.0
   const full = packWithRequest({ sets: ['business'], lang: 'en', request: 'R', plan: 'paid' });
   const cut = packWithRequest({ sets: ['business'], lang: 'en', request: 'R', exclude: off, off: ['key-number', 'process', 'contents'], plan: 'paid' });
   assert.ok(full.includes('### `<m-flow>`') && full.includes('### `<m-kpi>`') && full.includes('| `<m-menu>` |'));

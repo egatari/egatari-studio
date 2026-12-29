@@ -38,6 +38,7 @@ import { parseLock, resolveCatalogueContent, LOCK_FILE } from '../kit/core/compo
 import { renderedFieldNames } from '../kit/core/parts2.mjs';
 import { assemble, commonOf, partOf, membersOf, requestOf, PACK_CAP_KB, FREE_PASTE_UNITS, pasteUnits, fitSize, partSpans, planSpans, STANDARD, FREE_CORE, fitPack, packOptsOf } from '../kit/core/llm-pack-assemble.mjs';
 import { purposesFrom } from '../kit/core/purposes.mjs';
+import { partDesc } from '../kit/core/part-labels.mjs';
 import { cliRange } from '../kit/core/cli-pin.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -298,9 +299,18 @@ const PACK_EDITS = {
 const FREE_EDITS = {
   // m-bars 2.1.0（部品庫 2.9.0）：誤差棒と有意差の括弧の注記。統計の詳しさなので無料のプランでは書かない。2.1.1（部品庫 2.16.0 の README）でも同じ行のままと確かめた
   'm-bars': {
-    version: '2.1.1',   // この版のための行。古い版（行がない）には掛けない。新しい版では警告して見直す
+    version: '2.1.1',   // この版からの行。古い版（行がない）には掛けない
+    reviewed: '2.2.0',  // 見直した最後の版。もっと新しい版では警告して見直す。2.2.0（雨温図・人口ピラミッド）でも 2 行は同じ。日本語は余裕があるので、足された行も残す（英語は en2）
     en: ['- err: ± number or `[low, high]`; per series for `values`',
       '- sig: `[{"from": 0, "to": 2, "label": "**"}]` brackets groups 0 and 2 (`group`: series in a group); vertical, unstacked only'],
+    // 2.2.0 の英語：雨温図と人口ピラミッドの行は、一覧の行（FREE_ROW_EDITS）に要ることを書いたので節では外す（一覧の行だけの指示で描けることは、パーツ集 2.29.0 の評価 B で確かめた）。
+    // 残すと、「授業・研修」の指示（m-predict も詳しく）が貼り付けの上限を超え、中核の 4 つがみな 1 行に縮む。count は属性の表と重なる
+    en2: ['| `mirror` | bool | `false` | 2 series back to back |',
+      '- Climate graph: `"line": {"label": "Temperature", "unit": "°C", "values": [3.2, …], "range": [-10, 30]}` over bars (with `al`, `unit`); line axis left, bar axis right; one value per group (`null` = gap); drawn one step after the bars (`step`). Same `max` and `range` across cities. Only for charts read this way by convention; otherwise use two charts',
+      '- Population pyramid: `mirror="true"`, 2 series, positive values; **the first group is at the bottom** (youngest first, unlike `orient="h"`); all in step 1. Same `max` across charts',
+      '- `line` and `mirror` hide values except in groups with `"show": "value"`',
+      '- Values appear once a bar is fully grown; `count="true"` counts them up'],
+    version2: '2.2.0',
     ja: ['- `err`：± 数か `[下, 上]`（区間の端）。`values` の組では系列ごと。何の区間かは見出しか図の下の文に書く（スライドに脚注はない）',
       '- `sig`：`[{"from": 0, "to": 2, "label": "**"}]` で組 0 と組 2 を括弧でつなぐ（`group` で組の中の系列どうし）。縦棒の、積み上げでない棒だけ'],
   },
@@ -313,13 +323,14 @@ function freeEntryOf(name, src, entry, version, warnings) {
   const lines = fe && fe[src];
   if (!lines) return null;
   if (fe.version && verCmp(version, fe.version) < 0) return null;
-  if (fe.version && verCmp(version, fe.version) > 0) warnings.push(`${name}: FREE_EDITS were written for ${fe.version}, the part is ${version}; review them`);
+  const seen = fe.reviewed || fe.version;
+  if (seen && verCmp(version, seen) > 0) warnings.push(`${name}: FREE_EDITS were last reviewed for ${seen}, the part is ${version}; review them`);
   let out = entry;
-  for (const l of lines) {
+  for (const l of [...lines, ...(fe[src + '2'] && verCmp(version, fe.version2) >= 0 ? fe[src + '2'] : [])]) {
     if (!out.split('\n').includes(l)) throw new Error(`FREE_EDITS ${name} (${lang}): ${JSON.stringify(l)} is not a line of the entry any more (review tools/make-llm-guide.mjs)`);
     out = out.split('\n').filter((x) => x !== l).join('\n');
   }
-  return out;
+  return out.replace(/\n{3,}/g, '\n\n');
 }
 // README.en.md を使う部品の英語の節の言い換え。PACK_EDITS は README.md の日本語に向けたものなので、同じ直しを英語の字に向けて書く
 // （決まりは同じ：find が英語の節になければ失敗）。m-bars の言い換えは大きさだけのもので、英語の字はもう短いので要らない
@@ -545,6 +556,34 @@ function shapeExample(c, lang) {
   return `${where}: \`${ex.replace(/\n/g, '⏎')}\``;
 }
 const TIMING = /秒数|（秒）/;
+// 無料のプランの一覧の行だけの言い換え（find は行にそのまま。なければ失敗）。セットを足した指示では m-bars の説明の節がなく、この 1 行だけになるので、
+// 雨温図と人口ピラミッドは要る属性までここに書く（書かないと、ふつうの棒グラフになり、品質チェックも通ってしまう。パーツ集 2.29.0 の評価 B）
+// lang は行の元の言語（FREE_EDITS と同じ。README.en.md のない生成では英語の指示も ja）。version より古い版には掛けない
+const FREE_ROW_VERSION = { 'm-bars': '2.2.0' };
+const FREE_ROW_EDITS = {
+  'm-bars': [
+    { find: ',sig?:{from:int,to:int,group?:int,label?,step?}[]', to: '' },
+    { find: ',scale?:{step,max?:num,at?}[]', to: '' },
+    { find: ',digits?:int,tone?,step?}', to: '}' },
+    { find: ' (value or values),…]', to: ',…]' },
+    { lang: 'en', find: 'stacked, climate graph, population pyramid); axis max can widen', to: 'stacked); climate graph: `line`, props `al` `unit`; population pyramid: `mirror="true"`, 2 series, first group lowest' },
+    { lang: 'en', find: 'from 0 by step (', to: 'from 0 (' },
+    { lang: 'en', find: 'max group/scale step (default 1 group per step)', to: '1 per group; line +1; mirror 1' },
+    { lang: 'ja', find: '組の step と scale の step の最大（既定は組 1 つ = 1 ステップ。per-step で n 組ずつ）', to: '組 1 つ = 1（per-step で n 組ずつ）。`line` は +1、`mirror` は全部で 1' },
+    { find: ',show?:"value"', to: '' },
+    { find: ',max?:num}', to: '}' },
+    { lang: 'ja', find: '・雨温図・人口ピラミッド）。値の軸の上限をステップで広げて「軸を突き抜ける伸び」も見せられる', to: '）。雨温図は `line` と属性 `al`・`unit`、人口ピラミッドは属性 `mirror="true"` と系列 2 つ（最初の組がいちばん下）' },
+  ],
+};
+function freeRowOf(name, lang, row, version) {
+  if (FREE_ROW_VERSION[name] && verCmp(version, FREE_ROW_VERSION[name]) < 0) return row;
+  let out = row;
+  for (const e of (FREE_ROW_EDITS[name] || []).filter((x) => !x.lang || x.lang === lang)) {
+    if (!out.includes(e.find)) throw new Error(`FREE_ROW_EDITS ${name}: ${JSON.stringify(e.find)} is not in the ${lang} free row any more (review tools/make-llm-guide.mjs)`);
+    out = out.replace(e.find, () => e.to);
+  }
+  return out;
+}
 const TABLE_HEAD = { ja: '| パーツ | 内容 | steps | データの形 |\n|---|---|---|---|', en: '| part | what it shows | steps | data shape |\n|---|---|---|---|' };
 // free：無料のプランの行（データの形の欄から、どの項目にも付く欄を外す。shapeBrief）
 const rowOf = (c, lang, free = false) => jaWords(c.fm.name, applyRowEdits(c.fm.name, `| \`<${c.fm.name}>\` | ${cell(c.fm.summary)} | ${cell(c.fm.steps)} | ${cell(shapeBrief(c, lang, free))} |`, lang));
@@ -674,7 +713,8 @@ export function skillFiles(data, lang = 'ja', local = []) {
   for (const language of ['ja', 'en']) {
     const ja = language === 'ja', D = data[language];
     const refDir = `references/parts/${ja ? '' : 'en/'}`;
-    const pointer = (tag) => `### \`<${tag}>\`\n\n[README](${data.partsSrc}${tag.replace(/^m-/, '')}/README.md)`;
+    // 名前だけでは何のパーツか分からないので、新規作成の一覧と同じ 1 行の説明を添える
+    const pointer = (tag) => `### \`<${tag}>\`\n\n${partDesc(tag, language) ? partDesc(tag, language) + (ja ? '。' : '. ') : ''}[README](${data.partsSrc}${tag.replace(/^m-/, '')}/README.md)`;
     for (const [set, tags] of sets) {
       const extra = set === 'extra';
       const entries = tags.sort().map((tag) => extra ? pointer(tag) : partSpans(D.components[tag].entry));
@@ -935,7 +975,7 @@ export function generate(opts = {}) {
       const e = entryOf(c, lang, shownInWorked);
       const ext = Object.fromEntries(Object.entries(c.ext).map(([s, x]) => [s, markRefs(demote(stripRepoRefs(x)), c.fm.name, known)]));
       const freeEntry = freeEntryOf(c.fm.name, lang === 'en' && c.enSource ? 'en' : 'ja', e.entry, c.fm.version, warnings);
-      const row = rowOf(c, lang), freeRow = rowOf(c, lang, true);
+      const row = rowOf(c, lang), freeRow = freeRowOf(c.fm.name, lang === 'en' && c.enSource ? 'en' : 'ja', rowOf(c, lang, true), c.fm.version);
       D.components[c.fm.name] = { set: c.set, row: markRefs(row, c.fm.name, known), ...(freeRow !== row ? { freeRow: markRefs(freeRow, c.fm.name, known) } : {}), entry: markRefs(e.entry, c.fm.name, known), ...(freeEntry ? { free: markRefs(freeEntry, c.fm.name, known) } : {}), ...(e.sup ? { sup: true } : {}), ...(c0.paidOnly ? { paidOnly: true } : {}), ...(Object.keys(ext).length ? { ext } : {}) };
     }
     for (const s of SETS) {

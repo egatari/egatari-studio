@@ -213,6 +213,8 @@ if (hasLocal) assert.ok(!/\btools\//.test(generated[`${MAKE_SKILL_DIR}/reference
 const extraRef = generated[`${MAKE_SKILL_DIR}/references/parts/extra.md`];
 assert.ok(data.extra.includes('m-codetree') && data.extra.includes('m-collect'));
 for (const t of data.extra) assert.ok(extraRef.includes(`${t.replace(/^m-/, '')}/README.md`) && !data.ja.components[t], t);
+// 特殊のパーツにも、何のパーツかの 1 行がある（名前だけでは選べない）
+for (const [f, t] of Object.entries(generated)) if (/references\/parts\/(en\/)?extra\.md$/.test(f)) assert.ok(!/\n\n\[README\]/.test(t), `${f}: every extra part has a one-line description`);
 assert.ok(generated[`${MAKE_SKILL_DIR}/references/parts/standard.md`].includes('### `<m-timeline>`'), 'the skill describes every standard part (no free-plan brevity)');
 assert.ok(Buffer.byteLength(generated[`${MAKE_SKILL_DIR}/references/parts/standard.md`]) > 45 * 1024, 'skill references have no paste-in cap');
 // 材料を替える：m-bars を特殊に、m-flow を新しい束 custom に

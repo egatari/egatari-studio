@@ -1,11 +1,11 @@
 <!-- generated; do not edit by hand -->
 # standard のパーツ
 
-指示のバージョン：35cc391f
+指示のバージョン：555450da
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|
-| `<m-bars>` | 棒をステップごとに 0 から伸ばす（縦棒・横棒・組の棒・積み上げ棒）。値の軸の上限をステップで広げて「軸を突き抜ける伸び」も見せられる | 組の step と scale の step の最大（既定は組 1 つ = 1 ステップ。per-step で n 組ずつ） | `{groups:[{label?,value?:num,values?:num[],err?:num\|any[],step?,at?,tone?} (value or values),…],sig?:{from:int,to:int,group?:int,label?,step?}[],series?:{label?,tone?}[],scale?:{step,max?:num,at?}[],max?:num}` |
+| `<m-bars>` | 棒をステップごとに 0 から伸ばす（縦棒・横棒・組の棒・積み上げ棒・雨温図・人口ピラミッド）。値の軸の上限をステップで広げて「軸を突き抜ける伸び」も見せられる | 組の step と scale の step の最大（既定は組 1 つ = 1 ステップ。per-step で n 組ずつ） | `{groups:[{label?,value?:num,values?:num[],err?:num\|any[],step?,at?,tone?,show?:"value"} (value or values),…],line?:{label,unit:str,values:(num\|null)[],range?:[num,num],digits?:int,tone?,step?},sig?:{from:int,to:int,group?:int,label?,step?}[],series?:{label?,tone?}[],scale?:{step,max?:num,at?}[],max?:num}` |
 | `<m-cards>` | カード（番号の丸・アイコン・見出し・説明）を横一列か 2 段に並べ、ステップごとに出す。矢印で順を、枠の色で強調を見せる | カードの step の最大（既定はカード 1 枚 = 1 ステップ。per-step で n 枚ずつ） | `{cards:{n?:str,icon?:str,title:str,text?:str,step?,tone?}[]}` |
 | `<m-compare>` | 2 つ（3 つまで）を横に並べて比べる表。一方の列、もう一方の列、それから行ごとの違い | 列の数 + 1（違いのステップ。diff も better もなければ列の数だけ） | `{sides:{label,tone?,step?}[],rows:{label?,values:(str\|num)[],diff?:str,better?:int}[]}` |
 | `<m-contrast>` | 研究の位置づけの図。問いごとに従来の答え（不明は破線）と本研究の答えを並べるか、近い研究の仮定のカードと本研究のカード（外した・加えた）を並べ、ステップで出す | answers は 問い → 従来の答え → 矢印と本研究の答え（order="row" で行ごと）。assumptions は 近い研究 → 本研究の行（残した・外した）→ 加えた → 得られること。order="whole" で 1 | `{kind?:"answers"\|"assumptions",heads?:[str,str,str],selfLabel?:str,rows?:{q:str,after:str,basis?:str,before:{text?:str,by?:str,unknown?:bool,near?:str}}[],studies?:{label,chips:str[],result:str}[],self?:{dropped?:str[],kept?:str[],added?:str[],result:str}}` — answers：rows は [{"q", "before": {"text", "by"} か {"unknown": true, "near"}, "after", "basis"?}]。assumptions：studies は [{"label", "chips", "result"}]、self は {"kept", "dropped", "added", "result"} |
@@ -42,6 +42,7 @@
 | `al` | string | `""` | 値の軸の名前 |
 | `stack` | bool | `false` | 組の値を 1 本に積み上げる（積み上げ棒）。\ |
 | `mark` | string | `"bar"` | bar（棒）か dot（点。平均と誤差棒を、0 からの棒にせずに見せる） |
+| `mirror` | bool | `false` | 系列 2 つを真ん中の列から左右へ背中合わせに（人口ピラミッド）。最初の組がいちばん下 |
 
 年ごとの売上・費用、聞き取りの結果の順位、導入の前と後の比較など、量を 1 つずつ見せて比べるときに使う。
 
@@ -53,6 +54,10 @@
 - `sig`：`[{"from": 0, "to": 2, "label": "**"}]` で組 0 と組 2 を括弧でつなぐ（`group` で組の中の系列どうし）。縦棒の、積み上げでない棒だけ
 - 横棒（`orient="h"`）は組の名前を左に、値を棒の右に書く。順位を見せるなら `ticks="false"` で目盛りを出さなくてよい
 - 積み上げ棒（`stack="true"`、`"percent"` なら各組 100 %）：組の `values` を横に並べず 1 本に積み上げる（全体と内訳を組ごとに見せるとき）。合計を棒の端に、それぞれの値を区切りの中に書く。軸の上限は合計から決まる。組の `tone` は合計の数字の色。値は 0 以上にする（負の値は 0 として描く）
+
+- 雨温図（`line`）：`"line": {"label": "気温", "unit": "℃", "values": [3.2, …], "range": [-10, 30]}`。棒が降水量（`al` と `unit` も書く）、線が気温で、目盛りは左が線、右が棒。値は組と同じ数（`null` で線が切れる）。線は棒の次のステップで引く（`step` で変える）。都市を並べて比べるときは `max` と `range` をそろえる。単位の違う 2 つの量を重ねるのは、雨温図のように読み方が決まっている図だけにし、ほかは図を 2 つに分ける
+- 人口ピラミッド（`mirror="true"`）：系列 2 つを、真ん中の年齢の列から左右へ伸ばす。値は両側とも正の数。**配列の最初の組がいちばん下**（0〜4 歳から書く。`orient="h"` とは逆）。既定では全部がステップ 1 で出る。比べる図どうしは `max` をそろえる
+- `line` と `mirror` では棒の値を書かない。書きたい組だけ `"show": "value"`
 
 注意
 
@@ -159,6 +164,7 @@
 | `yf` | number |  | 縦軸の目盛りの小数桁 |
 | `xl` | string | `""` | 横軸の名前（`*斜体*` `_下付き` `^上付き`） * |
 | `yl` | string | `""` | 縦軸の名前 * |
+| `equal` | bool | `false` | 横と縦の 1 の長さをそろえる（0〜1 どうしなら正方形） |
 | `n` | number | `300` | f を描く分割数 |
 | `lw` | number | `3.5` | 線の太さ |
 | `size` | number | `0` | 字の大きさ（24 以上。0 = 既定） |
@@ -178,6 +184,8 @@
 | `dash` | 破線 |
 | `area` / `areaLabel` | 塗る区間 `[a, b]`（複数可、null は端）とラベル |
 | `labelAt` / `anchor` / `dx` / `dy` / `ly` | 名前の位置：横軸の値 `labelAt` の点に置く（既定は線の端）。`anchor` は向き（`right` `left` `above` `below`）。`ly` は縦軸の値で高さを決める |
+
+`equal`：横と縦の 1 の長さをそろえる（0〜1 どうしなら正方形。図は左に寄り、右の空きに線の名前が出る）。キャリブレーションカーブ、ROC 曲線など、縦横が同じ量の図に書き、横に説明を並べる。右の空きに入るよう、線の名前は短くする（入らなければ図の中に書き、線にかかれば知らせる）。
 
 `size="40"`：字の大きさ（24 以上）。`xt` に字の目盛り：`xt='["4月","5月","6月"]'`（x = 1, 2, 3）か `[[0, "2023年度"], …]`。
 
@@ -424,6 +432,7 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
 | `yf` | number |  | 縦軸の目盛りの小数桁 |
 | `xl` | string | `""` | 横軸の名前（`*斜体*` `_下付き` `^上付き`） * |
 | `yl` | string | `""` | 縦軸の名前 * |
+| `equal` | bool | `false` | 横と縦の 1 の長さをそろえる（同じ範囲どうしなら正方形） |
 | `r` | number | `9` | 点の半径（px） |
 
 気温と売上、勉強時間と点数、価格と販売数など、2 つの量の関係を見せるときに使う。
@@ -439,6 +448,7 @@ PDCA、水の循環、細胞周期、学習のサイクルなど、同じ順で�
   - 当てはめた直線は当てはめた点の x の範囲に、`pts` の線は書いた 2 点の間に引き、軸の枠の中で切る。枠の外に出る線は描かず、`ctx.report` で知らせる
   - `pts` の縦の線では `{a}` `{b}`（傾き・切片）は空になる。`{r}` は当てはめた直線だけ
 - 軸の属性：`xr` `yr`（範囲）、`xt` `yt`（目盛り）、`xf` `yf`（目盛りの小数桁）、`xl` `yl`（軸の名前）。`xr` `yr` を書かなければデータから切りのよい範囲を、`xt` `yt` を書かなければ目盛りを決める
+- `equal`：横と縦の 1 の長さをそろえる（図は左に寄る）。予測と実測のように縦横が同じ量の図に書き、`xr` と `yr` を同じ範囲にして正方形にする。対角線は `trend` の `pts`。横に説明を並べる
 - 見せ方（`variant`）：`fade`・`sweep`・`grow`。書かなければ資料のシード値で選ばれる（書かなくてよい）
 - 先のステップを薄く見せる表示（`ctx.preview`）では、先のステップの点と線をテーマの薄さで見せる
 

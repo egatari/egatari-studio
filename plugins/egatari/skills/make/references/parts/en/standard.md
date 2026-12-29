@@ -1,11 +1,11 @@
 <!-- generated; do not edit by hand -->
 # standard parts
 
-Instruction version: 35cc391f
+Instruction version: 555450da
 
 | part | what it shows | steps | data shape |
 |---|---|---|---|
-| `<m-bars>` | Bars grow from 0 by step (vertical, horizontal, grouped, stacked); axis max can widen | max group/scale step (default 1 group per step) | `{groups:[{label?,value?:num,values?:num[],err?:num\|any[],step?,at?,tone?} (value or values),…],sig?:{from:int,to:int,group?:int,label?,step?}[],series?:{label?,tone?}[],scale?:{step,max?:num,at?}[],max?:num}` |
+| `<m-bars>` | Bars grow from 0 by step (vertical, horizontal, grouped, stacked, climate graph, population pyramid); axis max can widen | max group/scale step (default 1 group per step) | `{groups:[{label?,value?:num,values?:num[],err?:num\|any[],step?,at?,tone?,show?:"value"} (value or values),…],line?:{label,unit:str,values:(num\|null)[],range?:[num,num],digits?:int,tone?,step?},sig?:{from:int,to:int,group?:int,label?,step?}[],series?:{label?,tone?}[],scale?:{step,max?:num,at?}[],max?:num}` |
 | `<m-cards>` | Icon cards in a row or 2 rows, by step; arrows for order | largest card step (default 1 card = 1 step) | `{cards:{n?:str,icon?:str,title:str,text?:str,step?,tone?}[]}` |
 | `<m-compare>` | Table comparing 2–3 things: one column, the other, then row differences | columns + 1 (diff step, if any diff/better) | `{sides:{label,tone?,step?}[],rows:{label?,values:(str\|num)[],diff?:str,better?:int}[]}` |
 | `<m-contrast>` | Positioning figure: per question, earlier vs this work's answer (unknown dashed), or assumption chips with this work's dropped and added; by step | answers: questions → earlier answers → arrows and this work (order="row": per row). assumptions: studies → this work kept, dropped → added → yields. order="whole": 1 | `{kind?:"answers"\|"assumptions",heads?:[str,str,str],selfLabel?:str,rows?:{q:str,after:str,basis?:str,before:{text?:str,by?:str,unknown?:bool,near?:str}}[],studies?:{label,chips:str[],result:str}[],self?:{dropped?:str[],kept?:str[],added?:str[],result:str}}` — answers: rows [{"q", "before": {"text", "by"} or {"unknown": true, "near"}, "after", "basis"?}]. assumptions: studies [{"label", "chips", "result"}], self {"kept", "dropped", "added", "result"} |
@@ -42,6 +42,7 @@ Data example (child `<script type="application/json">`): `{"series":[{"label":"S
 | `al` | string | `""` | axis title |
 | `stack` | bool | `false` | stack values; "percent" = 100 % |
 | `mark` | string | `"bar"` | bar or dot (a point with its error bar) |
+| `mirror` | bool | `false` | 2 series back to back |
 
 For quantities shown and compared one at a time: yearly sales, ranked answers, before/after.
 
@@ -52,6 +53,10 @@ For quantities shown and compared one at a time: yearly sales, ranked answers, b
 - scale: `[{"step": 3, "max": 27, "at": 0.4}]`: the max moves to `max` over `zoom` s; the old range stays as a faint band; taller bars stop at the top and grow as it widens
 - `orient="h"`: names left, values right; `ticks="false"` for ranks
 - `stack="true"` (`"percent"` = 100 %): a group's `values` in one bar; total at the end, values inside segments; values ≥ 0
+
+- Climate graph: `"line": {"label": "Temperature", "unit": "°C", "values": [3.2, …], "range": [-10, 30]}` over bars (with `al`, `unit`); line axis left, bar axis right; one value per group (`null` = gap); drawn one step after the bars (`step`). Same `max` and `range` across cities. Only for charts read this way by convention; otherwise use two charts
+- Population pyramid: `mirror="true"`, 2 series, positive values; **the first group is at the bottom** (youngest first, unlike `orient="h"`); all in step 1. Same `max` across charts
+- `line` and `mirror` hide values except in groups with `"show": "value"`
 
 Notes
 
@@ -155,6 +160,7 @@ Data example (child `<script type="application/json">`): `[{"label":"Demand D","
 | `yf` | number |  | y tick decimals |
 | `xl` | string | `""` | x title |
 | `yl` | string | `""` | y title |
+| `equal` | bool | `false` | equal units |
 | `n` | number | `300` | samples |
 | `lw` | number | `3.5` | line width |
 | `size` | number | `0` | text px (≥ 24; 0 = default) |
@@ -172,6 +178,8 @@ Series: a JSON array in a child script. One series = one step; same `step` = tog
 | `dash` | dashed |
 | `area` / `areaLabel` | shaded span `[a, b]` (several; null = edge), labels |
 | `labelAt` / `anchor` / `dx` / `dy` / `ly` | name at x = `labelAt` (default: end); `anchor` `right` `left` `above` `below`; `ly` = y |
+
+`equal`: x and y units equally long (a square for 0–1). For calibration, ROC; text beside. Keep line names short: they go to the right of the axes.
 
 Text ticks: `xt='["Apr","May"]'` (x = 1, 2) or `[[0, "FY2023"], …]`.
 
@@ -377,6 +385,7 @@ Data example (child `<script type="application/json">`): `{"series":[{"label":"S
 | `yf` | number |  | y tick decimals |
 | `xl` | string | `""` | x title |
 | `yl` | string | `""` | y title |
+| `equal` | bool | `false` | equal units |
 | `r` | number | `9` | point radius px |
 
 Relation of two quantities (heat vs sales). Points, then trend.
@@ -390,6 +399,7 @@ Relation of two quantities (heat vs sales). Points, then trend.
   - `step`: default after the last series
   - Clipped to the plot; lines outside reported. Vertical `pts`: `{a}` `{b}` empty; `{r}` only for fits
 - Axes: `xr` `yr` range, `xt` `yt` ticks, `xf` `yf` decimals, `xl` `yl` titles; range/ticks auto if omitted
+- `equal`: x and y units equally long. Predicted vs actual: same `xr`, `yr` (square), diagonal = `trend` `pts`, text beside
 - `variant`: `fade`, `sweep`, `grow`
 - Show later steps faintly (`ctx.preview`): later points and lines faint
 

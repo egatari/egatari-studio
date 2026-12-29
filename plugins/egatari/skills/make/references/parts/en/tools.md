@@ -1,11 +1,13 @@
 <!-- generated; do not edit by hand -->
 # tools parts
 
-Instruction version: 35cc391f
+Instruction version: 555450da
 
 | part | what it shows | steps | data shape |
 |---|---|---|---|
 | `<m-callout>` | Screen steps: numbered circles on a screenshot, leader lines to labels beside it, one per step | max callout step (default 1 callout = 1 step) | `{callouts:{x:num,y:num,text:str,box?:[num,num,num,num],step?,at?,gesture?:str}[]}` |
+| `<m-chat>` | A conversation in speech balloons, line by line, with names and faces | lines (per-step, or a line's step) | `{people?:object,lines:[]}` |
+| `<m-chat-choice>` | Choose a reply; see how the talk goes on | lines, question, summary | `{people?:object,lines?:[],ask:str,who:str,choices:{text:str,face?:,then:[],note?}[],example:int,answer?:int}` |
 | `<m-checklist>` | A checklist: items listed, one mark (✓ or ×) drawn per step. The marks are slide content; nothing a viewer does is stored | max item step (default 1 item = 1 step) | `{items:{label,note?,mark?:"check"\|"cross"\|"none",step?,at?}[]}` |
 | `<m-fieldmap>` | Field mapping: numbered boxes and a line join a document field to its screen field, one pair per step | max pair step (default 1 pair = 1 step) | `{pairs:{from:[num,num,num,num],to:[num,num,num,num],text?:str,step?,at?}[],labels?:str[]}` |
 | `<m-focus>` | Close-ups: the whole, then one place per step; overview beside, name below | max view step (default 1 view = 1 step; step 0 is the whole) | `{views:{box:[num,num,num,num],mark?:[num,num,num,num],label?,step?}[]}` |
@@ -33,6 +35,35 @@ The screenshot is a child `<img src="figs/…" alt width height>` (all required)
 - **No real personal data on a screenshot** (names, ID numbers, records): made-up or blurred.
 
 ; callout: `x`, `y` (0–1 of the image), `text`, `box` (`[x, y, w, h]`, highlighted during its step), `step`, `at`, `gesture` (`tap`, `double-tap`, `long-press`, `swipe-left|right|up|down`).
+
+### `<m-chat>`
+
+Data example (child `<script type="application/json">`): `{"people":{"a":{"name":"Staff"},"b":{"name":"Customer"}},"lines":[{"who":"a","text":"Good morning."},{"who":"b","text":"Good morning."}]}`
+
+| prop | type | default | meaning |
+|---|---|---|---|
+| `per-step` | number | `1` | lines per step (0 = all) |
+
+For talk (service, interviews). If learners choose the reply: `m-chat-choice`.
+
+- people: `side` `left`/`right` (default in turn), `look` `round`/`square`/`drop`. A `cast` id brings its name, colour and face
+- lines: `face` `neutral`, `happy`, `sad`, `angry`, `surprised`, `fear`, `relaxed`; `{"note": "…"}` for what happens; `step`, `at`
+- About 6 lines in 440 px
+- The script explains, not reads, the lines. To voice them: `cast`, `form: face` or none (`band` repeats lines)
+
+### `<m-chat-choice>`
+
+Data example (child `<script type="application/json">`): `{"people":{"a":{"name":"Staff"},"b":{"name":"Guest"}},"lines":[{"who":"b","text":"It broke."}],"ask":"What do you say?","who":"a","choices":[{"text":"Got a receipt?","then":[{"who":"b","text":"No apology?"}]},{"text":"I’m sorry.","then":[{"who":"b","text":"Can you fix it?"}]}],"example":1}`
+
+Shows how wording changes the reply. Without a choice: `m-chat`.
+
+- people, lines (1–2), script, `cast`: as in `m-chat`
+- choices: 2–4, said by `who`; `then`: 1–3 lines; `note`: a remark
+- `height:380px` holds 1 line, 3–4 choices, 1 `then` line and `note`; +60 px per extra line. Over 380: `noconcl` slide (to 500). Choice `text` ≤ 28 letters, lines ≤ 50
+- `example` (required): choice (from 0) in summary, video, print, script
+- `answer`: only if one is right
+- Put other replies in the book
+- To choose again: another slide, `m-menu`
 
 ### `<m-checklist>`
 
@@ -102,7 +133,7 @@ Data example (child `<script type="application/json">`): `{"question":"Oldest fi
 | `size` | number | `30` | px (≥ 24) |
 
 - Start: `start`, else shifted by one
-- Drag, or Tab, Space, ↑ ↓, Space
+- Drag; or press a card, then its new place; or Tab, Space, ↑ ↓, Space
 - Judged on the device, answer in the file: checks, not exams
 
 ### `<m-scroll>`

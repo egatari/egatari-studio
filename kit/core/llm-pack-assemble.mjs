@@ -225,7 +225,7 @@ export function fitPlan(data, ticked, plan, { sizeOf, capBytes, keep: also = [] 
 // 数は評価の題材の数を映していて、利用者の使い方ではない（0 は題材がまだないだけ）。題材が増えたら数え直す。
 // パーツが 1 つだけの束（algo の m-network・english の m-syntax）は、縮めるとその束を選んだ意味が薄れるので載せない
 export const SET_BRIEF_ORDER = Object.freeze({
-  tools: Object.freeze(['m-fieldmap', 'm-focus', 'm-order', 'm-numeric', 'm-scroll', 'm-timer', 'm-checklist', 'm-callout']),
+  tools: Object.freeze(['m-fieldmap', 'm-focus', 'm-order', 'm-numeric', 'm-scroll', 'm-timer', 'm-checklist', 'm-callout', 'm-chat', 'm-chat-choice']),
   math: Object.freeze(['m-construct', 'm-numberline', 'm-hissan', 'm-tape', 'm-sweep']),
   stats: Object.freeze(['m-seq', 'm-heatmap', 'm-boxplot', 'm-hist']),
   data: Object.freeze(['m-mapping', 'm-sampling', 'm-balance', 'm-ci', 'm-folds', 'm-code']),
