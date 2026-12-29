@@ -342,10 +342,13 @@ function quickCheck(fonts){
       bc.querySelectorAll(".katex-mathml").forEach(function(x){ x.remove(); });
       document.body.appendChild(bc);
       bc.style.cssText = "position:absolute;left:-99999px;width:" + body.clientWidth + "px";
-      var txt = bc.innerText;
+      var txt = bc.innerText, said = bc.querySelectorAll("[data-speech]");
+      // 人が話した言葉（パーツの印 data-speech。会話の台詞）は、です・ます だけ見ない
+      said.forEach(function(x){ x.remove(); });
+      var own = said.length ? bc.innerText : txt;
       bc.remove();
       if (JA) punct.push({i: i, jp: (txt.match(/[、。]/g) || []).length, en: (txt.match(/[，．]/g) || []).length});
-      var dm = JA && txt.match(/[^\n。．]{0,14}(です|ます)(?=[。．、，」）\s]|$)/m);
+      var dm = JA && own.match(/[^\n。．]{0,14}(です|ます)(?=[。．、，」）\s]|$)/m);
       if (dm) add(i, "error", "desuMasu", {t: dm[0].trim()});
       var rm = findRawMath(txt);
       if (rm) add(i, "error", "rawMath", {t: rm.text.trim()});

@@ -55,15 +55,29 @@ fs.writeFileSync(path.join(IMAGES, 'large.svg'), image(1048577));
 fs.writeFileSync(path.join(IMAGES, 'tool.svg'), '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="16" height="16" inkscape:export-filename="exports/a.png"><rect width="16" height="16"/></svg>\n');
 fs.writeFileSync(path.join(IMAGES, 'deck.html'), '<!DOCTYPE html><html lang="en" data-theme="default"><head><meta charset="utf-8"><title>Images</title></head><body><div id="stage"><section class="slide noconcl" id="s-images"><h2>Images</h2><div class="body"><img src="small.svg" alt="Small image" width="16" height="16"><img src="large.svg" alt="Large image" width="16" height="16"><img src="tool.svg" alt="Tool image" width="16" height="16"></div></section></div></body></html>');
 fs.writeFileSync(path.join(IMAGES, 'narration.md'), '## Images {#s-images}\n[0] Three images.\n');
+// 会話の台詞（パーツの印 data-speech）の です・ます は知らせず、同じ台詞の句読点は数える。同じスライドの注・問い・本文の です・ます は知らせる
+const SPEECH = path.join(work, 'ja-speech');
+fs.mkdirSync(SPEECH, { recursive: true });
+{
+  const slide = (id, inner) => `<section class="slide noconcl" id="s-${id}"><h2>会話 ${id}</h2><div class="body">${inner}</div></section>`;
+  const said = '<div><span>店員</span> <span data-speech>新しい品物と交換いたします。</span></div>';
+  fs.writeFileSync(path.join(SPEECH, 'deck.html'), '<!DOCTYPE html><html lang="ja" data-theme="default"><head><meta charset="utf-8"><title>会話</title></head><body><div id="stage">'
+    + slide('said', said + '<button type="button"><span>A</span><span data-speech>保証書をお預かりします。</span></button><div class="sr-only" role="status" data-speech>お客さま：助かります。</div>')
+    + slide('note', said + '<div>先に謝るのが基本です。</div>') + slide('ask', said + '<div>次に言うのはどれだと思います、</div>')
+    + slide('punct', '<div data-speech>値段は１，２，３の順，です．</div>') + '</div></body></html>');
+  fs.writeFileSync(path.join(SPEECH, 'narration.md'), ['said', 'note', 'ask', 'punct'].map((id) => `## 会話 ${id} {#s-${id}}\n[0] 会話を見ます。\n`).join('\n'));
+}
 const FIXTURES = [{ name: 'en-rawmath', lang: 'en' }, { name: 'ja-mix', lang: 'ja' }, { name: 'ja-flow', lang: 'ja' }, { name: 'ja-geometry', lang: 'ja' }, { name: 'en-stale', lang: 'en', dir: STALE }, { name: 'ja-kicker', lang: 'ja' }, { name: 'en-kicker', lang: 'en' }];
 const GEO = ['geoEdgeThroughBox', 'geoLineOverLabel', 'geoLabelOverlap', 'geoLabelOutsideBox', 'geoOutsideFrame', 'geoBadMarkName', 'geoClippedStroke'];
 FIXTURES.push({ name: 'en-images', lang: 'en', dir: IMAGES });
+FIXTURES.push({ name: 'ja-speech', lang: 'ja', dir: SPEECH });
 const dirOf = (f) => f.dir || path.join(FIX, f.name);
 // 見本が出すはずの code（見本を直して減ったら気づくように）
 const WANT = {
   'en-images': ['imgTooLarge', 'imgTotal', 'imgMeta'],
   'en-rawmath': ['rawMath', 'narrFormula', 'narrNote', 'narrOrphan', 'narrMissing', 'markMissing', 'imgAlt', 'svgName', 'linkUnknown', 'linkNumber', 'linkStepRange', 'linkCount', 'legacyColorClass', 'colorOutside'],
   'en-stale': ['audioStale', 'rawMath'],
+  'ja-speech': ['desuMasu', 'punctMixed'],
   'ja-flow': ['compLayout'],
   'ja-kicker': ['kickerLong', 'kickerPlace', 'kickerSlide', 'bookmarkDup', 'bookmarkLong'],
   'en-kicker': ['kickerLong', 'kickerPlace', 'kickerSlide', 'bookmarkDup', 'bookmarkLong'],
@@ -127,6 +141,11 @@ for (const f of FIXTURES) {
   const raw = CLI['en-rawmath'].filter((x) => x.code === 'rawMath');
   ok(raw.length === 4 && raw.every((x) => x.sev === 'error' && x.rule === 'R-math'), `cli en-rawmath: rawMath is an error (R-math) on 4 slides: ${raw.map((x) => x.id).join(', ')}`);
   ok(CLI['en-rawmath'].some((x) => x.code === 'narrFormula' && x.sev === 'warn' && x.rule === 'R-formula'), 'cli en-rawmath: the narration that reads a formula is an R-formula warning');
+}
+
+{
+  const hits = CLI['ja-speech'].filter((x) => x.code === 'desuMasu');
+  ok(hits.map((x) => x.id).join() === 's-note,s-ask' && !/交換|預かり|助かり/.test(hits.map((x) => x.msg).join()), `cli ja-speech: です・ます is reported in the note and the question, not in what people say: ${hits.map((x) => x.id + ' ' + JSON.stringify(x.data)).join(', ')}`);
 }
 
 // 字数は札の文字種で決める。境目ちょうどは出さず、置き場所・使えないスライドは別に知らせる

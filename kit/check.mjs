@@ -547,11 +547,12 @@ const aOut = await page.evaluate(([metaList, JA, CLIP, ANNOT, OVERLAP, METRICS, 
       DECK.seek(m.i, m.max, Infinity);
     }
     if (body) {
-      const txt = (() => { const c = body.cloneNode(true); c.querySelectorAll('.katex-mathml').forEach((x) => x.remove()); document.body.appendChild(c); c.style.cssText = 'position:absolute;left:-99999px;width:' + body.clientWidth + 'px'; const r = c.innerText; c.remove(); return r; })();
+      // own：人が話した言葉（パーツの印 data-speech。会話の台詞）を除いた字。です・ます だけはこちらで見る
+      const [txt, own] = (() => { const c = body.cloneNode(true); c.querySelectorAll('.katex-mathml').forEach((x) => x.remove()); document.body.appendChild(c); c.style.cssText = 'position:absolute;left:-99999px;width:' + body.clientWidth + 'px'; const r = c.innerText, said = c.querySelectorAll('[data-speech]'); said.forEach((x) => x.remove()); const o = said.length ? c.innerText : r; c.remove(); return [r, o]; })();
       // 句読点はデッキの中でそろっていればよい（どちらにするかは元の原稿に合わせる）。数えて後で比べる
       // 句読点とです・ますは日本語のデッキだけ
       if (JA) punct.push({ i: m.i, jp: (txt.match(/[、。]/g) || []).length, en: (txt.match(/[，．]/g) || []).length });
-      const dm = JA && txt.match(/[^\n。．]{0,14}(です|ます)(?=[。．、，」）\s]|$)/m);
+      const dm = JA && own.match(/[^\n。．]{0,14}(です|ます)(?=[。．、，」）\s]|$)/m);
       if (dm) issues.push(['desuMasu', { t: dm[0].trim() }]);
       const rm = window.__findRawMath(txt);
       if (rm) issues.push(['rawMath', { t: rm.text.trim() }]);

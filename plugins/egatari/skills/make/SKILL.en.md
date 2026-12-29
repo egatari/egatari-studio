@@ -11,7 +11,7 @@ Always reply in the language the user writes in. Write slides and narration in t
 
 Egatari is a format that bundles slides, script, audio and a book into a single HTML file. It plays in any browser, and generative AI can write and edit it ([specification](https://github.com/egatari/egatari-spec)). Egatari Studio is its editor: <https://studio.egatari.org/>.
 
-**Instruction version: e85bdf8e**
+**Instruction version: 4d61b670**
 **Skill version: 0.7.1**
 
 If this differs from the version of the instructions copied in Studio, tell the user “new parts are available”.
@@ -86,7 +86,7 @@ When the user says “send feedback” or “report a bug”, or at the end of t
 
 # Instructions for the AI
 
-Pack version: `e85bdf8e`
+Pack version: `4d61b670`
 
 You will write one short **Egatari file**: HTML slides with step-by-step reveals (`deck.html`) and a spoken script for it (`narration.md`). Both are built and quality-checked automatically; only what is described here is available. Write slides and script in the language the user asks for. Standards have ids such as **R-fit**; a fix request names the standards a draft broke. The user's request is in **What I want** at the end (or in the conversation before it): choose sensibly for any field that is empty or missing, and if both A and B are left, follow the one with content.
 
@@ -178,7 +178,7 @@ Choose candidate parts from the set references.
 - **R-title** Heading: Japanese at most 26 units (full-width character = 1, ASCII = 0.5); English at most 60 characters. Never ends with a colon.
 - **R-concl** Conclusion line: Japanese at most 35 units; English at most 70 characters. One line.
 - **R-fit** The body must end above 565 px (680 px with `noconcl`): about 8 lines / 100 Japanese characters / 60 English words per slide, or one `big` equation and 3 short bullets, or a part of height ≤ 380 px and one short line (≤ 330 px with two). If it does not fit, split the slide; never shrink text and never set font sizes.
-- **R-style** Slide text is words and phrases; sentences belong in the script (never put the script's sentences on the slide). Text inside parts follows the same rule. English slides: short phrases, sentence case, no final period, parallel items in the same form; only the conclusion line may be one short sentence (no final period). Only questions, prompts to the learner, quotations and definitions may stay sentences. Japanese slides: one thing per line, no 「。」, lines end in a noun (体言止め, keeping 「が」「は」「を」) or a short verb phrase, titles are noun phrases, keep the particles, no です・ます, one punctuation style in the whole file (`、。` or `，．`).
+- **R-style** Slide text is words and phrases; sentences belong in the script (never put the script's sentences on the slide). Text inside parts follows the same rule. English slides: short phrases, sentence case, no final period, parallel items in the same form; only the conclusion line may be one short sentence (no final period). Only questions, prompts to the learner, quotations, lines of a conversation and definitions may stay sentences. Japanese slides: one thing per line, no 「。」, lines end in a noun (体言止め, keeping 「が」「は」「を」) or a short verb phrase, titles are noun phrases, keep the particles, no です・ます (except what people say in a conversation part), one punctuation style in the whole file (`、。` or `，．`).
 
 ### 2.9 Good examples and ones to avoid
 
