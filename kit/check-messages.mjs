@@ -464,6 +464,10 @@ export const MESSAGES = {
   compData: { rule: 'R-components',
     ja: (a) => `${compName(a, true)}のデータが合わない：${compWhat(a, true)}${compHow(a, true) ? `。${compHow(a, true)}` : ''}`,
     en: (a) => `${compName(a, false)} has data it cannot draw: ${compWhat(a, false)}${compHow(a, false) ? `. Write it like this: ${compHow(a, false)}` : ''}` },
+  // データの項目を属性に書いた（kit/core/layout-scan.mjs）：パーツは読まないので、その項目は描かれない
+  partDataAttr: { rule: 'R-components',
+    ja: (a) => `${compName(a, true)}は属性 ${a.attrs.join('・')} を読まないので、その内容は表示されない。${a.fields.length ? `${a.fields.join('・')} は属性ではなくデータの項目：` : ''}子の <script type="application/json"> の JSON に書く${a.fields.length ? `（{…, "${a.fields[0]}": …}）` : ''}`,
+    en: (a) => `${compName(a, false)} does not read the ${plural(a.attrs.length, 'attribute')} ${a.attrs.join(', ')}, so that content is not shown. ${a.fields.length ? `${a.fields.join(', ')} ${a.fields.length === 1 ? 'is a data field, not an attribute' : 'are data fields, not attributes'}: write ${a.fields.length === 1 ? 'it' : 'them'}` : 'Write it'} in the JSON of the child <script type="application/json">${a.fields.length ? ` ({…, "${a.fields[0]}": …})` : ''}` },
   // 閉じていない <script>（kit/core/script-unclosed.mjs、handoff #96）：後ろのスライドが <script> の中の文字になる。見出しは 4 つまで並べる
   scriptUnclosed: { rule: 'R-components',
     ja: (a) => `${a.line} 行目の <script> に </script> がない。そのため後ろの${a.n ? `スライド ${a.n} 枚（${(a.headings || []).slice(0, 4).map((h) => quoteJa(h || '見出しなし')).join('')}${a.n > 4 ? '…' : ''}）` : 'すべて'}が <script> の中の文字になり、スライドとして読めない（台本の節も結べない）。<script> の中身（JSON など）のすぐ後ろに </script> を書く`,

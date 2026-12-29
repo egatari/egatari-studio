@@ -17,7 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { extractBlocks, pastePart, isPatch, mergeSlides, mergeNarration, mergeRepeatedSteps } from '../kit/core/llm-import.mjs';
+import { extractBlocks, pastePart, isPatch, mergeSlides, mergeNarration, mergeRepeatedSteps, stripFileTags } from '../kit/core/llm-import.mjs';
 import { requestForm, filledRequest, packWithRequest } from '../kit/core/llm-request.mjs';
 import { insertRequest, insertSlides } from '../kit/core/llm-insert.mjs';
 import { newDeckFiles } from '../kit/templates/new-deck.mjs';
@@ -246,6 +246,17 @@ ok('CRLF・BOM・4 つの ` の囲み', () => {
   assert.equal(r.error, null); assert.ok(!r.deck.includes('\r') && !r.narration.includes('\r'));
   const f = extractBlocks(`\`\`\`\`deck.html\n${D}\n\`\`\`\`\n\`\`\`\`narration.md\n${N}\n\`\`\`\``);
   assert.equal(f.deck.trim(), D);
+});
+ok('台本の前後に残ったファイル名のタグ（</narration.md> など）だけの行は外す。文の中と途中の行、ほかのタグは変えない', () => {
+  for (const tail of ['</narration.md>', '</br>\n</narration.md>', '\n</narration.md>\n\n', '</narration.md></deck.html>']) {
+    const r = extractBlocks(`\`\`\`deck.html\n${D}\n\`\`\`\n\`\`\`narration.md\n${N}\n${tail}\n\`\`\``);
+    assert.equal(r.error, null); assert.equal(r.narration, N.trimEnd() + '\n', JSON.stringify(tail)); assert.ok(r.warnings.some((w) => w.code === 'fileTags'));
+  }
+  const both = pastePart(`<narration.md>\n${N}\n</narration.md>`);
+  assert.equal(both.part, 'narration'); assert.equal(both.narration.trim(), N.trim());
+  const open = extractBlocks(`\`\`\`deck.html\n${D}\n\`\`\`\n\`\`\`narration.md\n${N}\n</narration.md>`);   // 閉じる ``` がなくても
+  assert.equal(open.error && open.error.code, extractBlocks(`\`\`\`deck.html\n${D}\n\`\`\`\n\`\`\`narration.md\n${N}`).error?.code ?? null);
+  for (const keep of ['## A\n[0] <b>あ</b>\n</narration.md>\n[1] い\n', '## A\n[0] あ </narration.md>\n', '## A\n[0] あ\n</div>\n']) assert.deepEqual(stripFileTags(keep), { narration: keep, n: 0 });
 });
 ok('閉じていない囲み → unclosed（返事が切れた）。閉じ忘れの次に名前付きの囲みが来れば、そこで閉じる', () => {
   const r = extractBlocks(`\`\`\`deck.html\n${D}\n\`\`\`\n\n\`\`\`narration.md\n## A\n[0] あ`);

@@ -69,6 +69,30 @@ export function layoutScan(s, o) {
   const castOn = String((s.ownerDocument.documentElement.getAttribute('data-cast')) || '').split(/\s+/);
   const castBand = castOn.includes('band') ? M.cast.band : 0;
 
+  // ---------------------------------------------------------------- 属性に書かれたパーツのデータ（partDataAttr）
+  // パーツは宣言した属性（static props）だけを読む。データの項目を属性に書くと（<m-bars line='{…}'>）、その項目は知らせもなく消える。
+  // 宣言にない属性で、名前がデータのいちばん外の項目と同じか、値が JSON の object・配列のものを知らせる。どの要素にもある属性と data-*・aria-* は見ない
+  const GLOBAL = ['id', 'class', 'style', 'title', 'lang', 'dir', 'role', 'hidden', 'tabindex', 'slot', 'part', 'steps', 'step', 'at'];
+  for (const el of s.querySelectorAll('*')) {
+    if (!el.localName.includes('-')) continue;
+    const C = el.constructor, props = C && C.props, sh = (C && C.shape) || {};
+    if (!props || typeof props !== 'object') continue;
+    const known = Object.keys(props).map((x) => x.toLowerCase()), fields = Object.keys((sh.schema && sh.schema.properties) || {});
+    const hit = [];
+    for (const at of [...el.attributes]) {
+      const n = at.name.toLowerCase();
+      if (known.includes(n) || GLOBAL.includes(n) || /^(data-|aria-|on)/.test(n)) continue;
+      const field = fields.find((x) => x.toLowerCase() === n);
+      let json = false;
+      if (/^\s*[[{]/.test(at.value)) { try { json = typeof JSON.parse(at.value) === 'object'; } catch { /* JSON ではない */ } }
+      if (field || json) hit.push({ name: at.name, field: field || null });
+    }
+    if (hit.length) {
+      const same = [...s.querySelectorAll(el.localName)];
+      add('warn', 'partDataAttr', { tag: el.localName, label: el.getAttribute('aria-label') || '', index: same.indexOf(el), attrs: hit.map((x) => x.name), fields: hit.filter((x) => x.field).map((x) => x.field) });
+    }
+  }
+
   // ---------------------------------------------------------------- 祖先で切られて見えない箱
   // seen(b, from, own, stop) → {v, gone}：箱 b（スライドの座標）のうち、from から stop の手前までの祖先が切ったあとに見える部分 v。
   //   own：from がその箱の要素そのもの（自分の overflow は自分の箱を切らない。clip・clip-path は自分も切る）。字の Range の箱なら false（字の要素の overflow も効く）

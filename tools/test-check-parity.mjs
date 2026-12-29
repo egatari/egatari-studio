@@ -67,10 +67,27 @@ fs.mkdirSync(SPEECH, { recursive: true });
     + slide('punct', '<div data-speech>値段は１，２，３の順，です．</div>') + '</div></body></html>');
   fs.writeFileSync(path.join(SPEECH, 'narration.md'), ['said', 'note', 'ask', 'punct'].map((id) => `## 会話 ${id} {#s-${id}}\n[0] 会話を見ます。\n`).join('\n'));
 }
+// データの項目を属性に書いたパーツ（partDataAttr）：m-bars の line（評価で AI が書いた形）と、m-curves の series。宣言した属性・data-*・aria-*・steps では出ない
+const PARTATTR = path.join(work, 'ja-partattr');
+fs.mkdirSync(PARTATTR, { recursive: true });
+{
+  const json = (x) => `<script type="application/json">${JSON.stringify(x)}</script>`, RAIN = json({ groups: [{ label: '1 月', value: 50 }, { label: '7 月', value: 150 }] });
+  const line = JSON.stringify({ label: '気温', unit: '℃', values: [5, 26] });
+  const slide = (id, part) => `<section class="slide noconcl" id="s-${id}"><h2>${id} の図</h2><div class="body">${part}</div></section>`;
+  const curve = [{ label: 'A', pts: [[0, 0], [1, 1]] }];
+  fs.writeFileSync(path.join(PARTATTR, 'deck.html'), '<!DOCTYPE html><html lang="ja" data-theme="default"><head><meta charset="utf-8"><title>属性</title></head><body><div id="stage">'
+    + slide('line', `<m-bars al="降水量" unit="mm" per-step="0" line='${line}'>${RAIN}</m-bars>`)
+    + slide('plain', `<m-bars al="降水量" unit="mm" per-step="0" steps="1" data-note="[1]" aria-label="降水量" title="[1]">${RAIN}</m-bars>`)
+    + slide('json', `<m-curves xr="[0,1]" yr="[0,1]" extra='[{"x": 1}]'>${json(curve)}</m-curves>`) + '</div></body></html>');
+  // m-bars の line は 2.0 のパーツにある
+  fs.writeFileSync(path.join(PARTATTR, 'egatari.json'), JSON.stringify({ componentsCatalogue: JSON.parse(fs.readFileSync(path.join(ROOT, 'components2.lock.json'), 'utf8')).default }));
+  fs.writeFileSync(path.join(PARTATTR, 'narration.md'), ['line', 'plain', 'json'].map((id) => `## ${id} の図 {#s-${id}}\n[0] 図を見る。\n[1] 値を読む。\n`).join('\n'));
+}
 const FIXTURES = [{ name: 'en-rawmath', lang: 'en' }, { name: 'ja-mix', lang: 'ja' }, { name: 'ja-flow', lang: 'ja' }, { name: 'ja-geometry', lang: 'ja' }, { name: 'en-stale', lang: 'en', dir: STALE }, { name: 'ja-kicker', lang: 'ja' }, { name: 'en-kicker', lang: 'en' }];
 const GEO = ['geoEdgeThroughBox', 'geoLineOverLabel', 'geoLabelOverlap', 'geoLabelOutsideBox', 'geoOutsideFrame', 'geoBadMarkName', 'geoClippedStroke'];
 FIXTURES.push({ name: 'en-images', lang: 'en', dir: IMAGES });
 FIXTURES.push({ name: 'ja-speech', lang: 'ja', dir: SPEECH });
+FIXTURES.push({ name: 'ja-partattr', lang: 'ja', dir: PARTATTR });
 const dirOf = (f) => f.dir || path.join(FIX, f.name);
 // 見本が出すはずの code（見本を直して減ったら気づくように）
 const WANT = {
@@ -78,6 +95,7 @@ const WANT = {
   'en-rawmath': ['rawMath', 'narrFormula', 'narrNote', 'narrOrphan', 'narrMissing', 'markMissing', 'imgAlt', 'svgName', 'linkUnknown', 'linkNumber', 'linkStepRange', 'linkCount', 'legacyColorClass', 'colorOutside'],
   'en-stale': ['audioStale', 'rawMath'],
   'ja-speech': ['desuMasu', 'punctMixed'],
+  'ja-partattr': ['partDataAttr'],
   'ja-flow': ['compLayout'],
   'ja-kicker': ['kickerLong', 'kickerPlace', 'kickerSlide', 'bookmarkDup', 'bookmarkLong'],
   'en-kicker': ['kickerLong', 'kickerPlace', 'kickerSlide', 'bookmarkDup', 'bookmarkLong'],
@@ -144,6 +162,8 @@ for (const f of FIXTURES) {
 }
 
 {
+  const at = CLI['ja-partattr'].filter((x) => x.code === 'partDataAttr');
+  ok(at.map((x) => `${x.id}:${x.sev}:${x.rule}:${x.data.attrs}:${x.data.fields}`).join(' ') === 's-line:warn:R-components:line:line s-json:warn:R-components:extra:', `cli ja-partattr: data written as an attribute is reported, declared and global attributes are not: ${at.map((x) => x.msg).join(' / ')}`);
   const hits = CLI['ja-speech'].filter((x) => x.code === 'desuMasu');
   ok(hits.map((x) => x.id).join() === 's-note,s-ask' && !/交換|預かり|助かり/.test(hits.map((x) => x.msg).join()), `cli ja-speech: です・ます is reported in the note and the question, not in what people say: ${hits.map((x) => x.id + ' ' + JSON.stringify(x.data)).join(', ')}`);
 }
@@ -261,7 +281,7 @@ try {
     }
     ok(!missing.length, `parity ${name}: every code the command line reports is in the editor's check, or listed in CLI_ONLY (${cliCodes.length} codes)` + (missing.length ? ': missing ' + missing.join(', ') : ''));
     // 同じ code はスライドも同じ（スライドごとの指摘：rawMath・desuMasu など、本文と台本と原稿から見るもの）
-    for (const code of ['rawMath', 'desuMasu', 'punctMixed', 'narrFormula', 'narrNote', 'markMissing', 'imgAlt', 'svgName', 'linkUnknown', 'linkNumber', 'linkStepRange', 'morphNoSrc', 'legacyDataKey', 'legacyIndex', 'predictAnswerWithCount', 'predictAnswerNeverShown', 'compLayout', ...GEO, 'geoTateSlides', 'kickerLong', 'kickerPlace', 'kickerSlide', 'bodyLong', 'bodyAreaMoved']) {
+    for (const code of ['rawMath', 'desuMasu', 'punctMixed', 'narrFormula', 'narrNote', 'markMissing', 'imgAlt', 'svgName', 'linkUnknown', 'linkNumber', 'linkStepRange', 'morphNoSrc', 'legacyDataKey', 'legacyIndex', 'predictAnswerWithCount', 'predictAnswerNeverShown', 'compLayout', 'partDataAttr', ...GEO, 'geoTateSlides', 'kickerLong', 'kickerPlace', 'kickerSlide', 'bodyLong', 'bodyAreaMoved']) {
       const a = CLI[name].filter((x) => x.code === code).map((x) => `${x.slide}:${x.sev}`).sort().join(' ');
       const b = results.filter((x) => x.code === code).map((x) => `${x.i === null ? null : x.i + 1}:${x.sev}`).sort().join(' ');
       if (a || b) ok(a === b, `parity ${name}: ${code} on the same slides with the same severity (cli “${a}”, editor “${b}”)`);

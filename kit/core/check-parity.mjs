@@ -38,7 +38,7 @@ export const IN_EDITOR = Object.freeze([
   'themeMetricsDrift', 'metricsFontLoad', 'fontNotEmbedded', 'desuMasu', 'rawMath', 'katexError', 'punctMixed', 'narrRecheck',
   'linkEmpty', 'linkUnknown', 'linkNumberRange', 'linkNoConcl', 'linkStepRange', 'linkBadStep', 'linkNumber', 'linkNoId', 'linkCount',
   'markMissing', 'markEffect', 'markOption', 'markLabelEmpty', 'markLabelLong', 'markLabelLaser', 'markLabelPlace', 'morphNoSrc', 'morphNoIds', 'morphPairs', 'morphLater', 'morphDupSrc', 'morphDupDst', 'imgAlt', 'svgName', 'compName',
-  'compLayout', 'compReport', 'compData', 'consoleError',
+  'compLayout', 'compReport', 'compData', 'partDataAttr', 'consoleError',
   // 1.x の形のパーツ（kit/core/legacy-parts.mjs。組み立ての stats.legacyParts から。handoff #121 の 2）
   'partsLibrary1', 'legacyLocalPart', 'legacyPartApi',
   // 拡張 cast（kit/core/cast.mjs。組み立ての stats.castFindings から。台本の {face:…} は kit/core/check-source.mjs。handoff #142 の 1）

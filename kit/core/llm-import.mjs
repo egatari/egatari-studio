@@ -9,6 +9,7 @@
 //     「## 見出し」と [0] の行があれば取り出す（画面からそのまま写したとき。知らせる）
 //     取り出した narration.md には決まった直し（mergeRepeatedSteps）をかける：1 つの節の中で同じ [k] の行が続けて繰り返されたら（掛け合いの発言ごとに
 //     [2] を書いた返事）、繰り返しの印を外して最初の [k] の段階の次の発言にする（発言の字と順は変えない。警告 'repeatedSteps'）。
+//     最初と最後に残ったファイル名のタグの行（</narration.md> など）は外す（stripFileTags。警告 'fileTags'）。
 //     続いていない繰り返し（[2] … [3] … [2]）は直さない（組み立てがこれまでどおり重複として知らせる）
 //   mergeRepeatedSteps(narration) → {narration, merged: [{line, step}]}（line は外した印の行。1 から）
 //   mergeSlides(deck, patch) → {deck, replaced: [id…], missing: [id…]}
@@ -85,7 +86,23 @@ const withMergedSteps = (res) => {
   return { ...res, narration: r.narration, warnings: [...res.warnings, { code: 'repeatedSteps', n: r.merged.length, steps: [...new Set(r.merged.map((x) => x.step))] }] };
 };
 
-export function extractBlocks(text) { return withMergedSteps(extractRaw(text)); }
+// 台本の最初と最後に、ファイル名のタグ（<narration.md>・</narration.md>）や <br>・</br> だけの行が残っていれば外す（AI が囲みと一緒に書く。
+// 残すと最後のステップの読む字になり、品質チェックが「式を読み上げている」と言う）。文の途中や、ほかのタグは変えない
+export function stripFileTags(narration) {
+  const lines = String(narration).split('\n'), tag = /^\s*(?:<\/?(?:narration\.md|deck\.html|br)\s*\/?>\s*)+$/i;
+  let a = 0, b = lines.length, n = 0;
+  for (let i = 0; i < lines.length && (tag.test(lines[i]) || !lines[i].trim()); i++) if (lines[i].trim()) { n++; a = i + 1; }
+  for (let i = lines.length - 1; i >= a && (tag.test(lines[i]) || !lines[i].trim()); i--) if (lines[i].trim()) { n++; b = i; }
+  return n ? { narration: lines.slice(a, b).join('\n').trimEnd() + '\n', n } : { narration: String(narration), n };
+}
+const withoutFileTags = (res) => {
+  if (res.narration === null || res.narration === undefined) return res;
+  const r = stripFileTags(res.narration);
+  return r.n ? { ...res, narration: r.narration, warnings: [...res.warnings, { code: 'fileTags', n: r.n }] } : res;
+};
+const tidyNarration = (res) => withMergedSteps(withoutFileTags(res));
+
+export function extractBlocks(text) { return tidyNarration(extractRaw(text)); }
 // 貼り付けの大きさの上限（字数。#189 の 6）：AI の返事にこれより長いものはない。編集アプリは入力のたびに同期で読むので、超えたら読まずに断る
 export const PASTE_MAX = 8000000;
 function extractRaw(text) {
@@ -132,7 +149,7 @@ function extractRaw(text) {
     // 閉じていない囲み：中身があり、2 つのどちらかが欠けているか、その囲みがどちらかのファイルなら、返事が切れている
     // 最後の narration.md の囲みだけ閉じる行がないが、中身は終わっている（どのスライドにも節があり、最後の節の最後の行が
     // 文の終わり（。.!? など）で終わる）なら、閉じたものとして受け取る（知らせる）
-    if (open && open.kind === 'narration' && d && !n && narrationComplete(d.body, open.body)) {
+    if (open && open.kind === 'narration' && d && !n && narrationComplete(d.body, stripFileTags(open.body).narration)) {
       warnings.push({ code: 'unclosedAccepted', kind: 'narration', line: open.line });
       open.unclosed = false;
       res.deck = d.body; res.narration = open.body;
@@ -209,7 +226,7 @@ export function pastePart(text) {
   // <!DOCTYPE html> はあるが </html> がない：写したものが途中で切れている
   if (deckLike && /<!doctype\s+html|<html[\s>]/i.test(src) && !/<\/html>/i.test(src)) return { ...r, part: null, fenced: false, error: { code: 'cut-deck', message: 'the pasted deck.html has <!DOCTYPE html> but no </html>: it was probably cut off' } };
   if (deckLike) return { deck: src + '\n', narration: null, warnings: [], error: null, part: 'deck', fenced: false };
-  if (narrLike) return withMergedSteps({ deck: null, narration: src + '\n', warnings: [], error: null, part: 'narration', fenced: false });
+  if (narrLike) return tidyNarration({ deck: null, narration: src + '\n', warnings: [], error: null, part: 'narration', fenced: false });
   return { ...r, part: null, fenced: false };
 }
 
