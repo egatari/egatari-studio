@@ -24,19 +24,19 @@ This file and the part set packs together are the **full pack**: the standards, 
 
 | Pack | Size | Cap | Paste length | Cap |
 |---|---:|---:|---:|---:|
-| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.5 KB | 45 KB | 30,236 | 31,000 |
-| Light instructions: standard + stats (the core four shortened too; m-seq, m-heatmap shortened to one catalogue line) | 31.7 KB | 45 KB | 30,849 | 31,000 |
-| Light instructions: standard + data (the core four shortened too) | 29.8 KB | 45 KB | 30,506 | 31,000 |
-| Light instructions: standard + algo (the core four shortened too) | 26.9 KB | 45 KB | 27,581 | 31,000 |
-| Light instructions: standard + ml (the core four shortened too) | 28.6 KB | 45 KB | 29,315 | 31,000 |
-| Light instructions: standard + math (the core four shortened too; m-construct, m-numberline, m-hissan, m-tape shortened to one catalogue line) | 31.3 KB | 45 KB | 30,727 | 31,000 |
-| Light instructions: standard + maps (the core four shortened too; m-map-world shortened to one catalogue line) | 30.3 KB | 45 KB | 29,840 | 31,000 |
-| Light instructions: standard + kokugo (the core four shortened too; m-gendai shortened to one catalogue line) | 32.9 KB | 45 KB | 30,698 | 31,000 |
-| Light instructions: standard + english (the core four shortened too) | 26.9 KB | 45 KB | 27,120 | 31,000 |
-| Light instructions: standard + music (the core four shortened too) | 28.5 KB | 45 KB | 28,250 | 31,000 |
-| Light instructions: standard + business (the core four shortened too) | 29.6 KB | 45 KB | 29,430 | 31,000 |
-| Light instructions: standard + tools (the core four shortened too; m-fieldmap, m-focus, m-order, m-numeric, m-scroll, m-timer shortened to one catalogue line) | 29.9 KB | 45 KB | 30,509 | 31,000 |
-| Light instructions: standard + science (the core four shortened too; m-orbit shortened to one catalogue line) | 32.6 KB | 45 KB | 29,973 | 31,000 |
+| Light instructions: every standard part (only one catalogue line each, except `m-bars`, `m-compare`, `m-flow`, `m-menu`) | 29.4 KB | 45 KB | 30,188 | 31,000 |
+| Light instructions: standard + stats (the core four shortened too; m-seq, m-heatmap shortened to one catalogue line) | 31.7 KB | 45 KB | 30,801 | 31,000 |
+| Light instructions: standard + data (the core four shortened too) | 29.7 KB | 45 KB | 30,458 | 31,000 |
+| Light instructions: standard + algo (the core four shortened too) | 26.9 KB | 45 KB | 27,533 | 31,000 |
+| Light instructions: standard + ml (the core four shortened too) | 28.6 KB | 45 KB | 29,267 | 31,000 |
+| Light instructions: standard + math (the core four shortened too; m-construct, m-numberline, m-hissan, m-tape shortened to one catalogue line) | 31.2 KB | 45 KB | 30,679 | 31,000 |
+| Light instructions: standard + maps (the core four shortened too) | 32.0 KB | 45 KB | 30,974 | 31,000 |
+| Light instructions: standard + kokugo (the core four shortened too; m-gendai shortened to one catalogue line) | 32.8 KB | 45 KB | 30,650 | 31,000 |
+| Light instructions: standard + english (the core four shortened too) | 26.9 KB | 45 KB | 27,072 | 31,000 |
+| Light instructions: standard + music (the core four shortened too) | 28.5 KB | 45 KB | 28,202 | 31,000 |
+| Light instructions: standard + business (the core four shortened too) | 29.6 KB | 45 KB | 29,382 | 31,000 |
+| Light instructions: standard + tools (the core four shortened too; m-fieldmap, m-focus, m-order, m-numeric, m-scroll, m-timer shortened to one catalogue line) | 29.9 KB | 45 KB | 30,461 | 31,000 |
+| Light instructions: standard + science (the core four shortened too; m-orbit shortened to one catalogue line) | 32.5 KB | 45 KB | 29,925 | 31,000 |
 | Detailed instructions: every standard part | 56.4 KB | 150 KB | — | — |
 | Detailed instructions: every part set (this file and every set pack) | 136.6 KB | 150 KB | — | — |
 
@@ -48,7 +48,7 @@ The Expert/Novice dialogue of R-dialogue (written only when asked for) follows t
 
 # Instructions for the AI
 
-Pack version: `4d61b670`
+Pack version: `35cc391f`
 
 You will write one short **Egatari file**: HTML slides with step-by-step reveals (`deck.html`) and a spoken script for it (`narration.md`). Both are built and quality-checked automatically; only what is described here is available. Write slides and script in the language the user asks for. Standards have ids such as **R-fit**; a fix request names the standards a draft broke. The user's request is in **What I want** at the end (or in the conversation before it): choose sensibly for any field that is empty or missing, and if both A and B are left, follow the one with content.
 
