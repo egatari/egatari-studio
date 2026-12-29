@@ -393,6 +393,49 @@ for (const [name, file] of [['horizontal', H], ['vertical', V]]) {
   await p.context().close();
 }
 
+// 重ねの中のスライドは押せる：パーツのボタンにタップとクリックが届き、重ねは閉じない。何もない所を押しても閉じない
+// （タッチで端を押すと前後に動くのは、スライドの表示と同じ）。
+// 暗い所を押すと閉じ、閉じた後の舞台は押せない（本だけの表示では、舞台は本の下にある）
+{
+  const dir = path.join(work, 'overlay-parts');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'deck.html'), `<!DOCTYPE html>
+<html lang="ja" data-theme="default"><head><meta charset="utf-8"><title>重ねの中のパーツ</title></head><body><div id="stage">
+<section class="slide" id="s-pa6eee" data-article="sec-pa6eee"><h2>並べ替え</h2><div class="body"><m-order style="height:400px"><script type="application/json">{"items": ["朝", "昼", "夜"]}</script></m-order></div></section>
+<section class="slide" id="s-pa7fff" data-article="sec-pa7fff"><h2>予想</h2><div class="body"><m-predict style="height:400px"><script type="application/json">{"question": "どれ？", "choices": [{"label": "ア"}, {"label": "イ"}], "answer": 1}</script></m-predict></div></section>
+</div></body></html>`);
+  fs.writeFileSync(path.join(dir, 'egatari.json'), '{"componentsCatalogue": "2"}\n');
+  fs.writeFileSync(path.join(dir, 'article.md'), `---\ntitle: 重ね\n---\n\n(sec-pa6eee)=\n## 並べ替え\n\n${para(3, '朝')}\n\n(sec-pa7fff)=\n## 予想\n\n${para(3, '夜')}\n`);
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'kit/build.mjs'), path.join(dir, 'deck.html')], { encoding: 'utf8' });
+  ok(r.status === 0, 'overlay parts: the deck builds' + (r.status ? ': ' + r.stderr : ''));
+  for (const [w, h, touch] of [[390, 844, true], [1133, 744, true], [1280, 720, false]]) {
+    const name = `${w}×${h} ${touch ? 'tap' : 'click'}`;
+    const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch });
+    const p = await open(path.join(dir, 'out', 'deck.html'), { q: '?layout=book', ctx: c });
+    const press = (x, y) => touch ? p.touchscreen.tap(x, y) : p.mouse.click(x, y);
+    const mid = (n) => p.evaluate((i) => { const b = DECK.slides[i]._comps[0].querySelector('button').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, n);
+    for (const [n, part] of [[0, 'm-order'], [1, 'm-predict']]) {
+      await p.evaluate((i) => { DECK.panes.watch(i, 0); window.__got = 0; DECK.slides[i]._comps[0].querySelector('button').addEventListener('click', () => __got++, true); }, n); await wait(p, 300);
+      await press(...await mid(n)); await wait(p, 200);
+      const s = await st(p);
+      ok(await p.evaluate(() => __got) === 1 && s.overlay && s.i === n && s.k === 0, `overlay, ${name}: a press reaches the button of ${part}, and the overlay stays open`);
+    }
+    const blank = (x) => p.evaluate((f) => { const r = document.getElementById('stage').getBoundingClientRect(); return [r.left + r.width * f, r.bottom - r.height * .06]; }, x);
+    await press(...await blank(.5)); await wait(p, 300);
+    let s = await st(p);
+    ok(s.overlay && s.i === 1 && s.k === 0, `overlay, ${name}: a press on an empty part of the slide neither closes it nor moves the step`);
+    await shot(p, `05-overlay-parts-${w}`);
+    if (touch) {
+      await press(...await blank(.96)); await wait(p, 300); s = await st(p);
+      ok(s.overlay && s.i === 1 && s.k === 1, `overlay, ${name}: a tap at the right edge goes on, as in the slides layout`);
+    }
+    await press(4, h / 2 > 400 ? 120 : 4); await wait(p, 300);
+    s = await st(p);
+    ok(!s.overlay && await p.evaluate(() => { const g = document.getElementById('stage'); return getComputedStyle(g).pointerEvents === 'none' && g.inert; }), `overlay, ${name}: a press outside closes it, and the slide under the book cannot be pressed`);
+    await c.close();
+  }
+}
+
 // ---------------------------------------------------------------- 6. 本で読む（スライド → 本）
 {
   const p = await open(H);

@@ -1197,7 +1197,7 @@ function css(){
   "#deck-layouts{position:fixed;z-index:45;min-width:200px;padding:4px;border-radius:10px;background:#fff;color:#1a1a1a;box-shadow:0 8px 28px rgba(0,0,0,.3);display:flex;flex-direction:column}" +
   "#deck-layouts .dx-mi{padding:7px 10px;border-radius:6px}#deck-layouts .dx-mi:hover,#deck-layouts .dx-mi:focus{background:#e8eefc}#deck-layouts .dx-check{display:inline-block;width:1.2em}" +
   // スライドで見る（重ね）：暗い地の上に舞台。上に題と閉じる、下に前へ・自動再生・次へ
-  "#deck-ov{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72)}.deck-ov-open #stage{z-index:41;pointer-events:auto}" +
+  "#deck-ov{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72)}.deck-ov-open #stage{z-index:41}html[data-deck-layout].deck-ov-open #stage{pointer-events:auto}" +
   ".deck-ov-open #dt-cb,.deck-ov-open #dt-handle,.deck-ov-open #deck-readin,.deck-ov-open #deck-backplay{display:none}" +
   "#deck-ov .dx-ovbox{outline:none}#deck-ov .dx-ovtop,#deck-ov .dx-ovbot{position:fixed;z-index:42;display:flex;align-items:center;gap:8px;color:#fff;" + F + "}" +
   "#deck-ov .dx-ovtop,#deck-ov .dx-ovbot{box-sizing:border-box;padding:0 8px}@media (max-width:639px),(max-height:479px){#deck-ov{background:#000}}" +
