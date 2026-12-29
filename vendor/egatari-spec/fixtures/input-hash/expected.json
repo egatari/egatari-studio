@@ -22,5 +22,17 @@
   "s-m7c2xa:2": {
     "canonical": "[[\"expert\",[\"every Sunday\",\"は「毎週日曜日に」です。\"],[\"cue\"],[[[\"en\",\"every Sunday\"]],[[\"\",\"は「毎週日曜日に」です。\"]]]]]",
     "inputHash": "3da34df1b463786c71c0183d1f7a02ebca411457f327575a5d245c8e91333211"
+  },
+  "s-w8d4rn:0": {
+    "canonical": "[[\"expert\",[\"分母の\",\"この項が重みです。\"],[\"mark:w|box\"]]]",
+    "inputHash": "b04362e5f52ef4604b75bbe756e292143efb9da3a0394c1dec97e350c7fb87ae"
+  },
+  "s-w8d4rn:1": {
+    "canonical": "[[\"expert\",[\"分母の\",\"この項が重みです。\"],[\"mark:w|box\"]]]",
+    "inputHash": "b04362e5f52ef4604b75bbe756e292143efb9da3a0394c1dec97e350c7fb87ae"
+  },
+  "s-w8d4rn:2": {
+    "canonical": "[[\"expert\",[\"分母の\",\"この項が重みです。\"],[\"mark:w|underline|hold=2\"]]]",
+    "inputHash": "0ef5cfe6e73bce3bd0e8a5818b795c5da0e00c3a7e440f09c85fde81fa59d7c5"
   }
 }

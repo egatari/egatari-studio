@@ -69,6 +69,12 @@
               ],
               "minimum": 0,
               "description": "Seconds the mark stays; null: until the end of the step."
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^{}|\\r\\n]+$",
+              "description": "Text shown beside the target while the mark is shown (§8.5; new in 1.1)."
             }
           }
         }

@@ -5,7 +5,7 @@
 //   seek → position（cause seek）と seeked（slide はスライドの鍵か 0 からの番号、step は段階の鍵、t は秒か null = ∞）。再生中の seek は再生を保つ
 //   preview on/off → 同じ形の答えと薄く見せる表示。controls visible false/true → 同じ形の答えと帯の出し入れ（?controls=0 で作らなかった帯も出せる）
 //   再生（play）で段階を終わりまで流すたびに stepEnded、タイムラインの最後の後に ended。飛ばした段階には stepEnded を送らない
-//   ready に formats（["1.0"]）・player（"1.0"）・commands（prefs を含む）
+//   ready に formats（["1.0", "1.1"]）・player（"1.1"）・commands（prefs を含む）
 //   prefs（Player P5・P8、spec 3d3cdde）→ 当てて今の値を同じ形で答える。知らない名前・知らない値は無視、オブジェクトでなければ code prefs。
 //     ホストの命令で変えたときは prefs の知らせを出さず、見る人が自分で変えたとき（字幕・並べ方・字の大きさ）だけ出す
 //   snapshot → {egatari:"error", id, code:"unsupported"}。知らない命令 → code unsupported。悪い引数 → code はその命令の名前（mode・rate・layout と同じ）
@@ -80,7 +80,7 @@ const fstate = () => frame().evaluate(() => ({ key: DECK.state().key, playing: D
 await load();
 const ready = await hp.evaluate(() => window.msgs.find((m) => m.egatari === 'ready'));
 ok(ready && ready.timeline.length === SL.length * 2 && ready.timeline.every((x) => x.dur === DUR), `ready carries the short timeline (${ready && ready.timeline.length} steps)`);
-ok(ready && J(ready.formats) === J(['1.0']) && ready.player === '1.0' && Array.isArray(ready.commands) && ['seek', 'play', 'pause', 'rate', 'mode', 'layout', 'preview', 'controls', 'prefs'].every((c) => ready.commands.includes(c)),
+ok(ready && J(ready.formats) === J(['1.0', '1.1']) && ready.player === '1.1' && Array.isArray(ready.commands) && ['seek', 'play', 'pause', 'rate', 'mode', 'layout', 'preview', 'controls', 'prefs'].every((c) => ready.commands.includes(c)),
   `ready carries formats, player and commands (${J({ formats: ready && ready.formats, player: ready && ready.player, commands: ready && ready.commands })})`);
 
 // ---------------------------------------------------------------- prefs

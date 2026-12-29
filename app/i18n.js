@@ -6,6 +6,7 @@ import { plural } from '../kit/core/plural.mjs';
 // SPDX のライセンスの名前を、ふつうに書く形に（CC-BY-4.0 → CC BY 4.0）。ほかの名前はそのまま
 const ccName = (lic) => (/^CC-/i.test(lic) ? lic.replace(/-/g, ' ') : lic);
 import { PARTS_GALLERY, PARTS_CATALOGUE } from './parts-gallery.js';
+const FORMAT_NOW = FORMAT.VERSIONS.at(-1);   // 書き出す形式の版（使い方の「形式」）
 const FX = FORMAT.FILE_EXT;   // 拡張子は kit/core/format.mjs だけに書く
 // 新しい教材として保存するときの名前の案（<元の名前>-new<拡張子>）
 const newLessonName = (n) => (n.toLowerCase().endsWith(FX) ? n.slice(0, -FX.length) : n.replace(/\.html?$/i, '')) + '-new' + FX;
@@ -486,7 +487,7 @@ const ja = {
   helpTitle: '使い方',
   downloadAiSkill: 'AI のスキルをダウンロード',
   downloadAiSkillHint: 'Claude などの対話型 AI に追加すると、指示を貼り付けずに作成できます。Studio を更新したら追加し直してください（スキルの指示と品質チェックはバージョンごとに変わります）',
-  helpFormat: (snap) => (specTagKind(snap) === 'release' ? '形式：Egatari 1.0' : snap ? `形式：Egatari 1.0 WD ${snap.replace(/^wd-/, '')}` : '形式：Egatari 1.0（日付の付いた作業草案ではない）'),
+  helpFormat: (snap) => (specTagKind(snap) === 'release' ? `形式：Egatari ${FORMAT_NOW}` : snap ? `形式：Egatari ${FORMAT_NOW} WD ${snap.replace(/^wd-/, '')}` : `形式：Egatari ${FORMAT_NOW}（日付の付いた作業草案ではない）`),
   help: [
     ['スライドを編集する', ['<kbd>e</kbd> か「編集 (e)」で編集モード。文字の上をダブルクリックすると、エディタの欄にその部分の HTML（deck.html）が表示されます。⌘/Ctrl+Enter か「保存」で保存',
       'プレビュー（スライド）は「どこを修正したいか」を示すだけで、書き込みはエディタの欄のボタンを押したときだけです',
@@ -1057,7 +1058,7 @@ const en = {
   helpTitle: 'Help',
   downloadAiSkill: 'Download the AI skill',
   downloadAiSkillHint: 'Add it to an AI chatbot such as Claude to create files without pasting the instructions. Add it again when Studio is updated (the skill’s instructions and quality checks change with each version)',
-  helpFormat: (snap) => (specTagKind(snap) === 'release' ? 'Format: Egatari 1.0' : snap ? `Format: Egatari 1.0 Working Draft ${snap.replace(/^wd-/, '')}` : 'Format: Egatari 1.0 (no dated snapshot)'),
+  helpFormat: (snap) => (specTagKind(snap) === 'release' ? `Format: Egatari ${FORMAT_NOW}` : snap ? `Format: Egatari ${FORMAT_NOW} Working Draft ${snap.replace(/^wd-/, '')}` : `Format: Egatari ${FORMAT_NOW} (no dated snapshot)`),
   help: [
     ['Edit slides', ['Press <kbd>e</kbd> or “Edit (e)” for edit mode. Double-click text to open that part of the HTML (deck.html) in the editor’s own card. ⌘/Ctrl+Enter or “Save” saves.',
       'The preview (the slides) only points at what to edit; writes happen only when you press a button in the editor’s card.',

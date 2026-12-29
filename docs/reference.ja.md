@@ -343,7 +343,7 @@ CSS はほかのフォント（端末に入っているフォントなど）も�
 
 | 知らせ（プレーヤー → 親） | いつ |
 |---|---|
-| `{egatari:"ready", version, formats, player, commands, docId, sourceSha256?, timeline}` | 読み込んだ文書ごとに 1 度、初めの `position` より前（[URL の引数](#url-の引数)の `?embed=1`）。`formats` は `["1.0"]`、`player` は従う Egatari Player の文書のバージョン `"1.0"`、`commands` は受け取る上の命令 |
+| `{egatari:"ready", version, formats, player, commands, docId, sourceSha256?, timeline}` | 読み込んだ文書ごとに 1 度、初めの `position` より前（[URL の引数](#url-の引数)の `?embed=1`）。`formats` は `["1.0", "1.1"]`、`player` は従う Egatari Player の文書のバージョン `"1.1"`、`commands` は受け取る上の命令 |
 | `{egatari:"position", slideKey, stepKey, t, cause}` | ステップが変わるたび。`cause` は `play`・`seek`・`control`・`link` |
 | `{egatari:"stepEnded", slideKey, stepKey}` | 再生がそのステップを終わりまで流した。飛ばしたステップ（次へ・跳ぶ・`seek`）や、終わる前に一時停止・停止したときは送らない |
 | `{egatari:"ended"}` | 再生がタイムラインの最後のステップを終わりまで流した。そのステップの `stepEnded` と、`playing: false` の `state` の後に来る |

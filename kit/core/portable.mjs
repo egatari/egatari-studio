@@ -41,7 +41,7 @@ const SRC_RE = new RegExp(`^${reEsc(SCHEME)}([A-Za-z0-9_]{1,32})$`);
 const LOG = 'portable';   // 知らせの前置
 const RUNTIME_EXT_ID = 'deck-extensions';   // 実行系の拡張のブロック（spec §4。kit/core/live.mjs の LIVE_BLOCK_ID と同じ）
 
-export const FORMAT_VERSION = Object.freeze({ major: 1, minor: 0 });
+export const FORMAT_VERSION = Object.freeze({ major: 1, minor: 1 });
 // contracts は {source} だけ（format spec §7.1。実行系の約束の版 runtime は 1.0 の形で外した：再生器は player が名指す）
 export const CONTRACTS = Object.freeze({ source: 1 });
 export const FEATURES = Object.freeze(['sources-v1', 'audio-v1']);
