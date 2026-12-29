@@ -33,7 +33,7 @@ import { readInWorker, probeWorker, workspaceFromPortable, archiveFiles, folderF
 import { rightsOf, requiresChangeNote, addEdit } from './rights.js';
 import { LICENSES, FIRST_SAVE_LICENSES, licenseChoice, fileInfoPatch, changedOnly } from './file-info.js';
 import { LIMITS, newDocId, playOnly, exportedState, FORMAT_VERSION, readPortable, excludedReason, sha256Hex, sameJson } from '../kit/core/portable.mjs';
-import { playerShowsEdits, parsePlayerJson, PLAYER_JSON } from '../kit/core/player.mjs';
+import { playerShowsEdits, playerShowsLabels, parsePlayerJson, PLAYER_JSON } from '../kit/core/player.mjs';
 import { normalize as normPosix } from '../kit/core/path-posix.mjs';
 import { analyzeSlideIds } from '../kit/core/build-core.mjs';
 import { catalogueMessage, NOT_IN_CATALOGUE, fixableBy2 } from '../kit/core/parts2.mjs';
@@ -2537,6 +2537,9 @@ function editsNotShown(P, a) {
   const after = md(a.index).edits;
   return !P.oldPlayerKept && Array.isArray(after) && after.length > 0 && !sameJson(md(P.index).edits ?? null, after) && !playerShowsEdits(P.index && P.index.player);
 }
+// 段 A の保存で強調の吹き出しが増えるか変わるのに、ファイルのプレーヤーがそれを描かない（LABELS_SHOWN_SINCE より前・ほかのプレーヤー）か。
+// プレビューは今のプレーヤーなので出るが、保存したファイルの再生では出ない（format spec §8.5）。「保存」を選んだ後の扱いは編集の記録と同じ
+const labelsNotShown = (P, a) => !P.labelsKept && a.changes.labels.length > 0 && !playerShowsLabels(P.index && P.index.player);
 // プレーヤーを新しくするときの元と先の版（再ビルドの確かめのわけに入れる。handoff #53、規格化 11/18）。先はこのエディタが同梱する kit/player.json の版
 function playerVersions(P) {
   const pl = P.index && P.index.player;
@@ -2606,19 +2609,21 @@ async function savePortableBound(mode) {
     }
     // 添付にライブの結果（参加者の記録。前のバージョンで取り込んだもの）を持つファイル：段 A は塊をそのまま残すので使わず、組み直す保存で外す（拡張 live §3）
     if (a.ok && liveResultsAttached(files)) a = { ok: false, code: 'live-results', reason: 'live session results under attachments/ are left out by rebuilding (live extension §3)' };
-    // 編集の記録を足すのに、ファイルのプレーヤーがそれを表示しない：知らせて、プレーヤーを新しくする保存（段 B の組み直し）を選べるようにする。
+    // 編集の記録か強調の吹き出しを足すのに、ファイルのプレーヤーがそれを表示しない：知らせて、プレーヤーを新しくする保存（段 B の組み直し）を選べるようにする。
     // 選んだら段 A の結果を使わず、下の段 B の道（「スライドを再ビルドして保存します」とプレーヤーが変わる知らせ）をそのまま通る
     let updatePlayer = false;
-    if (a.ok && editsNotShown(P, a)) {
+    const noEdits = a.ok && editsNotShown(P, a), noLabels = a.ok && labelsNotShown(P, a);
+    if (noEdits || noLabels) {
+      const what = noEdits && noLabels ? 'both' : noLabels ? 'labels' : 'edits';
       status('');
       const pl = P.index && P.index.player, canRebuild = !P.tierAOnly;
-      const v = await ask({ title: T.oldPlayerTitle, kind: 'warn', body: [el('p', { id: 'old-player', text: T.oldPlayerBody }),
+      const v = await ask({ title: T.oldPlayerTitle(what), kind: 'warn', body: [el('p', { id: 'old-player', text: T.oldPlayerBody(what) }),
         el('p', { id: 'old-player-which', cls: 'hint', text: T.oldPlayerWhich(pl && typeof pl === 'object' && typeof pl.name === 'string' ? playerLabel({ ...pl, version: String(pl.version ?? '') }) : T.oldPlayerNone) }),
-        canRebuild ? el('p', { id: 'old-player-update', cls: 'hint', text: T.oldPlayerUpdateHint }) : null],
+        canRebuild ? el('p', { id: 'old-player-update', cls: 'hint', text: T.oldPlayerUpdateHint(what) }) : null],
       buttons: [{ id: 'cancel', label: T.cancel }, { id: 'save', label: T.save, pri: !canRebuild }, ...(canRebuild ? [{ id: 'update-player', label: T.oldPlayerUpdate, pri: true }] : [])] });
       if (!live()) { cancelled(); return; }
       if (v === 'update-player') updatePlayer = true;
-      else if (v === 'save') P.oldPlayerKept = true;
+      else if (v === 'save') { if (noEdits) P.oldPlayerKept = true; if (noLabels) P.labelsKept = true; }
       else { status(''); return; }
       status(T.saving);
     }

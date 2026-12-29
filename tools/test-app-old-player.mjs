@@ -9,6 +9,9 @@
 //    c. 1.8.0 で「プレーヤーを新しくして保存」（英語の画面）→ 段 B の確かめ（「スライドを再ビルドして保存します」）→ 保存したファイルは
 //       今のプレーヤー（1.9.0 以上）で、編集の記録と台本の直しが入る
 //    b. 1.9.0 → 知らせない（段 A）
+//    e. 1.19.2 で強調に label= を足す → 「強調の吹き出しが表示されません」。「プレーヤーを更新して保存」→ 今のプレーヤー。「保存」→ 段 A、もう知らせない。label= を消すだけなら知らせない
+//    f. 1.8.0 で編集の記録と label= の両方 → 1 つの知らせに両方の名前
+//    g. 1.20.0 で label= を足す → 知らせない
 // 1.8.0 のファイル：この Studio で詰めたファイルの player.version だけを書き換えたもの（読む側は版を問わない。中身の再生器は今のもの）。
 // 編集アプリは索引の player だけを見て知らせるので、知らせと保存の試験にはこれで足りる（古い再生器が表示しないことは試さない）
 import fs from 'node:fs';
@@ -20,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { launch } from '../kit/browser.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { scanDocument, replaceIndexText, readPortable } from '../kit/core/portable.mjs';
-import { PLAYER, EDITS_SHOWN_SINCE, compareVersions, playerShowsEdits } from '../kit/core/player.mjs';
+import { PLAYER, EDITS_SHOWN_SINCE, LABELS_SHOWN_SINCE, compareVersions, playerShowsEdits, playerShowsLabels } from '../kit/core/player.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { clickDlg, clickShows } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
@@ -40,6 +43,7 @@ const dec = new TextDecoder();
   ok(EDITS_SHOWN_SINCE === '1.9.0', 'EDITS_SHOWN_SINCE is 1.9.0');
   ok(playerShowsEdits(eg('1.9.0')) && playerShowsEdits(eg('1.9.0+dev.abc1234')) && playerShowsEdits(eg('1.10.0')) && playerShowsEdits(eg('2.0.0')), 'Egatari Player 1.9.0 and later (also +dev builds) show edits');
   ok(![eg('1.8.0'), eg('1.8.9+dev'), eg('0.9.0'), eg('1.9'), eg(''), eg(undefined), { name: 'other-player', version: '3.0.0' }, null, undefined].some(playerShowsEdits), 'earlier versions, another player, no player and unreadable versions: not shown');
+  ok(LABELS_SHOWN_SINCE === '1.20.0' && playerShowsLabels(eg('1.20.0')) && playerShowsLabels(eg('1.20.0+dev.abc1234')) && ![eg('1.19.2'), eg('1.19.2+dev'), { name: 'other-player', version: '3.0.0' }, null].some(playerShowsLabels), 'Egatari Player 1.20.0 and later show labels');
   ok(compareVersions('1.10.0', '1.9.0') === 1 && compareVersions('1.9.0+dev', '1.9.0') === 0 && compareVersions('x', '1.9.0') === null, 'compareVersions: numeric parts, build metadata ignored, unreadable → null');
 }
 
@@ -65,8 +69,9 @@ async function withPlayerVersion(html, version) {
   const ix = JSON.parse(scanDocument(h).byId.get(FORMAT.INDEX_ID).text);
   return replaceIndexText(h, JSON.stringify({ ...ix, player: { ...ix.player, version } }));
 }
-const FILES = { old: await withPlayerVersion(mine, '1.8.0'), cur: await withPlayerVersion(mine, '1.9.0') };
-for (const [k, v] of [['old', '1.8.0'], ['cur', '1.9.0']]) {
+const FILES = { old: await withPlayerVersion(mine, '1.8.0'), cur: await withPlayerVersion(mine, '1.9.0'), v071: await withPlayerVersion(mine, '1.19.2'), v120: await withPlayerVersion(mine, '1.20.0') };
+ok(playerShowsLabels(CUR), `the player of this Studio shows labels (${CUR.version})`);
+for (const [k, v] of [['old', '1.8.0'], ['cur', '1.9.0'], ['v071', '1.19.2'], ['v120', '1.20.0']]) {
   const r = await readPortable(FILES[k]);
   ok(r.index.player.version === v && r.deckMeta.player.version === v && r.preDraft === false && r.sourceMatches, `fixture ${k}: index and deck-meta carry Egatari Player ${v}, a 1.0 file that reads`);
 }
@@ -102,13 +107,14 @@ async function openPage(label, lang) {
   await countNotice(page);
   return { ctx, page };
 }
-async function openAndEditScript(page, label, key, suffix) {
+async function openAndEditScript(page, label, key, edit) {   // edit：後ろに足す字か、字を書き換える関数
+  const f = typeof edit === 'function' ? edit : (t) => t + edit;
   const b64 = Buffer.from(FILES[key]).toString('base64');
   ok(await page.evaluate((data) => { const bin = atob(data), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return window.__APP_TEST.openFile({ bytes: u, name: 'lesson.ega.html' }); }, b64) === true, `${label}: opens`);
   await page.waitForFunction(() => !window.__APP_TEST.state().building, null, { timeout: scaled(30000) });
   const g = await page.evaluate((k) => window.__APP_TEST.api('GET', '/__dev/narration?key=' + encodeURIComponent(k)), NKEY);
   const post = page.evaluate(([k, rev, turns]) => { const i = k.lastIndexOf(':'); return window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, i), stepKey: k.slice(i + 1), rev, turns }); },
-    [NKEY, g.rev, g.turns.map((t) => ({ role: t.role, text: t.text + suffix }))]);
+    [NKEY, g.rev, g.turns.map((t) => ({ role: t.role, text: f(t.text) }))]);
   if (await Promise.race([post.then(() => false), page.waitForSelector('#dlg[open] #rights-list', { timeout: scaled(8000) }).then(() => true, () => false)])) await clickDlg(page, '#dlg-ok');
   const pr = await post;
   ok(pr && pr._status === 200, `${label}: the script is edited`);
@@ -205,6 +211,66 @@ try {
     await waitClean(page);
     const saved = await savedOf(page);
     ok((await state(page)).lastTier === 'A' && saved.index.player.version === '1.9.0' && same(saved.index.metadata.edits, [{ by: '△△中学校' }]), 'b. 1.9.0: saved without rebuilding, with the edit');
+    await ctx.close();
+  }
+
+  // 作成者として保存する（編集の記録は変わらない）。→ 保存の約束と、知らせが出たか
+  const saveAsAuthor = async (page, first) => {
+    const saving = page.evaluate(() => window.__APP_TEST.save('save'));
+    if (first) { await page.waitForSelector('#dlg[open] #edit-role-creator', { timeout: scaled(15000) }); await page.click('#edit-role-creator'); await clickDlg(page, '#dlg-save'); }
+    const notice = await Promise.race([saving.then(() => false), page.waitForSelector('#dlg[open] #old-player', { timeout: scaled(30000) }).then(() => true, () => false)]);
+    return { saving, notice };
+  };
+  const setText = async (page, f) => {
+    const g = await page.evaluate((k) => window.__APP_TEST.api('GET', '/__dev/narration?key=' + encodeURIComponent(k)), NKEY);
+    const r = await page.evaluate(([k, rev, turns]) => { const i = k.lastIndexOf(':'); return window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, i), stepKey: k.slice(i + 1), rev, turns }); }, [NKEY, g.rev, g.turns.map((t) => ({ role: t.role, text: f(t.text) }))]);
+    ok(r && r._status === 200, 'the script is edited');
+  };
+  const LABEL = '{mark:w|box|label=重みの項}';
+  // e. 1.19.2（0.7.1 のプレーヤー）：吹き出しを足す
+  for (const go of ['save', 'update-player']) {
+    const { ctx, page } = await openPage('label-' + go, 'ja');
+    await openAndEditScript(page, `label 1.19.2 ${go}`, 'v071', LABEL);
+    const s = await saveAsAuthor(page, true);
+    ok(s.notice && (await page.textContent('#dlg-title')) === '強調の吹き出しが表示されません'
+      && (await page.textContent('#old-player')) === 'この Egatari ファイルのプレーヤーは古いため、強調の吹き出しはファイルに入りますが、再生するときに表示されません。', `e. ${go}: the notice names the label`);
+    if (s.notice) { if (go === 'save') await page.screenshot({ path: path.join(work, 'old-player-label.png') }); await clickDlg(page, '#dlg-' + go); }
+    if (go === 'update-player') await clickDlg(page, '#dlg-rebuild');
+    await s.saving; await waitClean(page);
+    const saved = await savedOf(page), tier = (await state(page)).lastTier;
+    ok(dec.decode(saved.files['narration.md']).includes(LABEL), `e. ${go}: the label is saved in the script`);
+    if (go === 'save') {
+      ok(tier === 'A' && saved.index.player.version === '1.19.2', 'e. save: not rebuilt, the player stays');
+      await setText(page, (t) => t.replace('重みの項', '重み'));
+      const s2 = await saveAsAuthor(page); await s2.saving; await waitClean(page);
+      ok(!s2.notice, 'e. save: no notice again while the document is open');
+    } else ok(tier === 'B' && saved.index.player.version === CUR.version && same(saved.index.version, { major: 1, minor: 1 }), `e. update-player: rebuilt with ${saved.index.player.version}, format 1.1`);
+    if (go === 'save') FILES.labelled = await page.evaluate(async () => (await window.__APP_TEST.saveHandle.getFile()).text());
+    await ctx.close();
+  }
+  {   // label= を消すだけ
+    const { ctx, page } = await openPage('label-off', 'ja');
+    await openAndEditScript(page, 'label removed', 'labelled', (t) => t.replace(/\|label=[^}]*/, ''));
+    const s = await saveAsAuthor(page, true); await s.saving; await waitClean(page);
+    ok(!s.notice && !dec.decode((await savedOf(page)).files['narration.md']).includes('label='), 'e. only removing the label: no notice');
+    await ctx.close();
+  }
+  {   // f. 両方
+    const { ctx, page } = await openPage('both', 'en');
+    await openAndEditScript(page, 'both 1.8.0', 'old', LABEL);
+    const s = await saveAsOther(page, 'both 1.8.0', 'School B');
+    ok(s.notice && (await page.textContent('#dlg-title')) === 'The edit record and the emphasis labels will not be shown'
+      && (await page.textContent('#old-player')) === 'The player of this Egatari file is old: the edit record and the emphasis labels are saved in the file, but they are not shown when the file is played.', 'f. one notice names both');
+    if (s.notice) await clickDlg(page, '#dlg-save');
+    await s.saving; await waitClean(page);
+    ok(await page.evaluate(() => window.__op) === 1, 'f. shown once');
+    await ctx.close();
+  }
+  {   // g. 1.20.0
+    const { ctx, page } = await openPage('label-120', 'ja');
+    await openAndEditScript(page, 'label 1.20.0', 'v120', LABEL);
+    const s = await saveAsAuthor(page, true); await s.saving; await waitClean(page);
+    ok(!s.notice && (await state(page)).lastTier === 'A', 'g. 1.20.0: no notice');
     await ctx.close();
   }
 } catch (e) {

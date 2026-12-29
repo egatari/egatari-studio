@@ -771,7 +771,9 @@ async function run(original, filesIn, opts) {
   return {
     ok: true, html, index: newIndex, deckMeta: back.deckMeta, warnings: [...warnings], ...(configText !== null ? { config: configText } : {}),
     changes: {
-      files: changed, article: articleChanged, narration: narrChanged.map((x) => x.k), marks: marksChanged, timing: timingChanged, audio: audioChanged,
+      files: changed, article: articleChanged, narration: narrChanged.map((x) => x.k), marks: marksChanged,
+      labels: marksChanged.filter((k) => labelsIn(newMarks, k).some((x) => !labelsIn(oldMarks, k).some((o) => deepEqual(o, x)))),   // 吹き出しが増えたか変わった段階（消しただけは入れない）
+      timing: timingChanged, audio: audioChanged,
       extensions: exChanged, attachments: attachDiff || attachChanged.length > 0, blobsAdded: newChunks.length ? Object.keys(blobs).filter((id) => !own(ix.blobs, id)) : [], blobsDropped: [...dropSet],
       supplement: supplement ? { id: supplement.id, files: supplement.files.map((f) => String(f).split(/[\\/]/).pop()), faces: supplement.faces, chars: supplement.chars } : null,
       uncovered,
