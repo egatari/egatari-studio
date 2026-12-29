@@ -1456,6 +1456,7 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   if (isObj(econf.extensions)) for (const name of ['live', 'embed']) if (own(econf.extensions, name)) extensions[name] = econf.extensions[name];
   // 拡張 cast（extensions/cast.md §2・§3）：組み立てが作ったデータ（画像は data URI、faces は台本から）。誤りがあれば入れず知らせる（品質チェックが同じ code で言う）
   if (r.cast) extensions.cast = r.cast;
+  else if (isObj(econf.extensions) && own(econf.extensions, 'cast')) warnings.push(`${LOG}: ${CFG}: extensions.cast has errors; the characters are left out of the file (run the quality check)`);
   // 拡張 cast の時刻（§2.3）：組み立てが音声から作った turns・mouth に、その段階の音声の塊の sha256 を audio として結ぶ
   if (r.cast && isObj(r.castTiming)) {
     const fileOfKey = new Map(pend.map(({ key, file }) => [key, file]));
@@ -1466,7 +1467,6 @@ export async function exportPortable(env0, srcPath, opts = {}) {
     }
     if (Object.keys(timing).length) extensions.cast = { ...r.cast, timing };
   }
-  else if (isObj(econf.extensions) && own(econf.extensions, 'cast')) warnings.push(`${LOG}: ${CFG}: extensions.cast has errors; the characters are left out of the file (run the quality check)`);
 
   // metadata と deck-meta
   const lang = (deckSrc.match(/<html[^>]*\slang\s*=\s*["']([^"']*)["']/i)?.[1] || 'ja').trim() || 'ja';

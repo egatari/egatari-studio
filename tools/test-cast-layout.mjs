@@ -342,6 +342,14 @@ await t('print: the space stays blank: nothing is drawn in the head squares (no 
   for (const i of [2, 3, 4]) assert.deepEqual(await drawnInSquares(F.out, i), [0, 0], `slide ${i + 1}`);
 });
 
+// 8. 呼び出し順の検査（compOrder）：キャラクターは時計で瞬き・揺れるので、比べる絵から外す（パーツの絵だけを比べる）
+for (const form of ['band', 'face']) await t(`${form}: a part beside the characters is not reported as depending on call order`, () => {
+  const bars = `<m-bars style="height:260px" aria-label="棒"><script type="application/json">${JSON.stringify({ groups: ['A', 'B'], series: [{ name: 'x', values: [3, 5] }] })}</script></m-bars>`;
+  const F = make('order-' + form, cast(form), { slides: `<section class="slide noconcl" id="bars"><h2>棒</h2><div class="body">${bars}<p data-step="1">一</p><p data-step="2">二</p></div></section>` });
+  const j = check(F.src);
+  assert.ok(j.results.length && !j.results.some((x) => /^compOrder/.test(x.code)), JSON.stringify(j.results.filter((x) => /^compOrder/.test(x.code))).slice(0, 400));
+});
+
 await b.close();
 console.log(`\n${n - fail}/${n} passed`);
 process.exit(fail ? 1 : 0);

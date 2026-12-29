@@ -202,6 +202,11 @@ try {
   const pb = await buildPortable(path.join(D, 'deck.html'), { out: path.join(tmp, 'pb' + FORMAT.FILE_EXT) });
   ok(!(pb.index.extensions && pb.index.extensions.cast) && pb.warnings.some((w) => /extensions\.cast has errors/.test(w)), '(e) single file with errors: cast left out, with a warning');
   fs.writeFileSync(path.join(D, FORMAT.CONFIG_FILE), cfgText);
+  // 音声のない教材：キャラクターは入り、誤りの知らせは出ない
+  const na = path.join(tmp, 'no-audio');
+  fs.cpSync(D, na, { recursive: true }); fs.rmSync(path.join(na, 'audio'), { recursive: true, force: true });
+  const pn = await buildPortable(path.join(na, 'deck.html'), { out: path.join(tmp, 'pn' + FORMAT.FILE_EXT) });
+  ok(!!pn.index.extensions.cast && !Object.keys(pn.index.audio || {}).length && !pn.warnings.some((w) => /extensions\.cast/.test(w)), '(e) single file without audio: the cast is in the file, and no warning says that it has errors');
 
   // ---------------------------------------------------------------- (f)
   const one = (bytes, size = [4, 4]) => buildCast({ v: 1, characters: { bob: { name: 'B', colour: 'term', credit: 'c', look: { kind: 'layers', size, layers: [{ part: 'eyes', images: { open: 'a.png' } }] } } } }, { read: () => bytes, segs: [] });
