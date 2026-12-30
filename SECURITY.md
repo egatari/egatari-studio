@@ -82,7 +82,7 @@ Seven independent review rounds were made on the 0.2 line (October 2026), and th
 
 ## Supported versions
 
-Security fixes go into a new release of the newest line, now **0.7**; earlier lines get none. <https://studio.egatari.org/> always serves the newest release; with npm, use `npx egatari@0.7.x`. The frozen copies of earlier editors (`https://studio.egatari.org/vX.Y.Z/`) are kept as they were released and are never patched.
+Security fixes go into a new release of the newest line, now **0.8**; earlier lines get none. <https://studio.egatari.org/> always serves the newest release; with npm, use `npx egatari@0.8.x`. The frozen copies of earlier editors (`https://studio.egatari.org/vX.Y.Z/`) are kept as they were released and are never patched.
 
 An Egatari file carries the player it was made with, so a fix in the player reaches a file only when it is given the newer player: export it again with the newer Studio, or, where the editor offers it, choose **Update the player and save**.
 

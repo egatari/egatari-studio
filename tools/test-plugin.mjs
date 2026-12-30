@@ -187,6 +187,8 @@ const cli = `npx egatari@${cliPin}`;
 for (const [v, r] of [['0.7.0-rc.1', '~0.7.0-0'], ['0.7.0-rc.2', '~0.7.0-0'], ['0.7.0', '0.7.x'], ['0.7.1-rc.1', '0.7.x'], ['0.7.3', '0.7.x'], ['1.0.0-beta.1', '~1.0.0-0']]) assert.equal(cliRange(v), r, `cliRange(${v})`);
 assert.equal(repinCli('`npx egatari@0.6.x doctor` and npx --yes egatari@~0.7.0-0 build; npx egatari build; egatari@0.6.x', '0.7.x'), '`npx egatari@0.7.x doctor` and npx --yes egatari@0.7.x build; npx egatari build; egatari@0.6.x', 'repinCli changes only the range after npx egatari@');
 for (const sub of ['doctor', 'new', 'check', 'ids', 'sheet', 'dev', 'comment-shots', 'build', 'build <deck> --portable', 'build <deck> --play-only']) assert.ok(studio.includes(`${cli} ${sub}`), `studio: ${cli} ${sub}`);
+// 固定する版を文でも書くと、版を上げたときに文だけ古くなる（repinCli が書き換えるのは npx egatari@… だけ）
+for (const f of walk('skills/studio')) assert.doesNotMatch(read(f), /\d+\.\d+ ?系/, `${f}: name no version line in prose`);
 assert.ok(read('skills/studio/references/video.md').includes(`${cli} video `));
 assert.ok(read('skills/studio/references/audio-local.md').includes(`${cli} tts `));
 for (const tool of ['CLI：パーツ', 'CLI：id', 'tier', 'set', 'standard', 'specialized', 'extra']) assert.ok(studio.includes(tool), tool);

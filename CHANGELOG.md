@@ -8,6 +8,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- Unreleased changes are fragments in changes/*.md (see CONTRIBUTING.md "Changelog"); node tools/changelog.mjs --release X.Y.Z moves them here. -->
 
+## [0.8.0] - 2026-12-30
+
+### Added
+
+- Quality check: a warning when a part's data is written as an attribute the part does not read, such as `<m-bars line='{…}'>` (`partDataAttr`). The part ignored it without a word, so a line or a series was simply missing.
+- New parts `<m-chat>` and `<m-chat-choice>` (set `tools`): a conversation in speech balloons, and one in which the learner chooses what to say next and compares how the talk goes on. Names, colours and faces can come from the document's characters (`cast`).
+- New part `<m-model3d>` (paid plan, extra set): a 3D model from a glTF (`.glb`) or STL file. Each step turns it, pulls its parts apart, cuts it with a plane or makes one part stand out.
+- `<m-bars>` draws climate graphs (`line`: a line in another unit over the bars) and population pyramids (`mirror="true"`).
+- `equal` for `<m-curves>` and `<m-scatter>`: one unit is the same length on both axes.
+- The divider between the slides and the book (or the script) can be moved without dragging (WCAG 2.5.7): press it, select it with the keyboard or move the mouse over it, and two buttons appear beside it, one that widens the book and one that widens the slides. Dragging, the arrow keys and double-click work as before.
+- Adding or changing a label on an emphasis mark in a file whose player is older than Egatari Player 1.20.0 (files made with Studio 0.7.1 or earlier): when the file is saved without rebuilding, the editor now says that the label will not be shown when the file is played, and offers **Update the player and save**. The preview showed the label, so the author could not notice.
+- Emphasis marks can carry a label: `{mark:ID|label=sum of the weights}` in the script shows a short text beside the target, for example to say what a term of an equation stands for (format §8.5, new in 1.1). It goes with any effect, finds a free place by itself, is not spoken and never makes audio stale. Labels shown at the end of a slide are printed. The quality check reports labels that are empty, too long, gone too soon or over other text (`markLabelEmpty`, `markLabelLong`, `markLabelLaser`, `markLabelPlace`), and unknown options such as `note=` (`markOption`).
+
+### Changed
+
+- Autoplay stops before a question's answer (`m-predict`, `m-numeric`, `m-order` and other parts with questions), so learners have time to answer. A short notice says so, on screen and to screen readers; Play goes on from the answer, and → works as before. Video export and `?mode=video` do not stop.
+- Parts library 2.29.0 is the default catalogue. No part needs dragging any more (WCAG 2.5.7): the cards of `<m-order>` also move with two presses, and `<m-molecule>` and `<m-model3d>` show buttons that turn the model after a tap on it. Drawings that use none of the new options do not change.
+- The make skill's list of extra parts says in one line what each part draws.
+- Files now follow [Egatari 1.1](https://github.com/egatari/egatari-spec/releases/tag/v1.1.0) (`version` 1.1 in the index and `deck-meta`), which adds labels on emphasis marks. Files of version 1.0 open, play and save as before. A 1.1 file also opens in Studio 0.7.1, but that version does not know labels: its quality check reports `label=…` as an unknown effect, it may call the step's audio out of date, and a file exported again from it draws the mark as an underline without the label. The text in the script is kept.
+- The embedded player reports `formats: ["1.0", "1.1"]` and `player: "1.1"` in its `ready` message.
+- Egatari Player 1.20.0 (the bundled player that files carry, `player` in the index and `deck-meta`): minor release. Autoplay stops before a question's answer; labels on emphasis marks are drawn, read out by screen readers and printed; the divider beside the book moves without dragging; parts can be pressed on a slide opened from the book. It follows Egatari Player 1.1 and plays Egatari 1.0 and 1.1. Files made earlier keep their own player.
+- The quality check no longer reports です・ます in what people say in a conversation part (text the part marks `data-speech`). Notes, questions and the rest of the slide are checked as before, and the writing guide for AI says so.
+
+### Fixed
+
+- Quality check: a lesson with characters no longer reports its parts as depending on call order (`compOrder`). The difference was the characters' own blinking and swaying.
+- Exporting a lesson with characters but no audio no longer says that `extensions.cast` has errors. The characters were in the file all along.
+- Leftover tags such as `</narration.md>` before or after the script in an AI's reply are removed on import. They used to become spoken text, and the quality check reported an equation in the script.
+- `egatari video <folder | .ega.html>` accepts `--music <file>` and `--no-characters`. Before, with either option it only printed the usage.
+- An `egatari` command run without the arguments it needs prints its usage as `egatari …`, not as `npm run …` or `node …`. The usage of `egatari video` also shows the form that takes a folder.
+- The parts list described `<m-kakijun>` as the stroke order of kanji; it draws kana only, and now says so.
+- "Watch on slides" opened from the book (the book-only layout, which narrow phones always use) let nothing on the slide be pressed: a tap on a part, such as a card to put in order or an answer to choose, closed the slide instead. The parts can now be used there; a press outside the slide closes it as before.
+- In the editor, when the preview was reloaded again just after you added, copied or moved a slide, it could go back to the slide you were on before. It now goes to the slide you changed.
+
 ## [0.7.1] - 2026-12-28
 
 ### Added
@@ -2005,7 +2039,8 @@ First public release.
 - Docs: README (English and Japanese), the contract (`docs/contract.md`), a reference of every option, syntax and key (`docs/reference.md`, `docs/reference.ja.md`), guides for the dev server and video, CONTRIBUTING, SECURITY, issue forms
 - Tests (`npm test`) and GitHub Actions running them on Node 22 and 24, plus a TTS dry-run through video export
 
-[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/egatari/egatari-studio/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/egatari/egatari-studio/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/egatari/egatari-studio/compare/v0.6.26...v0.7.0
 [0.6.26]: https://github.com/egatari/egatari-studio/compare/v0.6.25...v0.6.26
