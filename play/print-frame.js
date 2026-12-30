@@ -4,7 +4,7 @@
 // handwriting itself and calls print() (standards 11/27: on an iPad, print() in a frame prints the whole page, so only the page prints).
 // This script is the frame's whole trusted prefix (the lesson shim and the markup script are not in it: nothing here plays).
 //   1. when the player is ready, it tells the page {egaViewer: "print-ready"}
-//   2. {egaViewer: "print-snap", slides: [key…]}: a still copy of each slide. It answers
+//   2. {egaViewer: "print-snap", slides: [key…]}: the player draws its print state (beforeprint), then a still copy of each slide. It answers
 //      {egaViewer: "print-snaps", css, html: {key: "<html…>"}, attrs}: the document's styles, each slide's HTML at its last step
 //      (a canvas as an image), the attributes of <html>, <body> and the stage. The page checks them and puts each copy in a frame
 //      with sandbox="" (no scripts at all).
@@ -86,7 +86,9 @@
     var m = e.data;
     if (e.source !== parentWin || !m || typeof m !== "object") return;
     if (m.egaViewer === "print-snap") {
-      var go = function () { var r; try { r = snap(m); } catch (x) { r = { egaViewer: "print-snaps", n: 0, css: "", html: {}, attrs: {} }; } post(r); };
+      // the player draws every slide at its last step (marks with a label, parts drawn by script) when the document is about to print;
+      // this frame never prints, so it says so itself. The frame is removed afterwards: nothing to undo
+      var go = function () { var r; try { window.dispatchEvent(new Event("beforeprint")); } catch (x) { /* copied as it stands */ } try { r = snap(m); } catch (x) { r = { egaViewer: "print-snaps", n: 0, css: "", html: {}, attrs: {} }; } post(r); };
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); else go();
     }
   });

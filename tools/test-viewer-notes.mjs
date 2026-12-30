@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { webkit } from 'playwright-core';
 import { launch } from '../kit/browser.mjs';
 import { buildPortable } from '../kit/build.mjs';
@@ -31,11 +31,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (f, ms = 8000) => { ms = scaled(ms); const t = Date.now(); while (Date.now() - t < ms) { try { if (await f()) return true; } catch { /* retry */ } await sleep(60); } try { return !!(await f()); } catch { return false; } };
 
 // ---------------------------------------------------------------- two lessons: the minimal example, and the same on a dark slide
-async function portable(name, extraCss) {
+async function portable(name, extraCss, script) {
   const dir = path.join(work, 'src-' + name);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.cpSync(path.join(ROOT, 'examples', 'minimal'), dir, { recursive: true, filter: (x) => !/[\\/]out([\\/]|$)/.test(path.relative(ROOT, x)) });
   if (extraCss) { const f = path.join(dir, 'deck.html'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('</head>', `<style>${extraCss}</style>\n</head>`)); }
+  if (script) { const f = path.join(dir, 'narration.md'), a = fs.readFileSync(f, 'utf8'), b = script(a); if (a === b) throw new Error('the script did not change: ' + name); fs.writeFileSync(f, b); }
   const out = path.join(work, name + FORMAT.FILE_EXT);
   const b = await buildPortable(path.join(dir, 'deck.html'), { out, subset: false });
   if (!fs.existsSync(out)) fs.writeFileSync(out, b.html);
@@ -49,6 +50,8 @@ fs.cpSync(path.join(ROOT, 'tools/fixtures/article-book'), bookDir, { recursive: 
 const BOOK = path.join(work, 'book' + FORMAT.FILE_EXT);
 fs.writeFileSync(BOOK, (await buildPortable(path.join(bookDir, 'deck.html'), { subset: false })).html);
 const DARK = await portable('dark', '.slide{background:#101418 !important}');
+// two marks at the last step of the slide 「更新の式」, one with a label (format spec §8.5: only that one is printed)
+const LABEL = await portable('label', '', (t) => t.replace('[concl] つまり、', '[concl] {mark:grad|box|label=勾配の項}{mark:eta|circle}つまり、'));
 
 // ---------------------------------------------------------------- the Viewer
 const OUT = path.join(work, '_play');
@@ -438,6 +441,46 @@ let BACKUP = '';
   await p.setInputFiles('#x-file', { name: 'big.ega-notes.json', mimeType: 'application/json', buffer: Buffer.alloc(20 * 1024 * 1024 + 1, 32) });
   ok(await until(() => p.evaluate(() => /大きすぎます/.test(document.getElementById('x-status').textContent))), 'a backup over 20 MB is refused: ' + await p.evaluate(() => document.getElementById('x-status').textContent));
   await ctx2.close();
+}
+
+// ---------------------------------------------------------------- PDF: each copy is the slide as the player itself prints it, at its last step
+{
+  const p = await newPage();
+  await p.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+  await open(p, LABEL);
+  await p.click('#b-note');
+  // a note on the slide with the marks (2) and on the one with a part drawn by script, step by step (4)
+  for (const [n, i] of [2, 4].entries()) {
+    await p.evaluate((i) => document.getElementById('lesson').contentWindow.postMessage({ egatari: 'seek', slide: i, step: null, t: null }, '*'), i);
+    await until(async () => await slideAt(p) === i && await p.evaluate(() => (document.querySelector('#note-area textarea') || {}).value === ''));
+    await press(p, '#note-area textarea'); await p.keyboard.type('メモ ' + i);
+    ok(await until(async () => ((await notesOf(p)) || []).length === n + 1), `label: a note on slide ${i + 1}`);
+    await key(p, 'Escape');
+  }
+  await p.click('#b-markup'); await p.click('#b-mexport'); await p.click('#b-x-pdf');
+  ok(await until(() => p.evaluate(() => window.__printed === 1), 20000), 'label: the page prints');
+  const copies = await p.evaluate(() => [...document.querySelectorAll('#print-root iframe.pr-copy')].map((f) => f.srcdoc));
+  // the copies have no scripts: read each in a page of its own. The part is compared with the player's own print state
+  const q = await ctx.newPage();
+  const look = () => q.evaluate(() => {
+    const shown = (e) => { for (let x = e; x && x.nodeType === 1; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return false; } return !!e; };
+    const sl = document.querySelector('#stage > .slide.active'), marks = [...sl.querySelectorAll('svg.marks')], sweep = sl.querySelector('m-sweep');
+    return { label: marks.some((m) => shown(m) && m.textContent.includes('勾配の項')), nolab: marks.flatMap((m) => [...m.querySelectorAll('.nolab')]).map(shown), sweep: sweep ? sweep.innerHTML : '' };
+  });
+  const seen = [];
+  for (const html of copies) { await q.setContent(html); seen.push(await look()); }
+  ok(seen.length === 2 && seen[0].label, 'label: the mark with a label is in the copy of its slide');
+  ok(seen.length === 2 && seen[0].nolab.length > 0 && seen[0].nolab.every((x) => !x), 'label: the mark without a label is not shown ' + JSON.stringify(seen[0] && seen[0].nolab));
+  // the lesson file itself, just opened (so no step of the part was shown yet), about to print
+  const own = await browser.newContext({ locale: 'ja-JP' }), o = await own.newPage();   // the other pages load nothing but the Viewer
+  await o.goto(pathToFileURL(LABEL).href);
+  await until(() => o.evaluate(() => !!(window.DECK && DECK.ready)), 15000);
+  const sweepAt = () => o.evaluate(() => document.querySelectorAll('#stage > .slide')[4].querySelector('m-sweep').innerHTML);
+  const first = await sweepAt();
+  await o.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  const last = await sweepAt();
+  ok(first !== last && seen.length === 2 && seen[1].sweep === last, `label: a part drawn by script is at its last step, as the player prints it (first ${first.length}, last ${last.length}, copy ${seen[1] && seen[1].sweep.length})`);
+  await own.close(); await q.close(); await p.close();
 }
 
 ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
