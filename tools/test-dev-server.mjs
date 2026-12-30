@@ -297,21 +297,29 @@ try {
   await page.waitForTimeout(200);
   ok((await dk().evaluate(() => DECK.state().key)) === '何を最小化するか:concl', 'click comment jumps to slide');
   // 点の印：信頼する画面がプレビューの上に描き、押した所（ページの座標）に重なる。窓の大きさ（スライドの倍率）を変えても付いていく
-  const pinPlace = async () => {
-    await page.waitForTimeout(150);
+  const pinNow = async () => {
     const fr = await page.evaluate(() => { const r = document.getElementById('deck').getBoundingClientRect(); return { l: r.left, t: r.top }; });
     const at = await tgt.evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height / 2 }; });
     const pin = await page.evaluate(() => { const e = document.querySelector('#dev-pins .dev-pin'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, flash: e.classList.contains('dv-flash'), pe: getComputedStyle(e).pointerEvents }; });
     const scale = await dk().evaluate(() => document.getElementById('stage').getBoundingClientRect().width / 1280);
     return { pin, want: { x: fr.l + at.x, y: fr.t + at.y }, scale };
   };
+  const pinOn = (z) => !!z.pin && Math.abs(z.pin.x - z.want.x) < 1.5 && Math.abs(z.pin.y - z.want.y) < 1.5;
+  // 印は大きさの変化に少し遅れて動く。決まった時間ではなく、合うまで待つ（合わないまま時間が来たら、最後に測った値で確かめて落とす）
+  const pinPlace = async (settled = () => true) => {
+    const end = Date.now() + scaled(5000);
+    let z = await pinNow();
+    while (!(pinOn(z) && settled(z)) && Date.now() < end) { await page.waitForTimeout(50); z = await pinNow(); }
+    return z;
+  };
   const z1 = await pinPlace();
-  ok(z1.pin && Math.abs(z1.pin.x - z1.want.x) < 1.5 && Math.abs(z1.pin.y - z1.want.y) < 1.5 && z1.pin.flash && z1.pin.pe === 'none',
+  ok(pinOn(z1) && z1.pin.flash && z1.pin.pe === 'none',
     'pins: the overlay marker sits on the clicked spot, flashes after the click in the list, and lets clicks through ' + JSON.stringify(z1));
   await shot('6b-pin.png');
   await page.setViewportSize({ width: 1000, height: 640 });
-  const z2 = await pinPlace();
-  ok(z2.pin && Math.abs(z2.scale - z1.scale) > 0.05 && Math.abs(z2.pin.x - z2.want.x) < 1.5 && Math.abs(z2.pin.y - z2.want.y) < 1.5,
+  const rescaled = (z) => Math.abs(z.scale - z1.scale) > 0.05;
+  const z2 = await pinPlace(rescaled);
+  ok(pinOn(z2) && rescaled(z2),
     'pins: the marker follows when the slide is shown at another scale ' + JSON.stringify(z2));
   await page.setViewportSize({ width: 1440, height: 810 });
   await page.waitForTimeout(150);
