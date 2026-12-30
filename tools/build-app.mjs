@@ -129,6 +129,8 @@ const hostedOnly = (v) => v.startsWith('/repo/fonts/') && !SINGLE_FONTS.some((p)
 const resourcesSingle = { ...resources, lazyJs: null, themeThumbs: themeThumbsOf((f) => 'data:image/webp;base64,' + fs.readFileSync(path.join(THEME_THUMBS, f)).toString('base64')), makeSkillZips: Object.fromEntries(Object.entries(makeSkillZips).map(([lang, bytes]) => [lang, bytes.toString('base64')])), text: Object.fromEntries(Object.entries(text).filter(([v]) => !hostedOnly(v))), lazy: lazy.filter((v) => !hostedOnly(v)) };
 
 // ---------------------------------------------------------------- 組む（esbuild）
+// esbuild は plugin の返す path を注釈として app.js に書く。絶対パスにすると、組んだ所のパスが残り、同じ版でも組む所ごとに中身が変わる：リポジトリの中の相対パスにする
+const fromRoot = (f) => path.relative(ROOT, f).split(path.sep).join('/');
 // 持ち運べる 1 ファイルを読む Worker（app/portable-worker.js）：先に 1 本にまとめ、main.js に文字列（virtual:portable-worker）で入れる。
 // アプリは Blob の URL から Worker を作る（1 ファイル版の file:// でも動く。CSP は worker-src blob:）
 const W = await esbuild.build({
@@ -157,8 +159,8 @@ const articleHostPlugin = {
       return { path: name, namespace: 'article-host' };
     });
     b.onLoad({ filter: /.*/, namespace: 'article-host' }, (a) => ({ contents: `module.exports = globalThis.__egatariArticleHost[${JSON.stringify(a.path)}];`, loader: 'js' }));
-    b.onResolve({ filter: /\?text$/ }, (a) => ({ path: path.resolve(a.resolveDir, a.path.replace(/\?text$/, '')), namespace: 'text' }));
-    b.onLoad({ filter: /.*/, namespace: 'text' }, (a) => ({ contents: fs.readFileSync(a.path, 'utf8'), loader: 'text' }));
+    b.onResolve({ filter: /\?text$/ }, (a) => ({ path: fromRoot(path.resolve(a.resolveDir, a.path.replace(/\?text$/, ''))), namespace: 'text' }));
+    b.onLoad({ filter: /.*/, namespace: 'text' }, (a) => ({ contents: fs.readFileSync(path.join(ROOT, a.path), 'utf8'), loader: 'text' }));
   },
 };
 const ARTICLE_NOTICE = `/* Egatari Studio ${JSON.parse(fs.readFileSync(rel('package.json'), 'utf8')).version} — book tools, loaded only for lessons with a book (MIT). Bundles myst-parser, myst-transforms, myst-ext-proof, myst-ext-exercise and their dependencies (markdown-it, unified, js-yaml, he and others; MIT, ISC or BSD licenses) and the CSL styles and locales in vendor/csl (CC BY-SA 3.0). citeproc-js is not in this file (vendor/citeproc/). See NOTICE.txt. */\n`;
@@ -191,21 +193,26 @@ resourcesSingle.lazyJs = { article: articleJs, fontSubset: fontSubsetJs };
 const plugin = (res) => ({
   name: 'app',
   setup(b) {
-    b.onResolve({ filter: /^virtual:abcjs-source$/ }, () => ({ path: require.resolve('abcjs/dist/abcjs-basic.js'), namespace: 'abcjs-source' }));
-    b.onLoad({ filter: /.*/, namespace: 'abcjs-source' }, (a) => ({ contents: fs.readFileSync(a.path, 'utf8'), loader: 'text' }));
+    b.onResolve({ filter: /^virtual:abcjs-source$/ }, () => ({ path: 'abcjs/dist/abcjs-basic.js', namespace: 'abcjs-source' }));
+    b.onLoad({ filter: /.*/, namespace: 'abcjs-source' }, (a) => ({ contents: fs.readFileSync(require.resolve(a.path), 'utf8'), loader: 'text' }));
     b.onResolve({ filter: /^virtual:resources$/ }, () => ({ path: 'resources', namespace: 'virtual' }));
     b.onResolve({ filter: /^virtual:portable-worker$/ }, () => ({ path: 'portable-worker', namespace: 'virtual' }));
     b.onResolve({ filter: /^virtual:build-worker$/ }, () => ({ path: 'build-worker', namespace: 'virtual' }));
     b.onLoad({ filter: /.*/, namespace: 'virtual' }, (a) => ({ contents: 'export default ' + JSON.stringify(a.path === 'portable-worker' ? workerJs : a.path === 'build-worker' ? buildWorkerJs : res), loader: 'js' }));
-    b.onResolve({ filter: /\?text$/ }, (a) => ({ path: path.resolve(a.resolveDir, a.path.replace(/\?text$/, '')), namespace: 'text' }));
-    b.onLoad({ filter: /.*/, namespace: 'text' }, (a) => ({ contents: fs.readFileSync(a.path, 'utf8').trim(), loader: 'text' }));
+    b.onResolve({ filter: /\?text$/ }, (a) => ({ path: fromRoot(path.resolve(a.resolveDir, a.path.replace(/\?text$/, ''))), namespace: 'text' }));
+    b.onLoad({ filter: /.*/, namespace: 'text' }, (a) => ({ contents: fs.readFileSync(path.join(ROOT, a.path), 'utf8').trim(), loader: 'text' }));
   },
 });
-const bundleMain = async (res) => (await esbuild.build({
+// 組んだ所のパスが成果物に残らないこと（公開する editor-site を、別の所で組んだ物と中身で比べられるように）
+const noBuildPath = (text) => {
+  for (const p of [ROOT, ROOT.replaceAll('\\', '/'), ROOT.replaceAll('\\', '\\\\')]) if (text.includes(p)) throw new Error('app.js contains the path of the build folder: ' + text.slice(Math.max(0, text.indexOf(p) - 80), text.indexOf(p) + p.length + 60));
+  return text;
+};
+const bundleMain = async (res) => noBuildPath((await esbuild.build({
   entryPoints: [rel('app', 'main.js')], bundle: true, write: false, format: 'iife', platform: 'browser',
   target: ['chrome110', 'edge110'], plugins: [plugin(res)], legalComments: 'none', charset: 'utf8', logLevel: 'warning',
   conditions: ['import', 'browser', 'default'],
-})).outputFiles[0].text;
+})).outputFiles[0].text);
 let js = await bundleMain(resources);
 const css = fs.readFileSync(rel('app', 'app.css'), 'utf8');
 const html = fs.readFileSync(rel('app', 'index.html'), 'utf8');
