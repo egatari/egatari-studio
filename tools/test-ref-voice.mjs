@@ -150,7 +150,9 @@ ok('6. 品質チェック：参照音声の場所ごとに refVoice（スライ�
   fs.writeFileSync(path.join(D, 'audio', 'manifest.json'), JSON.stringify({ segments: { [keys[0]]: { file: 'ref.wav', dur: 0.5, cues: [], kind: 'recorded' } } }));
   const run = (lang) => {
     const r = spawnSync(process.execPath, [path.join(ROOT, 'kit', 'check.mjs'), path.join(D, 'deck.html'), '--json', '--lang', lang], { encoding: 'utf8', env: { ...process.env, IRODORI_REF_DIR: '' } });
-    const j = JSON.parse(r.stdout);
+    let j = null; try { j = JSON.parse(r.stdout); } catch { /* 下で落とす */ }
+    // 品質チェックが終わらなかったとき（status: "crashed"。ブラウザが起動できないなど）は指摘が空になる：原因が残るように、終了コードと stderr を出して落とす
+    assert.ok(j && j.status !== 'crashed' && r.status !== null && r.status < 2, `check.mjs --lang ${lang}: exit ${r.status}, signal ${r.signal}, status ${j && j.status}\n${String(r.stderr).slice(-2000)}`);
     return j.results.filter((x) => x.code === 'refVoice');
   };
   const ja = run('ja');

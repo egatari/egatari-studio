@@ -204,7 +204,7 @@ export async function testAppSlides({ browser, BASE, ok, watch, work, shotDir })
         // 品質チェックの板は busy が下りる前に出ている（afterChange が待つ）
         await landed(sel + 1);
         const shown = { check: await checkShown(), sel: (await sl()).sel, pos: ((await state()).pos || {}).i };
-        ok(shown.check && shown.sel === sel + 1 && shown.pos === sel + 1, `${tag}: add "${kind}": rebuilt, the preview shows the new slide, the quick check ran${shown.check && shown.sel === sel + 1 && shown.pos === sel + 1 ? '' : ' ' + JSON.stringify({ want: sel + 1, ...shown })}`);
+        ok(shown.check && shown.sel === sel + 1 && shown.pos === sel + 1, `${tag}: add "${kind}": rebuilt, the preview shows the new slide, the quick check ran${shown.check && shown.sel === sel + 1 && shown.pos === sel + 1 ? '' : ' ' + JSON.stringify({ want: sel + 1, ...shown, ...(shown.check ? {} : { quick: (await state()).lastQuickCheck, panel: await page.evaluate(() => (document.getElementById('panel').hidden ? '(hidden) ' : '') + document.getElementById('panel-body').textContent.slice(0, 200)) }) })}`);
         const errs = await page.$$eval('#panel-body .res.error', (xs) => xs.map((x) => x.textContent));
         const mine = await page.$$eval('#panel-body .res', (xs, n) => xs.filter((x) => x.querySelector('.where').textContent.startsWith(`スライド ${n}：`)).map((x) => [x.classList.contains('warn') ? 'warn' : 'other', x.textContent]), sel + 2);
         const nSteps = sec.length;
