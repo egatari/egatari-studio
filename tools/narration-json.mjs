@@ -10,6 +10,7 @@
 import crypto from 'node:crypto';
 import { readNarration, segDigest } from '../kit/narration.mjs';
 import { inputCanonical } from '../kit/core/portable.mjs';
+import { speakerError } from '../kit/core/narration-parse.mjs';
 import { isPlaceholder } from '../kit/core/template-text.mjs';
 
 const a = process.argv.slice(2);
@@ -20,6 +21,8 @@ for (let i = 0; i < a.length; i++) {
 }
 if (!file) { console.error('usage: node tools/narration-json.mjs <narration.md> [--voice json]'); process.exit(1); }
 const segs = readNarration(file);
+// 話者の宣言の誤り：その人の発言が前の人の続きになり、名前まで読み上げるので、音声を作らない
+if (speakerError(segs)) { console.error(speakerError(segs)); process.exit(1); }
 // inputHash：その段階の口述原稿の hash（format spec §5.4。音声が古いかを決める。synth.py が manifest に書く）
 const out = segs.map((s) => ({ key: `${s.slideKey}:${s.stepKey}`, slideKey: s.slideKey, stepKey: s.stepKey, line: s.line, digest: segDigest(s, voice),
   inputHash: crypto.createHash('sha256').update(inputCanonical(s)).digest('hex'), bounds: s.bounds, turns: s.turns, ext: s.ext || [] }));

@@ -35,7 +35,8 @@
       "balance"
     ],
     "R-narr-steps": [
-      "narrMissing"
+      "narrMissing",
+      "narrSpeaker"
     ],
     "R-formula": [
       "narrFormula"

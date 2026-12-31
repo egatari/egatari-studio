@@ -367,6 +367,11 @@ export const MESSAGES = {
   // テンプレートのまま（kit/core/template-text.mjs）：仮の台本の行・スライドに残ったテンプレートの字
   narrPlaceholder: { ja: (a) => `台本がテンプレートの仮の行のまま（narration.md ${a.line} 行目「${a.t}」）：話す言葉に書き換える（このままでは AI 音声が読み、字幕にも出る）`, en: (a) => `the script is still the template placeholder (narration.md line ${a.line}, “${a.t}”): replace it with what you say (otherwise the AI voice reads it and it shows in the captions)` },
   templateText: { ja: (a) => `テンプレートの字が残っている：${a.list}。自分の内容に書き換える`, en: (a) => `template text left on the slide: ${a.listEn}. Replace it with your own content` },
+  // 話者の宣言「@speaker <id> <役> <名前>」（kit/core/narration-parse.mjs の parseSpeakerLine）：誤りがあると書き出しと音声作成を止める
+  narrSpeaker: {
+    ja: (a) => `話者の宣言「${a.t}」が正しくない（narration.md ${a.line} 行目）：${{ form: '「@speaker <id> <役> <名前>」の形で書く', id: 'id は英小文字で始まる、英小文字・数字・- の 32 字まで（expert・novice・facilitator・peer は使えない）', role: '役は expert・novice・facilitator・peer のどれか', name: '名前に : ： { } は使えず、Expert・Novice・Facilitator・Peer・E・N も名前にできない', dupId: '同じ id の話者がもうある', dupName: '同じ名前の話者がもうある', place: '宣言は最初の見出し（##）より前に書く' }[a.why]}。直すまで書き出せない`,
+    en: (a) => `the speaker declaration “${a.t}” is not valid (narration.md line ${a.line}): ${{ form: 'write @speaker <id> <role> <name>', id: 'the id is a lowercase letter, then up to 31 of a–z, 0–9 and - (not expert, novice, facilitator or peer)', role: 'the role is expert, novice, facilitator or peer', name: 'a name has no : or { }, and is not Expert, Novice, Facilitator, Peer, E or N', dupId: 'another speaker has this id', dupName: 'another speaker has this name', place: 'declare speakers before the first ## heading' }[a.why]}. The file cannot be exported until this is fixed`,
+  },
   narrNote: { ja: (a) => `発表者への指示 ${a.t} の書式が正しくない（narration.md ${a.line} 行目）：{note:…} を } で閉じ、中に { や } を書かない`, en: (a) => `invalid presenter instruction (stage direction) ${a.t} (narration.md line ${a.line}): close {note:…} with } and do not put { or } inside` },
   // 言語の指定 {lang:<言語タグ>|<文>}（format spec §8.2。kit/core/narration-parse.mjs の langSpanProblems）：書き損じはエラー、台本と同じ言語の指定は情報
   narrLangSpan: {

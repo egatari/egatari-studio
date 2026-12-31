@@ -15,7 +15,7 @@ import { boundedParse, PARSE_LIMITS } from './bounded-html.mjs';
 import { plural } from './plural.mjs';
 import { codeReasons } from './code-scan.mjs';
 import { build as coreBuild, jsonScript, MIME, buildBudget, chargedEnv, BuildLimitError, DECK_META_RIGHTS, normalizeOffer, OFFER_MODES, OFFER_FACES, normalizeEdits, editsDroppedWarning } from './build-core.mjs';
-import { parseNarration, inputCanonical, segDigestInput, spanLangs } from './narration-core.mjs';
+import { parseNarration, inputCanonical, segDigestInput, spanLangs, speakerError } from './narration-core.mjs';
 import { castImagePaths, castImages } from './cast.mjs';
 import { FORMAT } from './format.mjs';
 import { readLock, vendorDir, resolveComponent, pinsForIndex, versionForSha, VERSION_RE } from './components-lock.mjs';
@@ -990,6 +990,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   // 口述原稿：音声を段階に結び付け、inputHash と拡張の行に使う（build と同じ規則で読む）
   const narrPath = P.join(deckDir, 'narration.md');
   const segs = env.exists(narrPath) && inDeck(narrPath) ? parseNarration(env.readText(narrPath)) : [];
+  const badSpeakers = speakerError(segs);   // 話者の宣言の誤り：書き出さない（format spec 1.2 §8.2 Errors）
+  if (badSpeakers) fail('speakers', badSpeakers);
   const segByKey = new Map(segs.map((s) => [`${s.slideKey}:${s.stepKey}`, s]));
   const tag = nonce();
   const pend = [], notAudio = new Map();

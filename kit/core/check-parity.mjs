@@ -23,7 +23,7 @@ export const IN_EDITOR = Object.freeze([
   'imgTooLarge', 'imgTotal',
   // 組み立てた文書の埋め込み画像の Exif・XMP など（kit/core/image-meta-check.mjs）
   'imgMeta',
-  'narrNote', 'narrLangSpan', 'narrLangSpanSame', 'narrFormula', 'turnLong', 'narrLang', 'predictAnswerWithCount', 'predictAnswerNeverShown',
+  'narrNote', 'narrSpeaker', 'narrLangSpan', 'narrLangSpanSame', 'narrFormula', 'turnLong', 'narrLang', 'predictAnswerWithCount', 'predictAnswerNeverShown',
   // app/main.js・app/llm.js（作業場所の原稿と台本から）
   'refVoice', 'audioStale', 'narrPlaceholder', 'templateText', 'readingExpr', 'readingSeveral', 'readingGap',
   // 体裁の検査（kit/core/layout-scan.mjs。bodyBottom・bodyRight は EDITOR_ALIAS）

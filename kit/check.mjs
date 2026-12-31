@@ -665,6 +665,8 @@ for (const p of placeholderSteps(narrText)) {
   if (i >= 0) report(i, 'warn', 'narrPlaceholder', { line: p.line, t: p.text }, p.stepKey);
 }
 for (const t of templateTextIn(readRegular(src, { max: READ_LIMITS.source }).toString('utf8'))) if (meta[t.index]) report(t.index, 'warn', 'templateText', { list: t.texts.map((x) => `「${x}」`).join(''), listEn: t.texts.map((x) => `“${x}”`).join(', '), n: t.texts.length });
+// 話者の宣言（@speaker）の誤り（kit/core/check-source.mjs と同じ）
+for (const p of built.segs.speakerProblems || []) report(-1, 'error', 'narrSpeaker', { t: p.text, line: p.line, why: p.why });
 // 読みの指定 {x|y} は 1 つの記号か用語だけ（式や記号の組を 1 つの読みにしない）
 for (const seg of built.segs) {
   const i = meta.findIndex((m) => m.key === seg.slideKey);

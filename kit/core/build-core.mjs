@@ -36,7 +36,7 @@ import { readLock2, pickCatalogue, resolveParts, readDefineMeta, metaMismatch, r
 import { readThemesLock, themesVendorDir, pickThemeVersion, configThemePins, themeUpdate, themePinnedWarning, excludedFromThemeHash, CSS_URL_RE, themeUrlRel } from './themes-lock.mjs';
 import { documentReasons, SCRIPTING } from './code-scan.mjs';
 import { NotRegularFileError, ReadOverError, utf8Length } from './bounded-read-core.mjs';
-import { normalizeKey, parseNarration, narrationMap, marksMap, MARK_EFFECTS, isSlideId, headingText } from './narration-core.mjs';
+import { normalizeKey, speakerError, parseNarration, narrationMap, marksMap, MARK_EFFECTS, isSlideId, headingText } from './narration-core.mjs';
 import { buildCast, castLayout, castImages, faceWithoutCast, castHasDrawnLook, CAST_FACE_PART } from './cast.mjs';
 import { stepTiming, sha256Sync } from './cast-timing.mjs';
 import { motionLoopPartFindings } from './motion-loop.mjs';
@@ -1127,6 +1127,7 @@ export function build(env0, srcPath, opts = {}) {
   const narrSource = env.exists(narrPath) && inDeck(narrPath) ? env.readText(narrPath) : '';
   const segs = env.exists(narrPath) && !inDeck(narrPath) ? [] : (env.exists(narrPath) ? parseNarration(narrSource) : Object.assign([], { warnings: [] }));
   for (const w of segs.warnings || []) warn.push(`narration: ${w}`);
+  if (opts.dev && speakerError(segs)) warn.push(speakerError(segs));   // 見ながら直すときは止めずに知らせる。書き出しは kit/build.mjs と portable.mjs が止める
   const keySet = new Set(slides.map((s) => s.key));
   // 鍵がどのスライドにも合わない節（## 見出し）。段階のない節も知らせる
   for (const s of segs.sections || segs) if (!keySet.has(s.key ?? s.slideKey)) warn.push(`narration: スライドが見つからない「## ${innerJa(s.heading || s.key || s.slideKey)}」（スライドの id「${s.key ?? s.slideKey}」、narration.md ${s.line} 行目）`);

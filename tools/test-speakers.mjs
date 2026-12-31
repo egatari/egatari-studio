@@ -2,7 +2,7 @@
 // test-all: unit（tools/test-all.mjs が見つけて、引数なしで走らせる）
 //   node tools/test-speakers.mjs
 import assert from 'node:assert/strict';
-import { parseNarration, narrationMap, inputCanonical, segDigestInput, needsSpeakers, rewriteNarration, rawTurns, narrationWord, applyNarrationReading } from '../kit/core/narration-core.mjs';
+import { parseNarration, narrationMap, inputCanonical, segDigestInput, needsSpeakers, speakerError, rewriteNarration, rawTurns, narrationWord, applyNarrationReading } from '../kit/core/narration-core.mjs';
 import { narrRuns } from '../kit/core/find-replace.mjs';
 import { spokenTurns } from '../kit/core/read-aloud.mjs';
 
@@ -31,18 +31,26 @@ ok('Facilitator・Peer だけでも speakers-v1 が要る', () => {
   assert.equal(needsSpeakers(parseNarration('## A\n[0] Peer: はい\n')), true);
   assert.equal(needsSpeakers(parseNarration(HEAD + '## A\n[0] はい\n')), true);
 });
-ok('正しくない宣言は使わず、行の番号と理由を知らせる', () => {
-  const bad = ['@speaker', '@speaker Yu novice ユウ', '@speaker yu student ユウ', '@speaker yu novice ユ:ウ', '@speaker yu novice Expert', '@speaker okawa peer 別の人', '@speaker b peer 大川'];
+ok('正しくない宣言は使わず、行の番号と理由を返す', () => {
+  const bad = ['@speaker', '@speaker Yu novice ユウ', '@speaker yu student ユウ', '@speaker yu novice ユ:ウ', '@speaker yu novice Expert', '@speaker okawa peer 別の人', '@speaker b peer 大川', '@speaker peer peer ピア'];
+  const why = ['form', 'id', 'role', 'name', 'name', 'dupId', 'dupName', 'id', 'place'];
   const segs = parseNarration('@speaker okawa expert 大川\n' + bad.join('\n') + '\n## A\n[0] 話\n@speaker z peer ゼット\n    続き\n');
   assert.deepEqual(segs.speakers.map((s) => s.id), ['okawa']);
-  assert.equal(segs.warnings.length, bad.length + 1);
-  bad.forEach((_, j) => assert.match(segs.warnings[j], new RegExp(`^narration\\.md ${j + 2} 行目`)));
+  assert.deepEqual(segs.speakerProblems.map((p) => p.why), why);
+  bad.forEach((_, j) => assert.equal(segs.speakerProblems[j].line, j + 2));
+  assert.match(speakerError(segs), /line 2: .*line 12: /);
+  assert.equal(speakerError(parseNarration(SRC)), null);
   assert.equal(segs[0].turns[0].raw, '話続き');   // 節の中の宣言は発言に混ざらない
 });
 ok('空白のある名前、前が同じ名前、注釈の中の宣言', () => {
   const t = '<!--\n@speaker x peer 消\n-->\n@speaker a expert Dr. Smith\n@speaker b novice Dr. Smith Jr.\n## A\n[0] Dr. Smith Jr.: Hi\n    Dr. Smith : Yes\n';
   assert.deepEqual(turns(t), [['novice', 'b', 'Hi'], ['expert', 'a', 'Yes']]);
   assert.equal(parseNarration(t).speakers.length, 2);
+});
+ok('名前は NFC にそろえて比べる', () => {
+  const nfd = 'ガク'.normalize('NFD');
+  assert.deepEqual(turns(`@speaker g peer ${nfd}\n## A\n[0] ガク: a\n    ${nfd}: b\n`), [['peer', 'g', 'a'], ['peer', 'g', 'b']]);
+  assert.deepEqual(parseNarration(`@speaker g peer ガク\n@speaker h peer ${nfd}\n`).speakerProblems.map((p) => p.why), ['dupName']);
 });
 ok('inputHash：話者を替えると変わり、名前や役を直しても変わらない', () => {
   const h = (t) => inputCanonical(parseNarration(t)[0]);

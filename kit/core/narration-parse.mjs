@@ -58,35 +58,36 @@ const ROLE_OF = { Expert: 'expert', E: 'expert', Novice: 'novice', N: 'novice', 
 export const SPEAKER_ID = /^[a-z][a-z0-9-]{0,31}$/;
 const SPEAKER_LINE = /^\s*@speaker(?=\s|$)/;
 export const isSpeakerLine = (ln) => SPEAKER_LINE.test(String(ln));
-// 宣言の行 → {speaker: {id, name, role}} か {problem}。speakers はそれまでの宣言（id と名前の重なりを見る）
+// 宣言の行 → {speaker: {id, name, role}} か {problem：form・id・role・name・dupId・dupName}。id に役の 4 語は使えない（recipe.speakers で役の声の鍵になる）。speakers はそれまでの宣言（id と名前の重なりを見る）
 export function parseSpeakerLine(ln, speakers = []) {
   const m = String(ln).match(/^\s*@speaker\s+(\S+)\s+(\S+)\s+(.*\S)\s*$/);
   if (!m) return { problem: 'form' };
-  const [, id, role, name] = m;
-  if (!SPEAKER_ID.test(id)) return { problem: 'id' };
+  const [, id, role] = m, name = m[3].normalize('NFC');
+  if (!SPEAKER_ID.test(id) || ROLES.includes(id)) return { problem: 'id' };
   if (!ROLES.includes(role)) return { problem: 'role' };
   if (/[:：{}]/.test(name) || Object.hasOwn(ROLE_OF, name)) return { problem: 'name' };
   if (speakers.some((s) => s.id === id)) return { problem: 'dupId' };
   if (speakers.some((s) => s.name === name)) return { problem: 'dupName' };
   return { speaker: { id, name, role } };
 }
-const SPEAKER_PROBLEM = {
-  form: '「@speaker <id> <役> <名前>」の形でない', id: 'id は英小文字で始まり、英小文字・数字・- の 32 字まで', role: `役は ${ROLES.join('・')} のどれか`,
-  name: '名前に : ： { } は使えず、Expert・Novice・Facilitator・Peer・E・N も名前にできない', dupId: '同じ id の話者がもうある', dupName: '同じ名前の話者がもうある',
-};
 // 発言の頭の話者の印：{role, speaker?（宣言した話者の id）, length（印の字の数）}。印がなければ null。宣言した名前だけを話者として読む（「例: 」などは本文）
+// 名前に「:」は入らないので、最初の「:」の前が名前と同じかだけを見る。比べるのは NFC にそろえてから
 export function turnHead(s, speakers = []) {
   const r = ROLE.exec(s);
   if (r) return { role: ROLE_OF[r[1]], length: r[0].length };
-  for (const p of speakers) {
-    if (!s.startsWith(p.name)) continue;
-    const c = /^\s*[:：]\s*/.exec(s.slice(p.name.length));
-    if (c) return { role: p.role, speaker: p.id, length: p.name.length + c[0].length };
-  }
-  return null;
+  const m = speakers.length ? /^([^:：]*?)\s*[:：]\s*/.exec(s) : null;
+  const p = m && speakers.find((x) => x.name === m[1].normalize('NFC'));
+  return p ? { role: p.role, speaker: p.id, length: m[0].length } : null;
 }
 // 台本の話者の宣言：[{id, name, role}]（宣言の順。正しいものだけ）
 export function speakersOf(text) { return parseNarration(text).speakers; }
+// 使わなかった宣言があれば、書き出しを止める理由の文（なければ null）。その人の発言が前の人の続きになり、名前まで読み上げられるため
+export const speakerError = (segs) => (segs.speakerProblems?.length
+  ? `narration.md: ${segs.speakerProblems.map((p) => `line ${p.line}: "${p.text.slice(0, 60)}" (${SPEAKER_WHY[p.why]})`).join('; ')}` : null);
+const SPEAKER_WHY = {
+  form: 'write @speaker <id> <role> <name>', id: 'the id is a lowercase letter, then up to 31 of a-z, 0-9 and -, and not a role', role: `the role is one of ${ROLES.join(', ')}`,
+  name: 'a name has no : or { }, and is not Expert, Novice, Facilitator, Peer, E or N', dupId: 'another speaker has this id', dupName: 'another speaker has this name', place: 'declare speakers before the first ## heading',
+};
 // requires の speakers-v1 が要る台本か：宣言があるか、facilitator・peer の発言がある
 export const needsSpeakers = (segs) => (segs.speakers || []).length > 0 || segs.some((s) => s.turns.some((t) => t.role === 'facilitator' || t.role === 'peer'));
 
@@ -346,11 +347,11 @@ export function joinLines(a, b) {
 // narration.md → [{slideKey, stepKey, line, turns:[{role, speaker?, raw, display, tts, ttsParts, ttsSegments?}]}]
 // 同じ段階（slideKey:stepKey）が 2 回あれば後のものを使い、返す配列の warnings に書く
 // 返す配列の sections は節（## 見出し）の一覧 [{key, id, heading, line}]（段階のない節も入る）
-// 返す配列の speakers は話者の宣言 [{id, name, role}]（なければ空）。宣言した話者の発言は speaker に id が入り、role は宣言の役
+// 返す配列の speakers は話者の宣言 [{id, name, role}]（なければ空）。speakerProblems は使わなかった宣言 [{line, why, text}]（最初の節より後のものは why 'place'）：エラーで、書き出しと音声作成は止める（speakerError）。宣言した話者の発言は speaker に id が入り、role は宣言の役
 // 段階の番号は 0〜999 の 10 進（先頭の 0 なし）か concl。[01] や [1000] は使わず warnings に書く（その中身も捨てる）
 export function parseNarration(text) {
   const out = [];
-  const sections = [], warnings = [], speakers = [];
+  const sections = [], warnings = [], speakers = [], speakerProblems = [];
   let slideKey = null, cur = null, turn = null;
   const lines = text.split(/\r?\n/);
   let inComment = false;
@@ -371,7 +372,7 @@ export function parseNarration(text) {
     if (isSpeakerLine(ln)) {
       const p = slideKey === null ? parseSpeakerLine(ln, speakers) : null;
       if (p && p.speaker) speakers.push(p.speaker);
-      else warnings.push(`narration.md ${idx + 1} 行目: 話者の宣言（@speaker）を使わない：${p ? SPEAKER_PROBLEM[p.problem] : '宣言は最初の見出し（##）より前に書く'}`);
+      else speakerProblems.push({ line: idx + 1, why: p ? p.problem : 'place', text: ln.trim() });
       return;
     }
     const m = ln.match(/^\s*\[(\d+|concl)\]\s*(.*)$/);
@@ -419,6 +420,7 @@ export function parseNarration(text) {
   uniq.warnings = warnings;
   uniq.sections = sections;
   uniq.speakers = speakers;
+  uniq.speakerProblems = speakerProblems;
   return uniq;
 }
 

@@ -41,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import * as core from './core/build-core.mjs';
 import { abcjs } from './abcjs-node.mjs';
 import { exportPortable, playOnly } from './core/portable.mjs';
+import { speakerError } from './core/narration-parse.mjs';
 import { scormPackage, scormPackageLanguages, completionRule, SCORM_EXT } from './core/scorm.mjs';
 import { addLive, liveRuntime, mergeLive, parseRoomBlock } from './core/live.mjs';
 import { FORMAT } from './core/format.mjs';
@@ -468,6 +469,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const withArticle = ap && ap.article ? { articleHtml: ap.article, articleCss: ap.css, runtimePrefix: `<section id="${FORMAT.READABLE_ID}" lang="${ap.lang.replace(/[&"<>]/g, '')}">\n${ap.article}\n</section>\n` } : {};
     let r;
     try { r = build(src, { ...opts, ...withArticle, out }); } catch (e) { if (!['build-too-large', 'build-not-a-file', 'component-requires-missing', 'component-not-in-catalogue'].includes(e.code)) throw e; console.error(e.message); process.exit(1); }
+    if (!opts.dev && speakerError(r.segs || [])) { console.error(`build: ${speakerError(r.segs)}`); process.exit(1); }   // 話者の宣言の誤り：書き出さない
     try { writeOutput(src, out, r.html); } catch (e) { console.error(`build: ${e.message}`); process.exit(1); }
     const s = r.stats;
     console.log(`slides: ${s.slides}, math: ${s.math}, components: ${s.components.join(' ') || '-'}, font files: ${s.fontFiles}, narration: ${s.narration}, audio: ${s.audio}, theme: ${s.theme}, size: ${(r.html.length / 1024).toFixed(0)} KB -> ${out}`);

@@ -52,6 +52,8 @@ export function sourceFindings({ deck, narration = '', voiceLang } = {}) {
   const text = String(narration || '');
   if (!text.trim()) return out;
   const segs = parseNarration(text);
+  // 話者の宣言（@speaker）の誤り：エラー。kit/check.mjs と同じ
+  for (const p of segs.speakerProblems || []) add(null, 'error', 'narrSpeaker', { t: p.text, line: p.line, why: p.why });
   const byKey = new Map(ids.slides.map((s) => [s.key, s]));
   // 見出しの鍵（{#id} のない「## 見出し」）でも id のあるスライドに結ぶ（組み立てと同じ）
   for (const s of ids.slides) if (s.headingKey && !byKey.has(s.headingKey)) byKey.set(s.headingKey, s);
