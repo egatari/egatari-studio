@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- Unreleased changes are fragments in changes/*.md (see CONTRIBUTING.md "Changelog"); node tools/changelog.mjs --release X.Y.Z moves them here. -->
 
+## [0.8.1] - 2026-12-31
+
+### Fixed
+
+- Viewer: in the PDF of your notes, the slides are now drawn at their last step as the player itself prints them. Parts drawn by script, such as `<m-sweep>`, were shown at their first step, and emphasis marks with a label were missing.
+
 ## [0.8.0] - 2026-12-30
 
 ### Added
@@ -2039,7 +2045,8 @@ First public release.
 - Docs: README (English and Japanese), the contract (`docs/contract.md`), a reference of every option, syntax and key (`docs/reference.md`, `docs/reference.ja.md`), guides for the dev server and video, CONTRIBUTING, SECURITY, issue forms
 - Tests (`npm test`) and GitHub Actions running them on Node 22 and 24, plus a TTS dry-run through video export
 
-[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/egatari/egatari-studio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/egatari/egatari-studio/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/egatari/egatari-studio/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/egatari/egatari-studio/compare/v0.6.26...v0.7.0
