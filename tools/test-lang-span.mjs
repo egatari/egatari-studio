@@ -111,7 +111,7 @@ await ok('deck-narration：区切りのある発言だけ ttsSegments（台本�
   const segs = parseNarration('## A {#s-aaaaaa}\n[0] Expert: 例文です。{lang:en|She is happy.}\nNovice: 次へ。\n');
   const m = narrationMap(segs);
   const [a, b] = m['s-aaaaaa']['0'];
-  assert.deepEqual(a, { role: 'expert', text: '例文です。She is happy.', ttsParts: ['例文です。She is happy.'], ttsSegments: [[{ text: '例文です。' }, { lang: 'en', text: 'She is happy.' }]] });
+  assert.deepEqual(a, { role: 'expert', text: '例文です。She is happy.', textSegments: [{ text: '例文です。' }, { lang: 'en', text: 'She is happy.' }], ttsParts: ['例文です。She is happy.'], ttsSegments: [[{ text: '例文です。' }, { lang: 'en', text: 'She is happy.' }]] });
   assert.deepEqual(b, { role: 'novice', text: '次へ。', ttsParts: ['次へ。'] });
   // 字の絞り込み（withTts=false）には入らない
   assert.deepEqual(narrationMap(segs, false, false)['s-aaaaaa']['0'][0], { role: 'expert', text: '例文です。She is happy.' });

@@ -1233,6 +1233,7 @@ export function build(env0, srcPath, opts = {}) {
   // 使うパーツが宣言する字（§7.2 の glyphs：パーツが自分で描き、教材の字には出てこない字。m-map-japan の島の名前など）
   const partText = parts2 ? pickGlyphs(parts2.parts.flatMap((p) => p.glyphDecls || []), lang) : '';
   const textForFont = glyphText(html + articleHtml, narrationMap(segs, !!opts.dev, false), compJs, lang) + uiText + partText
+    + (segs.speakers || []).map((p) => p.name).join('')   // 話者の名前（字幕の頭に出す）
     + segs.flatMap((s) => s.bounds.map((b) => b.label || '')).join('');   // 強調の吹き出しの字（format spec §8.5 Labels）
   const fonts = fontCss(env, textForFont, subsetOn, lang, usesMincho(html, theme.css, compJs) || /class="egatari-vertical"/.test(articleHtml), warn,
     { chosen: chosenFonts(theme.css + '\n' + deckCss(html), theme.cfg && theme.cfg.fonts), italic: italicText(html, compJs, isJapanese(lang)), body: bodyFont(theme.css, theme.cfg && theme.cfg.fonts) });
@@ -1279,7 +1280,7 @@ export function build(env0, srcPath, opts = {}) {
     // 1 ファイル（runtimePrefix）は書き出しが egatari:<blobId> にして入れる（kit/core/portable.mjs）
     !opts.runtimePrefix && cast ? j('deck-extensions', { cast: { ...castImages(cast, (p) => castUris[p]), ...(castFacePart ? { facePart: castFacePart } : {}) } }) : '',
     j('deck-narration', narration), j('deck-marks', marks), j('deck-audio', audio), j('deck-timing', timing),
-    j('deck-meta', opts.deckMeta || { version: env.version, ...folderCompletion() }),
+    j('deck-meta', opts.deckMeta || { version: env.version, ...folderCompletion(), ...((segs.speakers || []).length ? { speakers: segs.speakers } : {}) }),
     // マクロは原稿（macros.tex・<script type="text/x-tex-macros">）から来る。< を \u003c にして </script で抜けられないように
     needKatexJs ? `<script>${scriptSafe(read(env.katexDir, 'katex.min.js'))}\nkatex.__macros=${JSON.stringify(macros).replace(/</g, '\\u003c')};</script>` : '',
     // 部品庫 2.0 の登録簿とパーツ（format spec §6.1 Placement）：同梱のプレーヤーの script より前

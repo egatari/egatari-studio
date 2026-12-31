@@ -89,6 +89,9 @@ const SPEAKER_WHY = {
   name: 'a name has no : or { }, and is not Expert, Novice, Facilitator, Peer, E or N', dupId: 'another speaker has this id', dupName: 'another speaker has this name', place: 'declare speakers before the first ## heading',
 };
 // requires の speakers-v1 が要る台本か：宣言があるか、facilitator・peer の発言がある
+// 声を recipe.speakers から取る発言の鍵（format spec 1.2 §5.2）：宣言した話者は id、宣言のない facilitator・peer は役の名前。expert・novice は null（recipe.voice）
+export const speakerKey = (t) => t.speaker || (t.role === 'facilitator' || t.role === 'peer' ? t.role : null);
+export const speakerKeys = (seg) => [...new Set(seg.turns.map(speakerKey).filter(Boolean))].sort();
 export const needsSpeakers = (segs) => (segs.speakers || []).length > 0 || segs.some((s) => s.turns.some((t) => t.role === 'facilitator' || t.role === 'peer'));
 
 // 拡張の行（format spec §8.2・§9A）：段階の中の「@x-<名前>-<欄> <値>」。名前に - は入らない。
@@ -323,12 +326,22 @@ export function segDigestInput(seg, voice = {}) {
     for (const l of spanLangs(seg)) if (voices && Object.hasOwn(voices, l)) pick[l] = voices[l];
     v = Object.keys(pick).length ? { ...rest, voices: pick } : rest;
   }
-  // voice.speakers（話者の id → 声）も、この段階で話す人の分だけ
+  // voice.speakers（speakerKey → 声）と speakerVoices（言語 → {speakerKey: 声}）も、この段階で話す人の分だけ
   if (v && typeof v === 'object' && Object.hasOwn(v, 'speakers')) {
     const { speakers, ...rest } = v;
     const pick = {};
-    for (const id of [...new Set(seg.turns.map((t) => t.speaker).filter(Boolean))].sort()) if (speakers && Object.hasOwn(speakers, id)) pick[id] = speakers[id];
+    for (const id of speakerKeys(seg)) if (speakers && Object.hasOwn(speakers, id)) pick[id] = speakers[id];
     v = Object.keys(pick).length ? { ...rest, speakers: pick } : rest;
+  }
+  if (v && typeof v === 'object' && Object.hasOwn(v, 'speakerVoices')) {
+    const { speakerVoices, ...rest } = v;
+    const pick = {};
+    for (const l of spanLangs(seg)) {
+      const by = speakerVoices && Object.hasOwn(speakerVoices, l) ? speakerVoices[l] : {}, o = {};
+      for (const id of speakerKeys(seg)) if (Object.hasOwn(by, id)) o[id] = by[id];
+      if (Object.keys(o).length) pick[l] = o;
+    }
+    v = Object.keys(pick).length ? { ...rest, speakerVoices: pick } : rest;
   }
   return JSON.stringify({ turns, voice: v });
 }
@@ -347,7 +360,7 @@ export function joinLines(a, b) {
 // narration.md → [{slideKey, stepKey, line, turns:[{role, speaker?, raw, display, tts, ttsParts, ttsSegments?}]}]
 // 同じ段階（slideKey:stepKey）が 2 回あれば後のものを使い、返す配列の warnings に書く
 // 返す配列の sections は節（## 見出し）の一覧 [{key, id, heading, line}]（段階のない節も入る）
-// 返す配列の speakers は話者の宣言 [{id, name, role}]（なければ空）。speakerProblems は使わなかった宣言 [{line, why, text}]（最初の節より後のものは why 'place'）：エラーで、書き出しと音声作成は止める（speakerError）。宣言した話者の発言は speaker に id が入り、role は宣言の役
+// 返す配列の speakers は話者の宣言 [{id, name, role}]（なければ空）。speakerProblems は使わなかった宣言 [{line, why, text}]（最初の節より後のものは why 'place'）：エラーで、書き出しと音声作成は止める（speakerError）。宣言した話者の発言は speaker に id、speakerName に名前が入り、role は宣言の役
 // 段階の番号は 0〜999 の 10 進（先頭の 0 なし）か concl。[01] や [1000] は使わず warnings に書く（その中身も捨てる）
 export function parseNarration(text) {
   const out = [];
@@ -398,7 +411,7 @@ export function parseNarration(text) {
   function addLine(s) {
     const r = turnHead(s, speakers);
     if (r || !turn) {
-      turn = { role: r ? r.role : 'expert', ...(r && r.speaker ? { speaker: r.speaker } : {}), raw: r ? s.slice(r.length) : s };
+      turn = { role: r ? r.role : 'expert', ...(r && r.speaker ? { speaker: r.speaker, speakerName: speakers.find((p) => p.id === r.speaker).name } : {}), raw: r ? s.slice(r.length) : s };
       cur.turns.push(turn);
     } else {
       turn.raw = joinLines(turn.raw, s);
@@ -425,7 +438,7 @@ export function parseNarration(text) {
 }
 
 
-// {slideKey: {stepKey: [{role, speaker?, text, ttsParts, ttsSegments?}]}}（deck.js の DECK.NARRATION。format spec §4 の deck-narration）
+// {slideKey: {stepKey: [{role, speaker?, text, textSegments?, ttsParts, ttsSegments?}]}}（deck.js の DECK.NARRATION。format spec §4 の deck-narration）
 // ttsParts：読みを当てた話す部品（renderText の ttsParts。inputHash に入るのと同じ値、§5.4）。端末の読み上げ（§5.6）が使う。
 // withTts を false にすると表示の文だけ（字の絞り込みなど、見える字だけを数えるとき）
 // 鍵は原稿の文字列なので、__proto__ などでも壊れないよう原型のない object を使う
@@ -435,6 +448,8 @@ export function narrationMap(segs, withLines = false, withTts = true) {
     (m[s.slideKey] ||= Object.create(null))[s.stepKey] = s.turns.map((t) => {
       const o = { role: t.role, ...(t.speaker ? { speaker: t.speaker } : {}), text: t.display };
       if (withTts) {
+        // 表示の文を言語ごとに分けたもの [{lang?, text}]（つなぐと text。lang は小文字）。言語の区切りのある発言だけ
+        if (Array.isArray(t.displaySegments)) o.textSegments = t.displaySegments.map((x) => (x.lang ? { lang: x.lang, text: x.text } : { text: x.text }));
         o.ttsParts = t.ttsParts.slice();
         // 言語の区切りのある発言だけ（format spec §4）：片ごとの [{lang?, text}]（台本の言語の文は lang を書かない）
         if (Array.isArray(t.ttsSegments)) o.ttsSegments = t.ttsSegments.map((p) => p.map((x) => (x.lang ? { lang: x.lang, text: x.text } : { text: x.text })));

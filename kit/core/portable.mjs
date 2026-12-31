@@ -15,7 +15,7 @@ import { boundedParse, PARSE_LIMITS } from './bounded-html.mjs';
 import { plural } from './plural.mjs';
 import { codeReasons } from './code-scan.mjs';
 import { build as coreBuild, jsonScript, MIME, buildBudget, chargedEnv, BuildLimitError, DECK_META_RIGHTS, normalizeOffer, OFFER_MODES, OFFER_FACES, normalizeEdits, editsDroppedWarning } from './build-core.mjs';
-import { parseNarration, inputCanonical, segDigestInput, spanLangs, speakerError } from './narration-core.mjs';
+import { parseNarration, inputCanonical, segDigestInput, spanLangs, speakerError, needsSpeakers, speakerKeys, parseSpeakerLine, SPEAKER_ID } from './narration-core.mjs';
 import { castImagePaths, castImages } from './cast.mjs';
 import { FORMAT } from './format.mjs';
 import { readLock, vendorDir, resolveComponent, pinsForIndex, versionForSha, VERSION_RE } from './components-lock.mjs';
@@ -44,7 +44,7 @@ const RUNTIME_EXT_ID = 'deck-extensions';   // 実行系の拡張のブロック
 export const FORMAT_VERSION = Object.freeze({ major: 1, minor: 1 });
 // contracts は {source} だけ（format spec §7.1。実行系の約束の版 runtime は 1.0 の形で外した：再生器は player が名指す）
 export const CONTRACTS = Object.freeze({ source: 1 });
-export const FEATURES = Object.freeze(['sources-v1', 'audio-v1']);
+export const FEATURES = Object.freeze(['sources-v1', 'audio-v1', 'speakers-v1']);
 // 同梱の再生器が持つ記録の口（Player P6。kit/track.js）：deck-meta.tracking に書く（SCORM 1.2 の包み手はここに scorm12 があるかを見る）
 export const TRACKING = Object.freeze(['scorm12', 'postmessage', 'local']);
 // generator：ファイルを書いたソフト（Egatari Studio と、その版 = package.json の version）。同梱の再生器は player（kit/core/player.mjs）
@@ -529,6 +529,22 @@ function audioRecordCheck(r, w, e) {
           }
         }
       }
+      // speakers・speakerVoices（1.2。宣言した話者と、宣言のない facilitator・peer の声）：鍵は話者の id か facilitator・peer
+      const byWho = (o, w2) => {
+        if (!isObj(o)) { e.push(`${w2}: not an object`); return; }
+        for (const k of Object.keys(o)) {
+          if (!SPEAKER_ID.test(k) || k === 'expert' || k === 'novice') e.push(`${w2}: "${k}" is not a speaker id, facilitator or peer`);
+          if (!(typeof o[k] === 'string' && RE.voice.test(o[k]))) e.push(`${w2}.${k}: not a public voice identifier`);
+        }
+      };
+      if (own(c, 'speakers')) byWho(c.speakers, `${x}.speakers`);
+      if (own(c, 'speakerVoices')) {
+        if (!isObj(c.speakerVoices)) e.push(`${x}.speakerVoices: not an object`);
+        else for (const [l, o] of Object.entries(c.speakerVoices)) {
+          if (!/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(l)) e.push(`${x}.speakerVoices: "${l}" is not a language tag`);
+          byWho(o, `${x}.speakerVoices.${l}`);
+        }
+      }
       if (own(c, 'seed') && !(c.seed === null || Number.isInteger(c.seed))) e.push(`${x}.seed: not an integer or null`);
       if (own(c, 'dictionary') && !(c.dictionary === null || typeof c.dictionary === 'string')) e.push(`${x}.dictionary: not a string or null`);
     }
@@ -603,6 +619,7 @@ function metadataCheck(m, w, e) {
   if (own(m, 'audience') && !['public', 'individual'].includes(m.audience)) e.push(`${w}.audience: not public or individual`);
   if (own(m, 'primary') && !OFFER_FACES.includes(m.primary)) e.push(`${w}.primary: not talk or read`);
   if (own(m, 'offer')) offerCheck(m.offer, `${w}.offer`, e);
+  if (own(m, 'speakers')) speakersCheck(m.speakers, `${w}.speakers`, e);
   // 本文の引用の書式と一覧・シリーズ（§9C.4・§9C.1A）
   if (own(m, 'citations')) {
     const c = m.citations;
@@ -646,6 +663,15 @@ function completionCheck(c, w, e) {
   if (own(c, 'reachedEnd') && c.reachedEnd !== true) e.push(`${w}.reachedEnd: not true`);
   if (own(c, 'checks') && c.checks !== 'answered' && c.checks !== 'correct') e.push(`${w}.checks: not "answered" or "correct"`);
 }
+// 話者の一覧（1.2 §3.6・§8.2）：台本の宣言と同じ決まり
+function speakersCheck(list, w, e) {
+  if (!Array.isArray(list) || !list.length) { e.push(`${w}: not a non-empty array`); return; }
+  const seen = [];
+  list.forEach((p, j) => {
+    const r = isObj(p) && [p.id, p.role, p.name].every((v) => typeof v === 'string' && !/[\r\n]/.test(v)) ? parseSpeakerLine(`@speaker ${p.id} ${p.role} ${p.name}`, seen) : { problem: 'form' };
+    if (r.speaker) seen.push(r.speaker); else e.push(`${w}[${j}]: not a valid speaker (${r.problem})`);
+  });
+}
 // 実行系の deck-meta（仕様の写し（FORMAT.VENDOR_DIR）の schema/deck-meta.schema.json）
 // opts.preDraft：1.0 の形より前の草案の文書（player がない。§7.1）を読むとき、player がないことは問わない（読むのは今までどおり。書くものは必ず持つ）
 export function validateDeckMeta(m, opts = {}) {
@@ -669,6 +695,7 @@ export function validateDeckMeta(m, opts = {}) {
   if (own(m, 'creators') && !strArr(m.creators)) e.push('deck-meta.creators: not an array of strings');
   if (own(m, 'edits')) editsCheck(m.edits, 'deck-meta.edits', e);
   if (own(m, 'offer')) offerCheck(m.offer, 'deck-meta.offer', e);
+  if (own(m, 'speakers')) speakersCheck(m.speakers, 'deck-meta.speakers', e);
   return e;
 }
 // 実行系の deck-audio（仕様の写し（FORMAT.VENDOR_DIR）の schema/deck-audio.schema.json）
@@ -710,7 +737,7 @@ const layerSame = (a, b) => {
   return a === b;
 };
 // metadata から deck-meta に写す項目（§3.4・§4）。写すのは MUST なので、片方にだけあるのも違い
-export const LAYER_COPIED = ['license', 'copyright', 'attribution', 'creators', 'primary'];
+export const LAYER_COPIED = ['license', 'copyright', 'attribution', 'creators', 'primary', 'speakers'];
 // 索引の extensions から deck-extensions に写す拡張（§9A。定義が写せというもの）：embed はそのまま、cast は画像のパスを egatari:<blobId> にしたもの
 // （facePart は実行系だけ）。live は版 1 を書き出しのとき実行系に足すので、両方にあるときだけ比べる
 function runtimeCopyOf(ix) {
@@ -1488,6 +1515,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
     if (ed.edits) metadata.edits = ed.edits; else delete metadata.edits;
     if (ed.dropped) warnings.push(`${LOG}: ${editsDroppedWarning(ed.dropped)}`);
   }
+  // 話者（1.2 §3.6・§8.2）：台本の宣言から。設定のファイルや前の索引の値は使わない
+  if (segs.speakers?.length) metadata.speakers = segs.speakers.map((p) => ({ ...p }));
   // player：同梱の再生器（§4.1。kit/core/player.mjs。出した版と中身が同じでなければ "+dev.<commit>"）。generator：書いたソフト（Egatari Studio）
   const pl = await resolvePlayer(env0);
   // title：人に見せる名前（spec §3.1・§4.1。name は変わらない識別子）
@@ -1499,7 +1528,7 @@ export async function exportPortable(env0, srcPath, opts = {}) {
   if (playerChange) warnings.push(`${LOG}: the saved file will carry ${player.title} ${player.version} instead of its player "${playerChange.from.name}" ${playerChange.from.version}`);
   const index = {
     format: FID, version: { ...FORMAT_VERSION }, profile: embeddedCode ? 'extended' : 'core',
-    requires: Object.keys(audio).length ? ['sources-v1', 'audio-v1'] : ['sources-v1'],
+    requires: ['sources-v1', ...(Object.keys(audio).length ? ['audio-v1'] : []), ...(needsSpeakers(segs) ? ['speakers-v1'] : [])],
     contracts: { ...CONTRACTS }, player, generator, docId, entry, sourceSha256: srcSha, files: fileMap, blobs,
     ...(Object.keys(audio).length ? { audio } : {}),
     ...(components.length ? { components } : {}),
@@ -1539,6 +1568,8 @@ export async function exportPortable(env0, srcPath, opts = {}) {
     ...(metadata.edits ? { edits: metadata.edits.map((x) => ({ ...x })) } : {}),
     // 見せるモードと見え方（§1.2）：再生専用の派生にも残るように deck-meta に写す（Player P1 が読む）
     ...(metadata.offer ? { offer: JSON.parse(JSON.stringify(metadata.offer)) } : {}),
+    // 話者（§3.4 の写す項目）：字幕に名前を出す
+    ...(metadata.speakers ? { speakers: metadata.speakers.map((p) => ({ ...p })) } : {}),
   };
   const me = validateDeckMeta(deckMeta);
   if (me.length) fail('invalid-deck-meta', me.join('; '), me);
@@ -1655,7 +1686,7 @@ export async function exportPortable(env0, srcPath, opts = {}) {
 // この書き手が意味を知っている項目（ほかは知らない項目として残す）
 export const KNOWN = Object.freeze({
   index: KNOWN_INDEX,
-  metadata: new Set(['title', 'lang', ...META_KEYS]),
+  metadata: new Set(['title', 'lang', ...META_KEYS, 'speakers']),
   audio: new Set(['file', 'dur', 'cues', 'sync', 'kind', 'inputHash', 'recipe', 'recipeDigest', 'alternatives', 'processing', 'startOffset']),
   component: new Set(['tag', 'name', 'version', 'sha256', 'source', 'path', 'requires', 'license', 'renderers', 'subset']),
   theme: new Set(['name', 'version', 'sha256', 'source', 'path', 'extends']),
@@ -1746,6 +1777,14 @@ function recipeOf(sj, v, seg = null) {
     }
     if (Object.keys(voices).length) r.voices = voices;
   }
+  // 宣言した話者と、宣言のない facilitator・peer の声（1.2 §5.2）：この段階で話す人の分だけ
+  if (seg) {
+    const pick = (o) => Object.fromEntries(speakerKeys(seg).filter((k) => isObj(o) && own(o, k) && voiceName(o[k])).map((k) => [k, voiceName(o[k])]));
+    const speakers = pick(vc.speakers);
+    if (Object.keys(speakers).length) r.speakers = speakers;
+    const sv = Object.fromEntries(spanLangs(seg).filter((l) => isObj(vc.speakerVoices) && own(vc.speakerVoices, l)).map((l) => [l, pick(vc.speakerVoices[l])]).filter(([, o]) => Object.keys(o).length));
+    if (Object.keys(sv).length) r.speakerVoices = sv;
+  }
   return r;
 }
 
@@ -1789,7 +1828,7 @@ function escAttrLength(s) {
   return n;
 }
 const readableStepLength = (s) => '<div data-step-key=""></div>'.length + escAttrLength(`${s.slideKey}:${s.stepKey}`) +
-  s.turns.reduce((n, t) => n + '<p data-role=""></p>'.length + String(t.role).length + (Array.isArray(t.displaySegments)
+  s.turns.reduce((n, t) => n + speakerNameHtml(s, t).length + (t.speaker ? ` data-speaker="${t.speaker}"`.length : 0) + '<p data-role=""></p>'.length + String(t.role).length + (Array.isArray(t.displaySegments)
     ? t.displaySegments.reduce((m, x) => m + escTextLength(x.text) + (x.lang ? '<span lang=""></span>'.length + escAttrLength(x.lang) : 0), 0) : escTextLength(t.display)), 0) +
   labelsOf(s).reduce((n, b) => n + '<p data-mark-label=""></p>'.length + escAttrLength(b.id) + escTextLength(b.label), 0);
 // 強調の吹き出しの字（format spec §2.1・§8.5 Labels）：段階の発言の後に、出る順に
@@ -1815,8 +1854,13 @@ export function jsonLowerBound(v, cap = Infinity) {
 
 // 読める層の 1 段階（段 A の編集が、変わった段階の div だけをこれで書き直す）
 export const readableStep = (s) => `<div data-step-key="${escAttr(`${s.slideKey}:${s.stepKey}`)}">` +
-  s.turns.map((t) => `<p data-role="${t.role}">${readableText(t)}</p>`).join('') +
+  s.turns.map((t) => `${speakerNameHtml(s, t)}<p data-role="${t.role}"${t.speaker ? ` data-speaker="${t.speaker}"` : ''}>${readableText(t)}</p>`).join('') +
   labelsOf(s).map((b) => `<p data-mark-label="${escAttr(b.id)}">${escText(b.label)}</p>`).join('') + '</div>';
+// 話者が替わる所の名前（1.2 §2.1）。発言ではない。id は英小文字・数字・- だけ
+function speakerNameHtml(s, t) {
+  const before = s.turns[s.turns.indexOf(t) - 1];
+  return t.speaker && !(before && before.speaker === t.speaker) ? `<p data-speaker-name="${t.speaker}">${escText(t.speakerName)}</p>` : '';
+}
 // 発言の表示の文。言語の区切り（format spec §8.2）は <span lang="…"> で包む（画面読み上げ機能がその言語で読む）
 const readableText = (t) => (Array.isArray(t.displaySegments)
   ? t.displaySegments.map((x) => (x.lang ? `<span lang="${escAttr(x.lang)}">${escText(x.text)}</span>` : escText(x.text))).join('') : escText(t.display));

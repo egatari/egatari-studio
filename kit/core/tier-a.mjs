@@ -40,7 +40,7 @@ import {
   readPortable, sha256Hex, sourceSha256, cmpCodePoint, mimeOf, htmlSafeJson, toBase64, parseJsonStrict, manifestFromAudio, inputHash,
   readableStep, readableStepOrder, extensionsFrom, excludedReason, LIMITS, RE, KNOWN, copyUnknown, validateDeckMeta, isOffset,
 } from './portable.mjs';
-import { parseNarration, narrationMap, marksMap, splitKey } from './narration-core.mjs';
+import { parseNarration, narrationMap, marksMap, splitKey, speakerError, needsSpeakers } from './narration-core.mjs';
 import { isJapanese, LATIN_MAX, parseRange, fontFaceCss, FONTS, fontByFamily, FONT_LIST, normalizeEdits } from './build-core.mjs';
 import { planAttachments, problemText, isAttachPath, inspectAttachment, blocking, nameProblem, roleProblem, attachmentMime, ATTACH_ROLES } from './attachments.mjs';
 import { updateConfig } from './config-file.mjs';
@@ -256,7 +256,7 @@ const inRange = (range, c) => range.some(([a, b]) => c >= a && c <= b);
 // HTML の見える字（タグを除き、文字参照を戻す。字の補いの判定だけに使う）
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 const textOfHtml = (h) => String(h).replace(/<[^>]*>/g, '').replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (m, x, d, n) => { try { return x ? String.fromCodePoint(parseInt(x, 16)) : d ? String.fromCodePoint(+d) : ENT[n.toLowerCase()] || m; } catch { return m; } });
-const shown = (v, out = []) => { if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach((x) => shown(x, out)); else if (isObj(v)) for (const [k, x] of Object.entries(v)) { if (k !== 'ttsParts' && k !== 'ttsSegments') shown(x, out); } return out; };
+const shown = (v, out = []) => { if (typeof v === 'string') out.push(v); else if (Array.isArray(v)) v.forEach((x) => shown(x, out)); else if (isObj(v)) for (const [k, x] of Object.entries(v)) { if (!['ttsParts', 'ttsSegments', 'textSegments', 'speaker'].includes(k)) shown(x, out); } return out; };
 
 // ---------------------------------------------------------------- 本体
 export async function tierA(original, files, opts = {}) {
@@ -341,6 +341,9 @@ async function run(original, filesIn, opts) {
   // 2. 口述原稿：変わった段階（表示・注目の演出・拡張の行）
   const text = (m, p) => (m instanceof Map ? (m.get(p) ? dec.decode(m.get(p)) : '') : (own(m, p) ? dec.decode(m[p]) : ''));
   const oldSegs = parseNarration(text(old, 'narration.md')), newSegs = parseNarration(text(NEW, 'narration.md'));
+  if (speakerError(newSegs)) refuse('speakers', speakerError(newSegs));
+  // 話者の宣言（1.2 §7.2：metadata.speakers・deck-meta.speakers・requires の speakers-v1 は段 A の場所）
+  const speakersNew = newSegs.speakers.length ? newSegs.speakers : undefined, speakersChanged = !deepEqual(oldSegs.speakers, newSegs.speakers);
   const oldMap = narrationMap(oldSegs), newMap = narrationMap(newSegs);
   const oldMarks = marksMap(oldSegs), newMarks = marksMap(newSegs);
   const stepKeys = (m) => Object.keys(m).flatMap((s) => Object.keys(m[s]).map((st) => [s, st]));
@@ -356,6 +359,14 @@ async function run(original, filesIn, opts) {
   const labelsIn = (m, k) => (m[k] || []).filter((b) => b.label).map((b) => [b.id, b.label]);
   const readChanged = narrChanged.concat(marksChanged.filter((k) => !narrChanged.some((x) => x.k === k) && !deepEqual(labelsIn(oldMarks, k), labelsIn(newMarks, k)))
     .map((k) => { const at = k.lastIndexOf(':'); return { k, s: k.slice(0, at), st: k.slice(at + 1) }; }));
+  // 話者の名前だけが変わった段階（読める層に名前が出る。§2.1）
+  if (speakersChanged) {
+    const namesIn = (sg) => sg && sg.turns.map((t) => t.speakerName ?? null);
+    for (const sg of newSegs) {
+      const k = `${sg.slideKey}:${sg.stepKey}`;
+      if (!readChanged.some((x) => x.k === k) && !deepEqual(namesIn(oldSegs.find((x) => x.slideKey === sg.slideKey && x.stepKey === sg.stepKey)), namesIn(sg))) readChanged.push({ k, s: sg.slideKey, st: sg.stepKey });
+    }
+  }
 
   // 3. 秒数の上書き（deck-timing は timeline.json そのもの。§5.5 の長さは実行系が上書きから計算する）
   const timing = (m) => {
@@ -515,7 +526,9 @@ async function run(original, filesIn, opts) {
   const req = Array.isArray(ix.requires) ? ix.requires.slice() : [];
   if (hasAudio && !req.includes('audio-v1')) req.push('audio-v1');
   if (!hasAudio && req.includes('audio-v1')) req.splice(req.indexOf('audio-v1'), 1);
+  if (needsSpeakers(newSegs) !== req.includes('speakers-v1')) { if (needsSpeakers(newSegs)) req.push('speakers-v1'); else req.splice(req.indexOf('speakers-v1'), 1); }
   if (!deepEqual(req, ix.requires)) setIx(['requires'], req);
+  if (speakersChanged) setIx(['metadata', 'speakers'], speakersNew, [...KNOWN.metadata]);
   if (attachDiff) setIx([FORMAT.ATTACH_KEY], attachList.length ? attachList : undefined);
   if (linksSet && !deepEqual(linksNew, own(ix, 'articleLinks') ? ix.articleLinks : undefined)) setIx(['articleLinks'], linksNew, [...INDEX_ORDER, 'article', 'articleLinks']);
   if (!hasAudio) { if (own(ix, 'audio')) setIx(['audio'], undefined); }
@@ -591,6 +604,7 @@ async function run(original, filesIn, opts) {
   for (const k of audioChanged) edit('deck-audio', (t) => jsonSet(t, [k], own(newAudio, k) ? deckAudio(newAudio[k]) : undefined, Object.keys(newAudio)));
   if (srcSha !== ix.sourceSha256) edit('deck-meta', (t) => jsonSet(t, ['sourceSha256'], srcSha));
   if (identity) edit('deck-meta', (t) => jsonSet(t, ['docId'], identity.docId));
+  if (speakersChanged) edit('deck-meta', (t) => jsonSet(t, ['speakers'], speakersNew, Object.keys(parseJsonStrict(t))));
   if (editsNew) edit('deck-meta', (t) => jsonSet(t, ['edits'], editsNew, ['format', 'version', 'contracts', 'player', 'generator', 'docId', 'title', 'lang', 'portable', 'sourceSha256', 'tracking', 'completion', 'license', 'copyright', 'attribution', 'creators', 'edits', 'offer']));
 
   // 8. 字の補い：変わった段階の表示の字のうち、今の文書の字（@font-face）が持たないもの
@@ -598,6 +612,7 @@ async function run(original, filesIn, opts) {
   const lang = (r.deckMeta && r.deckMeta.lang) || (isObj(ix.metadata) && ix.metadata.lang) || 'ja';
   const need = new Set();
   for (const { s, st } of narrChanged) for (const x of shown(newMap[s]?.[st])) for (const ch of x) if (ch.codePointAt(0) >= 0x20) need.add(ch.codePointAt(0));
+  if (speakersChanged) for (const p of newSegs.speakers) for (const ch of p.name) need.add(ch.codePointAt(0));   // 字幕の頭に出す名前の字
   // 本文を組み直したとき：前の本文になかった字（前の本文の字は、組み立てが字を選んだときにあった字）
   const bookLoc = articleChanged.length ? (L.readable && L.readable.book) : null;
   const oldBookChars = new Set();
