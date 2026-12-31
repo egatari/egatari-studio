@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- Unreleased changes are fragments in changes/*.md (see CONTRIBUTING.md "Changelog"); node tools/changelog.mjs --release X.Y.Z moves them here. -->
 
+## [0.8.2] - 2026-12-31
+
+### Security
+
+- Updated the bundled js-yaml from 4.3.2 to 4.3.3 (GHSA-2xrw-5p2q-h55j, high). A book chapter made for the purpose could use a very large amount of memory and stop the editor tab or the `egatari` command that opened it.
+
 ## [0.8.1] - 2026-12-31
 
 ### Fixed
@@ -2045,7 +2051,8 @@ First public release.
 - Docs: README (English and Japanese), the contract (`docs/contract.md`), a reference of every option, syntax and key (`docs/reference.md`, `docs/reference.ja.md`), guides for the dev server and video, CONTRIBUTING, SECURITY, issue forms
 - Tests (`npm test`) and GitHub Actions running them on Node 22 and 24, plus a TTS dry-run through video export
 
-[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/egatari/egatari-studio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/egatari/egatari-studio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/egatari/egatari-studio/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/egatari/egatari-studio/compare/v0.7.0...v0.7.1
