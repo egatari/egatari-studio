@@ -47,7 +47,48 @@ export function headingLine(slide) {
   return `## ${h && normalizeKey(h) === slide.key ? h : slide.key}`;
 }
 
-const ROLE = /^(Expert|Novice|E|N)\s*[:：]\s*/;
+// 役（format spec §1.3）：4 つに閉じる。知らない役は expert とみなす
+export const ROLES = ['expert', 'novice', 'facilitator', 'peer'];
+export const ROLE_LABELS = { expert: 'Expert', novice: 'Novice', facilitator: 'Facilitator', peer: 'Peer' };
+export const roleOf = (r) => (ROLES.includes(r) ? r : 'expert');
+const ROLE = /^(Expert|Novice|Facilitator|Peer|E|N)\s*[:：]\s*/;
+const ROLE_OF = { Expert: 'expert', E: 'expert', Novice: 'novice', N: 'novice', Facilitator: 'facilitator', Peer: 'peer' };
+
+// 名前の付いた話者（format spec 1.2 §8.1）：最初の節（## 見出し）より前の「@speaker <id> <役> <名前>」。1 行に 1 人
+export const SPEAKER_ID = /^[a-z][a-z0-9-]{0,31}$/;
+const SPEAKER_LINE = /^\s*@speaker(?=\s|$)/;
+export const isSpeakerLine = (ln) => SPEAKER_LINE.test(String(ln));
+// 宣言の行 → {speaker: {id, name, role}} か {problem}。speakers はそれまでの宣言（id と名前の重なりを見る）
+export function parseSpeakerLine(ln, speakers = []) {
+  const m = String(ln).match(/^\s*@speaker\s+(\S+)\s+(\S+)\s+(.*\S)\s*$/);
+  if (!m) return { problem: 'form' };
+  const [, id, role, name] = m;
+  if (!SPEAKER_ID.test(id)) return { problem: 'id' };
+  if (!ROLES.includes(role)) return { problem: 'role' };
+  if (/[:：{}]/.test(name) || Object.hasOwn(ROLE_OF, name)) return { problem: 'name' };
+  if (speakers.some((s) => s.id === id)) return { problem: 'dupId' };
+  if (speakers.some((s) => s.name === name)) return { problem: 'dupName' };
+  return { speaker: { id, name, role } };
+}
+const SPEAKER_PROBLEM = {
+  form: '「@speaker <id> <役> <名前>」の形でない', id: 'id は英小文字で始まり、英小文字・数字・- の 32 字まで', role: `役は ${ROLES.join('・')} のどれか`,
+  name: '名前に : ： { } は使えず、Expert・Novice・Facilitator・Peer・E・N も名前にできない', dupId: '同じ id の話者がもうある', dupName: '同じ名前の話者がもうある',
+};
+// 発言の頭の話者の印：{role, speaker?（宣言した話者の id）, length（印の字の数）}。印がなければ null。宣言した名前だけを話者として読む（「例: 」などは本文）
+export function turnHead(s, speakers = []) {
+  const r = ROLE.exec(s);
+  if (r) return { role: ROLE_OF[r[1]], length: r[0].length };
+  for (const p of speakers) {
+    if (!s.startsWith(p.name)) continue;
+    const c = /^\s*[:：]\s*/.exec(s.slice(p.name.length));
+    if (c) return { role: p.role, speaker: p.id, length: p.name.length + c[0].length };
+  }
+  return null;
+}
+// 台本の話者の宣言：[{id, name, role}]（宣言の順。正しいものだけ）
+export function speakersOf(text) { return parseNarration(text).speakers; }
+// requires の speakers-v1 が要る台本か：宣言があるか、facilitator・peer の発言がある
+export const needsSpeakers = (segs) => (segs.speakers || []).length > 0 || segs.some((s) => s.turns.some((t) => t.role === 'facilitator' || t.role === 'peer'));
 
 // 拡張の行（format spec §8.2・§9A）：段階の中の「@x-<名前>-<欄> <値>」。名前に - は入らない。
 // 発言・表示・TTS・区切り・hash のどれにも入らず、段階ごとの ext: [{name, field, value, line}] として返す。
@@ -258,10 +299,12 @@ function displaySegs(segs) {
   }
   return res;
 }
-// inputHash（format spec §5.4）の canonical の 1 つの発言：[role, ttsParts, 区切りの token]。区切りのある発言だけ 4 つめに [[lang, text]…] を片ごとに
+// 発言の話し手：宣言した話者は @<id>、ほかは役（名前や役だけを直しても、音声は古くならない）
+const who = (t) => (t.speaker ? `@${t.speaker}` : t.role);
+// inputHash（format spec §5.4）の canonical の 1 つの発言：[role か @<話者の id>, ttsParts, 区切りの token]。区切りのある発言だけ 4 つめに [[lang, text]…] を片ごとに
 const boundToken = (b) => (b.type === 'cue' ? 'cue' : b.type === 'clear' ? 'mark:clear' : `mark:${b.id}|${b.effect}` + (b.hold === null || b.hold === undefined ? '' : `|hold=${b.hold}`));
 export const canonicalTurn = (t) => {
-  const c = [t.role, t.ttsParts, t.bounds.map(boundToken)];
+  const c = [who(t), t.ttsParts, t.bounds.map(boundToken)];
   if (Array.isArray(t.ttsSegments)) c.push(t.ttsSegments.map((p) => p.map((x) => [x.lang, x.text])));
   return c;
 };
@@ -271,13 +314,20 @@ export const spanLangs = (seg) => [...new Set(seg.turns.flatMap((t) => (t.ttsSeg
 // TTS の音声の digest の元の文字列（kit/narration.mjs と kit/core/audio-core.mjs の segDigest、kit/core/portable.mjs が使う。tts/synth.py の digest）。
 // 区切りのない段階は今までと同じ値。区切りのある発言は 3 つめに片ごとの [[lang, text]…]、voice.voices（言語 → 声）はこの段階の言語の分だけ入れる
 export function segDigestInput(seg, voice = {}) {
-  const turns = seg.turns.map((t) => (Array.isArray(t.ttsSegments) ? [t.role, t.ttsParts, t.ttsSegments.map((p) => p.map((x) => [x.lang, x.text]))] : [t.role, t.ttsParts]));
+  const turns = seg.turns.map((t) => (Array.isArray(t.ttsSegments) ? [who(t), t.ttsParts, t.ttsSegments.map((p) => p.map((x) => [x.lang, x.text]))] : [who(t), t.ttsParts]));
   let v = voice;
   if (voice && typeof voice === 'object' && Object.hasOwn(voice, 'voices')) {
     const { voices, ...rest } = voice;
     const pick = {};
     for (const l of spanLangs(seg)) if (voices && Object.hasOwn(voices, l)) pick[l] = voices[l];
     v = Object.keys(pick).length ? { ...rest, voices: pick } : rest;
+  }
+  // voice.speakers（話者の id → 声）も、この段階で話す人の分だけ
+  if (v && typeof v === 'object' && Object.hasOwn(v, 'speakers')) {
+    const { speakers, ...rest } = v;
+    const pick = {};
+    for (const id of [...new Set(seg.turns.map((t) => t.speaker).filter(Boolean))].sort()) if (speakers && Object.hasOwn(speakers, id)) pick[id] = speakers[id];
+    v = Object.keys(pick).length ? { ...rest, speakers: pick } : rest;
   }
   return JSON.stringify({ turns, voice: v });
 }
@@ -293,13 +343,14 @@ export function joinLines(a, b) {
   return a + ' ' + b;
 }
 
-// narration.md → [{slideKey, stepKey, line, turns:[{role, raw, display, tts, ttsParts, ttsSegments?}]}]
+// narration.md → [{slideKey, stepKey, line, turns:[{role, speaker?, raw, display, tts, ttsParts, ttsSegments?}]}]
 // 同じ段階（slideKey:stepKey）が 2 回あれば後のものを使い、返す配列の warnings に書く
 // 返す配列の sections は節（## 見出し）の一覧 [{key, id, heading, line}]（段階のない節も入る）
+// 返す配列の speakers は話者の宣言 [{id, name, role}]（なければ空）。宣言した話者の発言は speaker に id が入り、role は宣言の役
 // 段階の番号は 0〜999 の 10 進（先頭の 0 なし）か concl。[01] や [1000] は使わず warnings に書く（その中身も捨てる）
 export function parseNarration(text) {
   const out = [];
-  const sections = [], warnings = [];
+  const sections = [], warnings = [], speakers = [];
   let slideKey = null, cur = null, turn = null;
   const lines = text.split(/\r?\n/);
   let inComment = false;
@@ -316,6 +367,13 @@ export function parseNarration(text) {
       return;
     }
     if (/^#\s/.test(ln)) return;
+    // 話者の宣言：最初の節より前だけ。後ろのものは使わず、発言にもしない
+    if (isSpeakerLine(ln)) {
+      const p = slideKey === null ? parseSpeakerLine(ln, speakers) : null;
+      if (p && p.speaker) speakers.push(p.speaker);
+      else warnings.push(`narration.md ${idx + 1} 行目: 話者の宣言（@speaker）を使わない：${p ? SPEAKER_PROBLEM[p.problem] : '宣言は最初の見出し（##）より前に書く'}`);
+      return;
+    }
     const m = ln.match(/^\s*\[(\d+|concl)\]\s*(.*)$/);
     if (m && slideKey !== null && !isStepKey(m[1])) {
       warnings.push(`narration.md ${idx + 1} 行目: ステップの指定「[${m[1]}]」は使えない（使えるステップの指定は [0]・[1]…・[concl]。番号は 0〜999 で、先頭に 0 を付けない）。このステップは読まない`);
@@ -337,10 +395,9 @@ export function parseNarration(text) {
     if (cur && ln.trim()) { addLine(ln.trim()); cur.end = idx + 1; }  // 空行は飛ばす（同じ段階の続き）
   });
   function addLine(s) {
-    const r = s.match(ROLE);
+    const r = turnHead(s, speakers);
     if (r || !turn) {
-      const role = r ? (r[1][0] === 'N' ? 'novice' : 'expert') : 'expert';
-      turn = { role, raw: r ? s.slice(r[0].length) : s };
+      turn = { role: r ? r.role : 'expert', ...(r && r.speaker ? { speaker: r.speaker } : {}), raw: r ? s.slice(r.length) : s };
       cur.turns.push(turn);
     } else {
       turn.raw = joinLines(turn.raw, s);
@@ -361,11 +418,12 @@ export function parseNarration(text) {
   }
   uniq.warnings = warnings;
   uniq.sections = sections;
+  uniq.speakers = speakers;
   return uniq;
 }
 
 
-// {slideKey: {stepKey: [{role, text, ttsParts, ttsSegments?}]}}（deck.js の DECK.NARRATION。format spec §4 の deck-narration）
+// {slideKey: {stepKey: [{role, speaker?, text, ttsParts, ttsSegments?}]}}（deck.js の DECK.NARRATION。format spec §4 の deck-narration）
 // ttsParts：読みを当てた話す部品（renderText の ttsParts。inputHash に入るのと同じ値、§5.4）。端末の読み上げ（§5.6）が使う。
 // withTts を false にすると表示の文だけ（字の絞り込みなど、見える字だけを数えるとき）
 // 鍵は原稿の文字列なので、__proto__ などでも壊れないよう原型のない object を使う
@@ -373,7 +431,7 @@ export function narrationMap(segs, withLines = false, withTts = true) {
   const m = Object.create(null);
   for (const s of segs) {
     (m[s.slideKey] ||= Object.create(null))[s.stepKey] = s.turns.map((t) => {
-      const o = { role: t.role, text: t.display };
+      const o = { role: t.role, ...(t.speaker ? { speaker: t.speaker } : {}), text: t.display };
       if (withTts) {
         o.ttsParts = t.ttsParts.slice();
         // 言語の区切りのある発言だけ（format spec §4）：片ごとの [{lang?, text}]（台本の言語の文は lang を書かない）

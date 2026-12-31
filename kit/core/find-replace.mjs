@@ -6,7 +6,7 @@
 //         文字参照（&amp; など）は字に戻して探し（「&」で &amp; が見つかる）、置換後の文字列は &・<・> を文字参照にして書く。
 //         1 つの一致は 1 つの字の塊の中だけ（タグをまたがない）
 //         id も data-key もないスライドの最初の見出し（スライドの鍵になり、台本の節を結ぶ）も探さない
-//   台本：ステップ（[0]・[1]…・[concl]）の話す字だけ。見出し（## …）・題（# …）・ステップの印（[1]）・話者（Expert: など）・注釈・拡張の行（@x-…）・
+//   台本：ステップ（[0]・[1]…・[concl]）の話す字だけ。見出し（## …）・題（# …）・ステップの印（[1]）・話者（Expert: や宣言した名前）・話者の宣言（@speaker）・注釈・拡張の行（@x-…）・
 //         区切りと指示（{cue}・{mark:…}・{note:…}・{face:…}）は探さない。読み（{語|よみ}）は語の側だけを探す。置換後の文字列の改行は外す
 //
 //   findMatches({deck, narr, query, matchCase?, scope?: 'all' | 'slides' | 'script'})
@@ -14,12 +14,11 @@
 //     一致は重ならない（左から）。並びはスライドの順（同じスライドは原稿、台本の順）
 //   replaceMatches(text, matches, replacement, file) → 置き換えた文字列（matches はその text の上のもの。file が 'deck' なら文字参照にする）
 import { parse } from 'parse5';
-import { parseHeading, isStepKey, EXT_LINE } from './narration-parse.mjs';
+import { parseHeading, isStepKey, EXT_LINE, turnHead, speakersOf, isSpeakerLine } from './narration-parse.mjs';
 import { analyzeSlideIds } from './build-core.mjs';
 
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const SKIP = new Set(['script', 'style', 'noscript']);
-const ROLE = /^(Expert|Novice|E|N)\s*[:：]\s*/;
 
 const attr = (n, name) => (n.attrs || []).find((a) => a.name === name);
 const isSlide = (n) => n.tagName === 'section' && (attr(n, 'class')?.value || '').split(/\s+/).includes('slide');
@@ -79,6 +78,7 @@ export function deckRuns(deck) {
 // 台本の話す字の塊：[{slideKey, stepKey, raw, base}]（台本の字はそのまま。文字参照はない）
 export function narrRuns(narr) {
   const text = String(narr ?? '');
+  const speakers = speakersOf(text);
   const out = [];
   let slideKey = null, step = null, inComment = false, pos = 0;
   const push = (s, base) => {
@@ -101,8 +101,7 @@ export function narrRuns(narr) {
     }
   };
   const content = (ln, at, base) => {
-    const rest = ln.slice(at), r = ROLE.exec(rest);
-    const off = at + (r ? r[0].length : 0);
+    const off = at + (turnHead(ln.slice(at), speakers)?.length ?? 0);
     if (off < ln.length) push(ln.slice(off), base + off);
   };
   for (const m of text.matchAll(/[^\r\n]*(\r\n|\r|\n|$)/g)) {
@@ -121,7 +120,7 @@ export function narrRuns(narr) {
       if (step !== null) content(ln, s[1].length, base);
       continue;
     }
-    if (step === null || !ln.trim() || EXT_LINE.test(ln)) continue;
+    if (step === null || !ln.trim() || EXT_LINE.test(ln) || isSpeakerLine(ln)) continue;
     content(ln, ln.length - ln.trimStart().length, base);
   }
   return out;

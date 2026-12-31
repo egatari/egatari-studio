@@ -5,9 +5,8 @@ import { short } from './sha1.mjs';
 import { findBare, applyReading, readingIn } from './readings.mjs';
 
 export * from './narration-parse.mjs';
-import { parseNarration, parseHeading, normalizeKey, headingLine, isStepKey, joinLines, parseExtLine } from './narration-parse.mjs';
+import { parseNarration, parseHeading, normalizeKey, headingLine, isStepKey, joinLines, parseExtLine, turnHead, roleOf, ROLE_LABELS, speakersOf } from './narration-parse.mjs';
 const HEAD = /^##\s+(.+?)\s*$/;
-const ROLE = /^(Expert|Novice|E|N)\s*[:：]\s*/;
 
 // ---------------------------------------------------------------- 書き換え（開発サーバーと編集アプリの口述原稿の引き出し。その段階の行だけを置き換える）
 const stepOrder = (s) => (s === 'concl' ? Infinity : +s);
@@ -39,13 +38,14 @@ function scanNarration(lines) {
   return sections;
 }
 function oneLine(s) { return String(s).split(/\r?\n/).map((x) => x.trim()).filter(Boolean).join(''); }
-function formatBlock(step, turns) {
+// speakers：台本の話者の宣言。宣言した話者の発言は「<名前>: 」、ほかは役の名前で書く
+function formatBlock(step, turns, speakers) {
   // 話者の表記：全員が Expert で 1 発言なら書かない。Expert が複数の発言のときは、書かないと 1 発言に
   // 繋がってしまう（parseNarration は話者のない行を前の発言の続きとして読む）ので Expert: を書く
-  const allExpert = turns.every((t) => t.role !== 'novice');
-  const bare = allExpert && turns.length === 1 && !ROLE.test(turns[0].text);
+  const bare = turns.length === 1 && turns[0].role === 'expert' && !turns[0].speaker && !turnHead(turns[0].text, speakers);
+  const label = (t) => (t.speaker ? speakers.find((p) => p.id === t.speaker).name : ROLE_LABELS[t.role]);
   return turns.map((t, j) => (j ? '    ' : `[${step}] `) +
-    (bare ? '' : t.role === 'novice' ? 'Novice: ' : 'Expert: ') + t.text);
+    (bare ? '' : `${label(t)}: `) + t.text);
 }
 // slideOrder：原稿のスライドの順。鍵の文字列か {key, id, heading}（build の slides）の配列。
 // 新しい節の見出しは、id のあるスライドなら「## 見出し {#id}」にする
@@ -57,8 +57,13 @@ export function rewriteNarration(text, slideKey, stepKey, turns, slideOrder = []
   const lines = [], eols = [];
   for (let j = 0; j < parts.length; j += 2) { lines.push(parts[j]); eols.push(parts[j + 1] ?? null); }
   const splice = (at, del, add) => { lines.splice(at, del, ...add); eols.splice(at, del, ...add.map(() => null)); };
-  turns = turns.map((t) => ({ role: t.role === 'novice' ? 'novice' : 'expert', text: oneLine(t.text) })).filter((t) => t.text);
-  const block = turns.length ? formatBlock(stepKey, turns) : [];
+  // 宣言にない話者の id は捨てて、役で書く
+  const speakers = speakersOf(text);
+  turns = turns.map((t) => {
+    const p = t.speaker ? speakers.find((x) => x.id === t.speaker) : null;
+    return { role: p ? p.role : roleOf(t.role), ...(p ? { speaker: p.id } : {}), text: oneLine(t.text) };
+  }).filter((t) => t.text);
+  const block = turns.length ? formatBlock(stepKey, turns, speakers) : [];
   const sections = scanNarration(lines);
   const sec = [...sections].reverse().find((s) => s.key === slideKey);
   if (sec) {
@@ -66,7 +71,7 @@ export function rewriteNarration(text, slideKey, stepKey, turns, slideOrder = []
     if (same.length) {
       // 同じ段階が複数あれば、効いている最後のものを置き換え、前のものは消す
       const last = same[same.length - 1];
-      const keep = extLinesOf(lines, last);
+      const keep = extLinesOf(lines, last, speakers);
       const add = withExt(stepKey, block, keep);
       // 拡張の行は文字も改行もそのまま
       // 新しい行は、置き換える行の同じ位置の改行を使う（改行の混ざった原稿でも、ほかの行と同じ書き方に）
@@ -95,7 +100,7 @@ export function rewriteNarration(text, slideKey, stepKey, turns, slideOrder = []
   return lines.map((l, j) => l + (j < lines.length - 1 ? (eols[j] ?? eol) : '')).join('');
 }
 // 段階の行の範囲の中の拡張の行と、その前にある発言の数（書き換えた後も同じ発言の後ろに置く）
-function extLinesOf(lines, blk) {
+function extLinesOf(lines, blk, speakers) {
   const out = [];
   let n = 0;
   for (let j = blk.start; j < blk.end; j++) {
@@ -103,7 +108,7 @@ function extLinesOf(lines, blk) {
     if (j === blk.start) { const m = ln.match(/^\s*\[(\d+|concl)\]\s*(.*)$/); if (m && m[2].trim()) n = 1; continue; }
     if (parseExtLine(ln)) { out.push({ idx: j, text: ln, after: n }); continue; }
     if (!ln.trim() || /^\s*<!--/.test(ln)) continue;
-    if (ROLE.test(ln.trim()) || n === 0) n++;
+    if (turnHead(ln.trim(), speakers) || n === 0) n++;
   }
   return out;
 }
@@ -136,7 +141,7 @@ export function rawTurns(text, slideKey, stepKey) {
   if (text == null) return { turns: [], exists: false };
   const segs = parseNarration(text).filter((s) => s.slideKey === slideKey && s.stepKey === stepKey);
   const seg = segs[segs.length - 1];
-  return seg ? { turns: seg.turns.map((t) => ({ role: t.role, text: t.raw })), exists: true, line: seg.line } : { turns: [], exists: false };
+  return seg ? { turns: seg.turns.map((t) => ({ role: t.role, ...(t.speaker ? { speaker: t.speaker } : {}), text: t.raw })), exists: true, line: seg.line } : { turns: [], exists: false };
 }
 // "鍵:段階" → [スライドの鍵, 段階]（スライドの鍵に : があってもよい）
 export function splitKey(key) { const p = String(key).lastIndexOf(':'); return p < 0 ? [String(key), '0'] : [key.slice(0, p), key.slice(p + 1)]; }
@@ -145,6 +150,7 @@ export function splitKey(key) { const p = String(key).lastIndexOf(':'); return p
 // exceptKey（"鍵:段階"）の段階は数えない・書かない（台本の欄で直している段階。欄の中で当て、その段階の保存で書く）
 // 発言の行だけを見る：見出し・@x- の行・注（<!-- -->）・[k] と話者の印は触らない
 function eachTurnLine(lines, exceptKey, fn) {
+  const speakers = speakersOf(lines.join('\n'));
   const sections = scanNarration(lines);
   for (const sec of sections) {
     for (const b of sec.blocks) {
@@ -155,9 +161,10 @@ function eachTurnLine(lines, exceptKey, fn) {
         if (inComment) { if (ln.includes('-->')) inComment = false; continue; }
         if (/^\s*<!--/.test(ln)) { if (!ln.includes('-->')) inComment = true; continue; }
         if (parseExtLine(ln)) continue;
-        const m = ln.match(/^(\s*(?:\[(?:\d+|concl)\]\s*)?(?:(?:Expert|Novice|E|N)\s*[:：]\s*)?)(.*)$/);
-        const r = fn(m[2], `${sec.key}:${b.step}`);
-        if (typeof r === 'string') lines[j] = m[1] + r;
+        const at = ln.match(/^\s*(?:\[(?:\d+|concl)\]\s*)?/)[0].length;
+        const from = at + (turnHead(ln.slice(at), speakers)?.length ?? 0);
+        const r = fn(ln.slice(from), `${sec.key}:${b.step}`);
+        if (typeof r === 'string') lines[j] = ln.slice(0, from) + r;
       }
     }
   }

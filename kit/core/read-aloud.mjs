@@ -6,7 +6,7 @@
 // - import なし・DOM と node: に触れない：再生器では build（kit/core/build-core.mjs の classicNamespace）が DECK.ReadAloud にし、
 //   編集アプリ（app/read-aloud.js）は ES モジュールとして読む。実際の speechSynthesis と SpeechSynthesisUtterance は呼ぶ側が渡す
 //
-//   spokenTurns(turns, {lang, terms, applyYomi, normalize}) → [{role, text, segs?}]（読む文のある発言だけ）
+//   spokenTurns(turns, {lang, terms, applyYomi, normalize}) → [{role, speaker?, text, segs?}]（読む文のある発言だけ）
 //     turns：parseNarration の発言（ttsParts）、書いたままの発言（{role, raw}）、deck-narration の発言（{role, text, ttsParts?, ttsSegments?}。ttsParts があればそれを、なければ表示の文を読む）、または文字列
 //     言語の区切り（format spec §8.2。ttsSegments か書いたままの {lang:…|…}）のある発言だけ segs：[{lang, text}]（lang は区切りのタグ、台本の言語なら ''）。
 //     読み辞書と前処理は台本の言語の文にだけ当てる。text は segs の文をつないだもの
@@ -26,7 +26,9 @@ const READING_RE = /\{(?!lang:)([^{}|]+)\|([^{}]+)\}/g;
 const LANG_RE = /\{lang:([^{}|]*)\|([^{}]*)\}/g;
 const HAS_LANG_RE = /\{lang:[^{}|]*\|[^{}]*\}/;
 const EXT_RE = /^\s*@x-[a-z][a-z0-9]{0,31}-[a-z][a-z0-9-]{0,31}(?:[ \t].*)?$/;
-const ROLE_RE = /^(Expert|Novice|E|N)\s*[:：]\s*/;
+// 役の印（narration-parse.mjs の ROLE と同じ式）。文字列で渡された発言だけに使う。宣言した話者は、発言の speaker で受け取る
+const ROLE_RE = /^(Expert|Novice|Facilitator|Peer|E|N)\s*[:：]\s*/;
+const ROLES = ['expert', 'novice', 'facilitator', 'peer'];
 // 境目の両側が CJK 以外なら空白 1 つで、どちらかが CJK なら詰めてつなぐ（narration-core.mjs の joinLines と同じ字の範囲）
 const CJK_RE = /[　-〿぀-ヿㇰ-ㇿ㐀-䶿一-鿿豈-﫿＀-￯]/;
 function join(a, b) {
@@ -107,14 +109,15 @@ export function spokenTurns(turns, o = {}) {
   const list = typeof turns === 'string' ? [turns] : Array.isArray(turns) ? turns : [];
   const out = [];
   for (const t of list) {
-    let role = 'expert', parts;
+    let role = 'expert', parts, who = {};
     if (typeof t === 'string') {
       const m = t.match(ROLE_RE);
-      if (m && m[1][0] === 'N') role = 'novice';
+      if (m) role = ROLES.find((r) => r[0].toUpperCase() === m[1][0]);
       const body = m ? t.slice(m[0].length) : t;
       parts = HAS_LANG_RE.test(body) ? { segs: rawSegParts(body) } : rawParts(body);
     } else if (t && typeof t === 'object') {
-      role = t.role === 'novice' ? 'novice' : 'expert';
+      role = ROLES.indexOf(t.role) >= 0 ? t.role : 'expert';
+      if (typeof t.speaker === 'string' && t.speaker) who = { speaker: t.speaker };
       if (Array.isArray(t.ttsParts) && Array.isArray(t.ttsSegments) && t.ttsSegments.length === t.ttsParts.length) parts = { segs: t.ttsSegments };
       else if (Array.isArray(t.ttsParts)) parts = t.ttsParts;
       else if (typeof t.raw === 'string') parts = HAS_LANG_RE.test(t.raw) ? { segs: rawSegParts(t.raw) } : rawParts(t.raw);
@@ -124,11 +127,11 @@ export function spokenTurns(turns, o = {}) {
     if (parts.segs) {
       const segs = finishSegs(parts.segs, o);
       const text = segs.map((x) => x.text).join('');
-      if (text) out.push(segs.some((x) => x.lang) ? { role, text, segs } : { role, text });
+      if (text) out.push(segs.some((x) => x.lang) ? { role, ...who, text, segs } : { role, ...who, text });
       continue;
     }
     const text = finish(parts, o);
-    if (text) out.push({ role, text });
+    if (text) out.push({ role, ...who, text });
   }
   return out;
 }
