@@ -2,7 +2,7 @@
 // test-all: unit（tools/test-all.mjs が見つけて、引数なしで走らせる）
 //   node tools/test-speakers.mjs
 import assert from 'node:assert/strict';
-import { parseNarration, narrationMap, inputCanonical, segDigestInput, needsSpeakers, speakerError, rewriteNarration, rawTurns, narrationWord, applyNarrationReading } from '../kit/core/narration-core.mjs';
+import { parseNarration, matchHead, renameSpeaker, narrationMap, inputCanonical, segDigestInput, needsSpeakers, speakerError, rewriteNarration, rawTurns, narrationWord, applyNarrationReading } from '../kit/core/narration-core.mjs';
 import { narrRuns } from '../kit/core/find-replace.mjs';
 import { spokenTurns } from '../kit/core/read-aloud.mjs';
 
@@ -85,5 +85,17 @@ ok('検索と読み方は、宣言と話者の名前に触らない', () => {
 ok('読み上げの文は、話者の名前を読まず、役と話者を渡す', () => {
   assert.deepEqual(spokenTurns(parseNarration(SRC)[0].turns, { lang: 'ja' }).map((t) => [t.role, t.speaker, t.text.slice(0, 2)]), [['expert', 'okawa', '今日'], ['novice', 'yu', '規則'], ['novice', 'min', '私も']]);
   assert.deepEqual(['E: a', 'Novice: a', 'Facilitator: a', 'Peer: a', 'a'].map((s) => spokenTurns(s)[0].role), ['expert', 'novice', 'facilitator', 'peer', 'expert']);
+});
+ok('見出しは /^##\\s+(.+?)\\s*$/ と同じに読む', () => {
+  for (const ln of ['## A', '##  A b \t', '##A', '##', '## ', '##  ', '##\u3000見出し\u3000', '### A', ' ## A', '## A\r', '## {#s-abcdef}', '## a\u2028b']) assert.equal(matchHead(ln)?.[1], ln.match(/^##\s+(.+?)\s*$/)?.[1], JSON.stringify(ln));
+});
+// 長さの 2 乗の時間がかかる式だと、20 万字の空白で 10 秒を超える。1 つずつ、遅い機械でも 2 秒に収まること
+ok('長い空白のある行でも、長さに比例する時間で読む', () => {
+  const W = ' '.repeat(200000), D = HEAD + '## A\n[0] 大川: 一。\n';
+  const cases = { 発言: D + `あ${W}い: う\n`, 発言の頭: D + `大川${W}: う\n`, コロンの後: D + `大川:${W}x\n`, 宣言: `@speaker${W}\n` + D, 宣言の名前: `@speaker a expert あ${W}い\n` + D, 見出し: `${D}## あ${W}い\n[0] う\n`, 見出しの後: `${D}## あ${W}\n[0] う\n`, 見出しの鍵: `${D}## あ${W}い {#s-abcdef\n[0] う\n`, 強調: D + `{mark:a|b${W}c}\n`, 番号の後: `${D}[1]${W}x\n` };
+  for (const [name, t] of Object.entries(cases)) for (const [what, f] of Object.entries({ 解析: () => parseNarration(t), 検索: () => narrRuns(t), 名前の変更: () => renameSpeaker(t, 'okawa', '小川') })) {
+    const t0 = performance.now(); f(); const ms = performance.now() - t0;
+    assert.ok(ms < 2000, `${name}・${what}: ${Math.round(ms)} ms`);
+  }
 });
 console.log(`speakers: ${n} ok`);

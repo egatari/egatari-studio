@@ -39,6 +39,11 @@ await ok('id だけが重なる別の人：新しい id。声（voice.json の s
   assert.deepEqual(r.audio['s-bbbbbb:0'].recipe.speakers, { 'yu-3': 'carol', 'yu-2': 'dave' });
   assert.equal(r.audio['s-bbbbbb:0'].inputHash, await inputHash(step(r.narr, 's-bbbbbb:0')));
 });
+await ok('言語ごとの声（voice.json の voices.<言語>.<id>）も、替わった id で持ち込む。先頭の、全員に 1 つの声は変えない', async () => {
+  const B = '@speaker yu novice ミン\n\n## B {#s-bbbbbb}\n[0] ミン: 三。\n';
+  const r = await join([part('s-aaaaaa', A, { voice: { voices: { en: { okawa: 'bob_en' }, fr: 'bob' } } }), part('s-bbbbbb', B, { voice: { voices: { en: { yu: 'carol_en', expert: 'x' }, fr: { yu: 'carol' }, zh: { yu: 'dave' } } } })]);
+  assert.deepEqual(r.voice, { voices: { en: { okawa: 'bob_en', 'yu-2': 'carol_en' }, fr: 'bob', zh: { 'yu-2': 'dave' } } });
+});
 await ok('古い音声は古いまま（付け直した id でたまたま合うものも）。記録の id も変えない', async () => {
   const B = '@speaker teacher expert 大川\n\n## B {#s-bbbbbb}\n[0] 大川: 三。\n[1] 大川: 四。\n';
   const was = B.replace('teacher', 'okawa');   // 前は id が okawa だったときの音声

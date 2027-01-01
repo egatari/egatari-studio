@@ -14,7 +14,7 @@
 //     一致は重ならない（左から）。並びはスライドの順（同じスライドは原稿、台本の順）
 //   replaceMatches(text, matches, replacement, file) → 置き換えた文字列（matches はその text の上のもの。file が 'deck' なら文字参照にする）
 import { parse } from 'parse5';
-import { parseHeading, isStepKey, EXT_LINE, turnHead, speakersOf, isSpeakerLine } from './narration-parse.mjs';
+import { matchHead, parseHeading, isStepKey, EXT_LINE, turnHead, speakersOf, isSpeakerLine } from './narration-parse.mjs';
 import { analyzeSlideIds } from './build-core.mjs';
 
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -111,7 +111,7 @@ export function narrRuns(narr) {
     if (inComment) { if (ln.includes('-->')) inComment = false; continue; }
     if (/^\s*<!--/.test(ln) && !ln.includes('-->')) { inComment = true; continue; }
     if (/^\s*<!--.*-->\s*$/.test(ln)) continue;
-    const h = /^##\s+(.+?)\s*$/.exec(ln);
+    const h = matchHead(ln);
     if (h) { slideKey = parseHeading(h[1]).key; step = null; continue; }
     if (/^#\s/.test(ln)) continue;
     const s = /^(\s*\[(\d+|concl)\]\s*)(.*)$/.exec(ln);

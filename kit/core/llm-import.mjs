@@ -24,7 +24,7 @@
 //     error 'ambiguous'、どちらでもなければ今までどおり 'no-blocks'）。fenced：囲みの行があったか（なければ囲みの中身だけを写したもの）
 import { hasSlideSection, hasStepLine } from './slide-sniff.mjs';
 import { parse } from 'parse5';
-import { parseHeading } from './narration-core.mjs';
+import { matchHead, parseHeading } from './narration-core.mjs';
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const DECK_NAME = /(^|[\s"'`:=/\\[(])deck\.html?\b/i;
@@ -267,7 +267,7 @@ export function narrSections(text) {
   lines.forEach((ln, i) => {
     if (inComment) { if (ln.includes('-->')) inComment = false; return; }
     if (/^\s*<!--/.test(ln) && !ln.includes('-->')) { inComment = true; return; }
-    const h = ln.match(/^##\s+(.+?)\s*$/);
+    const h = matchHead(ln);
     if (h) { if (out.length) out[out.length - 1].end = i; out.push({ id: parseHeading(h[1]).id, start: i, end: lines.length }); }
   });
   return { lines, out };

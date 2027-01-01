@@ -30,7 +30,7 @@
 import { parse } from 'parse5';
 import { analyzeSlideIds, readMacros } from './build-core.mjs';
 import { slideChunks } from './slide-ops.mjs';
-import { newSlideId, parseHeading, parseNarration, speakerError, speakerKeys } from './narration-parse.mjs';
+import { newSlideId, matchHead, parseHeading, parseNarration, speakerError, speakerKeys } from './narration-parse.mjs';
 import { splitKey, renameSpeaker, insertSpeakers } from './narration-core.mjs';
 import { newDocId, parseJsonStrict, sameJson, inputHash } from './portable.mjs';
 import { FORMAT } from './format.mjs';
@@ -157,7 +157,7 @@ function narrationSections(src, ren) {
     let l = ln;
     if (!inComment && /^\s*<!--/.test(l) && !l.includes('-->')) inComment = true;
     else if (inComment && l.includes('-->')) inComment = false;
-    const h = !inComment && l.match(/^##\s+(.+?)\s*$/);
+    const h = !inComment && matchHead(l);
     if (h) {
       started = true;
       const p = parseHeading(h[1]);
@@ -402,7 +402,7 @@ export async function joinFolders(parts, { rand, at = null, speakerNames = {} } 
     const nextKey = pos < base ? decks[0].slides[pos].key : null;
     let ins = narrOut.length;
     if (nextKey !== null) {
-      const i = narrOut.findIndex((l) => { const h = l.match(/^##\s+(.+?)\s*$/); return h && parseHeading(h[1]).key === nextKey; });
+      const i = narrOut.findIndex((l) => { const h = matchHead(l); return h && parseHeading(h[1]).key === nextKey; });
       if (i >= 0) ins = i;
     }
     const lines = addedNarr.flatMap((ns) => [...ns, '']);
@@ -436,9 +436,12 @@ export async function joinFolders(parts, { rand, at = null, speakerNames = {} } 
   const voiceOf = (p) => { try { const v = JSON.parse(text(p.files['voice.json']) || 'null'); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; } };
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const addVoice = newPeople.map((s) => [s.id, obj(obj(voiceOf(parts[s.file])).speakers)[s.was]]).filter(([, v]) => typeof v === 'string');
-  if (addVoice.length && (!files['voice.json'] || voiceOf(parts[0]))) {
-    const v = voiceOf(parts[0]) || {};
-    files['voice.json'] = TE.encode(JSON.stringify({ ...v, speakers: { ...obj(v.speakers), ...Object.fromEntries(addVoice) } }, null, 2) + '\n');
+  const addLang = newPeople.flatMap((s) => Object.entries(obj(obj(voiceOf(parts[s.file])).voices)).map(([l, o]) => [l, s.id, obj(o)[s.was]])).filter(([, , v]) => typeof v === 'string');   // 言語ごとの声（voices.<言語>.<id>）
+  if ((addVoice.length || addLang.length) && (!files['voice.json'] || voiceOf(parts[0]))) {
+    const v = voiceOf(parts[0]) || {}, langs = { ...obj(v.voices) };
+    // 先頭のファイルがその言語の声を 1 つの名前で書いていれば（全員の声）、それを残す
+    for (const [l, id, name] of addLang) if (langs[l] === undefined || (langs[l] && typeof langs[l] === 'object' && !Array.isArray(langs[l]))) langs[l] = { ...langs[l], [id]: name };
+    files['voice.json'] = TE.encode(JSON.stringify({ ...v, ...(addVoice.length ? { speakers: { ...obj(v.speakers), ...Object.fromEntries(addVoice) } } : {}), ...(Object.keys(langs).length ? { voices: langs } : {}) }, null, 2) + '\n');
   }
   // 中身が最初に現れる順（先頭に入れたなら、足したファイルが先）
   const order = pos === 0 ? [...parts.keys()].slice(1).concat([0]) : [...parts.keys()];

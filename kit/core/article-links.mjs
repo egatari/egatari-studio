@@ -10,7 +10,7 @@
 // 編集アプリと共有する（node: の読み込み・fs を使わない。hash は crypto.subtle）。
 import { articleContent, visit } from './article-text.mjs';
 import { parseStep } from './article.mjs';
-import { parseHeading } from './narration-parse.mjs';
+import { matchHead, parseHeading } from './narration-parse.mjs';
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -79,7 +79,7 @@ export function narrationBlockText(narration, slideKey) {
   const lines = String(narration || '').split(/\r?\n/);
   let from = -1;
   for (let i = 0; i < lines.length; i++) {
-    const h = lines[i].match(/^##\s+(.+?)\s*$/);
+    const h = matchHead(lines[i]);
     if (!h) continue;
     if (from >= 0) return lines.slice(from, i).join('\n');
     const p = parseHeading(h[1]);

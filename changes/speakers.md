@@ -13,3 +13,7 @@
 
 - Editor: the Audio panel, recording mode and the script panel's next step name the roles in the language of the screen (Explainer, Questioner, …) instead of Expert and Novice.
 - Japanese screens and captions: the speakers' roles are now 説明役, 質問役, 進行役 and 対話役 (説明する人 and 質問する人 before). Scripts are written as before (`Expert:`, `Novice:`).
+
+### Fixed
+
+- A script line, heading or speaker declaration with tens of thousands of spaces no longer makes the editor or the commands hang for seconds.

@@ -15,7 +15,7 @@
 //   setBookmark(src, index, name)            → 文字列     index 番目の <section> の data-bookmark（しおり、format spec §8.0）を name に。name が空・null なら外す
 import { parse } from 'parse5';
 import { analyzeSlideIds } from './build-core.mjs';
-import { newSlideId, headingLine, parseHeading, splitKey } from './narration-core.mjs';
+import { newSlideId, headingLine, matchHead, parseHeading, splitKey } from './narration-core.mjs';
 import { TEMPLATE_TEXT, placeholderLine } from './template-text.mjs';
 
 export const TEMPLATES = ['title-body', 'two-cols', 'figure', 'section', 'quote', 'source'];
@@ -224,7 +224,7 @@ export function sectionsOf(text) {
   lines.forEach((ln, i) => {
     if (inComment) { if (ln.includes('-->')) inComment = false; return; }
     if (/^\s*<!--/.test(ln) && !ln.includes('-->')) { inComment = true; return; }
-    const h = ln.match(/^##\s+(.+?)\s*$/);
+    const h = matchHead(ln);
     if (h) heads.push({ i, key: parseHeading(h[1]).key });
   });
   const pre = lines.slice(0, heads.length ? heads[0].i : lines.length);

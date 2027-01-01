@@ -5,8 +5,7 @@ import { short } from './sha1.mjs';
 import { findBare, applyReading, readingIn } from './readings.mjs';
 
 export * from './narration-parse.mjs';
-import { parseNarration, parseHeading, normalizeKey, headingLine, isStepKey, joinLines, parseExtLine, turnHead, roleOf, ROLE_LABELS, speakersOf, isSpeakerLine, parseSpeakerLine } from './narration-parse.mjs';
-const HEAD = /^##\s+(.+?)\s*$/;
+import { parseNarration, matchHead, parseHeading, normalizeKey, headingLine, isStepKey, joinLines, parseExtLine, turnHead, roleOf, ROLE_LABELS, speakersOf, isSpeakerLine, parseSpeakerLine } from './narration-parse.mjs';
 
 // ---------------------------------------------------------------- 書き換え（開発サーバーと編集アプリの口述原稿の引き出し。その段階の行だけを置き換える）
 const stepOrder = (s) => (s === 'concl' ? Infinity : +s);
@@ -19,7 +18,7 @@ function scanNarration(lines) {
     if (inComment) { if (ln.includes('-->')) inComment = false; return; }
     if (/^\s*<!--/.test(ln) && !ln.includes('-->')) { inComment = true; return; }
     if (/^\s*<!--.*-->\s*$/.test(ln)) return;
-    const h = ln.match(HEAD);
+    const h = matchHead(ln);
     if (h) {
       if (sec) sec.end = idx;
       sec = { key: parseHeading(h[1]).key, head: idx, end: lines.length, blocks: [], lastContent: idx };

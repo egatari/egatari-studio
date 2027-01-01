@@ -25,14 +25,25 @@ export const isStepKey = (s) => STEP_KEY.test(String(s));
 // 見出しの行（## の後ろ）→ {key, id, heading}。末尾の {#id} があればその id が鍵（見出しの文字列より強い）。
 // なければ見出しの正規化（id と同じ文字列の見出し「## s-k3f9q2」は、正規化してもそのまま id になる）
 // id が規則に合わないときも鍵には使い、badId を立てる（品質チェックが知らせる）
-const HEAD_ID = /^(.*?)\s*\{#([^{}\s]+)\}$/;
+const HEAD_ID = /\{#([^{}\s]+)\}$/;
 export function parseHeading(text) {
   const t = String(text).trim();
   const m = t.match(HEAD_ID);
-  if (m) return { key: m[2], id: m[2], heading: m[1], badId: !isSlideId(m[2]) };
+  const head = m && t.slice(0, m.index).trimEnd();
+  if (m && !EOL.test(head)) return { key: m[1], id: m[1], heading: head, badId: !isSlideId(m[1]) };
   return { key: normalizeKey(t), id: null, heading: t, badId: false };
 }
-const HEAD = /^##\s+(.+?)\s*$/;
+const EOL = /[\n\r\u2028\u2029]/;
+// 見出しの行「## 見出し」→ [行, 前後の空白を除いた見出し]。見出しでなければ null。見出しの行はどこでもこれで読む
+// （/^##\s+(.+?)\s*$/ と同じ答え。その式は長い空白があると長さの 2 乗の時間がかかるので使わない）
+export function matchHead(ln) {
+  const s = String(ln);
+  if (!s.startsWith('##') || !/\s/.test(s.charAt(2))) return null;
+  const t = s.slice(3).trim();
+  if (t) return EOL.test(t) ? null : [s, t];
+  for (let i = s.length - 1; i > 2; i--) if (!EOL.test(s[i])) return [s, s[i]];   // 空白だけ
+  return null;
+}
 // 見出しにする文字列：1 行・タグなし・よくある文字参照をほどく（{#id} の前に置く）
 export function headingText(html) {
   return String(html ?? '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\\\(|\\\)/g, '')
@@ -54,13 +65,13 @@ export const roleOf = (r) => (ROLES.includes(r) ? r : 'expert');
 const ROLE = /^(Expert|Novice|Facilitator|Peer|E|N)\s*[:：]\s*/;
 const ROLE_OF = { Expert: 'expert', E: 'expert', Novice: 'novice', N: 'novice', Facilitator: 'facilitator', Peer: 'peer' };
 
-// 名前の付いた話者（format spec 1.2 §8.1）：最初の節（## 見出し）より前の「@speaker <id> <役> <名前>」。1 行に 1 人
+// 名前の付いた話者（format spec 1.2 §8.2）：最初の節（## 見出し）より前の「@speaker <id> <役> <名前>」。1 行に 1 人
 export const SPEAKER_ID = /^[a-z][a-z0-9-]{0,31}$/;
 const SPEAKER_LINE = /^\s*@speaker(?=\s|$)/;
 export const isSpeakerLine = (ln) => SPEAKER_LINE.test(String(ln));
 // 宣言の行 → {speaker: {id, name, role}} か {problem：form・id・role・name・dupId・dupName}。id に役の 4 語は使えない（recipe.speakers で役の声の鍵になる）。speakers はそれまでの宣言（id と名前の重なりを見る）
 export function parseSpeakerLine(ln, speakers = []) {
-  const m = String(ln).match(/^\s*@speaker\s+(\S+)\s+(\S+)\s+(.*\S)\s*$/);
+  const m = String(ln).trim().match(/^@speaker\s+(\S+)\s+(\S+)\s+(\S.*)$/);
   if (!m) return { problem: 'form' };
   const [, id, role] = m, name = m[3].normalize('NFC');
   if (!SPEAKER_ID.test(id) || ROLES.includes(id)) return { problem: 'id' };
@@ -75,9 +86,10 @@ export function parseSpeakerLine(ln, speakers = []) {
 export function turnHead(s, speakers = []) {
   const r = ROLE.exec(s);
   if (r) return { role: ROLE_OF[r[1]], length: r[0].length };
-  const m = speakers.length ? /^([^:：]*?)\s*[:：]\s*/.exec(s) : null;
-  const p = m && speakers.find((x) => x.name === m[1].normalize('NFC'));
-  return p ? { role: p.role, speaker: p.id, length: m[0].length } : null;
+  const at = speakers.length ? s.search(/[:：]/) : -1;
+  if (at < 0) return null;
+  const name = s.slice(0, at).trimEnd().normalize('NFC'), p = speakers.find((x) => x.name === name);
+  return p ? { role: p.role, speaker: p.id, length: s.length - s.slice(at + 1).trimStart().length } : null;
 }
 // 台本の話者の宣言：[{id, name, role}]（宣言の順。正しいものだけ）
 export function speakersOf(text) { return parseNarration(text).speakers; }
@@ -137,8 +149,8 @@ export function markFindings(seg) {
   const add = (sev, code, b, more) => out.push({ sev, code, a: { id: b.id, ...more, line: seg.line } });
   for (const b of seg.bounds || []) {
     if (b.type !== 'mark') continue;
-    const opt = b.effect.match(/^([^=]*?)\s*=/);
-    if (opt && opt[1] !== 'hold') add('error', 'markOption', b, { opt: b.effect, name: opt[1] });
+    const eq = b.effect.indexOf('='), opt = eq < 0 ? null : b.effect.slice(0, eq).trimEnd();
+    if (opt !== null && opt !== 'hold') add('error', 'markOption', b, { opt: b.effect, name: opt });
     else if (!MARK_EFFECTS.includes(b.effect)) add('error', 'markEffect', b, { effect: b.effect });
     if (b.label === undefined) continue;
     if (labelWidth(b.label) > MARK_LABEL_MAX) add('warn', 'markLabelLong', b, { t: b.label, max: MARK_LABEL_MAX });
@@ -372,7 +384,7 @@ export function parseNarration(text) {
     if (inComment) { if (ln.includes('-->')) inComment = false; return; }
     if (/^\s*<!--/.test(ln) && !ln.includes('-->')) { inComment = true; return; }
     if (/^\s*<!--.*-->\s*$/.test(ln)) return;
-    const h = ln.match(HEAD);
+    const h = matchHead(ln);
     if (h) {
       const p = parseHeading(h[1]);
       slideKey = p.key; cur = null; turn = null;

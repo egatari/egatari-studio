@@ -13,7 +13,7 @@
 // それぞれのスライドに対応させる（n 番目の「## まとめ」→ n 番目の「まとめ」のスライド）。npm run ids は重なりを直さない（先に手で直す）
 import { parse } from 'parse5';
 import { analyzeSlideIds } from './build-core.mjs';
-import { parseHeading, newSlideId, splitKey } from './narration-core.mjs';
+import { matchHead, parseHeading, newSlideId, splitKey } from './narration-core.mjs';
 
 function walk(node, fn) {
   fn(node);
@@ -84,7 +84,7 @@ export function rewriteNarrationIds(text, plan) {
     const ln = parts[j];
     if (inComment) { if (ln.includes('-->')) inComment = false; continue; }
     if (/^\s*<!--/.test(ln) && !ln.includes('-->')) { inComment = true; continue; }
-    const h = ln.match(/^##\s+(.+?)\s*$/);
+    const h = matchHead(ln);
     if (!h) continue;
     const p = parseHeading(h[1]);
     if (p.id !== null || !plan.rename.has(p.key)) continue;
@@ -148,7 +148,7 @@ export function exportIds(files, { rand } = {}) {
       const ln = parts[j];
       if (inComment) { if (ln.includes('-->')) inComment = false; continue; }
       if (/^\s*<!--/.test(ln) && !ln.includes('-->')) { inComment = true; continue; }
-      const h = ln.match(/^##\s+(.+?)\s*$/);
+      const h = matchHead(ln);
       if (!h) continue;
       const p = parseHeading(h[1]);
       if (p.id !== null) continue;
