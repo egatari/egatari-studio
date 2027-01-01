@@ -11,7 +11,7 @@
 //   decodeStepAudio(bytes, rec)                                  → {pcm（44.1 kHz・モノラル）, sr, dur, cues}（WAV を検証して復号）
 //   readColabZip(bytes)                                          → readZip を、この取り込みの上限で
 import { inputHash } from './portable.mjs';
-import { spanLangs, isLangTag } from './narration-core.mjs';
+import { spanLangs, isLangTag, speakerKey, speakerKeys, SPEAKER_ID } from './narration-core.mjs';
 import { applyYomi } from './yomi.mjs';
 import { TEXT_NORMALIZE, normalizeTtsText } from './tts-normalize.mjs';
 import { PROCESSING, AUDIO_LIMITS, SR, decodeWav, toMono, resample } from './audio-core.mjs';
@@ -83,18 +83,26 @@ export const engineOfLang = (lang) => (/^ja\b/i.test(lang || '') ? 'irodori' : '
 const cleanTitle = (t) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 120) : '');
 // 段階の recipe.voices（format spec §5.2。tts/synth.py と同じ書き方）：この段階の区切りの言語のうち声のあるものの、この段階で話す役の分だけ。なければ null
 export function stepSpanVoices(seg, spanVoices) {
+  return pickSpans(seg, spanVoices, ['expert', 'novice'].filter((r) => seg.turns.some((t) => voiceKey(t) === r)));
+}
+// 名前の付いた話者と facilitator・peer の分（recipe.speakerVoices。format spec 1.2 §5.2）。なければ null
+export const stepSpeakerVoices = (seg, spanVoices) => pickSpans(seg, spanVoices, speakerKeys(seg));
+// 発言の声の鍵：宣言した話者は id、facilitator・peer は役の名前、そのほかは expert・novice（tts/synth.py の who と同じ）
+export const voiceKey = (t) => speakerKey(t) || (t.role === 'novice' ? 'novice' : 'expert');
+// 声の表 {expert, novice, …} から鍵の声。話者の声がなければ役の側の声（facilitator は expert、peer は novice）
+export const voiceFor = (voices, t) => (own(voices, voiceKey(t)) && voices[voiceKey(t)]) || (voices && voices[t.role === 'novice' || t.role === 'peer' ? 'novice' : 'expert']) || null;
+function pickSpans(seg, spanVoices, keys) {
   if (!isObj(spanVoices)) return null;
-  const roles = new Set(seg.turns.map((t) => (t.role === 'novice' ? 'novice' : 'expert')));
   const out = {};
   for (const l of spanLangs(seg)) {
     if (!own(spanVoices, l) || !isObj(spanVoices[l])) continue;
     const by = {};
-    for (const r of ['expert', 'novice']) if (roles.has(r) && typeof spanVoices[l][r] === 'string' && VOICE.test(spanVoices[l][r])) by[r] = spanVoices[l][r];
+    for (const r of keys) if (own(spanVoices[l], r) && typeof spanVoices[l][r] === 'string' && VOICE.test(spanVoices[l][r])) by[r] = spanVoices[l][r];
     if (Object.keys(by).length) out[l] = by;
   }
   return Object.keys(out).length ? out : null;
 }
-// この PC の AI 音声（app/audio-panel.js の regenerate）が 1 つずつ合成する文：[{ti, pi, si?, role, span, text}]。
+// この PC の AI 音声（app/audio-panel.js の regenerate）が 1 つずつ合成する文：[{ti, pi, si?, role, who?, span, text}]（who：名前の付いた話者の id か facilitator・peer）。
 // 区切りのない片は今までと同じ 1 つ（si なし）。区切りのある片は [{lang, text}] の 1 つずつ（si。読みは台本の言語の文にだけ）で、
 // span は区切りの文を読む声（spanVoices の {言語: {role: 声}} から。なければ null で台本の声）。文は合成の直前の前処理（normalizeTtsText）まで済ませる
 export function localTtsJobs(seg, { ja = false, terms = [], spanVoices = null } = {}) {
@@ -102,8 +110,8 @@ export function localTtsJobs(seg, { ja = false, terms = [], spanVoices = null } 
   const jobs = [];
   seg.turns.forEach((t, ti) => t.ttsParts.forEach((p, pi) => {
     const sp = Array.isArray(t.ttsSegments) && t.ttsSegments.length === t.ttsParts.length ? t.ttsSegments[pi] : null;
-    if (!sp) { jobs.push({ ti, pi, role: t.role, text: normalizeTtsText(ja ? applyYomi(p, terms).text : p) }); return; }
-    sp.forEach((x, si) => jobs.push({ ti, pi, si, role: t.role, span: (x.lang && own(sv, x.lang) && isObj(sv[x.lang]) && sv[x.lang][t.role]) || null,
+    if (!sp) { jobs.push({ ti, pi, role: t.role, ...(speakerKey(t) ? { who: speakerKey(t) } : {}), text: normalizeTtsText(ja ? applyYomi(p, terms).text : p) }); return; }
+    sp.forEach((x, si) => jobs.push({ ti, pi, si, role: t.role, ...(speakerKey(t) ? { who: speakerKey(t) } : {}), span: (x.lang && own(sv, x.lang) && isObj(sv[x.lang]) && own(sv[x.lang], voiceKey(t)) && sv[x.lang][voiceKey(t)]) || null,
       text: normalizeTtsText(!x.lang && ja ? applyYomi(x.text, terms).text : x.text) }));
   }));
   return jobs;
@@ -129,18 +137,20 @@ export async function buildJob({ segs, docId = null, title = null, lang, voices,
   for (const seg of segs) {
     const key = `${seg.slideKey}:${seg.stepKey}`;
     if (want && !want.has(key)) continue;
-    const sv = stepSpanVoices(seg, spanVoices);
+    const sv = stepSpanVoices(seg, spanVoices), pv = stepSpeakerVoices(seg, spanVoices);
     steps.push({
       key, lang, inputHash: await inputHash(seg),
       turns: seg.turns.map((t) => ({
-        role: t.role === 'novice' ? 'novice' : 'expert',
-        voice: (voices && voices[t.role === 'novice' ? 'novice' : 'expert']) || (t.role === 'novice' ? 'alice' : 'bob'),
+        role: t.role === 'novice' || t.role === 'peer' ? 'novice' : 'expert',
+        ...(speakerKey(t) ? { speaker: speakerKey(t) } : {}),   // 名前の付いた話者と facilitator・peer だけ：声を recipe.speakers に書く鍵。前のノートブックは知らずに役の声として書く
+        voice: voiceFor(voices, t) || (t.role === 'novice' || t.role === 'peer' ? 'alice' : 'bob'),
         segments: t.ttsParts.map((p) => (ja ? applyYomi(p, terms).text : p)),   // 読みを適用した文（辞書の版の食い違いを避ける）
         // 言語の区切りのある発言だけ（format spec §8.2）：segments と同じ並びの片ごとの [[言語, 文], …]（言語は台本の言語なら ''。読みは台本の言語の文にだけ当てる。
         // tts/synth.py の plan と同じ）。前のノートブックはこれを知らずに segments を台本の声で読む
         ...(Array.isArray(t.ttsSegments) && t.ttsSegments.length === t.ttsParts.length
           ? { spans: t.ttsSegments.map((p) => p.map((x) => [x.lang, !x.lang && ja ? applyYomi(x.text, terms).text : x.text])) } : {}),
       })),
+      ...(pv ? { speakerVoices: pv } : {}),   // 同じものを、名前の付いた話者と facilitator・peer の分（recipe.speakerVoices）
       ...(sv ? { voices: sv } : {}),   // 区切りの文を読む声 {言語: {role: 声}}（recipe.voices にそのまま書く）
     });
   }
@@ -188,9 +198,13 @@ export function parseRecords(text) {
       if (!okV) { no('bad voice name'); continue; }
       voices = Object.fromEntries(Object.entries(rc.voices).map(([l, by]) => [l, Object.fromEntries(['expert', 'novice'].filter((r) => own(by, r)).map((r) => [r, by[r]]))]));
     }
+    // speakers・speakerVoices（名前の付いた話者と facilitator・peer の声。1.2 §5.2）：同じく、形の合わないものは記録ごと使わない
+    const people = (o) => isObj(o) && Object.keys(o).length > 0 && Object.entries(o).every(([k, n]) => SPEAKER_ID.test(k) && k !== 'expert' && k !== 'novice' && typeof n === 'string' && VOICE.test(n));
+    if ((own(rc, 'speakers') && !people(rc.speakers)) || (own(rc, 'speakerVoices') && !(isObj(rc.speakerVoices) && Object.keys(rc.speakerVoices).length <= 32 && Object.entries(rc.speakerVoices).every(([l, by]) => isLangTag(l) && people(by))))) { no('bad voice name'); continue; }
     records.set(key, {
       file: r.file, dur: r.dur, cues: r.cues.map(round3), inputHash: r.inputHash,
-      recipe: { engine: rc.engine.slice(0, 80), model: rc.model.slice(0, 200), voice, seed: rc.seed ?? null, dictionary: rc.dictionary ?? null, processing: rc.processing.slice(0, 80), ...(typeof rc.textNormalize === 'string' && rc.textNormalize ? { textNormalize: rc.textNormalize.slice(0, 80) } : {}), ...(typeof rc.runtime === 'string' && RUNTIME.test(rc.runtime) ? { runtime: rc.runtime } : {}), ...(Number.isInteger(rc.diffusionSteps) && rc.diffusionSteps >= 1 && rc.diffusionSteps <= STEPS_MAX ? { diffusionSteps: rc.diffusionSteps } : {}), ...(PRECISIONS.includes(rc.precision) ? { precision: rc.precision } : {}), ...(voices ? { voices } : {}) },
+      recipe: { engine: rc.engine.slice(0, 80), model: rc.model.slice(0, 200), voice, seed: rc.seed ?? null, dictionary: rc.dictionary ?? null, processing: rc.processing.slice(0, 80), ...(typeof rc.textNormalize === 'string' && rc.textNormalize ? { textNormalize: rc.textNormalize.slice(0, 80) } : {}), ...(typeof rc.runtime === 'string' && RUNTIME.test(rc.runtime) ? { runtime: rc.runtime } : {}), ...(Number.isInteger(rc.diffusionSteps) && rc.diffusionSteps >= 1 && rc.diffusionSteps <= STEPS_MAX ? { diffusionSteps: rc.diffusionSteps } : {}), ...(PRECISIONS.includes(rc.precision) ? { precision: rc.precision } : {}), ...(voices ? { voices } : {}),
+        ...(own(rc, 'speakers') ? { speakers: { ...rc.speakers } } : {}), ...(own(rc, 'speakerVoices') ? { speakerVoices: Object.fromEntries(Object.entries(rc.speakerVoices).map(([l, by]) => [l, { ...by }])) } : {}) },
     });
   }
   return { records, docId, title, generator, problems };

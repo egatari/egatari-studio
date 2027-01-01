@@ -14,6 +14,8 @@
 - 言語の区切り {lang:en|…}（format spec §8.2）：区切りの文はその言語の声で読む。声は voice.json の voices（{"en": {"expert": …, "novice": …}}
   か {"en": 名前}。名前だけ）> 参照音声 <名前>_<言語>（bob_en など）があればそれ > 台本の声。使った声は digest と manifest の recipe.voices に入る
 - 声の設定：--voices > <deckdir>/voice.json > 既定（Expert = bob、Novice = alice）。
+  名前の付いた話者（台本の @speaker）と Facilitator・Peer の声は voice.json の speakers（{"okawa": "bob", "peer": "alice"}）か --voices okawa=bob。
+  なければ役の声（expert・facilitator は Expert の声、novice・peer は Novice の声）。言語の区切りの声は voices の {"en": {"okawa": …}} でも書ける
   名前は <参照音声のフォルダ>/<名前>.wav（--ref-dir > IRODORI_REF_DIR > tts/voices）、パスも書ける。
   既定の声（tts/voices.json）が tts/voices/ になければ（npm の包み）、初めて使うときに取り寄せる（refvoices.py）
 - 読み辞書：--yomi > MOTION_YOMI > tts/yomi.yaml
@@ -51,12 +53,33 @@ REPO = TTS_DIR.parent
 CHARS_PER_SEC = 7.5
 SR = 44100
 ROLE_LABEL = {"expert": "Expert", "novice": "Novice"}
+SIDE = {"expert": "expert", "facilitator": "expert", "novice": "novice", "peer": "novice"}   # 声の指定がない話者が借りる役の声
+VOICE_KEY = re.compile(r"[a-z][a-z0-9-]{0,31}")   # 話者の id（facilitator・peer も同じ形）
+
+
+def who(t: dict) -> str:
+    """発言の声の鍵：宣言した話者は id、そのほかは役（kit/core/narration-parse.mjs の speakerKey に expert・novice を足したもの）。"""
+    return t.get("speaker") or t["role"]
+
+
+def speaker_turns(segs: list[dict]) -> dict[str, dict]:
+    """声を話者ごとに決める人（宣言した話者と、宣言のない facilitator・peer）→ その人の最初の発言。"""
+    out: dict[str, dict] = {}
+    for s in segs:
+        for t in s["turns"]:
+            if who(t) not in ROLE_LABEL:
+                out.setdefault(who(t), t)
+    return out
+
+
+def who_label(t: dict) -> str:
+    return t.get("speakerName") or t["role"].capitalize()
 
 
 def parse_args():
     p = argparse.ArgumentParser(prog="egatari tts" if os.environ.get("EGATARI_CLI") else None, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("deckdir")
-    p.add_argument("--voices", default=None, help="expert=bob,novice=alice")
+    p.add_argument("--voices", default=None, help="expert=bob,novice=alice。名前の付いた話者は id で（okawa=bob）")
     p.add_argument("--ref-dir", default=None, help="参照音声（<名前>.wav）のフォルダ（既定 IRODORI_REF_DIR か tts/voices）")
     p.add_argument("--engine", help="TTS のエンジン（irodori、voxcpm2、または tts.json の名前）")
     p.add_argument("--tts-url", help="今回だけ使う TTS サーバーの URL")
@@ -75,7 +98,7 @@ DEFAULT_VOICES = {"expert": "bob", "novice": "alice"}
 
 
 def resolve_voices(config: dict, cli: str | None) -> tuple[dict[str, str], dict[str, str]]:
-    """{role: 声の名前}, どこから来たか。"""
+    """{role か話者の id: 声の名前}, どこから来たか。expert と novice はいつもある。"""
     src: dict[str, str] = {}
     voices: dict[str, str] = {}
     for k, v in config.items():
@@ -84,14 +107,22 @@ def resolve_voices(config: dict, cli: str | None) -> tuple[dict[str, str], dict[
                 sys.exit("voice.json の expert と novice には声の名前を書いてください")
             voices[k.lower()] = v
             src[k.lower()] = "voice.json"
+    conf = config.get("speakers", {})
+    if not isinstance(conf, dict):
+        sys.exit('voice.json の speakers には {"話者の id": 声の名前} を書いてください（例: {"okawa": "bob"}）')
+    for k, v in conf.items():
+        if k in ROLE_LABEL or not VOICE_KEY.fullmatch(k) or not isinstance(v, str) or not v.strip():
+            sys.exit(f"voice.json の speakers.{k} が正しくありません：鍵は話者の id か facilitator・peer、値は声の名前です")
+        voices[k] = v.strip()
+        src[k] = "voice.json"
     if cli:
         for item in cli.split(","):
             if not item.strip():
                 continue
             k, _, v = item.partition("=")
             k = k.strip().lower()
-            if k not in ROLE_LABEL or not v.strip():
-                sys.exit("--voices の書式が不正です（例: expert=bob,novice=alice）")
+            if not VOICE_KEY.fullmatch(k) or not v.strip():
+                sys.exit("--voices の書式が不正です（例: expert=bob,novice=alice,okawa=bob）")
             if k in voices and voices[k] != v.strip():
                 print(f"  --voices が voice.json を上書き: {k}")
             voices[k] = v.strip()
@@ -165,9 +196,9 @@ def span_langs(segs: list[dict]) -> list[str]:
     return sorted({x["lang"] for s in segs for t in s["turns"] for piece in (t.get("ttsSegments") or []) for x in piece if x.get("lang")})
 
 
-def resolve_span_voices(config: dict, langs: list[str], doc_lang: str, voices: dict[str, str], ref_dir) -> dict[str, dict[str, str]]:
+def resolve_span_voices(config: dict, langs: list[str], doc_lang: str, voices: dict[str, str], ref_dir, keys=tuple(ROLE_LABEL)) -> dict[str, dict[str, str]]:
     """言語の区切りの声 {言語: {role: 声の名前}}。voice.json の voices > 参照音声 <名前>_<言語> > なし（台本の声で読む）。
-    台本と同じ言語（主の部分が同じ）の区切りは台本の声で読むので入れない。"""
+    台本と同じ言語（主の部分が同じ）の区切りは台本の声で読むので入れない。keys：声を決める役・話者の id。"""
     conf = config.get("voices", {})
     if not isinstance(conf, dict):
         sys.exit('voice.json の voices には {"言語タグ": 声の名前} を書いてください（例: {"en": "bob_en"}）')
@@ -181,7 +212,7 @@ def resolve_span_voices(config: dict, langs: list[str], doc_lang: str, voices: d
         if c is not None and not isinstance(c, (str, dict)):
             sys.exit(f"voice.json の voices.{lang} には声の名前か {{\"expert\": …, \"novice\": …}} を書いてください")
         by_role: dict[str, str] = {}
-        for r in ROLE_LABEL:
+        for r in keys:
             name = c if isinstance(c, str) else (c.get(r) if isinstance(c, dict) else None)
             if name is not None and (not isinstance(name, str) or not name.strip()):
                 sys.exit(f"voice.json の voices.{lang} には声の名前を書いてください")
@@ -212,6 +243,27 @@ def recipe_of(voice: dict) -> dict:
     return {"engine": voice["engine"], "model": voice["model"], "voice": names,
             "seed": None, "dictionary": voice["yomi"],
             "processing": f"trim={voice['trim']};norm={voice['norm']};pause_ms={voice['pause_ms']}"}
+
+
+def step_recipe(recipe: dict, seg: dict, langs: list[str], voices: dict[str, str], spans: dict[str, dict[str, str]]) -> dict:
+    """この段階の recipe（format spec §5.2。kit/core/portable.mjs の recipeOf と同じ）。声は公開の名前だけ。
+    voices・speakers・speakerVoices は、この段階で話す人・使う言語の分だけ。話者のいない段階の voice は今までどおり 2 つの役を書く"""
+    here = [who(t) for t in seg["turns"]]
+    roles = [r for r in ROLE_LABEL if r in here]
+    people = sorted({k for k in here if k not in ROLE_LABEL})
+
+    def pick(src: dict, keys: list[str]) -> dict:
+        return {k: src[k] for k in keys if k in src}
+    out = dict(recipe)
+    if people:
+        out["voice"] = pick(recipe["voice"], roles)
+    for field, keys in (("voices", roles), ("speakerVoices", people)):
+        by = {L: o for L in langs if L in spans and (o := pick(spans[L], keys))}
+        if by:
+            out[field] = by
+    if sp := pick(voices, people):
+        out["speakers"] = sp
+    return out
 
 
 def file_hash(*paths: Path) -> str:
@@ -360,7 +412,8 @@ def synth_segment(seg: dict, turns: list[list], out: Path, dry: bool,
         spans: list[list[float]] = []
         t = 0.0
         for ti, parts in enumerate(turns):
-            voice = voices[seg["turns"][ti]["role"]]
+            key = who(seg["turns"][ti])
+            voice = voices[key]
             if ti > 0 and pause_s > 0:
                 pieces.append(sil)
                 t += pause_s
@@ -371,7 +424,7 @@ def synth_segment(seg: dict, turns: list[list], out: Path, dry: bool,
                 for si, (lang, txt) in enumerate(part_segments(p)):
                     if not txt.strip():
                         continue
-                    v = ((span_voices or {}).get(lang) or {}).get(seg["turns"][ti]["role"]) or voice if lang else voice
+                    v = ((span_voices or {}).get(lang) or {}).get(key) or voice if lang else voice
                     f = tmp / (f"t{ti:02d}_p{pi:02d}.wav" if isinstance(p, str) else f"t{ti:02d}_p{pi:02d}_s{si:02d}.wav")
                     M.synthesize_line(txt, v, f, server)
                     if M.TRIM_SILENCE:
@@ -463,19 +516,45 @@ def main():
     audio_dir = no_link(deckdir, deckdir / "audio")
     audio_dir.mkdir(exist_ok=True)
     segs = narration_json(narr, voice)
+    # 名前の付いた話者と Facilitator・Peer の声（format spec §8.2）：指定がなければ役の声。話者のいない段階の digest は変わらない
+    people = speaker_turns(segs)
+    for k in [k for k in voices if k not in ROLE_LABEL and k not in people]:
+        if src[k] == "--voices":
+            sys.exit(f"--voices の {k} は、台本で話していません（話者の id: {', '.join(people) or 'なし'}）")
+        print(f"  ⚠ voice.json の speakers.{k} は、台本で話していないので使いません")
+        del voices[k], base_voices[k]
+    for k, t in people.items():
+        if k not in voices:
+            side = SIDE[t["role"]]
+            voices[k], base_voices[k], src[k] = voices[side], base_voices[side], f"{ROLE_LABEL[side]} の声"
+    if people:
+        display_voices.update({k: voice_file(voices[k]) if ref_dir is not None else voices[k] for k in people})
+        voice["speakers"] = {k: display_voices[k] for k in people}
+        segs = narration_json(narr, voice)
     # 言語の区切り（format spec §8.2）の声：使う言語があれば voice に足し、digest を作り直す（区切りのない段階の digest は変わらない）
-    span_names = resolve_span_voices(vjson, span_langs(segs), lang, base_voices, ref_dir)
+    span_names = resolve_span_voices(vjson, span_langs(segs), lang, base_voices, ref_dir, [*ROLE_LABEL, *people])
     if span_names:
-        voice["voices"] = {L: {r: (voice_file(n) if ref_dir is not None else n) for r, n in by.items()} for L, by in span_names.items()}
+        for field, keys in (("voices", list(ROLE_LABEL)), ("speakerVoices", list(people))):
+            by_lang = {L: {r: (voice_file(by[r]) if ref_dir is not None else by[r]) for r in keys if r in by} for L, by in span_names.items()}
+            if by_lang := {L: by for L, by in by_lang.items() if by}:
+                voice[field] = by_lang
         segs = narration_json(narr, voice)
     span_public = {L: {r: p for r, n in by.items() if (p := public_name(n, server.voice_by))} for L, by in span_names.items()}
-    used_roles = sorted({t["role"] for s in segs for t in s["turns"]})
+    used_roles = sorted({who(t) for s in segs for t in s["turns"]})
+    labels = {**ROLE_LABEL, **{k: who_label(t) for k, t in people.items()}}
+    public_voices = {k: p for k in people if (p := public_name(display_voices[k], server.voice_by))}
     print(f"口述原稿: {len(segs)} 段階 / {sum(len(s['turns']) for s in segs)} ターン"
           f"（{'dry-run' if args.dry_run else engine}・言語 {lang}）")
     for r in used_roles:
-        print(f"  {ROLE_LABEL[r]} → {display_voices[r]}（{src[r]}）")
+        print(f"  {labels[r]} → {display_voices[r]}（{src[r]}）")
+    shared: dict[str, list[str]] = {}
+    for r in used_roles:
+        shared.setdefault(display_voices[r], []).append(labels[r])
+    for v, names in shared.items():
+        if people and len(names) > 1:
+            print(f"  ⚠ {'・'.join(names)} は同じ声（{v}）で読みます。分けるには voice.json の speakers に声を書いてください")
     for L, by in span_names.items():
-        print(f"  言語の区切り {L} → " + "・".join(f"{ROLE_LABEL[r]} {n}" for r, n in by.items()))
+        print(f"  言語の区切り {L} → " + "・".join(f"{labels[r]} {n}" for r, n in by.items()))
     print(f"  読み辞書の場所: {yomi_path}" if use_yomi else "  読み辞書：使わない")
 
     speech_voices: dict[str, Path | str] = dict(voices)
@@ -587,13 +666,8 @@ def main():
             out.unlink(missing_ok=True)
             print(f"    → {m4a.name}（口の区間 {len(info['m4a']['mouth'])}）")
         audio = m4a if m4a is not None else out
-        # recipe.voices（format spec §5.2）：この段階の言語の区切りの声（使った言語・役の分だけ）
-        roles_here = {t["role"] for t in seg["turns"]}
-        seg_voices = {L: {r: n for r, n in span_public[L].items() if r in roles_here}
-                      for L in span_langs([seg]) if L in span_public}
-        seg_voices = {L: by for L, by in seg_voices.items() if by}
         entry = {"file": audio.name, "dur": info["dur"], "cues": info["cues"], "digest": seg["digest"],
-                 "engine": voice["engine"], "recipe": {**recipe, "voices": seg_voices} if seg_voices else recipe,
+                 "engine": voice["engine"], "recipe": step_recipe(recipe, seg, span_langs([seg]), public_voices, span_public),
                  "kind": "tts", "inputHash": seg.get("inputHash")}
         # 拡張 cast の時刻の元（extensions/cast.md §2.3）：ターンの区間と、このファイルの sha256（差し替えた音声に使わないため）。
         # WAV なら口の区間は組み立てが測る（kit/core/cast-timing.mjs）。m4a は測れないので、WAV から測った値を書く。前の控え（turns なし）の turns は書かない

@@ -402,6 +402,47 @@ try {
     await page.evaluate(() => window.__APP_TEST.audioPanel.reload());
     await page.waitForFunction((k) => { const s = window.__APP_TEST.audio(); return !s.loading && s.key === k && s.entry && document.getElementById('dev-audio-voices'); }, key, { timeout: scaled(15000) });
   }
+  // 名前の付いた話者（format spec 1.2 §8.2）：人ごとに声の欄。選んだ声は voice.json の speakers に書き、その声で作って recipe.speakers に残す
+  // key の取り直しの数（waitUsed）を変えないよう、区切りの試験と同じ別の段階（更新の式 [1]）で作り、後で戻す
+  {
+    f = await frameReady();
+    await f.evaluate(() => DECK.go(2, 1, false));
+    await page.waitForFunction(() => (window.__APP_TEST.ui().pos || {}).k === 1);
+    const kP = (await page.evaluate(() => window.__APP_TEST.ui().pos)).key;
+    const narr0 = await opfsRead('narration.md'), man0 = await opfsRead('audio/manifest.json');
+    const put = (dir, name, txt) => page.evaluate(async ([dir, name, txt]) => { const d = dir ? await window.__testDir.getDirectoryHandle(dir) : window.__testDir; const w = await (await d.getFileHandle(name)).createWritable(); await w.write(txt); await w.close(); }, [dir, name, txt]);
+    const segK = parseNarration(narr0).find((x) => `${x.slideKey}:${x.stepKey}` === kP);
+    const line = narr0.split('\n')[segK.line - 1];
+    ok(/^\[/.test(line), 'speakers: found the step line to edit');
+    await put('', 'narration.md', '@speaker okawa expert 大川\n@speaker yu novice ユウ\n@speaker min novice ミン\n\n' + narr0.replace(line, '[' + kP.slice(kP.lastIndexOf(':') + 1) + '] 大川: 一つ目。\nユウ: 二つ目。{lang:en|Yes.}\nミン: 三つ目。\nPeer: 四つ目。\n前の文の続き。'));
+    await page.evaluate(() => window.__APP_TEST.audioPanel.reload());
+    await page.waitForFunction(() => document.querySelectorAll('#dev-audio-voices select').length > 2, null, { timeout: scaled(15000) });
+    const rows = () => page.$$eval('#dev-audio-voices select', (l) => l.map((s) => [s.dataset.role, s.getAttribute('aria-label'), s.value]));
+    const r0 = await rows();
+    ok(JSON.stringify(r0) === JSON.stringify([['expert', '説明する人の声', 'bob'], ['okawa', '大川の声', 'bob'], ['yu', 'ユウの声', 'alice'], ['min', 'ミンの声', 'alice'], ['peer', '対等に話す人の声', 'alice']]), 'speakers: one picker per person, named; the voice of the role side by default ' + JSON.stringify(r0));
+    await shot(page, 'audio-speakers.png');
+    await page.selectOption('#dev-audio-voices select[data-role="min"]', 'bob');
+    await page.waitForFunction(() => /ミンの声/.test(document.getElementById('dev-audio-msg').textContent));
+    ok(JSON.stringify(JSON.parse(await opfsRead('voice.json'))) === '{"speakers":{"min":"bob"}}', 'speakers: the choice is written to voice.json speakers');
+    await page.evaluate(() => { window.__ttsCalls.length = 0; });
+    await page.click('#dev-audio-tts');
+    await page.waitForFunction(() => { const s = window.__APP_TEST.audio(); return !s.busy && !s.loading && s.entry && s.entry.recipe && s.entry.recipe.speakers; }, null, { timeout: scaled(30000) });
+    const said = await page.evaluate(() => window.__ttsCalls.map((c) => [c.text.slice(0, 3), c.role, c.voices[c.role]]));
+    ok(JSON.stringify(said.map((x) => x.slice(1))) === JSON.stringify([['expert', 'bob'], ['novice', 'alice'], ['novice', 'alice_en'], ['novice', 'bob'], ['novice', 'alice']]), 'speakers: every turn is read with its speaker\'s voice ' + JSON.stringify(said));
+    const rc = JSON.parse(await opfsRead('audio/manifest.json')).segments[kP].recipe;
+    ok(JSON.stringify(rc.voice) === '{}' && JSON.stringify(rc.speakers) === JSON.stringify({ okawa: 'bob', yu: 'alice', min: 'bob', peer: 'alice' }) && rc.speakerVoices && rc.speakerVoices.en.yu === 'alice_en' && !rc.voices, 'speakers: recipe.speakers and speakerVoices record them; recipe.voice is {} ' + JSON.stringify(rc));
+    ok(!(await audioState()).deck.voice.includes(kP), 'speakers: nothing says the voice changed');
+    await page.selectOption('#dev-audio-voices select[data-role="yu"]', 'bob');
+    await page.waitForFunction((k) => window.__APP_TEST.audio().deck.voice.includes(k), kP, { timeout: scaled(10000) });
+    ok(true, 'speakers: after choosing another voice for one speaker, the step counts as made with the old voice');
+    await put('', 'narration.md', narr0); await put('audio', 'manifest.json', man0);
+    await page.evaluate(() => window.__testDir.removeEntry('voice.json'));
+    await page.evaluate(() => window.__APP_TEST.audioPanel.reload());
+    f = await frameReady();
+    await f.evaluate(() => DECK.go(2, 2, false));
+    await page.evaluate(() => window.__APP_TEST.audioPanel.reload());
+    await page.waitForFunction((k) => { const s = window.__APP_TEST.audio(); return !s.loading && s.key === k && s.entry && document.querySelectorAll('#dev-audio-voices select').length === 1; }, key, { timeout: scaled(15000) });
+  }
   // 声の欄（#18・#19）：1 人の語りなら欄は 1 つ。見本を鳴らす（モデルは読み込まない）。選ぶと voice.json に書く
   ok(await page.evaluate(() => { const s = [...document.querySelectorAll('#dev-audio-voices select')]; return s.length === 1 && [...s[0].options].map((x) => x.value).join() === 'bob,alice' && s[0].value === 'bob'; }), 'voice: one picker for a one-speaker deck, bob and alice for Japanese');
   await page.click('#dev-audio-voices .dv-sample');

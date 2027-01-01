@@ -817,9 +817,18 @@ export function redactVoiceJson(text) {
   const redacted = [];
   const isPath = (s) => typeof s === 'string' && (/[\\/]/.test(s) || /^~/.test(s) || /^[A-Za-z]:/.test(s));
   const out = {};
+  const stemOf = (x) => x.split(/[\\/]/).pop().replace(/\.[^.]*$/, '');
+  // speakers（話者の id → 声）と voices（言語 → 声か {役・話者: 声}）の中のパスも、声の名前だけにする
+  const inner = (o, at) => Object.fromEntries(Object.entries(o).flatMap(([k, x]) => {
+    if (isObj(x)) return [[k, inner(x, `${at}.${k}`)]];
+    if (!isPath(x)) return [[k, x]];
+    redacted.push(`${at}.${k}`);
+    return RE.voice.test(stemOf(x)) ? [[k, stemOf(x)]] : [];
+  }));
   for (const [k, x] of Object.entries(v)) {
+    if ((k === 'speakers' || k === 'voices') && isObj(x)) { out[k] = inner(x, k); continue; }
     if (isPath(x)) {
-      const stem = x.split(/[\\/]/).pop().replace(/\.[^.]*$/, '');
+      const stem = stemOf(x);
       if ((k === 'expert' || k === 'novice') && RE.voice.test(stem)) out[k] = stem;
       redacted.push(k);
     } else out[k] = x;
@@ -1764,7 +1773,10 @@ export function extensionsFrom(segs) {
 function recipeOf(sj, v, seg = null) {
   const vc = sj && isObj(sj.voice) ? sj.voice : {};
   const voice = {};
-  for (const role of ['expert', 'novice']) { const n = voiceName(vc[role]); if (n) voice[role] = n; }
+  // 話者の声を別に書く段階（speakers）では、その役の発言があるときだけ voice に書く（§5.2。だれも使わなければ {}）
+  const people = seg ? speakerKeys(seg).length > 0 : false;
+  const used = (role) => !people || seg.turns.some((t) => !t.speaker && t.role === role);
+  for (const role of ['expert', 'novice']) { const n = voiceName(vc[role]); if (n && used(role)) voice[role] = n; }
   const processing = vc.norm || vc.trim || vc.pause_ms != null ? `trim=${vc.trim ?? '-'};norm=${vc.norm ?? '-'};pause_ms=${vc.pause_ms ?? '-'}` : 'unknown';
   const r = { engine: String(vc.engine || v.engine || 'unknown'), model: String(vc.model || 'unknown'), voice, seed: null, dictionary: typeof vc.yomi === 'string' ? vc.yomi : null, processing };
   if (seg && isObj(vc.voices)) {
@@ -1772,7 +1784,7 @@ function recipeOf(sj, v, seg = null) {
     for (const l of spanLangs(seg)) {
       if (!own(vc.voices, l) || !isObj(vc.voices[l])) continue;
       const o = {};
-      for (const role of ['expert', 'novice']) { const n = voiceName(vc.voices[l][role]); if (n) o[role] = n; }
+      for (const role of ['expert', 'novice']) { const n = voiceName(vc.voices[l][role]); if (n && used(role)) o[role] = n; }
       if (Object.keys(o).length) voices[l] = o;
     }
     if (Object.keys(voices).length) r.voices = voices;

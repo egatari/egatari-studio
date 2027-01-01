@@ -2315,8 +2315,23 @@ async function joinPortables() {
       parts.push({ name: file.name, files: Object.fromEntries(archiveFiles(workspaceFromPortable(file.name, r))), index: r.index });
     }
     let j;
-    try { j = joinFolders(parts, { at }); }
-    catch (e) { if (e instanceof JoinError) return refuse(e.code, e.details, e.message); throw e; }
+    const speakerNames = {};
+    for (;;) {
+      try { j = await joinFolders(parts, { at, speakerNames }); break; }
+      catch (e) {
+        if (!(e instanceof JoinError)) throw e;
+        if (e.code !== 'speaker-name') return refuse(e.code, e.details, e.message);
+        // 同じ名前で役の違う話者：新しい名前を聞いてやり直す（format spec §8.2 Joining documents）
+        const d = e.details, input = el('input', { type: 'text', id: 'join-speaker', maxlength: '80', value: speakerNames[`${d.index}:${d.id}`] || d.name });
+        status('');
+        const v = await ask({ title: T.joinSpeakerTitle, body: [el('p', { id: 'join-speaker-lead', text: T.joinSpeakerLead(d) }), d.why ? el('p', { id: 'join-speaker-why', cls: 'note bad', text: T.joinSpeakerWhy(d.why) }) : null, el('label', { for: 'join-speaker', text: T.joinSpeakerLabel }), input],
+          buttons: [{ id: 'cancel', label: T.cancel }, { id: 'ok', label: T.joinSpeakerGo, pri: true }],
+          validate: (id) => { if (id !== 'ok' || (input.value.trim() && input.value.trim() !== d.name)) return true; input.setAttribute('aria-invalid', 'true'); input.focus(); return false; } });
+        if (v !== 'ok') return false;
+        speakerNames[`${d.index}:${d.id}`] = input.value.trim();
+        status(T.joining);
+      }
+    }
     let html;
     try { html = (await builder.exportHtml(memoryWorkspace('deck', j.files), 'deck.html', { identity: j.identity }, { timeout: buildTimeout() })).html; }
     catch (e) { return refuse(e.code || 'error', { file: first.name }, String((e && e.message) || e)); }

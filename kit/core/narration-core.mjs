@@ -5,7 +5,7 @@ import { short } from './sha1.mjs';
 import { findBare, applyReading, readingIn } from './readings.mjs';
 
 export * from './narration-parse.mjs';
-import { parseNarration, parseHeading, normalizeKey, headingLine, isStepKey, joinLines, parseExtLine, turnHead, roleOf, ROLE_LABELS, speakersOf } from './narration-parse.mjs';
+import { parseNarration, parseHeading, normalizeKey, headingLine, isStepKey, joinLines, parseExtLine, turnHead, roleOf, ROLE_LABELS, speakersOf, isSpeakerLine, parseSpeakerLine } from './narration-parse.mjs';
 const HEAD = /^##\s+(.+?)\s*$/;
 
 // ---------------------------------------------------------------- 書き換え（開発サーバーと編集アプリの口述原稿の引き出し。その段階の行だけを置き換える）
@@ -169,6 +169,30 @@ function eachTurnLine(lines, exceptKey, fn) {
     }
   }
 }
+// ---------------------------------------------------------------- 話者の名前を変える（format spec 1.2 §8.2：宣言とその人のすべての発言を 1 度に）
+// → {text} か {problem}：'unknown'（その id の宣言がない）・'name'（使えない名前）・'dupName'（ほかの話者の名前）・
+//   'text'（新しい名前と同じ字で始まる行があり、その人の発言に変わってしまう。元の名前と同じ字で始まる本文が残るときも）
+export function renameSpeaker(text, id, name) {
+  const before = parseNarration(text), old = before.speakers.find((s) => s.id === id);
+  if (!old) return { problem: 'unknown' };
+  const p = parseSpeakerLine(`@speaker ${id} ${old.role} ${name}`, before.speakers.filter((s) => s.id !== id));
+  if (!p.speaker) return { problem: p.problem === 'dupName' ? 'dupName' : 'name' };
+  const parts = String(text).split(/(\r?\n)/), lines = parts.filter((_, j) => j % 2 === 0);
+  const sections = scanNarration(lines), top = sections.length ? sections[0].head : lines.length;
+  const decl = lines.findIndex((l, j) => j < top && isSpeakerLine(l) && parseSpeakerLine(l).speaker?.id === id);
+  lines[decl] = lines[decl].replace(/^(\s*@speaker\s+\S+\s+\S+\s+).*$/, (_, a) => a + p.speaker.name);
+  for (const b of sections.flatMap((s) => s.blocks)) for (let j = b.start; j < b.end; j++) {
+    const at = lines[j].match(/^\s*(?:\[(?:\d+|concl)\]\s*)?/)[0].length, h = turnHead(lines[j].slice(at), before.speakers);
+    if (!h || h.speaker !== id) continue;
+    const head = lines[j].slice(at, at + h.length);
+    lines[j] = lines[j].slice(0, at) + p.speaker.name + head.slice(head.search(/\s*[:：]/)) + lines[j].slice(at + h.length);
+  }
+  const out = lines.map((l, j) => l + (parts[2 * j + 1] ?? '')).join('');
+  return turnsShape(parseNarration(out)) === turnsShape(before) ? { text: out } : { problem: 'text' };
+}
+// 発言の区切りと話者と本文（名前は入れない）。書き換えの前後で、だれの発言かが変わっていないかを比べる
+const turnsShape = (segs) => JSON.stringify(segs.map((s) => [s.slideKey, s.stepKey, s.turns.map((t) => [t.role, t.speaker ?? null, t.raw])]));
+
 export function narrationWord(text, word, exceptKey = null) {
   const lines = String(text ?? '').split(/\r?\n/);
   let count = 0, reading = null;

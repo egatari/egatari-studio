@@ -797,7 +797,7 @@ function raStart(){
   var turns = RA.M.spokenTurns(raTurns(key), {lang: lang, normalize: DECK.TtsNormalize && DECK.TtsNormalize.normalizeTtsText});
   RA.M.whenVoices(RA.synth, 1500).then(function(){
     if (DECK.state().key !== key) return;    // 待つ間に動いた
-    var r = RA.reader.speak(turns, lang, {onend: function(){ if (RA.key === key){ RA.key = null; raShow(false); } }});
+    var r = RA.reader.speak(turns, lang, {speakers: DECK.META && DECK.META.speakers, onend: function(){ if (RA.key === key){ RA.key = null; raShow(false); } }});
     if (!r.ok){ if (DECK.toast) DECK.toast(r.reason === "no-voice" ? RA_T.voice : RA_T.none); return; }
     RA.key = key;
     raShow(true, raOld(key));

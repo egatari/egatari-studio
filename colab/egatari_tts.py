@@ -45,6 +45,7 @@ STEPS_MAX = 200                                 # recipe.diffusionSteps とし�
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 KEY = re.compile(r"^[^\s:]{1,120}:[^\s:]{1,120}$")
 VOICE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+SPEAKER = re.compile(r"^(?!(?:expert|novice)$)[a-z][a-z0-9-]{0,31}$")   # 話者の id か facilitator・peer（kit/core/narration-parse.mjs の SPEAKER_ID）
 LANG_TAG = re.compile(r"^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$")   # ゆるい形（kit/core/narration-parse.mjs の isLangTag より広い）。Studio が書く鍵は isLangTag を通る
 
 
@@ -84,6 +85,8 @@ def validate_job(job) -> dict:
                 raise JobError(f"{s['key']}: segments が文字列の並びではありません")
             if not VOICE.match(str(t.get("voice", ""))):
                 raise JobError(f"{s['key']}: voice の名前が正しくありません")
+            if "speaker" in t and not (isinstance(t["speaker"], str) and SPEAKER.match(t["speaker"])):
+                raise JobError(f"{s['key']}: speaker が正しくありません")
             if "spans" in t:
                 sp = t["spans"]
                 if not (isinstance(sp, list) and len(sp) == len(t["segments"]) and all(
@@ -94,6 +97,11 @@ def validate_job(job) -> dict:
             if not (isinstance(vs, dict) and all(isinstance(L, str) and LANG_TAG.match(L) and isinstance(by, dict) and by and all(
                     r in ("expert", "novice") and isinstance(n, str) and VOICE.match(n) for r, n in by.items()) for L, by in vs.items())):
                 raise JobError(f"{s['key']}: voices は {{言語タグ: {{role: 声の名前}}}} の形です")
+        if "speakerVoices" in s:
+            vs = s["speakerVoices"]
+            if not (isinstance(vs, dict) and all(isinstance(L, str) and LANG_TAG.match(L) and isinstance(by, dict) and by and all(
+                    isinstance(k, str) and SPEAKER.match(k) and isinstance(n, str) and VOICE.match(n) for k, n in by.items()) for L, by in vs.items())):
+                raise JobError(f"{s['key']}: speakerVoices は {{言語タグ: {{話者: 声の名前}}}} の形です")
     rc = job.get("recipe")
     if not isinstance(rc, dict) or rc.get("engine") not in ("irodori", "kokoro"):
         raise JobError("recipe.engine は irodori か kokoro です")
@@ -277,11 +285,11 @@ def prepare_reference_voice(src: str, dst: str, ffmpeg: str | None = "ffmpeg") -
 
 
 # ---------------------------------------------------------------- 段階の合成
-def step_span_voices(step: dict, synth) -> dict:
-    """言語の区切りの声 {言語: {role: 声}}（job の段階の voices）。自分の参照音声（ref_voice）で読むときは、どの声の名前でもその WAV なので使わない（記録にも書かない）。"""
+def step_span_voices(step: dict, synth, field: str = "voices") -> dict:
+    """言語の区切りの声 {言語: {role: 声}}（job の段階の voices。speakerVoices は名前の付いた話者と facilitator・peer の分）。自分の参照音声（ref_voice）で読むときは、どの声の名前でもその WAV なので使わない（記録にも書かない）。"""
     if getattr(synth, "ref_voice", None):
         return {}
-    vs = step.get("voices")
+    vs = step.get(field)
     return vs if isinstance(vs, dict) else {}
 
 
@@ -293,6 +301,7 @@ def synthesize_step(step: dict, synth, recipe: dict):
     cues: list[float] = []
     n = 0
     span_voices = step_span_voices(step, synth)
+    speaker_voices = step_span_voices(step, synth, "speakerVoices")
     for ti, turn in enumerate(step["turns"]):
         if ti > 0 and pause:
             pieces.append(np.zeros(pause))
@@ -309,7 +318,8 @@ def synthesize_step(step: dict, synth, recipe: dict):
                     continue
                 if norm:
                     txt = normalize_tts_text(txt)
-                voice = (span_voices.get(lang) or {}).get(role) or turn["voice"] if lang else turn["voice"]
+                by = (speaker_voices if "speaker" in turn else span_voices).get(lang) or {} if lang else {}
+                voice = by.get(turn.get("speaker", role)) or turn["voice"]
                 x, sr = synth(txt, voice, role, lang or step.get("lang", "ja"))
                 tp = time.monotonic()
                 line = process_line(np.asarray(x), int(sr))
@@ -352,8 +362,11 @@ def run_job(job: dict, synth, engine_info: dict | None = None, progress=None, cl
         name = "audio/tts_" + hashlib.sha256(wav).hexdigest()[:16] + ".wav"
         if all(n != name for n, _ in members):
             members.append((name, wav))
-        voice = {}
+        voice, speakers = {}, {}
         for t in step["turns"]:
+            if "speaker" in t:                          # recipe.speakers（format spec 1.2 §5.2）
+                speakers.setdefault(t["speaker"], t["voice"])
+                continue
             voice.setdefault("novice" if t.get("role") == "novice" else "expert", t["voice"])
         info = engine_info or {}
         steps_rec[step["key"]] = {
@@ -368,6 +381,11 @@ def run_job(job: dict, synth, engine_info: dict | None = None, progress=None, cl
         span_voices = step_span_voices(step, synth)
         if span_voices:                                 # recipe.voices（format spec §5.2）：区切りの文を読んだ声
             steps_rec[step["key"]]["recipe"]["voices"] = {L: dict(by) for L, by in span_voices.items()}
+        if speakers:
+            steps_rec[step["key"]]["recipe"]["speakers"] = speakers
+        speaker_voices = step_span_voices(step, synth, "speakerVoices")
+        if speaker_voices:
+            steps_rec[step["key"]]["recipe"]["speakerVoices"] = {L: dict(by) for L, by in speaker_voices.items()}
         if info.get("runtime"):
             if not RUNTIME_RE.match(str(info["runtime"])):
                 raise JobError(f"runtime は <版の組>/<プロバイダ> の形です: {info['runtime']!r}")

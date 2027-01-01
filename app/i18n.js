@@ -393,6 +393,9 @@ const ja = {
   joinAtLabel: '入れる場所', joinAtEnd: '最後', joinAtAfter: (n) => `今のスライド（${n} 枚目）の後ろ`, joinAtStart: '先頭', joinPick: 'ファイルを選ぶ…',
   joinDone: (n, k) => `${n} ファイルをつなぎ、新しい Egatari ファイルにしました（${k} 枚）。まだ保存していません`,
   joinNotesTitle: 'つなぐときに合わせたこと',
+  joinSpeakerTitle: '話者の名前を変えてください', joinSpeakerLabel: '新しい名前', joinSpeakerGo: 'この名前でつなぐ',
+  joinSpeakerLead: (d) => { const r = { expert: '説明する人', novice: '質問する人', facilitator: '進行する人', peer: '対等に話す人' }; return `${d.file} の話者「${d.name}」（${r[d.role]}）と同じ名前の話者が、前のファイルにもいます（${r[d.have]}）。役が違うので別の人として残します。${d.file} の話者の新しい名前を入れてください`; },
+  joinSpeakerWhy: (w) => ({ dupName: 'その名前の話者は、ほかにいます', text: 'その名前で始まる行が台本にあるので使えません' }[w] || 'その名前は使えません（: と { } は入れられません。Expert・Novice・Facilitator・Peer・E・N も使えません）'),
   joinRefuse: (c, d) => ({
     'no-source': `${d.file} は再生専用のファイルか発表用の HTML で、編集できるスライドと台本を含んでいないので、つなげません`,
     article: `${d.file} は本文（本）を持つので、まだつなげません`,
@@ -403,6 +406,7 @@ const ja = {
     macro: `${d.file} の数式のマクロ ${d.macro} が、前のファイルと違う定義なので、つなげません`,
     attachment: `${d.file} の添付 ${String(d.path || '').replace(/^attachments\//, '')} が、前のファイルの同じ名前の添付と中身が違うので、つなげません`,
     'local-part': `${d.file} のパーツかテーマのファイル ${d.path} が、前のファイルの同じ名前のものと違うので、つなげません`,
+    speakers: `${d.file} の台本の話者の宣言（@speaker）に誤りがあるので、つなげません。そのファイルを開いて直してください`,
     'bad-position': '入れる場所が、今のファイルのスライドの範囲の外です。場所を選び直してください',
   }[c] || `${d.file || 'このファイル'} はつなげません`),
   joinNote: (n) => ({
@@ -412,6 +416,7 @@ const ja = {
     voice: `${n.file}：音声の設定（voice.json）は、今のファイルのものを使います（録音や作った音声はそのままです）`,
     style: `${n.file}：スタイルの規則（<style>）を足しました。ほかのスライドにも効きます`,
     'part-version': `${n.file}：パーツ ${n.lib} の ${n.from} を ${n.to} にそろえました`,
+    'speaker-text': `${n.file}：${n.n} ステップに、ほかのファイルの話者の名前で始まる行があり、その話者の発言になりました。台本を確かめてください`,
     cast: `${n.file}：キャラクター（extensions.cast）が今のファイルと違います。今のファイルのキャラクターを使い、このファイルのキャラクターは表示されません`,
   }[n.code] || `${n.file}：${n.code}`),
   revertCmd: '最後に保存した状態に戻す…', revertTitle: '最後に保存した状態に戻す', revertBody: '保存してからの変更をすべて取り消します。元に戻すで戻せます', revertGo: '戻す',
@@ -965,6 +970,9 @@ const en = {
   joinAtLabel: 'Where to put them', joinAtEnd: 'At the end', joinAtAfter: (n) => `After the current slide (slide ${n})`, joinAtStart: 'At the start', joinPick: 'Choose files…',
   joinDone: (n, k) => `Joined ${n} ${plural(n, 'file')} into a new Egatari file (${k} ${plural(k, 'slide')}). It is not saved yet`,
   joinNotesTitle: 'What was matched when joining',
+  joinSpeakerTitle: 'Rename a speaker', joinSpeakerLabel: 'New name', joinSpeakerGo: 'Join with this name',
+  joinSpeakerLead: (d) => { const r = { expert: 'explainer', novice: 'questioner', facilitator: 'facilitator', peer: 'peer' }; return `The speaker “${d.name}” (${r[d.role]}) of ${d.file} has the same name as a speaker of an earlier file (${r[d.have]}). Their roles differ, so they stay two people. Enter a new name for the speaker of ${d.file}`; },
+  joinSpeakerWhy: (w) => ({ dupName: 'Another speaker has that name', text: 'A line of the script starts with that name, so it cannot be used' }[w] || 'That name cannot be used (no : or { }, and not Expert, Novice, Facilitator, Peer, E or N)'),
   joinRefuse: (c, d) => ({
     'no-source': `${d.file} is a play-only file or a built page without slides and script to edit, so it cannot be joined`,
     article: `${d.file} has a book (article), which cannot be joined yet`,
@@ -975,6 +983,7 @@ const en = {
     macro: `${d.file} defines the math macro ${d.macro} differently from an earlier file, so it cannot be joined`,
     attachment: `${d.file} has an attachment ${String(d.path || '').replace(/^attachments\//, '')} with the same name as an earlier file's but different contents`,
     'local-part': `${d.file} has its own part or theme file ${d.path} that differs from an earlier file's`,
+    speakers: `${d.file} has a speaker declaration (@speaker) that is not valid, so it cannot be joined. Open that file and correct it`,
     'bad-position': 'The place to put the files is outside this file\'s slides. Choose the place again',
   }[c] || `${d.file || 'This file'} cannot be joined`),
   joinNote: (n) => ({
@@ -984,6 +993,7 @@ const en = {
     voice: `${n.file}: this file's voice settings (voice.json) are used (its recordings and synthesized audio stay)`,
     style: `${n.file}: its styles (<style>) were added; they also apply to the other slides`,
     'part-version': `${n.file}: part ${n.lib} ${n.from} was moved to ${n.to}`,
+    'speaker-text': `${n.file}: ${n.n} ${plural(n.n, 'step')} ${n.n === 1 ? 'has' : 'have'} a line that starts with the name of a speaker of another file, and it now counts as that speaker's words. Check the script`,
     cast: `${n.file}: its characters (extensions.cast) differ from this file's; this file's characters are used, and its own are not shown`,
   }[n.code] || `${n.file}: ${n.code}`),
   revertCmd: 'Revert to last saved…', revertTitle: 'Revert to last saved', revertBody: 'This undoes every change since the last save. You can undo it', revertGo: 'Revert',

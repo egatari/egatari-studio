@@ -31,7 +31,7 @@ const usableVoice = (engine, n) => (engine === 'kokoro' ? bundledVoice('kokoro',
 //   voice.json の voices（{"en": 名前} か {"en": {"expert": …, "novice": …}}。言語タグか主の部分で引く）> 参照音声 <名前>_<主の言語>（bob_en など）> なし（台本の声で読む）。
 //   台本と同じ言語（主の部分が同じ）の区切りは台本の声で読むので入れない。
 //   コマンド版と違い、このエンジンにない名前は使わずに次の候補へ進む（ブラウザと Colab の TTS は入っている声しか使えない。止めはしない）
-//   engine：'irodori' | 'kokoro'、langs：区切りの言語（小文字。spanLangs）、voices：台本の声 {expert, novice}、conf：voice.json の voices
+//   engine：'irodori' | 'kokoro'、langs：区切りの言語（小文字。spanLangs）、voices：台本の声 {expert, novice, <話者の id か facilitator・peer>…}、conf：voice.json の voices
 export function spanVoices(engine, langs, docLang, voices, conf = null) {
   const main = (l) => String(l || '').toLowerCase().split('-')[0];
   const confL = {};
@@ -41,7 +41,7 @@ export function spanVoices(engine, langs, docLang, voices, conf = null) {
     if (main(lang) === main(docLang)) continue;
     const c = Object.prototype.hasOwnProperty.call(confL, lang) ? confL[lang] : confL[main(lang)];
     const byRole = {};
-    for (const r of ['expert', 'novice']) {
+    for (const r of new Set(['expert', 'novice', ...Object.keys(voices || {})])) {
       const named = typeof c === 'string' ? c : c && typeof c === 'object' && typeof c[r] === 'string' ? c[r] : null;
       const n = (named && usableVoice(engine, named.trim())) || (voices && voices[r] ? usableVoice(engine, voices[r] + '_' + main(lang)) : null);
       if (n) byRole[r] = n;

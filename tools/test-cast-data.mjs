@@ -232,10 +232,10 @@ try {
     const base = read(D);
     const withCfg = (cfg) => ({ ...base, [FORMAT.CONFIG_FILE]: new TextEncoder().encode(JSON.stringify(cfg)) });
     const A = { docId: '2f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f', extensions: { cast: LAYERS } };
-    const same = joinFolders([{ name: 'a.ega.html', files: withCfg(A), index: { docId: A.docId } }, { name: 'b.ega.html', files: withCfg({ ...A, docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' }), index: { docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' } }], { rand: (n) => new Uint8Array(n).map((_, i) => i * 7 + 1) });
+    const same = await joinFolders([{ name: 'a.ega.html', files: withCfg(A), index: { docId: A.docId } }, { name: 'b.ega.html', files: withCfg({ ...A, docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' }), index: { docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' } }], { rand: (n) => new Uint8Array(n).map((_, i) => i * 7 + 1) });
     ok(!same.notes.some((n) => n.code === 'cast'), '(g) join: files with the same characters: no notice');
     const other = { ...LAYERS, characters: { alice: DRAWN.characters.alice }, roles: { expert: 'alice' } };
-    const diff = joinFolders([{ name: 'a.ega.html', files: withCfg(A), index: { docId: A.docId } }, { name: 'b.ega.html', files: withCfg({ docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f', extensions: { cast: other } }), index: { docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' } }], { rand: (n) => new Uint8Array(n).map((_, i) => i * 7 + 1) });
+    const diff = await joinFolders([{ name: 'a.ega.html', files: withCfg(A), index: { docId: A.docId } }, { name: 'b.ega.html', files: withCfg({ docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f', extensions: { cast: other } }), index: { docId: '3f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e5f' } }], { rand: (n) => new Uint8Array(n).map((_, i) => i * 7 + 1) });
     const outCfg = JSON.parse(new TextDecoder().decode(diff.files[FORMAT.CONFIG_FILE]));
     ok(diff.notes.some((n) => n.code === 'cast' && n.file === 'b.ega.html') && diff.warnings.some((w) => /characters/.test(w)), `(g) join: a file with other characters gets a notice (${JSON.stringify(diff.notes)})`);
     ok(JSON.stringify(outCfg.extensions.cast) === JSON.stringify(LAYERS), '(g) join: the first file\'s characters are kept');

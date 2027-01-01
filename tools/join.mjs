@@ -41,7 +41,7 @@ export async function join(inputs, o = {}) {
       }
       parts.push({ name: path.basename(f), files: readDir(dir), index: u.index });
     }
-    const r = joinFolders(parts, { ...(o.rand ? { rand: o.rand } : {}), ...(o.at !== undefined ? { at: o.at } : {}) });
+    const r = await joinFolders(parts, { ...(o.rand ? { rand: o.rand } : {}), ...(o.at !== undefined ? { at: o.at } : {}) });
     const outDir = path.join(tmp, 'joined');
     fs.mkdirSync(outDir);
     const real = fs.realpathSync(outDir);

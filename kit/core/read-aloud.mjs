@@ -179,6 +179,24 @@ export function pickVoices(voices, lang) {
   return { expert, novice };
 }
 
+// 宣言した話者ごとの声 Map(id → 声)：役の側（facilitator は expert、peer は novice）の最初の人がその側の声を使い、
+// 2 人目からは、まだ使っていない声を順に割り当てる（機械らしい声・遊びの声は使わない。足りなければ側の声）。
+// speakers：[{id, role}]（宣言の順。deck-meta の speakers）。どのステップでも同じ人は同じ声になる
+export function speakerVoices(voices, lang, speakers) {
+  const vs = pickVoices(voices, lang), out = new Map();
+  if (!vs.expert) return out;
+  const lim = Math.max(Math.floor(tier(vs.expert)), 3);
+  const names = new Set([vs.expert.name, vs.novice.name]);
+  const rest = localVoices(voices, lang).filter((v) => tier(v) < lim + 1 && !names.has(v.name) && names.add(v.name));
+  const taken = new Set();
+  for (const s of Array.isArray(speakers) ? speakers : []) {
+    if (!s || typeof s.id !== 'string' || out.has(s.id)) continue;
+    const side = s.role === 'novice' || s.role === 'peer' ? 'novice' : 'expert';
+    if (!taken.has(side)) { taken.add(side); out.set(s.id, vs[side]); } else out.set(s.id, rest.shift() || vs[side]);
+  }
+  return out;
+}
+
 export function whenVoices(synth, ms = 1500) {
   return new Promise((resolve) => {
     let done = false;
@@ -201,7 +219,7 @@ export function createReader(env) {
     if (synth) { try { synth.cancel(); } catch (e) { /* 止められなくても先へ */ } }
     return was;
   }
-  // turns は spokenTurns の結果（[{role, text}]）。声がなければ読まずに {ok: false, reason: 'no-voice'}
+  // turns は spokenTurns の結果（[{role, speaker?, text}]）。cb.speakers：宣言した話者（話者ごとに別の声）。声がなければ読まずに {ok: false, reason: 'no-voice'}
   function speak(turns, lang, cb = {}) {
     cancel();
     if (!synth || typeof Utterance !== 'function') return { ok: false, reason: 'no-synth' };
@@ -211,6 +229,7 @@ export function createReader(env) {
     try { all = synth.getVoices() || []; } catch (e) { all = []; }
     const vs = pickVoices(all, lang);
     if (!vs.expert) return { ok: false, reason: 'no-voice' };
+    const byWho = speakerVoices(all, lang, cb.speakers);
     const my = gen;
     active = true;
     // 言語の区切り（segs）：その言語の端末の中の声があればそれで、なければ台本の言語の声で。同じ声の続きは 1 つの発話にまとめる
@@ -223,7 +242,7 @@ export function createReader(env) {
     };
     const runs = [];
     list.forEach((t) => {
-      const v = t.role === 'novice' ? vs.novice : vs.expert;
+      const v = (t.speaker && byWho.get(t.speaker)) || (t.role === 'novice' || t.role === 'peer' ? vs.novice : vs.expert);
       const segs = Array.isArray(t.segs) && t.segs.length ? t.segs : [{ lang: '', text: t.text }];
       const start = runs.length;
       for (const x of segs) {

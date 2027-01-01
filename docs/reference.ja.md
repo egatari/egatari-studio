@@ -623,7 +623,7 @@ Egatari ファイルの読み取り（unpack と[編集アプリ](editor.ja.md#e
 
 | 選択肢 | 意味 |
 |---|---|
-| `--voices expert=a,novice=b` | 声（`voice.json` より優先） |
+| `--voices expert=a,novice=b` | 声（`voice.json` より優先）。名前の付いた話者は id で（`okawa=a`） |
 | `--ref-dir DIR` | 参照音声のフォルダ（`IRODORI_REF_DIR` より優先。既定 `tts/voices/`。npm の包みでは、ない既定の声を初めて使うときにキャッシュへ取り寄せる。`tts/voices.json`） |
 | `--engine NAME` | 組み込みか `tts.json` の名前。`voice.json` の `engine` とスライドの言語より優先 |
 | `--tts-url URL`、`--tts-model NAME` | 今回だけサーバーの URL、モデルを上書き |
@@ -637,9 +637,10 @@ Egatari ファイルの読み取り（unpack と[編集アプリ](editor.ja.md#e
 | `voice.json` の項目 | 意味 |
 |---|---|
 | `expert`、`novice` | `voiceBy: "name"` ではサーバーの声の名前。`voiceBy: "ref"` では名前（`<参照音声のフォルダ>/<名前>.wav`）かパス（`/` を含むか `.wav` で終わる。相対なら作業フォルダから）。既定 `bob`、`alice`。参照音声は Egatari ファイル（.ega.html）に入らない：作業フォルダの外に置く |
+| `speakers` | 名前の付いた話者の声を `@speaker` の id ごとに、宣言のない `facilitator`・`peer` の発言の声を役の名前で書く：`{"okawa": "bob", "yu": "alice"}`。名前かパス（`expert` と同じ）。なければ、役が `expert`・`facilitator` の人は `expert` の声、`novice`・`peer` の人は `novice` の声で読み、同じ声になる話者を知らせる。使った声は manifest の `recipe.speakers` に書く |
 | `lang` | 言語（既定はスライドの HTML の `lang`。渡したファイル、`<deckdir>/deck.html`、フォルダに 1 つだけある `*.html` の順。なければ `ja`） |
 | `engine` | 組み込みの名前（日本語は `irodori`、それ以外は `voxcpm2` が既定）か `tts.json` の名前 |
-| `voices` | 言語の指定 `{lang:en\|…}`（形式 §8.2）の声。言語タグごとに `{"en": {"expert": "bob_en", "novice": "alice_en"}}`、両方の役に同じ声なら `{"en": "bob_en"}`。名前だけでパスは書かない。なければ、参照音声 `<名前>_<言語>`（`bob_en` など）があればそれ、なければ台本の声で読む。使った声は manifest の `recipe.voices` に書く |
+| `voices` | 言語の指定 `{lang:en\|…}`（形式 §8.2）の声。言語タグごとに `{"en": {"expert": "bob_en", "novice": "alice_en"}}`、全員に同じ声なら `{"en": "bob_en"}`（話者の id も役と同じように書ける）。名前だけでパスは書かない。なければ、参照音声 `<名前>_<言語>`（`bob_en` など）があればそれ、なければ台本の声で読む。使った声は manifest の `recipe.voices` に書く |
 
 `audio/seg_<digest>.wav`（`--format m4a` なら `.m4a`）、`audio/seg_<digest>.json`、`audio/manifest.json` を書く（台本から消えたステップは manifest から外す。wav は残す）。manifest の各ステップには `kind: "tts"` と、そのステップの台本の hash `inputHash`（format spec §5.4）も書くので、後で台本が変わったことを編集アプリと品質チェックが見分けられる。録音と取り込みの音声は残す（`--replace-recorded` を参照）。編集アプリでも、ブラウザで 1 ステップずつ録音・取り込み・作り直しができる（[編集アプリ](editor.ja.md#台本の音声音声のパネル)）。その後処理は `tts/core.py` と同じ数を使う。dry-run の音声が残っていれば警告する。サーバーが localhost でなければ、声のパスをローカルで確認しない。終わったら build し直す。
 
@@ -668,7 +669,7 @@ Egatari ファイルの読み取り（unpack と[編集アプリ](editor.ja.md#e
 | `npm run new -- <フォルダ> [--lang en\|ja] [--theme 名前] [--title "…"]` | きれいなテンプレートから新しい作業フォルダ（`deck.html` と `narration.md`、`"componentsCatalogue": "2"` の `egatari.json`）を作る。空でないフォルダには書かない |
 | `npm run ids -- <作業フォルダ \| deck.html> [--dry-run]` | id のないスライドに新しい id（`s-` と base32 の 6 字、乱数）を付け、`narration.md` の見出しを `## 見出し {#id}` にし、`audio/manifest.json`・`timeline.json`・`comments.json` と `data-morph="…"` のキーを付け替える。音声は作り直さない。バックアップは `.cache/edits/`、改行はそのまま、2 回目は何も変えない。キーの重なり・id の衝突・規則に合わない id のあるファイルでは何もしない |
 | `npm run ids-of -- <file.ega.html> […] [--json]`（`npx egatari ids-of`） | Egatari ファイルの身元をファイルごとに 1 行で出す（タブ区切りで `docId`・`sourceSha256`・ファイル全体の SHA-256。`--json` は ファイルごとに 1 つの JSON で `file`・`docId`・`sourceSha256`・`fileSha256`）。`sourceSha256` はファイルの原稿から計算し直し、ファイルに書かれた値と違えば stderr に警告する。再生専用のファイルは原稿がないので `sourceSha256` は `-`（JSON では `null`）。読めないファイルや Egatari ファイルでないものは stderr にエラーを書いて終了コード 1（ほかのファイルは出す） |
-| `npx egatari join <a.ega.html> <b.ega.html> … [-o out.ega.html]` | Egatari ファイルを順につなぎ、新しい Egatari ファイルにする（新しい `docId`。`metadata.derivedFrom` に元のファイルを順に並べる）。2 つ目からのファイルのスライド・台本・音声・コメント・添付を、先頭のファイルの後ろに足す。重なるスライドの id と要素の id は付け直し、台本の見出し・音声の記録・リンク（`#id`、`#N` は前のスライドの数だけずらす）・モーフ・Live の activities も一緒に直す。要素は元の名前を `data-mark` に残すので、台本の `{mark:…}` と音声はそのまま。同じパスで中身の違うファイルは `joined-<n>/` に移す。テーマと表示の設定は先頭のファイルのもの（違えば知らせる）。license は同じであること。copyright・attribution は `; ` でつなぎ、creators は合わせる。`<html lang>` や license の違うファイル、再生専用のファイル、本文（article）を持つファイル、同じ文書を 2 回は断る。既定の出力は先頭のファイルの隣の `<先頭の名前>-joined.ega.html` |
+| `npx egatari join <a.ega.html> <b.ega.html> … [-o out.ega.html]` | Egatari ファイルを順につなぎ、新しい Egatari ファイルにする（新しい `docId`。`metadata.derivedFrom` に元のファイルを順に並べる）。2 つ目からのファイルのスライド・台本・音声・コメント・添付を、先頭のファイルの後ろに足す。重なるスライドの id と要素の id は付け直し、台本の見出し・音声の記録・リンク（`#id`、`#N` は前のスライドの数だけずらす）・モーフ・Live の activities も一緒に直す。要素は元の名前を `data-mark` に残すので、台本の `{mark:…}` と音声はそのまま。同じパスで中身の違うファイルは `joined-<n>/` に移す。テーマと表示の設定は先頭のファイルのもの（違えば知らせる）。license は同じであること。copyright・attribution は `; ` でつなぎ、creators は合わせる。名前の付いた話者（`@speaker`）は、名前と役が同じなら 1 人にまとめ、id だけが重なる別の人には新しい id を付ける（古くなかった音声は古くならない）。名前が同じで役が違うときは断る（先にどちらかの名前を変える。編集アプリでは新しい名前を聞く）。`<html lang>` や license の違うファイル、再生専用のファイル、本文（article）を持つファイル、同じ文書を 2 回は断る。既定の出力は先頭のファイルの隣の `<先頭の名前>-joined.ega.html` |
 | `npm run portable -- unpack <ファイル> <フォルダ> [--force]`・`npm run portable -- pack <フォルダ> [-o ファイル] [--play-only]`・`npm run portable -- attach <フォルダ> <results.json>`・`npm run portable -- compare <ファイル> <フォルダ>` | Egatari ファイル ↔ フォルダ。[Egatari ファイル](#egatari-ファイル--portable) |
 | `npm run player:check [-- --strict]`・`npm run player:bump -- patch\|minor\|major` | 同梱のプレーヤー（Egatari Player）：そのファイル（`kit/core/player.mjs` の `PLAYER_FILES`）を `kit/player.lock.json` のリリースと比べる（知らせるだけ。`--strict` は違えば失敗。リリース候補の前に）。bump は新しいバージョンを `kit/player.json` と lock に書き、`changes/player-<バージョン>.md` を追加する。[RELEASING.ja.md](../RELEASING.ja.md) |
 | `npm run build:app` | 編集アプリを作る：`dist/` の配信版（GitHub Pages 用。`dist/index.html`）と、オフライン版のエディタ `dist/editor.html`。[editor.ja.md](editor.ja.md) |

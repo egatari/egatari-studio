@@ -157,9 +157,19 @@ const po = path.join(work, 'po' + FORMAT.FILE_EXT); fs.writeFileSync(po, playOnl
 await refuse('a play-only file', [fa, po], 'no-source');
 // 本文（article）：核に、本文を持つ索引を渡す
 try {
-  joinFolders([{ name: 'a', files: { 'deck.html': fs.readFileSync(path.join(A, 'deck.html')) }, index: ia }, { name: 'book', files: { 'deck.html': fs.readFileSync(path.join(A, 'deck.html')), 'article.md': new Uint8Array([35]) }, index: { ...ib, article: { path: 'article.md' } } }]);
+  await joinFolders([{ name: 'a', files: { 'deck.html': fs.readFileSync(path.join(A, 'deck.html')) }, index: ia }, { name: 'book', files: { 'deck.html': fs.readFileSync(path.join(A, 'deck.html')), 'article.md': new Uint8Array([35]) }, index: { ...ib, article: { path: 'article.md' } } }]);
   ok(false, 'a file with a book: refused');
 } catch (e) { ok(e instanceof JoinError && e.code === 'article', `a file with a book: refused (${e.code})`); }
+
+// ---------------------------------------------------------------- 名前の付いた話者（編集アプリの分。核の試験は tools/test-speakers-join.mjs）
+function speakerDeck(name, docId, decl, turn) {
+  const d = path.join(work, name);
+  fs.cpSync(A, d, { recursive: true });
+  fs.rmSync(path.join(d, 'audio'), { recursive: true, force: true });
+  editJson(path.join(d, CFG), (j) => { j.docId = docId; });
+  fs.writeFileSync(path.join(d, 'narration.md'), decl + rd(path.join(d, 'narration.md')).replace(/^\[0\][^\n]*$/m, '[0] ' + turn));
+  return d;
+}
 
 // ---------------------------------------------------------------- 編集アプリ：ファイル ▸ 別の Egatari ファイルを後ろにつなぐ…
 {
@@ -195,6 +205,27 @@ try {
     const why = await page.textContent('#join-refuse');
     ok(code === 'no-source' && /再生専用/.test(why), `editor: a play-only file is refused with a reason (${code}: ${why})`);
     await clickDlg(page, '#dlg-ok');
+    // 同じ名前で役の違う話者：新しい名前を聞く
+    await pick([await pack(speakerDeck('S3', '5f60718a-93a4-45c6-97e8-f90112233445', '@speaker sato novice 佐藤\n\n', '佐藤: 質問です。'), 's3')]);
+    ok(await open(await pack(speakerDeck('S4', '60718a93-a4b5-46d7-88f9-011223344556', '@speaker sato expert 佐藤\n\n', '佐藤: 説明です。'), 's4')), 'editor: a file with a named speaker opens');
+    await page.waitForFunction(() => !window.__APP_TEST.state().building, null, { timeout: scaled(60000) });
+    await clickCommand(page, '#b-join');
+    await clickDlg(page, '#dlg-pick');
+    await page.waitForSelector('#join-speaker', { timeout: scaled(60000) });
+    ok(/「佐藤」（質問する人）.*（説明する人）/.test(await page.textContent('#join-speaker-lead')), 'editor: a speaker with the same name and another role: asks for a new name');
+    await page.fill('#join-speaker', 'Expert');
+    await clickDlg(page, '#dlg-ok');
+    await page.waitForSelector('#join-speaker-why', { timeout: scaled(20000) });
+    await page.fill('#join-speaker', '佐藤（学生）');
+    await clickDlg(page, '#dlg-ok');
+    await page.waitForFunction(() => { const s = window.__APP_TEST.state(); return s.portable && Array.isArray(s.portable.derivedFrom) && !s.building; }, null, { timeout: scaled(60000) });
+    const sn = Buffer.from((await page.evaluate(() => window.__APP_TEST.files()))['narration.md'], 'base64').toString('utf8');
+    ok(sn.startsWith('@speaker sato expert 佐藤\n@speaker sato-2 novice 佐藤（学生）\n') && sn.includes('佐藤（学生）: 質問です。') && sn.includes('佐藤: 説明です。'), 'editor: joined with the new name in the declaration and the turns');
+    page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(e.message));
+    await page.goto(`http://127.0.0.1:${srv.address().port}/`);
+    await page.waitForSelector('#drop');
+    ok(await open(fa), 'editor: a.ega.html opens again');
+    await page.waitForFunction(() => window.__APP_TEST.state().portable && !window.__APP_TEST.state().building, null, { timeout: scaled(60000) });
     // つなぐ：b と c
     const before = (await page.evaluate(() => window.__APP_TEST.state())).portable.docId;
     await pick([fb, fc]);

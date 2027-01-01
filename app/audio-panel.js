@@ -44,7 +44,7 @@ import { quoteJa } from '../kit/core/quote-ja.mjs';
 import { plural } from '../kit/core/plural.mjs';
 import { readAloud, stopReadAloud, readingAloud, readAloudSupported } from './read-aloud.js';
 import { TEXT_NORMALIZE, normalizeTtsText } from '../kit/core/tts-normalize.mjs';
-import { buildJob, planImport, decodeStepAudio, readColabZip, colabUrl, expectedCues, COLAB_LIMITS, stepSpanVoices, localTtsJobs, piecesToParts } from '../kit/core/colab-core.mjs';
+import { buildJob, planImport, decodeStepAudio, readColabZip, colabUrl, expectedCues, COLAB_LIMITS, stepSpanVoices, stepSpeakerVoices, localTtsJobs, piecesToParts, voiceKey } from '../kit/core/colab-core.mjs';
 import { AI_VOICE_LABELS } from './i18n.js';
 import { IRODORI_VOICES, KOKORO_VOICES, KOKORO_MAIN, DEFAULT_VOICES, VOICE_SAMPLES, bundledVoice, spanVoices } from '../lab/tts-voices.mjs';
 
@@ -67,7 +67,7 @@ const STR = {
       localHint: (size) => `初めてのときに音声のモデル（約 ${size}）を取得します`, localGo: (n) => `この PC で作る（${n} ステップ）`, localNone: '音声の要るステップはありません',
       rec: '自分の声で録音する', recBtn: '録音モードを開く (r)', recHint: '台本を大きく出して、キーボードだけで録れます。Space で録音と停止、Enter で次へ',
     },
-    voice: { one: '声', expert: '説明する人の声', novice: '質問する人の声' },
+    voice: { one: '声', expert: '説明する人の声', novice: '質問する人の声', facilitator: '進行する人の声', peer: '対等に話す人の声', of: (n) => n + 'の声' },
     sample: '▶ 試聴', sampleStop: '■ 止める', sampleT: (n) => '「' + n + '」を短く試聴する（事前に作った音声。モデルは読み込みません）', noSample: 'この声には試聴の音声がありません', sampleFail: '試聴できません（配信版のエディタで開いてください）',
     more: 'ほかの声', voiceSaved: (r, n) => r + 'を「' + n + '」にしました（voice.json）。次に AI 音声を作るときから使います', voiceMem: (r, n) => r + 'を「' + n + '」にしました。Egatari ファイルでは、この画面を開いている間だけ覚えます（作った音声の記録には声の名前が残ります）',
     voiceUnknown: (r, n, fb) => '声「' + n + '」はこのエディタでは使えません。既定の声「' + fb + '」で作ります',
@@ -111,7 +111,7 @@ const STR = {
       localHint: (size) => `The first time, the voice model (about ${size}) is downloaded`, localGo: (n) => `Make on this computer (${n} step${n === 1 ? '' : 's'})`, localNone: 'No step needs audio',
       rec: 'Record your own voice', recBtn: 'Open recording mode (r)', recHint: 'Shows the script large; record with the keyboard only. Space starts and stops, Enter goes to the next',
     },
-    voice: { one: 'Voice', expert: 'Voice of the explainer', novice: 'Voice of the questioner' },
+    voice: { one: 'Voice', expert: 'Voice of the explainer', novice: 'Voice of the questioner', facilitator: 'Voice of the facilitator', peer: 'Voice of the peer', of: (n) => 'Voice of ' + n },
     sample: '▶ Preview voice', sampleStop: '■ Stop', sampleT: (n) => 'Play a short preview of “' + n + '” (pre-made audio; no model is loaded)', noSample: 'No preview for this voice', sampleFail: 'Cannot play the preview (open the hosted editor)',
     more: 'More voices', voiceSaved: (r, n) => r + ' set to “' + n + '” (voice.json). Used the next time you make AI voice', voiceMem: (r, n) => r + ' set to “' + n + '”. In an Egatari file this is kept only while this page is open (the audio records keep the voice name)',
     voiceUnknown: (r, n, fb) => 'The voice “' + n + '” isn\'t available in this editor; the default voice “' + fb + '” is used.',
@@ -224,7 +224,7 @@ export function createAudioPanel(o) {
     const lang = ttsLang(v);
     const terms = (o.yomi && o.yomi.terms) || [];
     readKey = v.key;
-    const r = await readAloud(input, lang, { terms, onend: () => { if (readKey === v.key) { readKey = null; if (view && view.key === v.key) draw(view); } } });
+    const r = await readAloud(input, lang, { terms, speakers: (v.segs && v.segs.speakers) || [], onend: () => { if (readKey === v.key) { readKey = null; if (view && view.key === v.key) draw(view); } } });
     if (!r.ok) { readKey = null; readMsg = { key: v.key, text: r.reason === 'no-voice' ? L.readNoVoice(lang) : r.reason === 'no-synth' ? L.readNoSynth : L.readNoText }; }
     if (view && view.key === v.key) draw(view);
     return r;
@@ -294,24 +294,36 @@ export function createAudioPanel(o) {
     let voice = {};
     const vj = (await readJson(ws, 'voice.json')).value;
     if (isObj(vj)) voice = vj;
-    // デッキで話す役（掛け合いなら Expert と Novice）
-    const roles = new Set(['expert']);
-    for (const x of segs) for (const t of x.turns) if (t.role === 'novice') roles.add('novice');
+    // デッキで話す人（声を選ぶ単位）：役（expert・novice）と、名前の付いた話者・facilitator・peer（people：鍵 → {role, name}）。
+    // 宣言した話者だけの教材では、役の声の欄は出さない
+    const roles = new Set(), people = new Map();
+    for (const x of segs) for (const t of x.turns) {
+      const k = voiceKey(t);
+      if (k === 'expert' || k === 'novice') roles.add(k); else if (!people.has(k)) people.set(k, { role: t.role, name: t.speakerName || null });
+    }
+    if (!people.size) roles.add('expert');
+    // 宣言した話者を宣言の順に、その後に facilitator・peer
+    for (const k of [...(segs.speakers || []).map((s) => s.id), 'facilitator', 'peer']) if (people.has(k)) { const p = people.get(k); people.delete(k); people.set(k, p); }
     // 教材全体：ステップごとの記録と古さ（inputHash のない前の記録は、古いかどうか分からないので古いとは数えない）
     const entries = {}, states = {};
     for (const x of segs) {
       const k = keyOf(x), e = own(segments, k) && isObj(segments[k]) ? segments[k] : null;
       if (e) { entries[k] = e; states[k] = k === key && state ? state : await audioState(e, x, null); }
     }
-    return { key, g, seg, segs, entry, state, url, err, override, voice, roles, entries, states, manText: man.text };
+    return { key, g, seg, segs, entry, state, url, err, override, voice, roles, people, entries, states, manText: man.text };
   }
 
   // ---------------------------------------------------------------- 教材全体の状態（A の 1 行。声は描くたびに今の選択で比べる）
   // 役の今の声：1 ファイルの選択 > voice.json の名前（エディタの声にない名前もそのまま。コマンドの自分の参照音声と比べるため）> 既定
+  // 名前の付いた話者と facilitator・peer の声は voice.json の speakers。なければ役の側の声（tts/synth.py と同じ）
+  const isRole = (k) => k === 'expert' || k === 'novice';
+  const sideOf = (v, k) => { const p = v && v.people && v.people.get(k), r = p ? p.role : k; return r === 'novice' || r === 'peer' ? 'novice' : 'expert'; };
+  const rawVoice = (v, k) => { const o = v && v.voice ? (isRole(k) ? v.voice : isObj(v.voice.speakers) ? v.voice.speakers : null) : null; return o && own(o, k) && typeof o[k] === 'string' ? o[k] : null; };
   function wantedVoice(v, role) {
     const eng = engineOf(v);
     if (own(voiceMem, role) && bundledVoice(eng, voiceMem[role])) return bundledVoice(eng, voiceMem[role]);
-    const raw = v && v.voice && typeof v.voice[role] === 'string' ? v.voice[role] : null;
+    const raw = rawVoice(v, role);
+    if (raw === null && !isRole(role)) return wantedVoice(v, sideOf(v, role));
     return raw !== null ? (bundledVoice(eng, raw) || raw) : DEFAULT_VOICES[eng][role];
   }
   // AI 音声の記録が前の声で作ったものか（recipe.voice のない記録・dry-run は分からないので数えない）
@@ -319,7 +331,8 @@ export function createAudioPanel(o) {
     if (!isObj(e) || (e.kind || 'tts') !== 'tts') return false;
     const r = e.recipe;
     if (!isObj(r) || !isObj(r.voice) || r.engine === 'dry-run' || e.engine === 'dry-run') return false;
-    return ['expert', 'novice'].some((role) => typeof r.voice[role] === 'string' && r.voice[role] !== wantedVoice(v, role));
+    return ['expert', 'novice'].some((role) => typeof r.voice[role] === 'string' && r.voice[role] !== wantedVoice(v, role))
+      || (isObj(r.speakers) && Object.keys(r.speakers).some((k) => v.people && v.people.has(k) && r.speakers[k] !== wantedVoice(v, k)));
   }
   function summary(v) {
     const keys = (v.segs || []).map(keyOf), E = v.entries || {}, S = v.states || {};
@@ -645,16 +658,21 @@ export function createAudioPanel(o) {
   const engineOf = (v = view) => (/^ja\b/i.test(ttsLang(v)) ? 'irodori' : 'kokoro');
   // 役の声：1 ファイルの選択 > voice.json（エディタの AI 音声に入っている名前なら）> 既定。unknown：voice.json の入っていない名前
   function voiceOf(v, role) {
-    const eng = engineOf(v), def = DEFAULT_VOICES[eng][role];
+    const eng = engineOf(v);
     if (own(voiceMem, role) && bundledVoice(eng, voiceMem[role])) return { name: bundledVoice(eng, voiceMem[role]), unknown: null };
-    const raw = v && v.voice && typeof v.voice[role] === 'string' ? v.voice[role] : null;
+    const raw = rawVoice(v, role), def = isRole(role) ? DEFAULT_VOICES[eng][role] : voiceOf(v, sideOf(v, role)).name;
     if (raw === null) return { name: def, unknown: null };
     const b = bundledVoice(eng, raw);
     return b ? { name: b, unknown: null } : { name: def, unknown: raw };
   }
-  const roleLabel = (v, role) => ((v.roles || new Set()).has('novice') ? L.voice[role] : L.voice.one);
+  const voicesOf = (v) => Object.fromEntries(['expert', 'novice', ...((v && v.people) || new Map()).keys()].map((k) => [k, voiceOf(v, k).name]));
+  const roleLabel = (v, role) => {
+    const p = v.people && v.people.get(role);
+    if (p) return p.name ? L.voice.of(p.name) : L.voice[role];
+    return (v.roles || new Set()).has('novice') || (v.people && v.people.size) ? L.voice[role] : L.voice.one;
+  };
   function drawVoices(v, parent) {
-    const eng = engineOf(v), roles = [...(v.roles || new Set(['expert']))].filter((r) => r === 'expert' || r === 'novice');
+    const eng = engineOf(v), roles = [...['expert', 'novice'].filter((r) => (v.roles || new Set(['expert'])).has(r)), ...((v.people || new Map()).keys())];
     const grid = h('div', { cls: 'dv-voices', id: 'dev-audio-voices' });
     const warns = [];
     for (const role of roles) {
@@ -703,7 +721,8 @@ export function createAudioPanel(o) {
     try {
       const vj = await readJson(ws, 'voice.json');
       if (vj.bad) throw new Error('voice.json is not JSON');
-      const next = { ...(isObj(vj.value) ? vj.value : {}), [role]: name };
+      const now = isObj(vj.value) ? vj.value : {};
+      const next = isRole(role) ? { ...now, [role]: name } : { ...now, speakers: { ...(isObj(now.speakers) ? now.speakers : {}), [role]: name } };
       if (!live()) return;
       if (vj.text !== null) await ws.backup('voice.json', { max: READ_LIMITS.json });
       if (!live()) return;
@@ -811,7 +830,7 @@ export function createAudioPanel(o) {
       if (!seg) throw new Error(L.noSeg);
       const ja = /^ja\b/i.test(lang);
       // 声：選んだ声か voice.json の声。エディタの AI 音声に入っていない名前は、板で知らせたとおり既定の声にする（日本語も英語も同じ。#19）
-      const voices = { expert: voiceOf(vw, 'expert').name, novice: voiceOf(vw, 'novice').name };
+      const voices = voicesOf(vw);
       // 言語の区切り {lang:en|…}（format spec §8.2）の声：tts/synth.py と同じ順で選ぶ（voice.json の voices > 参照音声 <名前>_<言語> > 台本の声）
       const sv = spanVoices(engineOf(vw), spanLangs(seg), lang, voices, vw.voice && isObj(vw.voice.voices) ? vw.voice.voices : null);
       // 合成の直前だけ前処理する（normalizeTtsText。ttsParts と inputHash は変えない。format spec §5.4）
@@ -821,7 +840,8 @@ export function createAudioPanel(o) {
       let done = 0, recipe = null, voiceMap = {};
       for (const [i, j] of jobs.entries()) {
         if (!j.text.trim()) { pcms[i] = new Float32Array(0); done++; continue; }
-        const r = await o.tts.synth({ lang, text: j.text, role: j.role, voices: j.span ? { ...voices, [j.role]: j.span } : voices, onProgress: (f, lab) => {
+        const who = j.who || j.role, side = sideOf(vw, who);   // エンジンに渡す役は expert・novice だけ。声は話者のもの
+        const r = await o.tts.synth({ lang, text: j.text, role: side, voices: { ...voices, [side]: j.span || voices[who] }, onProgress: (f, lab) => {
           const p = prog(); if (p) { p.hidden = false; p.firstChild.style.width = (100 * Math.max(0, Math.min(1, (done + f) / jobs.length))).toFixed(1) + '%'; }
           if (lab) { busyMsg = lab; const m = msgEl(); if (m) { m.className = 'dev-msg dv-ok'; m.textContent = (label ? label + ' ' : '') + lab; } }
         } });
@@ -830,8 +850,8 @@ export function createAudioPanel(o) {
         pcms[i] = line.pcm;
         recipe = recipe || r.recipe;
         // 行ごとの話者の声をまとめる。区切りの声で読んだ片は recipe.voices に書くので、その役の台本の声（tts/synth.py の recipe.voice と同じ）を入れる
-        if (j.span) { if (!own(voiceMap, j.role)) voiceMap = { ...voiceMap, [j.role]: voices[j.role] }; }
-        else if (r.recipe && r.recipe.voice && typeof r.recipe.voice === 'object') voiceMap = { ...voiceMap, ...r.recipe.voice };
+        if (j.span) { if (!own(voiceMap, who)) voiceMap = { ...voiceMap, [who]: voices[who] }; }
+        else if (r.recipe && isObj(r.recipe.voice) && own(r.recipe.voice, side)) voiceMap = { ...voiceMap, [who]: r.recipe.voice[side] };
         done++;
       }
       const joined = joinParts(piecesToParts(seg, jobs, pcms));
@@ -839,10 +859,14 @@ export function createAudioPanel(o) {
       if (!recipe) throw Object.assign(new Error(L.empty), { code: 'audio-empty' });
       // recipe（format spec §5.2）：エンジン・モデル・声（話す役の公開の名前だけ）・シード・読み辞書の hash・後処理の版
       const rc = { engine: String(recipe.engine), model: String(recipe.model), voice: {}, seed: Number.isInteger(recipe.seed) ? recipe.seed : null, dictionary: ja && o.yomi ? o.yomi.sha256 : null, processing: PROCESSING, textNormalize: TEXT_NORMALIZE };
-      for (const [role, name] of Object.entries(voiceMap)) if ((role === 'expert' || role === 'novice') && seg.turns.some((t) => t.role === role) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(String(name))) rc.voice[role] = String(name);
+      for (const [role, name] of Object.entries(voiceMap)) if (seg.turns.some((t) => voiceKey(t) === role) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(String(name))) {
+        if (isRole(role)) rc.voice[role] = String(name); else rc.speakers = { ...(rc.speakers || {}), [role]: String(name) };   // 名前の付いた話者・facilitator・peer（1.2 §5.2）
+      }
       // recipe.voices（§5.2）：区切りの言語の声（tts/synth.py と同じく、この段階の言語・話す役の分だけ）。区切りのない段階には付けない
       const rv = stepSpanVoices(seg, sv);
       if (rv) rc.voices = rv;
+      const pv = stepSpeakerVoices(seg, sv);
+      if (pv) rc.speakerVoices = pv;
       const take = await addTake(key, { kind: 'tts', pcm: joined.pcm, sr: 44100, dur: joined.dur, cues: joined.cues, turns: joined.turns, recipe: rc, inputHash: hash, gainDb: 0, at: Date.now() });
       busyMsg = null;
       stopWait();
@@ -887,7 +911,7 @@ export function createAudioPanel(o) {
     try {
       const narr = await ws.readText('narration.md', { max: READ_LIMITS.narration });
       const segs = parseNarration(narr || '');
-      const voices = { expert: voiceOf(v, 'expert').name, novice: voiceOf(v, 'novice').name };
+      const voices = voicesOf(v);
       // 言語の区切りの声（この PC で作るときと同じ選び方。区切りのない段階の job は今までと同じ）
       const sv = spanVoices(engineOf(v), [...new Set(segs.flatMap(spanLangs))].sort(), ttsLang(v), voices, v.voice && isObj(v.voice.voices) ? v.voice.voices : null);
       const job = await buildJob({ segs, docId: await o.colab.docId(), title: o.colab.title ? await o.colab.title() : null, lang: ttsLang(v), voices, yomi: o.yomi || null, version: o.colab.version || '0', keys, spanVoices: sv });

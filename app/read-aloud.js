@@ -26,7 +26,7 @@ export async function readAloud(input, lang, opts = {}) {
   const turns = spokenTurns(typeof input === 'string' ? [{ role: 'expert', raw: input }] : input, { lang, terms: opts.terms || [], applyYomi, normalize: normalizeTtsText });
   if (!turns.length) return { ok: false, reason: 'no-text' };
   await whenVoices(e.synth, 1500);
-  const r = reader.speak(turns, lang, { onend: opts.onend });
+  const r = reader.speak(turns, lang, { onend: opts.onend, speakers: opts.speakers });
   return r.ok ? { ok: true, voices: { expert: r.voices.expert.name, novice: r.voices.novice.name } } : { ok: false, reason: r.reason };
 }
 export function stopReadAloud() { return reader ? reader.cancel() : false; }

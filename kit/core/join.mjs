@@ -1,5 +1,5 @@
 // Egatari ファイルを順につなぐ（handoff #132、最小の版）。Node にもブラウザにも依存しない（純粋な ESM）。読み書きはしない
-//   joinFolders(parts, {rand, at}) → {files: {rel: Uint8Array}, identity: {docId, derivedFrom}, warnings: [英語の文], notes: [{code, file, …}]}
+//   await joinFolders(parts, {rand, at, speakerNames}) → {files: {rel: Uint8Array}, identity: {docId, derivedFrom}, warnings: [英語の文], notes: [{code, file, …}]}
 //     notes の code：'theme'（from・to）・'mode'（from・to）・'setting'（key：offer・primary・completion）・'voice'・'style'・'part-version'（lib・from・to）・'cast'（キャラクターが先頭のファイルと違う）
 //     parts：[{name, files: {rel: Uint8Array}, index}]。files は 1 ファイルを展開した作業フォルダ（tools/portable.mjs の unpack と同じ中身。
 //       deck.html・narration.md・egatari.json・audio/manifest.json・timeline.json・図や画像・添付…）、index はその索引（readPortable の index）。
@@ -8,6 +8,8 @@
 //     'no-source'（原稿がない。呼ぶ側が readPortable の no-source をこれにする）・'article'（本文を持つ）・'lang'（html lang が違う）・
 //     'license'（license が違う。ないものは「なし」として比べる）・'same-doc'（同じ docId が 2 回）・'catalogue'（パーツ集の世代が違う）・
 //     'macro'（同じ名前の数式のマクロの定義が違う）・'attachment'（同じ名前で中身の違う添付）・'local-part'（同じ名前で中身の違う手元のパーツ・テーマ）・
+//     'speakers'（話者の宣言の誤り）・'speaker-name'（同じ名前の話者が前のファイルにいて、役が違う。details：file・index・id・name・role・have・why。
+//       speakerNames {"<index>:<id>": 新しい名前} を渡してやり直す）・
 //     'too-few'（2 つ未満）・'bad-deck'（スライドを読めない）
 //   決まり（handoff #132、規格化）：
 //     - 結果は新しい docId。derivedFrom は元のファイルの {docId, sourceSha256} を順に並べた配列（§3.6.1）。元のファイル自身の derivedFrom は持ち込まない
@@ -20,14 +22,17 @@
 //       srcset・xlink:href・style の url()、{{FIG:…}}・{{JSON:…}}・INCLUDE と、足した <style> の url() を書き換える。同じ中身なら 1 つにする
 //     - 足す側の <style> と <script type="text/x-tex-macros"> は <head> の終わりに足す（<style> は知らせる：ほかのスライドにも効く）。macros.tex も同じく
 //       <script type="text/x-tex-macros"> にして足す。同じ名前のマクロの定義が違えば断る
+//     - 名前の付いた話者（format spec 1.2 §8.2）：名前と役が同じなら 1 人にまとめ、先にある id にする。id だけが重なる別の人には新しい id を付ける。
+//       発言は名前で書かれているので台本の字は変わらないが、id は inputHash に入る：つなぐ前に古くなかった音声は inputHash と recipe の id を新しくする。
+//       古かった音声は古いままにする。足した話者の声（voice.json の speakers）は持ち込む
 //     - 権利：license は同じであること。copyright・attribution は違うものを元の順に「; 」でつなぐ。creators は和（元の順、重なりを除く）。edits は元の順に並べる
 //     - パーツの固定（egatari.json の components）：同じライブラリの版が違えば、2.0 は両方を（配列）、1.x は新しい版にそろえて知らせる
 import { parse } from 'parse5';
 import { analyzeSlideIds, readMacros } from './build-core.mjs';
 import { slideChunks } from './slide-ops.mjs';
-import { newSlideId, parseHeading } from './narration-parse.mjs';
-import { splitKey } from './narration-core.mjs';
-import { newDocId, parseJsonStrict, sameJson } from './portable.mjs';
+import { newSlideId, parseHeading, parseNarration, isSpeakerLine, parseSpeakerLine, speakerError, speakerKeys } from './narration-parse.mjs';
+import { splitKey, renameSpeaker } from './narration-core.mjs';
+import { newDocId, parseJsonStrict, sameJson, inputHash } from './portable.mjs';
 import { FORMAT } from './format.mjs';
 
 export class JoinError extends Error {
@@ -169,7 +174,7 @@ const renameStepKey = (k, slide) => { const [s, st] = splitKey(k); return slide.
 const renameKeys = (o, slide) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k.includes(':') ? renameStepKey(k, slide) : (slide.get(k) || k), v]));
 
 // ---------------------------------------------------------------- 本体
-export function joinFolders(parts, { rand, at = null } = {}) {
+export async function joinFolders(parts, { rand, at = null, speakerNames = {} } = {}) {
   if (!Array.isArray(parts) || parts.length < 2) throw new JoinError('too-few', 'choose two or more Egatari files to join');
   const warnings = [], notes = [];
   // 知らせ：warnings は英語の文（CLI）、notes は {code, file, ...}（編集アプリが自分の言葉にする）
@@ -202,6 +207,36 @@ export function joinFolders(parts, { rand, at = null } = {}) {
   // 数式のマクロ：名前ごとの定義を合わせる
   const macroText = (p, d) => [text(p.files['macros.tex']) || '', ...d.macros].join('\n');
   const macros = { ...readMacros(macroText(parts[0], decks[0])) };
+  // 名前の付いた話者：ファイルごとの台本と、足す話者。people は先頭のファイルの宣言から始める
+  const narrs = parts.map((p) => text(p.files['narration.md']) || '');
+  const people = [], newPeople = [], idOf = parts.map(() => new Map());
+  narrs.forEach((t, i) => {
+    const err = speakerError(parseNarration(t));
+    if (err) throw new JoinError('speakers', `${parts[i].name}: ${err}`, { file: parts[i].name });
+    for (const s of parseNarration(t).speakers) {
+      const key = `${i}:${s.id}`;
+      let name = s.name, clash = people.find((x) => x.name === name);
+      if (i > 0 && Object.hasOwn(speakerNames, key)) {
+        const refuse = (why) => { throw new JoinError('speaker-name', `${parts[i].name}: the speaker "${s.name}" cannot be renamed to "${speakerNames[key]}" (${why})`, { file: parts[i].name, index: i, id: s.id, name: s.name, role: s.role, have: clash ? clash.role : s.role, why }); };
+        const r = renameSpeaker(narrs[i], s.id, String(speakerNames[key]));
+        if (r.problem) refuse(r.problem);
+        narrs[i] = r.text;
+        name = parseNarration(r.text).speakers.find((x) => x.id === s.id).name;
+        clash = people.find((x) => x.name === name);
+        if (clash && clash.role !== s.role) refuse('dupName');
+      }
+      if (clash && clash.role !== s.role) throw new JoinError('speaker-name', `${parts[i].name}: the speaker "${name}" (${s.role}) has the same name as a speaker of an earlier file with another role (${clash.role}); rename one of them first`, { file: parts[i].name, index: i, id: s.id, name, role: s.role, have: clash.role, why: null });
+      if (clash) { idOf[i].set(s.id, clash.id); continue; }
+      const used = new Set([...people.map((x) => x.id), ...parseNarration(narrs[i]).speakers.filter((x) => x.id !== s.id).map((x) => x.id)]);
+      let id = s.id;
+      for (let k = 2; used.has(id); k++) id = `${s.id.slice(0, 31 - String(k).length)}-${k}`;
+      idOf[i].set(s.id, id);
+      people.push({ id, name, role: s.role, file: i, was: s.id });
+      if (i > 0) newPeople.push(people[people.length - 1]);
+    }
+  });
+  const slideRen = [];
+  const audioFix = [];   // 足したファイルの音声の記録（つないだ後の台本ができてから、古さを保って直す）
   // 名前空間：スライドの id・要素の id（文書で 1 つ）
   const taken = new Set([...decks[0].ids.docIds.keys(), ...decks[0].slides.map((s) => s.key)]);
   const files = {};
@@ -282,6 +317,7 @@ export function joinFolders(parts, { rand, at = null } = {}) {
       if (isAsset(rel)) path.set(rel, to);
       else if (rel.startsWith('audio/')) path.set(rel, to);
     }
+    slideRen[i] = slide;
     const off = slidesBefore;
     const ren = { slide, el, path, num: (k) => k + off };
     // スライド：入れる場所にまとめて入れる（ループの後）
@@ -298,7 +334,7 @@ export function joinFolders(parts, { rand, at = null } = {}) {
     if (mtex && mtex.trim()) tail.push(`<script type="text/x-tex-macros">\n${mtex.replace(/<\/script/gi, '<\\/script')}\n</script>`);
     for (const m of d.macros) tail.push(m);
     // 台本
-    const ns = narrationSections(text(p.files['narration.md']) || '', ren);
+    const ns = narrationSections(narrs[i], ren);
     if (ns.length) addedNarr.push(ns);
     // 音声の記録・timeline・comments
     const mf = parseJsonStrict(text(p.files['audio/manifest.json']) || '{"segments":{}}');
@@ -306,6 +342,7 @@ export function joinFolders(parts, { rand, at = null } = {}) {
       const rec = { ...v };
       if (typeof rec.file === 'string' && path.has('audio/' + rec.file)) rec.file = path.get('audio/' + rec.file).slice(6);
       manifest.segments[renameStepKey(k, slide)] = rec;
+      audioFix.push({ i, key: k, to: renameStepKey(k, slide), rec });
     }
     Object.assign(timeline, renameKeys(parseJsonStrict(text(p.files['timeline.json']) || '{}'), slide));
     for (const x of parseJsonStrict(text(p.files['comments.json']) || '[]')) comments.push(typeof x.key === 'string' ? { ...x, key: renameStepKey(x.key, slide) } : x);
@@ -358,6 +395,45 @@ export function joinFolders(parts, { rand, at = null } = {}) {
     const lines = addedNarr.flatMap((ns) => [...ns, '']);
     if (ins === narrOut.length) { while (lines.length && !lines[lines.length - 1].trim()) lines.pop(); narrOut.push(...(narrOut.length ? [''] : []), ...lines); }
     else narrOut.splice(ins, 0, ...lines);
+  }
+  // 足した話者の宣言：先頭のファイルの最後の宣言の次（なければ台本の初め）に
+  if (newPeople.length) {
+    const top = narrOut.findIndex((l) => /^##\s/.test(l));
+    let at = -1;
+    for (let j = 0, have = []; j < (top < 0 ? narrOut.length : top); j++) {
+      const s = isSpeakerLine(narrOut[j]) ? parseSpeakerLine(narrOut[j], have).speaker : null;
+      if (s && people.some((x) => x.file === 0 && x.id === s.id)) { have = [...have, s]; at = j; }
+    }
+    narrOut.splice(at + 1, 0, ...newPeople.map((s) => `@speaker ${s.id} ${s.role} ${s.name}`), ...(at < 0 ? [''] : []));
+  }
+  // 音声の古さを保つ（§5.4・§8.2 Joining documents）：話者の id だけが変わったステップ
+  const stepMap = (segs) => new Map(segs.map((s) => [`${s.slideKey}:${s.stepKey}`, s]));
+  const joined = stepMap(parseNarration(narrOut.join('\n'))), own0 = narrs.map((t) => stepMap(parseNarration(t)));
+  const said = (seg, ids) => JSON.stringify(seg.turns.map((t) => [t.role, t.speaker ? (ids && ids.get(t.speaker)) || t.speaker : null, t.raw]));
+  const moved = (o, ids) => Object.fromEntries(Object.entries(o).map(([k, v]) => [ids.get(k) || k, v]));
+  for (const { i, key, to, rec } of audioFix) {
+    const was = own0[i].get(key), now = joined.get(to), ids = idOf[i];
+    if (!was || !now || said(was, ids) !== said(now) || !speakerKeys(was).some((k) => ids.has(k) && ids.get(k) !== k)) continue;
+    const h0 = await inputHash(was), h1 = await inputHash(now);
+    if (rec.inputHash === h0) {
+      rec.inputHash = h1;
+      if (rec.recipe && (rec.recipe.speakers || rec.recipe.speakerVoices)) rec.recipe = { ...rec.recipe,
+        ...(rec.recipe.speakers ? { speakers: moved(rec.recipe.speakers, ids) } : {}),
+        ...(rec.recipe.speakerVoices ? { speakerVoices: Object.fromEntries(Object.entries(rec.recipe.speakerVoices).map(([l, o]) => [l, moved(o, ids)])) } : {}) };
+    } else if (rec.inputHash === h1) rec.inputHash = h0;   // 古かった音声が、付け直した id でたまたま今の台本に合う：古いままにする
+  }
+  // ほかのファイルの話者の名前と同じ字で始まる行は、その人の発言になる：知らせる
+  parts.forEach((p, i) => {
+    const steps = [...own0[i]].filter(([k, s]) => { const now = joined.get(slideRen[i] ? renameStepKey(k, slideRen[i]) : k); return now && said(s, idOf[i]) !== said(now); }).map(([k]) => k);
+    if (steps.length) note('speaker-text', p.name, { n: steps.length, steps }, `${steps.length} step(s) have a line that starts with the name of a speaker of another file and now count as that speaker's words: ${steps.join(', ')}`);
+  });
+  // 足した話者の声
+  const voiceOf = (p) => { try { const v = JSON.parse(text(p.files['voice.json']) || 'null'); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; } };
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const addVoice = newPeople.map((s) => [s.id, obj(obj(voiceOf(parts[s.file])).speakers)[s.was]]).filter(([, v]) => typeof v === 'string');
+  if (addVoice.length && (!files['voice.json'] || voiceOf(parts[0]))) {
+    const v = voiceOf(parts[0]) || {};
+    files['voice.json'] = TE.encode(JSON.stringify({ ...v, speakers: { ...obj(v.speakers), ...Object.fromEntries(addVoice) } }, null, 2) + '\n');
   }
   // 中身が最初に現れる順（先頭に入れたなら、足したファイルが先）
   const order = pos === 0 ? [...parts.keys()].slice(1).concat([0]) : [...parts.keys()];

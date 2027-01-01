@@ -101,7 +101,7 @@ await ok('仕様の見本：recipe.speakers の形、正しくない話者の一
   assert.equal(errs(() => {}), 0);
   assert.equal(errs(rec({ speakers: { yu: 'alice', peer: 'bob' }, speakerVoices: { en: { yu: 'alice_en' } } })), 0);
   assert.equal(errs(rec({ speakers: { expert: 'bob' } })), 1);
-  assert.equal(errs(rec({ speakers: { yu: '/Users/x/a.wav' } })), 1);
+  assert.equal(errs(rec({ speakers: { yu: '/srv/x/a.wav' } })), 1);
   assert.equal(errs((c) => { c.metadata.speakers[0].name = 'a:b'; }), 1);
   assert.equal(errs((c) => { c.metadata.speakers[1].id = 'okawa'; }), 1);
 });

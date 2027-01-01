@@ -828,6 +828,48 @@ ok('local AI voice (localTtsJobs/piecesToParts): narration without spans gives t
   assert.deepEqual(parts.map((t) => t.map((p) => [...p])), [[[1, 2, 3, 4, 5], [6]], [[7]]]);
   assert.deepEqual(localTtsJobs(seg, { ja: true, terms }).map((j) => j.span), [null, null, null, null, null], 'no span voices: the script voice');
 });
+// ---- 名前の付いた話者（format spec 1.2 §8.2・§5.2）
+const PEOPLE = parseNarration('@speaker okawa expert 大川\n@speaker yu novice ユウ\n\n## S\n[0] 大川: 一。{lang:en|One.}\n    ユウ: 二。\n    Peer: 三。\n    Novice: 四。{lang:en|Four.}\n');
+const peopleJob = () => { const voices = { expert: 'bob', novice: 'alice', okawa: 'alice', yu: 'bob' }; return buildJob({ segs: PEOPLE, docId: 'doc-p', lang: 'ja', voices, yomi, version: '0.4.3', spanVoices: spanVoices('irodori', ['en'], 'ja', { ...voices, peer: 'alice' }) }); };
+const PEOPLE_RECIPE = { voice: { novice: 'alice' }, speakers: { okawa: 'alice', yu: 'bob', peer: 'alice' }, voices: { en: { novice: 'alice_en' } }, speakerVoices: { en: { okawa: 'alice_en', peer: 'alice_en', yu: 'bob_en' } } };
+const pickRecipe = (r) => ({ voice: r.voice, speakers: r.speakers, voices: r.voices, speakerVoices: r.speakerVoices });
+ok('speakers: the job carries each speaker and voice; recipe.speakers and speakerVoices come back; malformed ones skip the record', async () => {
+  const job = await peopleJob();
+  assert.deepEqual(job.steps[0].turns.map((t) => [t.role, t.speaker, t.voice]), [['expert', 'okawa', 'alice'], ['novice', 'yu', 'bob'], ['novice', 'peer', 'alice'], ['novice', undefined, 'alice']]);
+  const plan = await planImport({ zip: await readColabZip(await colabZip(job)), segs: PEOPLE, docId: 'doc-p', yomi });
+  assert.deepEqual(pickRecipe(plan.applied[0].rec.recipe), PEOPLE_RECIPE);
+  for (const [k, bad] of [['speakers', { expert: 'bob' }], ['speakers', { yu: '../x' }], ['speakers', ['bob']], ['speakerVoices', { 'en us': { yu: 'bob' } }], ['speakerVoices', { en: 'bob' }]]) {
+    const p = await planImport({ zip: await readColabZip(await colabZip(job, { mutate: (r) => { r.steps['S:0'].recipe[k] = bad; } })), segs: PEOPLE, docId: 'doc-p', yomi });
+    assert.equal(p.applied.length, 0, JSON.stringify(bad));
+  }
+});
+ok('python: each speaker is read with their own voice and recorded; a malformed speaker is refused', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'colab-speakers-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'job.json'), JSON.stringify(await peopleJob()));
+    const out = pyRun(`
+import json, sys
+sys.path.insert(0, ${JSON.stringify(path.join(ROOT, 'colab'))})
+import egatari_tts as E
+calls = []
+def synth(text, voice, role, lang):
+    calls.append([text, voice]); return E.dry_run_synth(text, voice, role, lang)
+load = lambda: json.load(open(${JSON.stringify(path.join(dir, 'job.json'))}, encoding="utf-8"))
+open(${JSON.stringify(path.join(dir, 'out.zip'))}, "wb").write(E.run_job(load(), synth))
+print(json.dumps(calls, ensure_ascii=False))
+for bad in [lambda s: s["turns"][0].__setitem__("speaker", "expert"), lambda s: s["turns"][0].__setitem__("speaker", 1), lambda s: s.__setitem__("speakerVoices", {"en": "bob"})]:
+    j = load(); bad(j["steps"][0])
+    try:
+        E.validate_job(j); raise SystemExit("no raise")
+    except E.JobError:
+        pass
+`, dir);
+    if (out === null) return;
+    assert.deepEqual(JSON.parse(out.trim().split('\n').pop()).map((x) => x[1]), ['alice', 'alice_en', 'bob', 'alice', 'alice', 'alice_en']);
+    const plan = await planImport({ zip: await readColabZip(new Uint8Array(fs.readFileSync(path.join(dir, 'out.zip')))), segs: PEOPLE, docId: 'doc-p', yomi });
+    assert.deepEqual(pickRecipe(plan.applied[0].rec.recipe), PEOPLE_RECIPE);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
 ok('python: a span is read with the step voices and joined without a gap; recipe.voices is written; not with your own reference voice; malformed spans/voices are refused', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'colab-span-'));
   try {

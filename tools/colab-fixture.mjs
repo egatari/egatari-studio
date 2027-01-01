@@ -24,10 +24,10 @@ export async function colabZip(job, { docId = job.docId, title = job.title ?? nu
     const j = joinParts(turns);
     const wav = encodeWav(j.pcm, 44100), name = `audio/tts_${(await sha256Hex(wav)).slice(0, 16)}.wav`;
     if (!files.some(([n]) => n === name)) files.push([name, wav]);
-    const voice = {};
-    for (const t of st.turns) if (!(t.role in voice)) voice[t.role] = t.voice;
+    const voice = {}, speakers = {};
+    for (const t of st.turns) { const o = t.speaker ? speakers : voice, k = t.speaker || t.role; if (!(k in o)) o[k] = t.voice; }
     steps[st.key] = { file: name, dur: j.dur, cues: j.cues, kind: 'tts', sync: 'auto', inputHash: st.inputHash,
-      recipe: { engine: 'dry-run', model: 'dry-run', voice, seed: null, dictionary: job.recipe.dictionary, processing: PROCESSING + '+colab1', ...(st.voices ? { voices: st.voices } : {}) } };
+      recipe: { engine: 'dry-run', model: 'dry-run', voice, seed: null, dictionary: job.recipe.dictionary, processing: PROCESSING + '+colab1', ...(st.voices ? { voices: st.voices } : {}), ...(Object.keys(speakers).length ? { speakers } : {}), ...(st.speakerVoices ? { speakerVoices: st.speakerVoices } : {}) } };
   }
   const records = { egatari: 'tts-records', v: 1, docId, ...(title ? { title } : {}), generator, steps };
   const entries = [['records.json', new TextEncoder().encode(JSON.stringify(records, null, 1) + '\n')], ...files];

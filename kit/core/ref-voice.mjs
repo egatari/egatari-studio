@@ -3,7 +3,7 @@
 // node: も fs も使わない（Node とブラウザの編集アプリが共有する。読み書きは渡された env を通す）
 //
 //   referenceVoices(env, deckDir, {refDir?})  → [{abs, rel, size, load()}]：作業フォルダの中にある参照音声
-//     voice.json の expert・novice（tts/synth.py と同じ読み方）：パス（/ を含むか .wav で終わる。相対なら作業フォルダから）はそのファイル。
+//     voice.json の expert・novice・speakers の声（tts/synth.py と同じ読み方）：パス（/ を含むか .wav で終わる。相対なら作業フォルダから）はそのファイル。
 //     名前（bob）は <refDir>/<名前>.wav と <名前>_<言語>.wav（refDir は IRODORI_REF_DIR。コマンドだけ）。役がなければ既定の名前（bob・alice）。
 //     作業フォルダの外のものは数えない（そもそも組み立ても書き出しも読まない）
 //   matchReference(refs, rel, bytes?)        → 当たった参照音声（場所が同じか、中身のバイトが同じ）か null
@@ -25,9 +25,11 @@ export function referenceVoices(env, deckDir, opts = {}) {
   const roles = {};
   for (const [k, v] of Object.entries(vj)) if ((k.toLowerCase() === 'expert' || k.toLowerCase() === 'novice') && typeof v === 'string' && v.trim()) roles[k.toLowerCase()] = v.trim();
   for (const r of Object.keys(DEFAULT_NAMES)) if (!roles[r]) roles[r] = DEFAULT_NAMES[r];
+  // 名前の付いた話者と facilitator・peer の声（voice.json の speakers）も同じ読み方
+  const people = vj.speakers && typeof vj.speakers === 'object' && !Array.isArray(vj.speakers) ? Object.values(vj.speakers).filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim()) : [];
   const cands = new Set();
   const refDir = typeof opts.refDir === 'string' && opts.refDir ? P.resolve(root, opts.refDir) : null;
-  for (const v of Object.values(roles)) {
+  for (const v of [...Object.values(roles), ...people]) {
     if (isPathForm(v)) {
       if (/^~/.test(v)) continue;   // 家のフォルダ：作業フォルダの外
       cands.add(P.resolve(root, v));
