@@ -27,6 +27,7 @@ import { readPortable } from '../kit/core/portable.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { clickDlg, clickCommand, clickShows, clickUntil } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
+import { watchdog } from './page-watchdog.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const work = path.resolve(process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'egatari-file-info-')));
@@ -35,49 +36,12 @@ const DIST = path.join(work, 'dist');
 const CFG = FORMAT.CONFIG_FILE;
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ok   ' : '  FAIL ') + msg); if (!cond) fails++; };
-// 見張り：場面が ms を過ぎても終わらなければ、ページの JavaScript を CDP で止めて、そのときの呼び出しの並びを出し、すぐ落とす。
-// lic-only-bare で Esc を押したところでページが応えなくなり、900 秒の打ち切りまで止まったことが Linux の CI で 3 回（45886650827・45908107887・45915635439）。
-// Playwright の keyboard.press と page.evaluate には時間切れがないので、時間切れは外から見る
-// cdp は場面の始めに開いて Debugger を有効にしておく（ページが止まってから開く・有効にするのでは届かない。手元で確かめた）
+// 見張り（page-watchdog.mjs）が出す「最後に始めた手順」と、本体の様子
 let lastStep = '';   // 見張りが出す「最後に始めた手順」
 const stepNote = (s) => { lastStep = `${s} (${new Date().toISOString().slice(11, 19)})`; };
-function watchdog(cdp, page, what, ms, consoleTail = () => []) {
-  const timer = setTimeout(async () => {
-    console.log(`  FAIL ${what}: still running after ${ms / 1000} s; the page's JavaScript at that moment:`);
-    try {
-      const paused = new Promise((resolve) => cdp.once('Debugger.paused', resolve));
-      await cdp.send('Debugger.pause');
-      const ev = await Promise.race([paused, new Promise((r) => setTimeout(() => r(null), 10000))]);
-      if (!ev) console.log('       (no JavaScript ran within 10 s: the page is not stuck in a script)');
-      else {
-        for (const f of ev.callFrames.slice(0, 15)) {
-          const { scriptId, lineNumber, columnNumber } = f.location;
-          let line = '';
-          try { const src = (await cdp.send('Debugger.getScriptSource', { scriptId })).scriptSource.split('\n')[lineNumber] || ''; line = src.slice(Math.max(0, columnNumber - 80), columnNumber + 80); } catch { /* 読めない */ }
-          console.log(`       at ${f.functionName || '(anonymous)'} ${(f.url || '').split('/').pop()}:${lineNumber + 1}:${columnNumber + 1}  ${line.replace(/\s+/g, ' ')}`);
-        }
-      }
-    } catch (e) { console.log('       (CDP failed: ' + e.message + ')'); }
-    console.log('       last step: ' + (lastStep || '(none)'));
-    // 止めた JavaScript を戻して、本体の様子（CDP から直接。Playwright の evaluate は止まることがある）と、どの frame が応えるかを見る
-    try {
-      await cdp.send('Debugger.resume').catch(() => {});
-      const r = await Promise.race([cdp.send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const d = document.getElementById('dlg'), a = document.activeElement;
+const PAGE_STATE = `(() => { const d = document.getElementById('dlg'), a = document.activeElement;
         return { dialog: d && d.open ? document.getElementById('dlg-title').textContent : null, buttons: d && d.open ? [...d.querySelectorAll('#dlg-buttons button')].map((b) => b.id) : [],
-          active: a ? (a.id || a.tagName) + (a.tagName === 'IFRAME' ? ' ' + (a.title || a.name || '') : '') : null, hasFocus: document.hasFocus(), dirty: !!(window.__APP_TEST && window.__APP_TEST.state().portable && window.__APP_TEST.state().portable.dirty) }; })()` }),
-        new Promise((r) => setTimeout(() => r(null), 5000))]);
-      console.log('       page (CDP): ' + (r ? JSON.stringify(r.result.value) : 'no answer in 5 s'));
-    } catch (e) { console.log('       (page state failed: ' + e.message + ')'); }
-    for (const f of page.frames()) {
-      const t0 = Date.now();
-      const a = await Promise.race([f.evaluate(() => 1).then(() => 'answers', (e) => 'error: ' + e.message.split('\n')[0]), new Promise((r) => setTimeout(() => r('no answer in 5 s'), 5000))]);
-      console.log(`       frame ${f === page.mainFrame() ? '(main)' : (f.name() || '') + ' ' + f.url().slice(0, 80)}: ${a} (${Date.now() - t0} ms)`);
-    }
-    console.log('       console:\n         ' + (consoleTail().join('\n         ') || '(none)'));
-    process.exit(1);
-  }, ms);
-  return () => clearTimeout(timer);
-}
+          active: a ? (a.id || a.tagName) + (a.tagName === 'IFRAME' ? ' ' + (a.title || a.name || '') : '') : null, hasFocus: document.hasFocus(), dirty: !!(window.__APP_TEST && window.__APP_TEST.state().portable && window.__APP_TEST.state().portable.dirty) }; })()`;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const dec = new TextDecoder();
 
@@ -148,7 +112,7 @@ async function openPage(label, html, { lang = 'ja', init = null, fresh = false }
   // 場面ごとの見張り（watchdog）。ctx.close で止める
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Debugger.enable');
-  const stop = watchdog(cdp, page, label, scaled(300000), () => con.slice(-15));
+  const stop = watchdog(cdp, page, label, scaled(300000), { consoleTail: () => con.slice(-15), lastStep: () => lastStep, state: PAGE_STATE });
   const close = ctx.close.bind(ctx);
   ctx.close = async (...a) => { stop(); return close(...a); };
   await page.goto(`${HOST}?lang=${lang}`);

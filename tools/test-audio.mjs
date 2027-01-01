@@ -30,6 +30,7 @@ import { silentWav } from './portable-fixtures.mjs';
 import { regionDiff } from './tier-a-diff.mjs';
 import { clickUntil, clickDlg } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
+import { watchdog } from './page-watchdog.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args = process.argv.slice(2);
@@ -113,6 +114,14 @@ const BASE = `http://127.0.0.1:${srv.address().port}/`;
 const browser = answerCreator(await launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${MIC}%noloop`, '--autoplay-policy=no-user-gesture-required'] }));
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ja-JP', permissions: ['microphone'] });
 const page = await ctx.newPage();
+// 録音の所で、何も出さずに 1200 秒の打ち切りまで止まることがある（CI の macOS と Windows）。keyboard.press と page.evaluate には時間切れがない。
+// 録音 1 回ごとに見張りを掛け、止まったら、最後に始めた手順・ページの JavaScript・録音の状態を出して落とす
+const cdp = await ctx.newCDPSession(page);
+await cdp.send('Debugger.enable');
+const con = [];
+page.on('console', (m) => { con.push(`[${m.type()}] ${m.text().slice(0, 300)}`); if (con.length > 15) con.shift(); });
+const REC_STATE = `(() => { const t = window.__APP_TEST, r = t && t.rec(), a = document.activeElement;
+  return { open: r && r.open, ready: r && r.ready, phase: r && r.phase, key: r && r.key, result: !!(r && r.result), active: a ? a.id || a.tagName : null, hasFocus: document.hasFocus(), visibility: document.visibilityState }; })()`;
 const errs = [];
 page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error' && !/status of 409/.test(m.text())) errs.push('console: ' + m.text()); if (process.env.APP_DEBUG) console.log('    [' + m.type() + '] ' + m.text()); });
@@ -144,12 +153,22 @@ async function openRecFromPanel(key) {
 }
 // 録音モードで 1 段：Space → ms 待つ → Space（stop が false なら止めない：上限で止まるのを待つ）→ 書き終わるまで
 async function recordOne(ms, stop = true) {
-  await page.keyboard.press('Space');
-  await page.waitForFunction(() => window.__APP_TEST.rec().phase === 'recording', null, { timeout: scaled(10000) });
-  await page.waitForTimeout(ms);
-  if (stop) await page.keyboard.press('Space');
-  await page.waitForFunction(() => { const s = window.__APP_TEST.rec(); return s.phase === 'idle' && !!s.result; }, null, { timeout: scaled(30000) });
-  return (await recState()).result;
+  let step = '';
+  const at = (x) => { step = `${x} (${new Date().toISOString().slice(11, 19)})`; };
+  const done = watchdog(cdp, page, 'recordOne', ms + scaled(90000), { consoleTail: () => con, lastStep: () => step, state: REC_STATE });
+  try {
+    at('press Space to start');
+    await page.keyboard.press('Space');
+    at('wait for phase recording');
+    await page.waitForFunction(() => window.__APP_TEST.rec().phase === 'recording', null, { timeout: scaled(10000) });
+    at(`record for ${ms} ms`);
+    await page.waitForTimeout(ms);
+    if (stop) { at('press Space to stop'); await page.keyboard.press('Space'); }
+    at('wait for the take to be written');
+    await page.waitForFunction(() => { const s = window.__APP_TEST.rec(); return s.phase === 'idle' && !!s.result; }, null, { timeout: scaled(30000) });
+    at('read the result');
+    return (await recState()).result;
+  } finally { done(); }
 }
 async function closeRec() {
   await page.keyboard.press('Escape');
