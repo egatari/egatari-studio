@@ -27,7 +27,7 @@ import { FORMAT } from '../kit/core/format.mjs';
 import { scanDocument, replaceIndexText, readPortable } from '../kit/core/portable.mjs';
 import { PLAYER, EDITS_SHOWN_SINCE, LABELS_SHOWN_SINCE, NAMES_SHOWN_SINCE, compareVersions, playerShowsEdits, playerShowsLabels, playerShowsNames } from '../kit/core/player.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
-import { clickDlg, clickShows } from './click-retry.mjs';
+import { clickDlg, clickShows, clickUntil } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -220,7 +220,11 @@ try {
   // 作成者として保存する（編集の記録は変わらない）。→ 保存の約束と、知らせが出たか
   const saveAsAuthor = async (page, first) => {
     const saving = page.evaluate(() => window.__APP_TEST.save('save'));
-    if (first) { await page.waitForSelector('#dlg[open] #edit-role-creator', { timeout: scaled(15000) }); await page.click('#edit-role-creator'); await clickDlg(page, '#dlg-save'); }
+    if (first) { await page.waitForSelector('#dlg[open] #edit-role-creator', { timeout: scaled(15000) });
+      // saveAsOther と同じ：押したものがプレビューの iframe に届くことがある。選ぶと「保存」を押せるようになるので、それで確かめて押し直す
+      await clickUntil(page, '#edit-role-creator', () => page.waitForSelector('#dlg-save:enabled', { timeout: scaled(2500) }));
+      await clickDlg(page, '#dlg-save');
+    }
     const notice = await Promise.race([saving.then(() => false), page.waitForSelector('#dlg[open] #old-player', { timeout: scaled(30000) }).then(() => true, () => false)]);
     return { saving, notice };
   };
