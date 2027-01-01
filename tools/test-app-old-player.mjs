@@ -12,7 +12,7 @@
 //    e. 1.19.2 で強調に label= を足す → 「強調の吹き出しが表示されません」。「プレーヤーを更新して保存」→ 今のプレーヤー。「保存」→ 段 A、もう知らせない。label= を消すだけなら知らせない
 //    f. 1.8.0 で編集の記録と label= の両方 → 1 つの知らせに両方の名前
 //    g. 1.20.0 で label= を足す → 知らせない
-//    h. 1.20.0 で発言を進行する人にする → 「話者の名前が表示されません」。「保存」→ 段 A、もう知らせない。1.21.0 のファイルなら知らせない
+//    h. 1.20.0 で発言を進行役にする → 「話者の名前が表示されません」。「保存」→ 段 A、もう知らせない。1.21.0 のファイルなら知らせない
 //    i. speakers-v1 のないファイルの台本に「Peer:」で始まる行：開いたときに知らせ、保存すると消える
 // 1.8.0 のファイル：この Studio で詰めたファイルの player.version だけを書き換えたもの（読む側は版を問わない。中身の再生器は今のもの）。
 // 編集アプリは索引の player だけを見て知らせるので、知らせと保存の試験にはこれで足りる（古い再生器が表示しないことは試さない）
@@ -276,7 +276,7 @@ try {
     ok(!s.notice && (await state(page)).lastTier === 'A', 'g. 1.20.0: no notice');
     await ctx.close();
   }
-  // h. 進行する人の発言にする
+  // h. 進行役の発言にする
   const asRole = async (page, role, text = null) => {
     const g = await page.evaluate((k) => window.__APP_TEST.api('GET', '/__dev/narration?key=' + encodeURIComponent(k)), NKEY);
     const r = await page.evaluate(([k, rev, turns]) => { const i = k.lastIndexOf(':'); return window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, i), stepKey: k.slice(i + 1), rev, turns }); }, [NKEY, g.rev, g.turns.map((t) => ({ role, text: text || t.text }))]);

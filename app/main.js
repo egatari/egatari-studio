@@ -2559,7 +2559,7 @@ function editsNotShown(P, a) {
 // 段 A の保存で強調の吹き出しが増えるか変わるのに、ファイルのプレーヤーがそれを描かない（LABELS_SHOWN_SINCE より前・ほかのプレーヤー）か。
 // プレビューは今のプレーヤーなので出るが、保存したファイルの再生では出ない（format spec §8.5）。「保存」を選んだ後の扱いは編集の記録と同じ
 const labelsNotShown = (P, a) => !P.labelsKept && a.changes.labels.length > 0 && !playerShowsLabels(P.index && P.index.player);
-// 段 A の保存で話者（宣言か、進行する人・対等に話す人の発言）が増えるか変わるのに、ファイルのプレーヤーが名前を出さない（NAMES_SHOWN_SINCE より前）か（format spec 1.2 §7.2）
+// 段 A の保存で話者（宣言か、進行役・対話役の発言）が増えるか変わるのに、ファイルのプレーヤーが名前を出さない（NAMES_SHOWN_SINCE より前）か（format spec 1.2 §7.2）
 function namesNotShown(P, a) {
   const has = (x) => !!x && Array.isArray(x.requires) && x.requires.includes('speakers-v1'), list = (x) => (x && x.metadata && x.metadata.speakers) || null;
   return !P.namesKept && has(a.index) && (!has(P.index) || !sameJson(list(a.index), list(P.index))) && !playerShowsNames(P.index && P.index.player);

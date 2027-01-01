@@ -57,7 +57,7 @@ try {
   await page.waitForSelector('#dev-narr .dev-turn .dv-text', { timeout: scaled(20000) });
 
   await ok('選択に宣言した話者と 4 つの役。今の発言の話者が選ばれている', async () => {
-    assert.deepEqual(await sel(0).evaluate((e) => [...e.options].map((o) => [o.value, o.textContent])), [['@okawa', '大川（説明する人）'], ['expert', '説明する人（Expert）'], ['novice', '質問する人（Novice）'], ['facilitator', '進行する人（Facilitator）'], ['peer', '対等に話す人（Peer）']]);
+    assert.deepEqual(await sel(0).evaluate((e) => [...e.options].map((o) => [o.value, o.textContent])), [['@okawa', '大川（説明役）'], ['expert', '説明役（Expert）'], ['novice', '質問役（Novice）'], ['facilitator', '進行役（Facilitator）'], ['peer', '対話役（Peer）']]);
     assert.deepEqual([await sel(0).inputValue(), await sel(1).inputValue()], ['@okawa', 'facilitator']);
   });
   await ok('文だけを直して保存しても、話者は変わらない。足した発言は交互の人', async () => {

@@ -67,8 +67,8 @@ const STR = {
       localHint: (size) => `初めてのときに音声のモデル（約 ${size}）を取得します`, localGo: (n) => `この PC で作る（${n} ステップ）`, localNone: '音声の要るステップはありません',
       rec: '自分の声で録音する', recBtn: '録音モードを開く (r)', recHint: '台本を大きく出して、キーボードだけで録れます。Space で録音と停止、Enter で次へ',
     },
-    who: { expert: '説明する人', novice: '質問する人', facilitator: '進行する人', peer: '対等に話す人' },
-    voice: { one: '声', expert: '説明する人の声', novice: '質問する人の声', facilitator: '進行する人の声', peer: '対等に話す人の声', of: (n) => n + 'の声' },
+    who: { expert: '説明役', novice: '質問役', facilitator: '進行役', peer: '対話役' },
+    voice: { one: '声', expert: '説明役の声', novice: '質問役の声', facilitator: '進行役の声', peer: '対話役の声', of: (n) => n + 'の声' },
     sample: '▶ 試聴', sampleStop: '■ 止める', sampleT: (n) => '「' + n + '」を短く試聴する（事前に作った音声。モデルは読み込みません）', noSample: 'この声には試聴の音声がありません', sampleFail: '試聴できません（配信版のエディタで開いてください）',
     more: 'ほかの声', voiceSaved: (r, n) => r + 'を「' + n + '」にしました（voice.json）。次に AI 音声を作るときから使います', voiceMem: (r, n) => r + 'を「' + n + '」にしました。Egatari ファイルでは、この画面を開いている間だけ覚えます（作った音声の記録には声の名前が残ります）',
     voiceUnknown: (r, n, fb) => '声「' + n + '」はこのエディタでは使えません。既定の声「' + fb + '」で作ります',
@@ -656,7 +656,7 @@ export function createAudioPanel(o) {
     for (const x of (v && v.segs) || []) for (const t of x.turns) texts.push(plain(t.display || t.raw));
     return narrationLang({ voiceLang: v && v.voice ? v.voice.lang : undefined, deckLang: o.deckLang(), texts }).lang;
   }
-  // ---------------------------------------------------------------- 声の欄（1 人なら「声」、掛け合いなら「説明する人の声」「質問する人の声」。新規作成の ② と同じ言葉）
+  // ---------------------------------------------------------------- 声の欄（1 人なら「声」、掛け合いなら「説明役の声」「質問役の声」。新規作成の ② と同じ言葉）
   const engineOf = (v = view) => (/^ja\b/i.test(ttsLang(v)) ? 'irodori' : 'kokoro');
   // 役の声：1 ファイルの選択 > voice.json（エディタの AI 音声に入っている名前なら）> 既定。unknown：voice.json の入っていない名前
   function voiceOf(v, role) {

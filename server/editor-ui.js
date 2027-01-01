@@ -88,7 +88,7 @@ const STR = {
     toSlide: 'クリックでそのスライドへ', nStale: (k) => '表示中のステップ（' + k + '）とは別のステップを編集中です。保存かキャンセルのあとで切り替わります',
     nLine: (n) => 'narration.md ' + n + ' 行目', nNone: 'まだ台本がありません', revertT: '編集前に戻す', nTitle: '台本', step: 'ステップ ', closeN: '閉じる（n）',
     discard: '保存していない変更を破棄しますか', slide: (n, t) => 'スライド ' + n + '：' + t, dirty: '未保存の変更があります', nEmpty: 'このステップの台本はまだありません。「発言を追加」で書き始めます',
-    speaker: '話者', expert: '説明する人（Expert）', novice: '質問する人（Novice）', facilitator: '進行する人（Facilitator）', peer: '対等に話す人（Peer）', rw: { expert: '説明する人', novice: '質問する人', facilitator: '進行する人', peer: '対等に話す人' }, spkOf: (n, r) => n + '（' + r + '）',
+    speaker: '話者', expert: '説明役（Expert）', novice: '質問役（Novice）', facilitator: '進行役（Facilitator）', peer: '対話役（Peer）', rw: { expert: '説明役', novice: '質問役', facilitator: '進行役', peer: '対話役' }, spkOf: (n, r) => n + '（' + r + '）',
     spk: '話者…', spkT: '名前の付いた話者を足す・名前を変える', spkTitle: '名前の付いた話者', spkNone: '名前の付いた話者はまだいません。足すと、発言ごとの話者の一覧に名前が出ます', spkName: '名前', spkRole: '役', spkAdd: '追加', spkSet: '名前を変更', spkDel: '削除', spkClose: '閉じる',
     spkDirty: '台本を保存するか元に戻してから使ってください', spkAdded: (n, k) => n + ' を追加しました' + (k ? '。この名前で始まる ' + k + ' ステップの行が、この人の発言になりました' : ''), spkRenamed: (n) => '台本のすべてで名前を ' + n + ' に変えました。音声はそのまま使えます', spkDeleted: (n) => n + ' を削除しました',
     spkWhy: { dupName: 'その名前の話者は、ほかにいます', text: 'その名前で始まる行が台本にあるので使えません', used: 'この人の発言が台本にあります。先に発言の話者を変えてください', unknown: '台本が変わっています。開き直してください' }, spkBad: 'その名前は使えません（: と { } は入れられません。Expert・Novice・Facilitator・Peer・E・N も使えません）',

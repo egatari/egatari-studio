@@ -1633,7 +1633,7 @@ DECK.SPEAKERS = dict(null);
 (Array.isArray(DECK.META.speakers) ? DECK.META.speakers : []).forEach(function(s){
   if (s && typeof s === "object" && typeof s.id === "string" && typeof s.name === "string" && s.name.trim()) DECK.SPEAKERS[s.id] = s.name.trim();
 });
-var ROLE_WORDS = {expert: L10N("説明する人", "Explainer"), novice: L10N("質問する人", "Questioner"), facilitator: L10N("進行する人", "Facilitator"), peer: L10N("対等に話す人", "Peer")};
+var ROLE_WORDS = {expert: L10N("説明役", "Explainer"), novice: L10N("質問役", "Questioner"), facilitator: L10N("進行役", "Facilitator"), peer: L10N("対話役", "Peer")};
 function roleOfTurn(t){ return t && typeof t.role === "string" && Object.prototype.hasOwnProperty.call(ROLE_WORDS, t.role) ? t.role : "expert"; }   // 知らない役は expert（§1.3）
 function declared(t){ return !!t && typeof t.speaker === "string" && !!DECK.SPEAKERS[t.speaker]; }
 // 発言の話し手の名前。宣言した話者は名前、そのほか（一覧にない speaker も）は役の言葉

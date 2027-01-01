@@ -419,7 +419,7 @@ try {
     await page.waitForFunction(() => document.querySelectorAll('#dev-audio-voices select').length > 2, null, { timeout: scaled(15000) });
     const rows = () => page.$$eval('#dev-audio-voices select', (l) => l.map((s) => [s.dataset.role, s.getAttribute('aria-label'), s.value]));
     const r0 = await rows();
-    ok(JSON.stringify(r0) === JSON.stringify([['expert', '説明する人の声', 'bob'], ['okawa', '大川の声', 'bob'], ['yu', 'ユウの声', 'alice'], ['min', 'ミンの声', 'alice'], ['peer', '対等に話す人の声', 'alice']]), 'speakers: one picker per person, named; the voice of the role side by default ' + JSON.stringify(r0));
+    ok(JSON.stringify(r0) === JSON.stringify([['expert', '説明役の声', 'bob'], ['okawa', '大川の声', 'bob'], ['yu', 'ユウの声', 'alice'], ['min', 'ミンの声', 'alice'], ['peer', '対話役の声', 'alice']]), 'speakers: one picker per person, named; the voice of the role side by default ' + JSON.stringify(r0));
     await shot(page, 'audio-speakers.png');
     await page.selectOption('#dev-audio-voices select[data-role="min"]', 'bob');
     await page.waitForFunction(() => /ミンの声/.test(document.getElementById('dev-audio-msg').textContent));
@@ -488,12 +488,12 @@ try {
   await page.evaluate(([k, nr]) => window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, k.lastIndexOf(':')), stepKey: k.slice(k.lastIndexOf(':') + 1), rev: nr.rev, turns: [...nr.turns, { role: 'novice', text: 'それは、どのくらい小さくすればよいのですか？ 小さすぎると進まない気がします。' }, { role: 'expert', text: '良い質問です。まず大きめに始めて、損失が落ち着かなければ半分にします。何度か試すと、ちょうどよいところが分かってきます。' }] }), [key, nr2]);
   await page.evaluate(() => window.__APP_TEST.audioPanel.reload());
   await page.waitForFunction(() => document.querySelectorAll('#dev-audio-voices select').length === 2, null, { timeout: scaled(15000) });
-  ok(await page.evaluate(() => [...document.querySelectorAll('#dev-audio .dv-script .dv-role')].map((e) => e.textContent).join() === '説明する人,質問する人,説明する人'), 'dialogue: every turn of the script is labelled, Expert too');
-  ok(await page.evaluate(() => [...document.querySelectorAll('#dev-audio-voices .dv-vr')].map((e) => e.textContent).join() === '説明する人の声,質問する人の声' && [...document.querySelectorAll('#dev-audio-voices select')].map((e) => e.getAttribute('aria-label')).join() === '説明する人の声,質問する人の声'), 'B: a dialogue has two voice fields, 説明する人の声 and 質問する人の声 (as in new-deck ②)');
+  ok(await page.evaluate(() => [...document.querySelectorAll('#dev-audio .dv-script .dv-role')].map((e) => e.textContent).join() === '説明役,質問役,説明役'), 'dialogue: every turn of the script is labelled, Expert too');
+  ok(await page.evaluate(() => [...document.querySelectorAll('#dev-audio-voices .dv-vr')].map((e) => e.textContent).join() === '説明役の声,質問役の声' && [...document.querySelectorAll('#dev-audio-voices select')].map((e) => e.getAttribute('aria-label')).join() === '説明役の声,質問役の声'), 'B: a dialogue has two voice fields, 説明役の声 and 質問役の声 (as in new-deck ②)');
   const sh = await page.evaluate(() => { const e = document.getElementById('dev-audio-script'); return { h: e.clientHeight, sh: e.scrollHeight, resize: getComputedStyle(e).resize }; });
   ok(sh.h >= sh.sh - 1 && sh.resize === 'vertical', `script: the field grows with the narration (${sh.h}/${sh.sh} px) and can be resized`);
   await openRecFromPanel(key);
-  ok(await page.evaluate(() => [...document.querySelectorAll('#rec-script .rm-role')].map((e) => e.textContent).join() === '説明する人,質問する人,説明する人'), 'dialogue: recording mode labels every turn too');
+  ok(await page.evaluate(() => [...document.querySelectorAll('#rec-script .rm-role')].map((e) => e.textContent).join() === '説明役,質問役,説明役'), 'dialogue: recording mode labels every turn too');
   await shot(page, 'audio-recording-dialogue.png');
   await recordOne(3400);
   await closeRec();

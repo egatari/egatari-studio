@@ -212,7 +212,7 @@ function speakerDeck(name, docId, decl, turn) {
     await clickCommand(page, '#b-join');
     await clickDlg(page, '#dlg-pick');
     await page.waitForSelector('#join-speaker', { timeout: scaled(60000) });
-    ok(/「佐藤」（質問する人）.*（説明する人）/.test(await page.textContent('#join-speaker-lead')), 'editor: a speaker with the same name and another role: asks for a new name');
+    ok(/「佐藤」（質問役）.*（説明役）/.test(await page.textContent('#join-speaker-lead')), 'editor: a speaker with the same name and another role: asks for a new name');
     await page.fill('#join-speaker', 'Expert');
     await clickDlg(page, '#dlg-ok');
     await page.waitForSelector('#join-speaker-why', { timeout: scaled(20000) });

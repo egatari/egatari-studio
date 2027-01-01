@@ -10,7 +10,7 @@ Always reply in the language the user writes in. Write slides and narration in t
 書き方の決まりは `egatari:make` に従う（先に読む）。make をインストールしていなければ、Claude Code は `/plugin install egatari@egatari`、Codex は `codex plugin add egatari@egatari` を案内する。
 
 <!-- generated: instruction-version -->
-**指示のバージョン：04e4d780**
+**指示のバージョン：fac99abd**
 **スキルのバージョン：0.8.2**
 <!-- /generated: instruction-version -->
 

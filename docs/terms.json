@@ -1328,14 +1328,14 @@
    "id": "explainer",
    "group": "Audio",
    "en": "Explainer",
-   "ja": "説明する人",
+   "ja": "説明役",
    "definition": "The main speaker of a two-speaker script.",
    "avoid": {
     "ja": [],
     "en": []
    },
    "internal": "Expert (spec)",
-   "decided": "2026-10-25",
+   "decided": "2027-01-01",
    "by": "owner",
    "note": ""
   },
@@ -1343,14 +1343,44 @@
    "id": "questioner",
    "group": "Audio",
    "en": "Questioner",
-   "ja": "質問する人",
+   "ja": "質問役",
    "definition": "The second speaker, voicing the learner's questions.",
    "avoid": {
     "ja": [],
     "en": []
    },
    "internal": "Novice (spec)",
-   "decided": "2026-10-25",
+   "decided": "2027-01-01",
+   "by": "owner",
+   "note": ""
+  },
+  {
+   "id": "facilitator",
+   "group": "Audio",
+   "en": "Facilitator",
+   "ja": "進行役",
+   "definition": "The speaker who leads the conversation.",
+   "avoid": {
+    "ja": [],
+    "en": []
+   },
+   "internal": "Facilitator (spec)",
+   "decided": "2027-01-01",
+   "by": "owner",
+   "note": ""
+  },
+  {
+   "id": "peer",
+   "group": "Audio",
+   "en": "Peer",
+   "ja": "対話役",
+   "definition": "A speaker who talks as an equal.",
+   "avoid": {
+    "ja": [],
+    "en": []
+   },
+   "internal": "Peer (spec)",
+   "decided": "2027-01-01",
    "by": "owner",
    "note": ""
   },

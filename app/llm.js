@@ -86,7 +86,7 @@ const TX = {
     more: (l, s, w) => `詳しく：${l}・${s}${w ? '・そのほかの希望あり' : ''}`,
     langLegend: '言語', langOpt: { ja: '日本語', en: 'English', other: 'その他' }, langOtherLabel: '言語の名前', langOtherPh: '例：中国語',
     langReq: REQUEST_WORDS.ja.langReq,
-    speakersLegend: '話す人', speakers: { 1: '1 人で説明する', 2: '2 人（説明する人と、質問する人）' }, speakersShort: { 1: '1 人で説明', 2: '2 人で説明と質問' },
+    speakersLegend: '話す人', speakers: { 1: '1 人で説明する', 2: '2 人（説明役と質問役）' }, speakersShort: { 1: '1 人で説明', 2: '2 人で説明と質問' },
     speakersReq: REQUEST_WORDS.ja.speakersReq,
     wishesLabel: 'そのほかの希望（なくてもよい）', wishesNote: '3 人以上で話すときは、名前と役をここに書きます',
     needTopic: '② の「タイトル」を書いてください',

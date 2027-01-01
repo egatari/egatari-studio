@@ -274,7 +274,7 @@ const WHY = {
   roles: { ja: () => '{"expert": "<id>", "novice": "<id>"} の形にしてください', en: () => 'use {"expert": "<id>", "novice": "<id>"}' },
   expert: { ja: () => 'form を書いたときは、roles.expert に話し手のキャラクターの id を書いてください', en: () => 'with "form", set roles.expert to the id of the speaker\'s character' },
   roleUnknown: { ja: (a) => `キャラクター "${a.id}" が characters にありません`, en: (a) => `character "${a.id}" is not in "characters"` },
-  speakers: { ja: () => '{"<話者の id>": "<キャラクターの id>"} の形にしてください（宣言していない進行する人・対等に話す人は facilitator・peer）', en: () => 'use {"<speaker id>": "<character id>"} (facilitator and peer for turns of these roles without a declared speaker)' },
+  speakers: { ja: () => '{"<話者の id>": "<キャラクターの id>"} の形にしてください（宣言していない進行役・対話役は facilitator・peer）', en: () => 'use {"<speaker id>": "<character id>"} (facilitator and peer for turns of these roles without a declared speaker)' },
   side: { ja: () => '{"expert": "right", "novice": "left"} のように、"left" か "right" にしてください', en: () => 'use "left" or "right", as in {"expert": "right", "novice": "left"}' },
   name: { ja: () => '名前は文字列か、{"ja": "…", "en": "…"} のように言語ごとの文字列にしてください', en: () => 'a name is a string, or strings per language such as {"ja": "…", "en": "…"}' },
   colour: { ja: () => 'テーマの色の役割の名前（term・emph・accent2 など）にしてください', en: () => 'use the name of a theme colour role (term, emph, accent2, …)' },

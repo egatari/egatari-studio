@@ -1,7 +1,7 @@
 <!-- generated; do not edit by hand -->
 # math のパーツ
 
-指示のバージョン：04e4d780
+指示のバージョン：fac99abd
 
 | パーツ | 内容 | steps | データの形 |
 |---|---|---|---|

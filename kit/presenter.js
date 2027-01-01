@@ -186,7 +186,7 @@ DECK.presenterView = function(){
     var p = key.lastIndexOf(":"), sk = key.slice(0, p), stp = key.slice(p + 1);
     return ((DECK.NARRATION[sk] || {})[stp]) || [];
   }
-  // 話し手の名前：2 人以上が話し宣言した話者のいる段階では全員、そのほかは、説明する人でない発言と、2 人以上を宣言した教材の宣言した話者だけ
+  // 話し手の名前：2 人以上が話し宣言した話者のいる段階では全員、そのほかは、説明役でない発言と、2 人以上を宣言した教材の宣言した話者だけ
   var many = Object.keys(DECK.SPEAKERS).length > 1;
   function html(turns){
     var all = DECK.namesTurns(turns);
