@@ -2683,7 +2683,7 @@ var readySent = false;
 function postReady(){
   if (!EMBED || readySent) return;
   readySent = true;
-  var m = DECK.META, msg = {egatari: "ready", version: DECK.VERSION, formats: ((FMT && FMT.versions) || ["1.0", "1.1"]).slice(), player: (FMT && FMT.playerSpec) || "1.1",
+  var m = DECK.META, msg = {egatari: "ready", version: DECK.VERSION, formats: ((FMT && FMT.versions) || ["1.0", "1.1", "1.2"]).slice(), player: (FMT && FMT.playerSpec) || "1.2",
     commands: EMBED_CMDS.slice(), docId: typeof m.docId === "string" ? m.docId : null};
   if (typeof m.sourceSha256 === "string") msg.sourceSha256 = m.sourceSha256;
   // タイムラインを作れなくても起動は止めない（空のタイムラインで知らせる）

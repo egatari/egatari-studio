@@ -24,9 +24,9 @@ assert.equal(FORMAT.VERSIONS.at(-1), `${FORMAT_VERSION.major}.${FORMAT_VERSION.m
 // 編集アプリの言葉（app/i18n.js はブラウザの location で言語を選ぶ。?lang= を変えて 2 回読む）
 const load = async (lang) => { globalThis.location = { search: '?lang=' + lang }; globalThis.document ??= { documentElement: {} }; return (await import(`../app/i18n.js?${lang}`)).T; };
 const ja = await load('ja'), en = await load('en');
-assert.equal(ja.helpFormat('wd-2026-12-12'), '形式：Egatari 1.1 WD 2026-12-12');
-assert.equal(ja.helpFormat('v1.1.0'), '形式：Egatari 1.1');
-assert.equal(ja.helpFormat(null), '形式：Egatari 1.1（日付の付いた作業草案ではない）');
-assert.equal(en.helpFormat('wd-2026-12-12'), 'Format: Egatari 1.1 Working Draft 2026-12-12');
-assert.equal(en.helpFormat('v1.1.0'), 'Format: Egatari 1.1');
+assert.equal(ja.helpFormat('wd-2026-12-12'), '形式：Egatari 1.2 WD 2026-12-12');
+assert.equal(ja.helpFormat('v1.2.0'), '形式：Egatari 1.2');
+assert.equal(ja.helpFormat(null), '形式：Egatari 1.2（日付の付いた作業草案ではない）');
+assert.equal(en.helpFormat('wd-2026-12-12'), 'Format: Egatari 1.2 Working Draft 2026-12-12');
+assert.equal(en.helpFormat('v1.2.0'), 'Format: Egatari 1.2');
 console.log('ok helpFormat');

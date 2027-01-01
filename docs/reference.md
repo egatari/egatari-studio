@@ -343,7 +343,7 @@ A host page that puts a file in an `<iframe>` with `?embed=1` drives it with `po
 
 | Event (player → host) | When |
 |---|---|
-| `{egatari:"ready", version, formats, player, commands, docId, sourceSha256?, timeline}` | once per loaded document, before the first `position` (see `?embed=1` in [URL parameters](#url-parameters)). `formats` is `["1.0", "1.1"]`, `player` `"1.1"` (the Egatari Player document it follows), `commands` the commands above it accepts |
+| `{egatari:"ready", version, formats, player, commands, docId, sourceSha256?, timeline}` | once per loaded document, before the first `position` (see `?embed=1` in [URL parameters](#url-parameters)). `formats` is `["1.0", "1.1", "1.2"]`, `player` `"1.2"` (the Egatari Player document it follows), `commands` the commands above it accepts |
 | `{egatari:"position", slideKey, stepKey, t, cause}` | on every step change; `cause` is `play`, `seek`, `control` or `link` |
 | `{egatari:"stepEnded", slideKey, stepKey}` | playback has played that step to its end. Not for steps that were skipped (next, jump, `seek`), nor when playback was paused or stopped first |
 | `{egatari:"ended"}` | playback has played the last step of the timeline to its end; it comes after that step's `stepEnded` and the `state` with `playing: false` |

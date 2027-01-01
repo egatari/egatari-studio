@@ -136,6 +136,55 @@
     },
     "primary": {
       "$ref": "egatari-metadata.schema.json#/properties/primary"
+    },
+    "speakers": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Copy of metadata.speakers (§3.6). New in 1.2 (§8.2 Speakers): the speakers declared in narration.md, in order. Ids and names are unique (validators check).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "not": {
+              "enum": [
+                "expert",
+                "novice",
+                "facilitator",
+                "peer"
+              ]
+            }
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[^\\s:：{}]([^:：{}\\r\\n]*[^\\s:：{}])?$",
+            "not": {
+              "enum": [
+                "Expert",
+                "Novice",
+                "Facilitator",
+                "Peer",
+                "E",
+                "N"
+              ]
+            }
+          },
+          "role": {
+            "enum": [
+              "expert",
+              "novice",
+              "facilitator",
+              "peer"
+            ]
+          }
+        }
+      }
     }
   },
   "if": {

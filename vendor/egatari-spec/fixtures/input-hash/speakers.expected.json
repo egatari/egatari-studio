@@ -1,0 +1,18 @@
+{
+  "s-p5t2ab:0": {
+    "canonical": "[[\"@okawa\",[\"今日は研究倫理の話です。\"],[]],[\"@yu\",[\"規則を守れば\",\"よいのですか。\"],[\"cue\"]],[\"@min\",[\"私もそう思っていました。\"],[]]]",
+    "inputHash": "32d34d42f968fef227da6d45a78d94930a11e88d4937f8a3fa3c19461a95451e"
+  },
+  "s-p5t2ab:1": {
+    "canonical": "[[\"@okawa\",[\"例を見ます。例: 他人の文章を写すことです。\"],[]]]",
+    "inputHash": "03e9743b202e83dfcd5dd415524f639db93ced29ec4638259bbd8f8b005456d8"
+  },
+  "s-p5t2ab:2": {
+    "canonical": "[[\"expert\",[\"名前のない話者です。\"],[]],[\"facilitator\",[\"次に進みましょう。\"],[]],[\"peer\",[\"はい。\"],[]]]",
+    "inputHash": "14814ade38367a04becb822a6f700242d8846309488ee37a1a507e9f83ac6b76"
+  },
+  "s-p5t2ab:3": {
+    "canonical": "[[\"@min\",[\"Plagiarism といいます。\"],[],[[[\"en\",\"Plagiarism\"],[\"\",\" といいます。\"]]]]]",
+    "inputHash": "be8f9ee8e5fd086a0983091688e9b76206b0fd8f3983846c1a2f19c7cfbcc0a8"
+  }
+}

@@ -247,7 +247,7 @@ try {
       await setText(page, (t) => t.replace('重みの項', '重み'));
       const s2 = await saveAsAuthor(page); await s2.saving; await waitClean(page);
       ok(!s2.notice, 'e. save: no notice again while the document is open');
-    } else ok(tier === 'B' && saved.index.player.version === CUR.version && same(saved.index.version, { major: 1, minor: 1 }), `e. update-player: rebuilt with ${saved.index.player.version}, format 1.1`);
+    } else ok(tier === 'B' && saved.index.player.version === CUR.version && same(saved.index.version, { major: 1, minor: 2 }), `e. update-player: rebuilt with ${saved.index.player.version}, format 1.2`);
     if (go === 'save') FILES.labelled = await page.evaluate(async () => (await window.__APP_TEST.saveHandle.getFile()).text());
     await ctx.close();
   }

@@ -108,6 +108,46 @@
             }
           }
         },
+        "speakers": {
+          "description": "New in 1.2: public voice identifiers by speaker id (§8.2 Speakers), or by the role facilitator or peer for turns without a declared speaker",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "not": {
+              "enum": [
+                "expert",
+                "novice"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          }
+        },
+        "speakerVoices": {
+          "description": "New in 1.2: voices for language spans, by BCP 47 language tag; each value has the form of speakers",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9-]{0,31}$",
+              "not": {
+                "enum": [
+                  "expert",
+                  "novice"
+                ]
+              }
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          }
+        },
         "seed": {
           "type": [
             "integer",
