@@ -1627,6 +1627,44 @@ DECK.VOICE_NOTE = {tts: L10N("音声は AI で合成したものです", "The au
   imported: L10N("音声の作り方は記録されていません", "How the audio was made is not recorded")};
 function voiceNote(key){ return DECK.VOICE_NOTE[DECK.audioKind(key)] || ""; }
 DECK.voiceNote = voiceNote;
+// ---------------------------------------------------------------- 話者の名前（format spec §8.2、Player P3。字幕・発表者ビュー・「台本で読む」で共通）
+// 宣言した話者（deck-meta の speakers）。役の言葉は編集アプリと同じ（docs/terms.md）
+DECK.SPEAKERS = dict(null);
+(Array.isArray(DECK.META.speakers) ? DECK.META.speakers : []).forEach(function(s){
+  if (s && typeof s === "object" && typeof s.id === "string" && typeof s.name === "string" && s.name.trim()) DECK.SPEAKERS[s.id] = s.name.trim();
+});
+var ROLE_WORDS = {expert: L10N("説明する人", "Explainer"), novice: L10N("質問する人", "Questioner"), facilitator: L10N("進行する人", "Facilitator"), peer: L10N("対等に話す人", "Peer")};
+function roleOfTurn(t){ return t && typeof t.role === "string" && Object.prototype.hasOwnProperty.call(ROLE_WORDS, t.role) ? t.role : "expert"; }   // 知らない役は expert（§1.3）
+function declared(t){ return !!t && typeof t.speaker === "string" && !!DECK.SPEAKERS[t.speaker]; }
+// 発言の話し手の名前。宣言した話者は名前、そのほか（一覧にない speaker も）は役の言葉
+DECK.turnName = function(t){ return declared(t) ? DECK.SPEAKERS[t.speaker] : ROLE_WORDS[roleOfTurn(t)]; };
+DECK.turnKey = function(t){ return declared(t) ? "@" + t.speaker : roleOfTurn(t); };
+DECK.turnDeclared = declared;
+// 名前を出す段階か：2 人以上が話し、そのうち 1 人以上が宣言した話者
+DECK.namesTurns = function(turns){
+  var k = dict(null), n = 0, d = false;
+  (turns || []).forEach(function(t){ var x = DECK.turnKey(t); if (!k[x]){ k[x] = 1; n++; } if (declared(t)) d = true; });
+  return n > 1 && d;
+};
+// 表示の文の from 字目からの len 字を、言語の区切り（textSegments）ごとの [{lang?, text}] にする。
+// 区切りをつないだ字が表示の文と違うとき・区切りがないときは、全体を 1 つで返す
+DECK.textRuns = function(text, segs, from, len){
+  text = String(text || ""); from = from || 0;
+  var to = len === undefined ? text.length : from + len, out = [], at = 0;
+  if (!Array.isArray(segs) || segs.map(function(x){ return x && typeof x.text === "string" ? x.text : ""; }).join("") !== text) return [{text: text.slice(from, to)}];
+  segs.forEach(function(x){
+    var s = x && typeof x.text === "string" ? x.text : "", a = Math.max(from, at), b = Math.min(to, at + s.length);
+    if (a < b) out.push(typeof x.lang === "string" && /^[a-z]{2,8}(-[a-z0-9]{1,8})*$/i.test(x.lang) ? {lang: x.lang, text: text.slice(a, b)} : {text: text.slice(a, b)});
+    at += s.length;
+  });
+  return out;
+};
+DECK.appendRuns = function(parent, runs){
+  runs.forEach(function(r){
+    if (!r.lang){ parent.appendChild(document.createTextNode(r.text)); return; }
+    var e = document.createElement("span"); e.lang = r.lang; e.textContent = r.text; parent.appendChild(e);
+  });
+};
 // 読み上げる文字：aria-hidden と TeX の原文（annotation）は除く。式は MathML があればその字、
 // なければ（build は KaTeX の html だけを出す）見た目の部分の字（f(θ) など）を使う
 function speakText(e){
@@ -1808,14 +1846,25 @@ function capChunks(i, k){
   s._cap = s._cap || {};
   if (s._cap[ck]) return s._cap[ck];
   var out = [];
-  capTurns(i, k).forEach(function(t){
+  var turns = capTurns(i, k), names = DECK.namesTurns(turns);
+  turns.forEach(function(t, n){
+    var full = String(t.text || ""), at = 0, first = true;
+    // name：話し手の名前（2 人以上が話し、宣言した話者がいる段階だけ）。続きのまとまりにも付ける（1 つずつ出すので、そこだけ見ても誰の話か分かるように）
+    function push(s){
+      s = s.trim();
+      var p = full.indexOf(s, at); if (p >= 0) at = p + s.length;
+      out.push({text: s, role: t.role, turn: n, first: first, name: names ? DECK.turnName(t) : null, declaredName: DECK.turnDeclared(t) ? DECK.turnName(t) : null, runs: p >= 0 ? DECK.textRuns(full, t.textSegments, p, s.length) : [{text: s}]});
+      first = false;
+    }
     var parts = String(t.text || "").match(/(?:[^。！？!?.]|\.(?!\s|$))+(?:[。！？!?]+|\.(?=\s|$)|$)\s*/g) || [];
+    // 名前の分だけ短く（名前を足しても 2 行に収まるように）
+    var nl = names ? DECK.turnName(t).length + 1 : 0, max = Math.max(12, m.max - nl), lim = Math.max(12, m.lim - nl);
     var buf = "";
-    [].concat.apply([], parts.map(function(p){ return capSplit(p, m.max, m.lim); })).forEach(function(p){
-      if (buf && (buf + p).length > m.max){ out.push({text: buf.trim(), role: t.role}); buf = ""; }
+    [].concat.apply([], parts.map(function(p){ return capSplit(p, max, lim); })).forEach(function(p){
+      if (buf && (buf + p).length > max){ push(buf); buf = ""; }
       buf += p;
     });
-    if (buf.trim()) out.push({text: buf.trim(), role: t.role});
+    if (buf.trim()) push(buf);
   });
   return (s._cap[ck] = out);
 }
@@ -1862,7 +1911,8 @@ function drawCaption(i, k, t){
   var ch = capChunks(i, k), j = capIndex(i, k, t);
   var shown = j < 0 ? ch : [ch[j]];
   // キャラクターのいるファイル（拡張 cast §2.2）：台詞はその役のキャラクターの色の枠で、band でキャラクターを出していれば帯の中の頭の横に。
-  // そのほか（face・キャラクターを隠した band）は、ふつうの字幕の頭に話し手の名前
+  // そのほか（face・キャラクターを隠した band）は、ふつうの字幕の頭に話し手の名前。
+  // 宣言した話者のいる段階（c.name）では、キャラクターの有無によらず名前を出す。宣言した名前はキャラクターの名前より先
   var who = CAST_HAS_FORM ? function(role){ var r = CAST.cast.filter(function(x){ return x.role === role; })[0]; return r ? CAST.chars[r.id] : null; } : null;
   var named = !!who && !(CAST.form === "band" && CAST_ON);
   var key = i + ":" + k + ":" + j + ":" + (CAP.size || "") + ":" + (named ? 1 : 0);
@@ -1875,9 +1925,11 @@ function drawCaption(i, k, t){
     var ch = who && who(c.role === "novice" ? "novice" : "expert");
     if (ch){
       p.style.setProperty("--cast-colour", "var(--" + ch.colour + ")");
-      if (named){ var b = document.createElement("b"); b.className = "cap-name"; b.textContent = ch.name; p.appendChild(b); p.appendChild(document.createTextNode(DECK.ja ? "　" : " ")); }
     }
-    p.appendChild(document.createTextNode(c.text));
+    // 全部を重ねて出すときは、発言の初めのまとまりだけに付ける
+    var nm = c.name ? (c.declaredName || (ch ? ch.name : c.name)) : ch && named ? c.declaredName || ch.name : "";
+    if (nm && (c.first || shown.length === 1 || !c.name)){ var b = document.createElement("b"); b.className = "cap-name"; b.textContent = nm; p.appendChild(b); p.appendChild(document.createTextNode(DECK.ja ? "　" : " ")); }
+    DECK.appendRuns(p, c.runs);
     e.appendChild(p);
   });
   e.classList.toggle("empty", !shown.length);

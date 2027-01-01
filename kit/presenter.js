@@ -186,12 +186,22 @@ DECK.presenterView = function(){
     var p = key.lastIndexOf(":"), sk = key.slice(0, p), stp = key.slice(p + 1);
     return ((DECK.NARRATION[sk] || {})[stp]) || [];
   }
+  // 話し手の名前：2 人以上が話し宣言した話者のいる段階では全員、そのほかは、説明する人でない発言と、2 人以上を宣言した教材の宣言した話者だけ
+  var many = Object.keys(DECK.SPEAKERS).length > 1;
   function html(turns){
+    var all = DECK.namesTurns(turns);
     return turns.map(function(t){
+      var named = all || (DECK.turnDeclared(t) ? many : DECK.turnKey(t) !== "expert");
+      var plain = String((t.raw !== undefined ? t.display : t.text) || ""), segs = t.raw !== undefined ? t.displaySegments : t.textSegments, at = 0;
+      function runs(s){
+        var r = plain.substr(at, s.length) === s ? DECK.textRuns(plain, segs, at, s.length) : [{text: s}];
+        at += s.length;
+        return r.map(function(x){ return x.lang ? '<span lang="' + x.lang + '">' + esc(x.text) + "</span>" : esc(x.text); }).join("");
+      }
       var text = t.raw !== undefined && DECK.Narration ? DECK.Narration.presenterParts(t.raw).map(function(p){
-        return p.note !== undefined ? '<span class="note">[' + esc(p.note) + "]</span>" : esc(p.text);
-      }).join("") : esc(t.text);
-      return "<p>" + (t.role === "novice" ? '<span class="role">Novice</span>' : "") + text + "</p>";
+        return p.note !== undefined ? '<span class="note">[' + esc(p.note) + "]</span>" : runs(p.text);
+      }).join("") : runs(plain);
+      return "<p>" + (named ? '<span class="role">' + esc(DECK.turnName(t)) + "</span>" : "") + text + "</p>";
     }).join("");
   }
   function esc(s){ return String(s).replace(/[&<>]/g, function(c){ return {"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]; }); }

@@ -86,6 +86,10 @@ try {
   const opener = { postMessage() {} };
   const presenter = { DECK: { NARRATION: runtime(ordinary.html), Narration, scriptSource: async () => fs.readFileSync(path.join(work, 'narration.md'), 'utf8') }, opener, addEventListener: (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); }, focus() {} };
   presenter.parent = presenter;
+  // the name functions of deck.js, which the presenter view shares with the captions
+  const names = fs.readFileSync(path.join(ROOT, 'kit/deck.js'), 'utf8').split('// ---------------------------------------------------------------- 話者の名前')[1].split('// 読み上げる文字：')[0];
+  presenter.DECK.META = {};
+  vm.runInNewContext('//' + names, { DECK: presenter.DECK, dict: () => Object.create(null), L10N: (ja, en) => en });
   const doc = { documentElement: element(), body: element(), head: { appendChild: (s) => styles.push(s.textContent) }, getElementById: get, createElement: element, querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, hasFocus: () => true };
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'kit/presenter.js'), 'utf8'), { window: presenter, document: doc, location: { href: 'file:///notes.html?presenter=1', search: '?presenter=1' }, setInterval() {}, setTimeout() {} });
   presenter.DECK.presenterView();

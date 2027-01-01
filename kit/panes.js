@@ -141,9 +141,9 @@ function buildArticle(){
 // 台本で読む：スライドの縮図（最後の形の写し。舞台は 1 つだけなので、写しは動かない）と、各ステップの台本
 function stepKeyOf(i, k){ var key = DECK.stepKey(i, k); return key.slice(key.lastIndexOf(":") + 1); }
 function buildScript(){
-  var S = slides(), root = el("div", "dx-script"), anchors = [], roles = Object.create(null), nr = 0;
+  var S = slides(), root = el("div", "dx-script"), anchors = [], who = Object.create(null), nr = 0;
   root.lang = html.lang || "";
-  for (var sk in DECK.NARRATION) for (var st in DECK.NARRATION[sk]) (DECK.NARRATION[sk][st] || []).forEach(function(t){ if (t && t.role && !roles[t.role]){ roles[t.role] = 1; nr++; } });
+  for (var sk in DECK.NARRATION) for (var st in DECK.NARRATION[sk]) (DECK.NARRATION[sk][st] || []).forEach(function(t){ if (!t) return; var w = DECK.turnKey(t); if (!who[w]){ who[w] = 1; nr++; } });
   (DECK.aside || function(f){ return f(); })(function(){
     S.forEach(function(s, i){
       var sec = el("section", "dx-slide"); sec.setAttribute("data-i", i);
@@ -172,8 +172,8 @@ function buildScript(){
         var b = el("div", "dx-step"); b.setAttribute("data-step-key", s._key + ":" + stepKeyOf(i, k));
         turns.forEach(function(t){
           var p = el("p");
-          if (nr > 1 && t.role){ p.appendChild(el("b", "dx-role", t.role === "novice" ? L("質問する人", "Questioner") : L("説明する人", "Explainer"))); p.appendChild(document.createTextNode(" ")); }
-          p.appendChild(document.createTextNode(t.text || ""));
+          if (nr > 1){ p.appendChild(el("b", "dx-role", DECK.turnName(t))); p.appendChild(document.createTextNode(" ")); }
+          DECK.appendRuns(p, DECK.textRuns(t.text, t.textSegments));
           b.appendChild(p);
         });
         sec.appendChild(b);

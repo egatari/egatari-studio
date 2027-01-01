@@ -100,6 +100,8 @@ Generated from build_terms.py. Source language: English. `avoid` lists old or wr
 | generate-local | Make AI voice on this computer | AI 音声をこの PC で作る | Generate audio in the browser (needs a fast GPU). | ブラウザの TTS | WebGPU | 2026-10-25 (owner) |
 | explainer | Explainer | 説明する人 | The main speaker of a two-speaker script. |  | Expert (spec) | 2026-10-25 (owner) |
 | questioner | Questioner | 質問する人 | The second speaker, voicing the learner's questions. |  | Novice (spec) | 2026-10-25 (owner) |
+| facilitator | Facilitator | 進行する人 | The speaker who leads the conversation. |  | Facilitator (spec) | 2027-01-01 (proposed) |
+| peer | Peer | 対等に話す人 | A speaker who talks as an equal. |  | Peer (spec) | 2027-01-01 (proposed) |
 | voice-sample | Preview voice | ▶ 試聴 | Play a short sample of a voice. | 見本（声の） / Sample (voice) |  | 2026-10-25 (standards) |
 
 ## New file, insert, revise (AI chatbot)
