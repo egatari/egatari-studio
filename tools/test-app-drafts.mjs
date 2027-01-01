@@ -196,6 +196,8 @@ try {
 
   // ---- 6. 変更を捨てる（開いたときの問いで）
   const E = await newTab('E');
+  // 閉じた D の印（Web Lock）をブラウザが外すまで待つ：外れる前に開くと、ほかのタブが持っている変更とみなして問わない（Windows の CI で起きた）
+  await E.waitForSelector(`#drafts:not([hidden]) #drafts-list li[data-draft="${cId}"]`, { timeout: scaled(30000) });
   o = await openAndSee(E);
   ok(o.r === 'ask', '6: the left changes are offered again');
   await clickDlg(E, '#dlg-discard');
