@@ -172,7 +172,7 @@ function buildScript(){
         var b = el("div", "dx-step"); b.setAttribute("data-step-key", s._key + ":" + stepKeyOf(i, k));
         turns.forEach(function(t){
           var p = el("p");
-          if (nr > 1){ p.appendChild(el("b", "dx-role", DECK.turnName(t))); p.appendChild(document.createTextNode(" ")); }
+          if (nr > 1 || DECK.manySpeakers){ p.appendChild(el("b", "dx-role", DECK.turnName(t))); p.appendChild(document.createTextNode(" ")); }
           DECK.appendRuns(p, DECK.textRuns(t.text, t.textSegments));
           b.appendChild(p);
         });

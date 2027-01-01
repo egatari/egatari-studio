@@ -186,12 +186,11 @@ DECK.presenterView = function(){
     var p = key.lastIndexOf(":"), sk = key.slice(0, p), stp = key.slice(p + 1);
     return ((DECK.NARRATION[sk] || {})[stp]) || [];
   }
-  // 話し手の名前：2 人以上が話し宣言した話者のいる段階では全員、そのほかは、説明役でない発言と、2 人以上を宣言した教材の宣言した話者だけ
-  var many = Object.keys(DECK.SPEAKERS).length > 1;
+  // 話し手の名前：字幕に名前を出す段階（DECK.namesTurns）では全員、そのほかは、宣言のない説明役でない発言だけ
   function html(turns){
     var all = DECK.namesTurns(turns);
     return turns.map(function(t){
-      var named = all || (DECK.turnDeclared(t) ? many : DECK.turnKey(t) !== "expert");
+      var named = all || (!DECK.turnDeclared(t) && DECK.turnKey(t) !== "expert");
       var plain = String((t.raw !== undefined ? t.display : t.text) || ""), segs = t.raw !== undefined ? t.displaySegments : t.textSegments, at = 0;
       function runs(s){
         var r = plain.substr(at, s.length) === s ? DECK.textRuns(plain, segs, at, s.length) : [{text: s}];

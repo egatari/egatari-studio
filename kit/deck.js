@@ -1640,8 +1640,11 @@ function declared(t){ return !!t && typeof t.speaker === "string" && !!DECK.SPEA
 DECK.turnName = function(t){ return declared(t) ? DECK.SPEAKERS[t.speaker] : ROLE_WORDS[roleOfTurn(t)]; };
 DECK.turnKey = function(t){ return declared(t) ? "@" + t.speaker : roleOfTurn(t); };
 DECK.turnDeclared = declared;
-// 名前を出す段階か：2 人以上が話し、そのうち 1 人以上が宣言した話者
+// 2 人以上を宣言した教材か。そこでは、1 人だけが話す段階でも名前を出す（途中から見ても誰の話か分かるように）
+DECK.manySpeakers = Object.keys(DECK.SPEAKERS).length > 1;
+// 名前を出す段階か：2 人以上を宣言した教材ではどの段階でも。宣言が 1 人なら、ほかの人も話し、宣言した話者もいる段階だけ。宣言がなければ出さない
 DECK.namesTurns = function(turns){
+  if (DECK.manySpeakers) return !!(turns && turns.length);
   var k = dict(null), n = 0, d = false;
   (turns || []).forEach(function(t){ var x = DECK.turnKey(t); if (!k[x]){ k[x] = 1; n++; } if (declared(t)) d = true; });
   return n > 1 && d;
@@ -1881,7 +1884,7 @@ function capChunks(i, k){
   var turns = capTurns(i, k), names = DECK.namesTurns(turns);
   turns.forEach(function(t, n){
     var full = String(t.text || ""), at = 0, first = true;
-    // name：話し手の名前（2 人以上が話し、宣言した話者がいる段階だけ）。続きのまとまりにも付ける（1 つずつ出すので、そこだけ見ても誰の話か分かるように）
+    // name：話し手の名前（出す段階は DECK.namesTurns）。続きのまとまりにも付ける（1 つずつ出すので、そこだけ見ても誰の話か分かるように）
     function push(s){
       s = s.trim();
       var p = full.indexOf(s, at); if (p >= 0) at = p + s.length;

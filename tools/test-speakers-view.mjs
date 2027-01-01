@@ -24,6 +24,10 @@ async function make(name, lang, narration, patch = (h) => h) {
 const JA = await make('ja', 'ja', '@speaker okawa expert 大川\n@speaker yu novice ユウ & <b>\n\n## A {#s-aaaaaa}\n[0] 大川: {note:ゆっくり}これは {lang:en|Informed consent} です。\n    ユウ & <b>: はい。\n    Facilitator: まとめます。\n\n## B {#s-bbbbbb}\n[0] ユウ & <b>: 一人です。\n');
 const EN = await make('en', 'en', '@speaker yu novice Yu\n\n## A {#s-aaaaaa}\n[0] Hello.\n    Yu: Hi.\n    Peer: Me too.\n');
 const PLAIN = await make('plain', 'ja', '## A {#s-aaaaaa}\n[0] Expert: 説明。\n    Novice: 質問。\n');
+// 1 人を宣言：ほかの人も話す段階だけ。2 人を宣言して 1 人しか話さない教材・宣言のない発言だけの段階にも名前
+const ONE = await make('one', 'ja', '@speaker okawa expert 大川\n\n## A {#s-aaaaaa}\n[0] 大川: 一。\n\n## B {#s-bbbbbb}\n[0] 大川: 二。\n    Novice: 三。\n');
+const SOLO = await make('solo', 'ja', '@speaker okawa expert 大川\n@speaker yu novice ユウ\n\n## A {#s-aaaaaa}\n[0] 大川: 一。\n\n## B {#s-bbbbbb}\n[0] 大川: 二。\n');
+const ROLEONLY = await make('roleonly', 'ja', '@speaker okawa expert 大川\n@speaker yu novice ユウ\n\n## A {#s-aaaaaa}\n[0] Expert: 一。\n\n## B {#s-bbbbbb}\n[0] ユウ: 二。\n');
 // 一覧にない speaker は役で示す（§8.2）
 const UNKNOWN = await make('unknown', 'ja', '@speaker okawa expert 大川\n@speaker yu novice ユウ\n\n## A {#s-aaaaaa}\n[0] 大川: 一。\n    ユウ: 二。\n', (h) => h.replaceAll('"speaker":"yu"', '"speaker":"zz"'));
 
@@ -41,10 +45,13 @@ try {
     await p.close();
   });
   await ok('字幕（英語）：名前と役の言葉は教材の言語', async () => { const p = await video(EN); assert.deepEqual(await caps(p), [['Explainer', 'Explainer Hello.'], ['Yu', 'Yu Hi.'], ['Peer', 'Peer Me too.']]); await p.close(); });
-  await ok('字幕：宣言した話者のいない段階・1 人だけの段階には名前を出さない', async () => {
-    const a = await video(PLAIN); assert.deepEqual((await caps(a)).map((x) => x[0]), [null, null]); await a.close();
-    const b = await open(JA + '?captions=1'); await b.evaluate(() => DECK.go(1, 0, false)); assert.deepEqual(await caps(b), [[null, '一人です。']]); await b.close();
+  await ok('字幕：宣言のない教材には名前を出さない', async () => { const a = await video(PLAIN); assert.deepEqual((await caps(a)).map((x) => x[0]), [null, null]); await a.close(); });
+  const at = async (u, i) => { const p = await open(u + '?captions=1'); await p.evaluate((i) => DECK.go(i, 0, false), i); const c = await caps(p); await p.close(); return c.map((x) => x[0]); };
+  await ok('字幕：2 人以上を宣言した教材では、1 人だけの段階にも名前（宣言のない発言は役の言葉）', async () => {
+    const b = await open(JA + '?captions=1'); await b.evaluate(() => DECK.go(1, 0, false)); assert.deepEqual(await caps(b), [['ユウ & <b>', 'ユウ & <b>　一人です。']]); await b.close();
+    assert.deepEqual([await at(SOLO, 0), await at(ROLEONLY, 0), await at(ROLEONLY, 1)], [['大川'], ['説明役'], ['ユウ']]);
   });
+  await ok('字幕：1 人を宣言した教材では、ほかの人も話す段階だけ', async () => { assert.equal((await at(ONE, 0))[0], null); assert.equal((await at(ONE, 1))[0], '大川'); });
   await ok('字幕：一覧にない speaker は役で示す', async () => { const p = await video(UNKNOWN); assert.deepEqual((await caps(p)).map((x) => x[0]), ['大川', '質問役']); await p.close(); });
   await ok('字幕：1 つずつ出すとき、長い発言の続きにも名前が付く', async () => {
     const long = await make('long', 'ja', `@speaker okawa expert 大川\n\n## A {#s-aaaaaa}\n[0] 大川: ${'とても長い説明の文がここに続いていきます。'.repeat(5)}\n    Novice: はい。\n`);
@@ -63,6 +70,8 @@ try {
     assert.deepEqual(t.roles, ['大川', 'ユウ & <b>', '進行役', 'ユウ & <b>']);
     assert.equal(t.first, '<span class="role">大川</span><span class="note">[ゆっくり]</span>これは <span lang="en">Informed consent</span> です。');
     await v.close(); await p.close();
+    const roles = async (u) => { const p = await open(u); const [v] = await Promise.all([p.waitForEvent('popup'), p.keyboard.press('p')]); await v.waitForFunction(() => document.querySelector('#pv-text p')); const r = await v.$$eval('#pv-text .role', (e) => e.map((x) => x.textContent)); await v.close(); await p.close(); return r; };
+    assert.deepEqual(await roles(ROLEONLY), ['説明役', 'ユウ']); assert.deepEqual(await roles(ONE), ['大川', '質問役']);
   });
   await ok('台本で読む：名前・役の言葉・外国語', async () => {
     const p = await open(JA + '?layout=book');
@@ -70,6 +79,7 @@ try {
     assert.deepEqual(await p.$$eval('#deck-text .dx-role', (e) => e.map((x) => x.textContent)), ['大川', 'ユウ & <b>', '進行役', 'ユウ & <b>']);
     assert.equal(await p.$eval('#deck-text .dx-step span[lang="en"]', (e) => e.textContent), 'Informed consent');
     await p.close();
+    const s = await open(SOLO + '?layout=book'); await s.waitForSelector('#deck-text .dx-step'); assert.deepEqual(await s.$$eval('#deck-text .dx-role', (e) => e.map((x) => x.textContent)), ['大川', '大川']); await s.close();
     const q = await open(PLAIN + '?layout=book'); await q.waitForSelector('#deck-text .dx-step');
     assert.deepEqual(await q.$$eval('#deck-text .dx-role', (e) => e.map((x) => x.textContent)), ['説明役', '質問役']); await q.close();
   });
