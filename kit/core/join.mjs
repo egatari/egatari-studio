@@ -30,8 +30,8 @@
 import { parse } from 'parse5';
 import { analyzeSlideIds, readMacros } from './build-core.mjs';
 import { slideChunks } from './slide-ops.mjs';
-import { newSlideId, parseHeading, parseNarration, isSpeakerLine, parseSpeakerLine, speakerError, speakerKeys } from './narration-parse.mjs';
-import { splitKey, renameSpeaker } from './narration-core.mjs';
+import { newSlideId, parseHeading, parseNarration, speakerError, speakerKeys } from './narration-parse.mjs';
+import { splitKey, renameSpeaker, insertSpeakers } from './narration-core.mjs';
 import { newDocId, parseJsonStrict, sameJson, inputHash } from './portable.mjs';
 import { FORMAT } from './format.mjs';
 
@@ -354,7 +354,20 @@ export async function joinFolders(parts, { rand, at = null, speakerNames = {} } 
       cfg.extensions.live.activities = { ...(cfg.extensions.live.activities || {}), ...renameKeys(ext, slide) };
     }
     // キャラクター（拡張 cast、egatari.json の extensions.cast）：先頭のファイルのものだけを使う。違うものを持つファイルは知らせる（そのキャラクターと表情の絵は使われない）
-    if (c.extensions && c.extensions.cast !== undefined && !sameJson(c.extensions.cast, cfgs[0].extensions && cfgs[0].extensions.cast)) note('cast', p.name, {}, 'its characters (extensions.cast) differ from the first file\'s; the first file\'s characters are used, and its own characters are not shown');
+    // 話者への割り当て（speakers）だけが違うときは合わせる（付け直した id で。同じ鍵に違うキャラクターがあれば知らせる）
+    const mine = c.extensions && c.extensions.cast, first = cfg.extensions && cfg.extensions.cast, bare = (x) => { const { speakers: _, ...rest } = x; return rest; };
+    let castSame = mine === undefined || sameJson(mine, first);
+    if (mine && first && typeof mine === 'object' && typeof first === 'object' && sameJson(bare(mine), bare(first))) {
+      const to = { ...(first.speakers || {}) };
+      castSame = true;
+      for (const [k, v] of Object.entries(mine.speakers || {})) {
+        const id = k === 'facilitator' || k === 'peer' ? k : idOf[i].get(k);
+        if (!id) continue;
+        if (!Object.hasOwn(to, id)) to[id] = v; else if (to[id] !== v) castSame = false;
+      }
+      if (Object.keys(to).length) cfg.extensions = { ...cfg.extensions, cast: { ...first, speakers: to } };
+    }
+    if (!castSame) note('cast', p.name, {}, 'its characters (extensions.cast) differ from the first file\'s; the first file\'s characters are used, and its own characters are not shown');
     if (c.metadata && c.metadata.authorship) meta.authorship = { ...(meta.authorship || {}), ...renameKeys(c.metadata.authorship, slide) };
     if (Array.isArray(c.attachments)) cfg.attachments = [...(cfg.attachments || []), ...c.attachments.filter((a) => !(cfg.attachments || []).some((b) => JSON.stringify(b) === JSON.stringify(a)))];
     notePins(c, p.name);
@@ -397,15 +410,7 @@ export async function joinFolders(parts, { rand, at = null, speakerNames = {} } 
     else narrOut.splice(ins, 0, ...lines);
   }
   // 足した話者の宣言：先頭のファイルの最後の宣言の次（なければ台本の初め）に
-  if (newPeople.length) {
-    const top = narrOut.findIndex((l) => /^##\s/.test(l));
-    let at = -1;
-    for (let j = 0, have = []; j < (top < 0 ? narrOut.length : top); j++) {
-      const s = isSpeakerLine(narrOut[j]) ? parseSpeakerLine(narrOut[j], have).speaker : null;
-      if (s && people.some((x) => x.file === 0 && x.id === s.id)) { have = [...have, s]; at = j; }
-    }
-    narrOut.splice(at + 1, 0, ...newPeople.map((s) => `@speaker ${s.id} ${s.role} ${s.name}`), ...(at < 0 ? [''] : []));
-  }
+  if (newPeople.length) narrOut.splice(0, narrOut.length, ...insertSpeakers(narrOut.join('\n'), newPeople).split('\n'));
   // 音声の古さを保つ（§5.4・§8.2 Joining documents）：話者の id だけが変わったステップ
   const stepMap = (segs) => new Map(segs.map((s) => [`${s.slideKey}:${s.stepKey}`, s]));
   const joined = stepMap(parseNarration(narrOut.join('\n'))), own0 = narrs.map((t) => stepMap(parseNarration(t)));

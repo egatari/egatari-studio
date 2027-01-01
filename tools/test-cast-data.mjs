@@ -15,7 +15,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { build, buildPortable } from '../kit/build.mjs';
 import { unpack } from './portable.mjs';
-import { validateCast, buildCast, stepFaces, stripImageMetadata, imageInfo, CAST_MESSAGES, CAST_LIMITS } from '../kit/core/cast.mjs';
+import { validateCast, buildCast, stepFaces, stripImageMetadata, imageInfo, CAST_MESSAGES, CAST_LIMITS, castSpeakers } from '../kit/core/cast.mjs';
 import { parseNarration, faceProblems, presenterParts } from '../kit/core/narration-parse.mjs';
 import { inputHash, playOnly, folderConfig } from '../kit/core/portable.mjs';
 import { joinFolders } from '../kit/core/join.mjs';
@@ -79,6 +79,11 @@ try {
   ok(['size', 'expression', 'state', 'required', 'path', 'part'].every((w) => whys(bad3.findings).includes(w)), `(a) size over 1024, unknown expression variant, unknown state, eyes without open and mouth without closed, path outside the folder, unknown part (${whys(bad3.findings)})`);
   ok(bad3.findings.filter((f) => f.a.why === 'required').map((f) => f.a.state).sort().join() === 'closed,open', '(a) the required states are eyes.open and mouth.closed');
   ok(codes(bad3.findings).includes('warn:castNoCredit'), '(a) a layered character without credit: warning castNoCredit');
+  // 話者ごとのキャラクター（§2 speakers）
+  const spk = (speakers) => ({ ...DRAWN, speakers });
+  ok(validateCast(spk({ okawa: 'bob', facilitator: 'bob' })).findings.length === 0 && whys(validateCast(spk({ okawa: 'nobody' })).findings).join() === 'roleUnknown' && whys(validateCast(spk([])).findings).join() === 'speakers', '(a) speakers: valid; a character that is not listed and a wrong shape are errors');
+  const lost = castSpeakers(spk({ okawa: 'bob', gone: 'bob', peer: 'bob' }), [{ id: 'okawa', role: 'expert', name: '大川' }]);
+  ok(JSON.stringify(lost) === JSON.stringify([{ sev: 'warn', code: 'castSpeakerUnknown', a: { ids: ['gone'] } }]) && /"gone"/.test(CAST_MESSAGES.castSpeakerUnknown.ja(lost[0].a)) && /is not a speaker/.test(CAST_MESSAGES.castSpeakerUnknown.en(lost[0].a)), '(a) speakers: a key that is not a declared speaker is a warning');
   // 顔の大きさ（§2 size）：small・medium・large だけ。band でも値は確かめる（効かないだけ）。ほかの値はエラー（castInvalid、why headSize）
   for (const size of ['small', 'medium', 'large']) ok(validateCast({ ...DRAWN, size }).findings.length === 0 && validateCast({ ...DRAWN, form: 'band', size }).findings.length === 0, `(a) size "${size}": valid with face and band`);
   for (const size of ['huge', 'Large', 2, null, '']) {
@@ -242,7 +247,7 @@ try {
   }
 
   // ---------------------------------------------------------------- 言葉
-  const arg = { at: 'extensions.cast.characters.bob', why: 'state', part: 'eyes', states: ['open', 'closed'], path: 'cast/bob/a.png', n: 250000, max: 200000, w: 8, h: 4, want: [4, 4], warn: 2000000, id: 'bob', t: '{face:smile}', expr: 'smile', line: 3, side: 'left', head: 132 };
+  const arg = { at: 'extensions.cast.characters.bob', why: 'state', part: 'eyes', states: ['open', 'closed'], path: 'cast/bob/a.png', n: 250000, max: 200000, w: 8, h: 4, want: [4, 4], warn: 2000000, id: 'bob', ids: ['gone'], t: '{face:smile}', expr: 'smile', line: 3, side: 'left', head: 132 };
   ok(/キャラクター（extensions\.cast）がない/.test(CAST_MESSAGES.narrFaceNoCast.ja({ n: 2 })) && /1 expression \{face:…\}, but/.test(CAST_MESSAGES.narrFaceNoCast.en({ n: 1 })), 'narrFaceNoCast: says the expressions are not used without extensions.cast');
   for (const code of Object.keys(CAST_MESSAGES)) {
     const ja = CAST_MESSAGES[code].ja(arg), en = CAST_MESSAGES[code].en(arg);

@@ -11,7 +11,7 @@ Always reply in the language the user writes in. Write slides and narration in t
 
 Egatari is a format that bundles slides, script, audio and a book into a single HTML file. It plays in any browser, and generative AI can write and edit it ([specification](https://github.com/egatari/egatari-spec)). Egatari Studio is its editor: <https://studio.egatari.org/>.
 
-**Instruction version: 555450da**
+**Instruction version: 04e4d780**
 **Skill version: 0.8.2**
 
 If this differs from the version of the instructions copied in Studio, tell the user “new parts are available”.
@@ -86,7 +86,7 @@ When the user says “send feedback” or “report a bug”, or at the end of t
 
 # Instructions for the AI
 
-Pack version: `555450da`
+Pack version: `04e4d780`
 
 You will write one short **Egatari file**: HTML slides with step-by-step reveals (`deck.html`) and a spoken script for it (`narration.md`). Both are built and quality-checked automatically; only what is described here is available. Write slides and script in the language the user asks for. Standards have ids such as **R-fit**; a fix request names the standards a draft broke. The user's request is in **What I want** at the end (or in the conversation before it): choose sensibly for any field that is empty or missing, and if both A and B are left, follow the one with content.
 
@@ -213,11 +213,12 @@ Read only the parts you need from the set references above.
 
 - One section per slide, **in slide order, for every slide (cover included)**: `## <slide heading>` (R-headings), no `{#id}` (R-noids).
 - **R-narr-steps** Step labels `[0]`, `[1]`, … and `[concl]`. **Every step of every slide has script lines** (step 0 to max, and `[concl]` if the slide has a conclusion line), and there are **no labels for steps that do not exist** (a `static` cover has only `[0]`; a slide without a conclusion line has no `[concl]`; never `[01]`). Within a step, talk only about what appears at that step.
-- **R-dialogue** **One narrator by default**: write no speaker names. Write a dialogue only when asked (if asked for three or more speakers, keep two roles and say so first): lines start with `Expert:` or `Novice:` (continuation lines indented; a line without a speaker is Expert), shaped as a cognitive apprenticeship:
+- **R-dialogue** **One narrator by default**: write no speaker names. Write a dialogue only when asked: lines start with `Expert:` or `Novice:` (continuation lines indented; a line without a speaker is Expert), shaped as a cognitive apprenticeship:
   - Novice is never a mere backchannel: Novice voices the question a learner is likely to have, or paraphrases (“So …, is that right?”)
   - Expert answers and adds one example or analogy, or confirms (or corrects) the paraphrase and takes one step further
   - Only at a comprehension fork (where learners tend to misunderstand, or a “why” remains): at most one exchange per slide, 2–3 turns. Elsewhere Expert alone
   - Never a turn that is only “I see”, or that repeats the previous turn. Example: `Novice: So a larger rate always gets there faster?` `Expert: Not always. Too large, and each step jumps across the valley, like striding downhill onto the opposite slope.`
+  - If asked for three or more speakers, or for named ones: before the first `## `, write one line per person, `@speaker <id> <role> <name>` (the id starts with a lowercase letter and has only lowercase letters, digits and `-`; the role is `expert`, `novice`, `facilitator` or `peer`), and start that person’s lines with `<name>:`. Example: `@speaker host facilitator Host` and `[0] Host: Let’s begin.` No `:` in a name
 - `{note:…}`: presenter directions.
 - `{cue}`: a sync point inside a step, one per entry of the part’s `cues(k)` (only where a part’s README asks for it; otherwise omit).
 - `{mark:ID}`, `{mark:ID|effect}`, `{mark:ID|effect|hold=seconds}`, `{mark:clear}`: placed **right before** the words about the target; at most 1–2 per step; still say the thing in words. Effects: `underline` (default), `circle`, `box` (a rounded frame), `spot` (dims the body except around the target), `laser` (a dot of light below the target, for a moment)

@@ -3,7 +3,7 @@
 //   node tools/test-speakers-join.mjs
 import assert from 'node:assert/strict';
 import { joinFolders, JoinError } from '../kit/core/join.mjs';
-import { renameSpeaker, parseNarration } from '../kit/core/narration-core.mjs';
+import { renameSpeaker, editSpeakers, parseNarration } from '../kit/core/narration-core.mjs';
 import { inputHash } from '../kit/core/portable.mjs';
 
 let n = 0;
@@ -78,5 +78,22 @@ await ok('renameSpeaker：宣言とその人の発言だけを変え、ほかの
   assert.deepEqual(['zz', 'yu', 'yu'].map((id, i) => renameSpeaker(t, id, ['a', 'Peer', 'a{b'][i]).problem), ['unknown', 'name', 'name']);
   assert.equal(renameSpeaker(A, 'yu', '大川').problem, 'dupName');
   assert.equal(renameSpeaker('@speaker yu novice ユウ\n\n## A {#s-aaaaaa}\n[0] ユウ: 一。\n例: 本文。\n', 'yu', '例').problem, 'text');
+});
+await ok('キャラクター：話者への割り当てだけが違えば、付け直した id で合わせる（知らせない）', async () => {
+  const cast = (speakers) => ({ v: 1, characters: { bob: { name: 'B', colour: 'term', look: { kind: 'face', style: 'round' } } }, speakers });
+  const cfg = (p, speakers) => { p.files['egatari.json'] = TE.encode(JSON.stringify({ docId: p.index.docId, extensions: { cast: cast(speakers) } })); return p; };
+  const r = await joinFolders([cfg(part('s-aaaaaa', A), { yu: 'bob' }), cfg(part('s-bbbbbb', '@speaker yu novice ミン\n\n## B {#s-bbbbbb}\n[0] ミン: 三。\n'), { yu: 'bob', peer: 'bob' })]);
+  assert.deepEqual(JSON.parse(TD.decode(r.files['egatari.json'])).extensions.cast.speakers, { yu: 'bob', 'yu-2': 'bob', peer: 'bob' });
+  assert.deepEqual(r.notes, []);
+});
+await ok('editSpeakers：足す（最後の宣言の次・なければ初め。改行は台本のもの）・消す（発言のある人は断る）', async () => {
+  const r = editSpeakers('# 台本\r\n\r\n## A\r\n[0] 大川: 一。\r\n', { op: 'add', name: ' 大川 ', role: 'facilitator' });
+  assert.deepEqual(r, { text: '@speaker speaker-1 facilitator 大川\r\n\r\n# 台本\r\n\r\n## A\r\n[0] 大川: 一。\r\n', id: 'speaker-1', n: 1 });
+  const q = editSpeakers(A, { op: 'add', name: 'ミン', role: 'peer' });
+  assert.ok(q.text.startsWith('@speaker okawa expert 大川\n@speaker yu novice ユウ\n@speaker speaker-1 peer ミン\n\n## A') && q.n === 0);
+  assert.equal(editSpeakers(q.text, { op: 'remove', id: 'speaker-1' }).text, A);
+  const why = (op) => editSpeakers(A, op).problem;
+  assert.deepEqual([why({ op: 'add', name: 'ユウ', role: 'peer' }), why({ op: 'add', name: 'a:b', role: 'peer' }), why({ op: 'add', name: '', role: 'peer' }), why({ op: 'add', name: 'x', role: 'boss' }), why({ op: 'remove', id: 'yu' }), why({ op: 'remove', id: 'zz' }), why({})],
+    ['dupName', 'name', 'name', 'role', 'used', 'unknown', 'unknown']);
 });
 console.log(`speakers-join: ${n} ok`);

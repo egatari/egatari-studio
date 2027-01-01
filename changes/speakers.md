@@ -4,3 +4,11 @@
 - Player: in a step with two or more speakers, captions start each turn with the name of a declared speaker, or with a word for the role of the others. The presenter view and the script pane name speakers in the same way, and passages in another language are marked with that language.
 - `egatari tts`: a voice for each named speaker, with `speakers` in `voice.json` or `--voices <id>=<voice>`. The Audio panel has a voice picker for each speaker, for AI voice made on this computer and in Google Colab. Read-aloud with the device's voices also gives each speaker a voice of their own when the device has enough.
 - Join: speakers with the same name and role become one, ids that clash are renewed, and audio that was up to date stays so. The editor app asks for a new name when two files have speakers of the same name with different roles.
+- Characters (`extensions.cast`): `speakers` gives each named speaker a character. Characters on the same side take turns: the one that spoke last shows.
+- Editor: choose the speaker of each turn from the list, and add, rename or delete named speakers with **Speakers…** in the script panel. Renaming changes the declaration and all of that person's turns at once.
+- Editor: a notice when a script with speakers is saved into a file whose player does not show their names (with **Update the player and save**), and when an older file has lines that are now read as speaker marks.
+- Instructions for the AI: three or more speakers, or named ones, are written with `@speaker` instead of being reduced to two roles.
+
+### Changed
+
+- Editor: the Audio panel, recording mode and the script panel's next step name the roles in the language of the screen (Explainer, Questioner, …) instead of Expert and Novice.

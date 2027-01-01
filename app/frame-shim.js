@@ -189,7 +189,7 @@ function printScript(){
       tx.appendChild(h);
       var steps = (D.NARRATION || {})[s._key] || {};
       Object.keys(steps).sort(function(a, b){ return order(a) - order(b); }).forEach(function(k){
-        (steps[k] || []).forEach(function(t){ var p = document.createElement("p"); p.textContent = t.text || ""; if (t.role === "novice") p.className = "eps-novice"; tx.appendChild(p); });
+        (steps[k] || []).forEach(function(t){ var p = document.createElement("p"); if (D.namesTurns && D.namesTurns(steps[k])){ var nm = document.createElement("b"); nm.textContent = D.turnName(t) + (JA ? "　" : ": "); p.appendChild(nm); } p.appendChild(document.createTextNode(t.text || "")); if (t.role === "novice") p.className = "eps-novice"; tx.appendChild(p); });
       });
       item.appendChild(th); item.appendChild(tx); box.appendChild(item);
     }); });

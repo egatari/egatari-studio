@@ -16,7 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rewriteNarration, narrationRev, rawTurns as narrRawTurns, splitKey, isStepKey } from '../kit/narration.mjs';
-import { narrationWord, applyNarrationReading } from '../kit/core/narration-core.mjs';
+import { narrationWord, applyNarrationReading, editSpeakers, speakersOf } from '../kit/core/narration-core.mjs';
 import { checkWord, isWellFormedReading } from '../kit/core/readings.mjs';
 import { safeWriteFile, readContained, backupFile, pruneBackups } from '../kit/safe-fs.mjs';
 import { READ_LIMITS, ReadOverError, utf8Length } from '../kit/bounded-read.mjs';
@@ -408,7 +408,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && p === '/__dev/narration') {
       const [sk, st] = splitKey(u.searchParams.get('key') || '');
-      return send(res, 200, { key: `${sk}:${st}`, slideKey: sk, stepKey: st, rev: narrationRev(readNarr(), sk, st), ...rawTurns(sk, st) });
+      return send(res, 200, { key: `${sk}:${st}`, slideKey: sk, stepKey: st, rev: narrationRev(readNarr(), sk, st), speakers: speakersOf(readNarr()), ...rawTurns(sk, st) });
     }
     if (req.method === 'POST' && p === '/__dev/narration') {
       const b = await readBody(req);
@@ -422,6 +422,13 @@ const server = http.createServer(async (req, res) => {
       const out = rewriteNarration(text, sk, st, b.turns, page?.slides || []);
       if (out !== text) { backup(NARR); writeIn(NARR, out); console.log(`narration ${sk}:${st}`); await afterWrite(); }
       return send(res, 200, { ok: true, changed: out !== text, rev: narrationRev(out, sk, st) });
+    }
+    // 話者の欄：宣言を足す・名前を変える・消す（app/devapi.js と同じ）
+    if (req.method === 'POST' && p === '/__dev/narration/speakers') {
+      const b = await readBody(req), text = readIn(NARR) ?? '# 台本\n', r = editSpeakers(text, b);
+      if (r.problem) return send(res, 400, { error: '話者の指定が正しくありません', code: r.problem });
+      if (r.text !== text) { backup(NARR); writeIn(NARR, r.text); console.log(`narration speakers ${b.op}`); await afterWrite(); }
+      return send(res, 200, { ok: true, id: r.id || null, n: r.n || 0 });
     }
     // 読み方（#101）：同じ語がほかのステップに何か所あるか・付いている読み／ほかのステップにも付ける（台本の欄の保存の後）
     if (req.method === 'GET' && p === '/__dev/narration/word') {

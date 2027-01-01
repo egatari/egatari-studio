@@ -34,7 +34,7 @@ html[data-cast~="band"] .slide:not(.layout-tate) .concl{margin-top:calc(-1 * var
    --cast-clear：帯の下端の、字と頭を置かない高さ（進み具合の線 #bar（3 px）は窓の下端に重なるので、窓を小さくして舞台を縮めても字にかからないように） */
 :where(:root){--cast-clear:12px}
 #deck-cast{position:absolute;inset:0;z-index:14;pointer-events:none}
-#deck-cast[hidden]{display:none}
+#deck-cast[hidden],#deck-cast .cast-char[hidden]{display:none}
 #deck-cast .cast-char{position:absolute;bottom:0;width:var(--cast-face);height:var(--cast-face);padding:6px 6px var(--cast-clear)}
 #deck-cast .cast-char[data-side="left"]{left:0}
 #deck-cast .cast-char[data-side="right"]{right:0}

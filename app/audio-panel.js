@@ -67,6 +67,7 @@ const STR = {
       localHint: (size) => `初めてのときに音声のモデル（約 ${size}）を取得します`, localGo: (n) => `この PC で作る（${n} ステップ）`, localNone: '音声の要るステップはありません',
       rec: '自分の声で録音する', recBtn: '録音モードを開く (r)', recHint: '台本を大きく出して、キーボードだけで録れます。Space で録音と停止、Enter で次へ',
     },
+    who: { expert: '説明する人', novice: '質問する人', facilitator: '進行する人', peer: '対等に話す人' },
     voice: { one: '声', expert: '説明する人の声', novice: '質問する人の声', facilitator: '進行する人の声', peer: '対等に話す人の声', of: (n) => n + 'の声' },
     sample: '▶ 試聴', sampleStop: '■ 止める', sampleT: (n) => '「' + n + '」を短く試聴する（事前に作った音声。モデルは読み込みません）', noSample: 'この声には試聴の音声がありません', sampleFail: '試聴できません（配信版のエディタで開いてください）',
     more: 'ほかの声', voiceSaved: (r, n) => r + 'を「' + n + '」にしました（voice.json）。次に AI 音声を作るときから使います', voiceMem: (r, n) => r + 'を「' + n + '」にしました。Egatari ファイルでは、この画面を開いている間だけ覚えます（作った音声の記録には声の名前が残ります）',
@@ -111,6 +112,7 @@ const STR = {
       localHint: (size) => `The first time, the voice model (about ${size}) is downloaded`, localGo: (n) => `Make on this computer (${n} step${n === 1 ? '' : 's'})`, localNone: 'No step needs audio',
       rec: 'Record your own voice', recBtn: 'Open recording mode (r)', recHint: 'Shows the script large; record with the keyboard only. Space starts and stops, Enter goes to the next',
     },
+    who: { expert: 'Explainer', novice: 'Questioner', facilitator: 'Facilitator', peer: 'Peer' },
     voice: { one: 'Voice', expert: 'Voice of the explainer', novice: 'Voice of the questioner', facilitator: 'Voice of the facilitator', peer: 'Voice of the peer', of: (n) => 'Voice of ' + n },
     sample: '▶ Preview voice', sampleStop: '■ Stop', sampleT: (n) => 'Play a short preview of “' + n + '” (pre-made audio; no model is loaded)', noSample: 'No preview for this voice', sampleFail: 'Cannot play the preview (open the hosted editor)',
     more: 'More voices', voiceSaved: (r, n) => r + ' set to “' + n + '” (voice.json). Used the next time you make AI voice', voiceMem: (r, n) => r + ' set to “' + n + '”. In an Egatari file this is kept only while this page is open (the audio records keep the voice name)',
@@ -618,9 +620,9 @@ export function createAudioPanel(o) {
     }
     // 台本（読むだけ。掛け合いなら両方の役に印）と、動きに合わせる所の数
     if (v.seg) {
-      const two = v.roles && v.roles.has('novice');
+      const two = (v.roles && v.roles.has('novice')) || (v.people && v.people.size > 0);
       sec.appendChild(h('div', { cls: 'dv-h', text: L.script }));
-      sec.appendChild(h('div', { cls: 'dv-script', id: 'dev-audio-script', title: L.scriptT }, v.seg.turns.map((t) => h('p', {}, [two ? h('span', { cls: 'dv-role' + (t.role === 'novice' ? ' dv-novice' : ''), text: t.role === 'novice' ? 'Novice' : 'Expert' }) : null, plain(t.display || t.raw)]))));
+      sec.appendChild(h('div', { cls: 'dv-script', id: 'dev-audio-script', title: L.scriptT }, v.seg.turns.map((t) => h('p', {}, [two ? h('span', { cls: 'dv-role' + (t.role === 'novice' || t.role === 'peer' ? ' dv-novice' : ''), text: t.speakerName || L.who[t.role] || L.who.expert }) : null, plain(t.display || t.raw)]))));
       selBtn = h('button', { id: 'dev-audio-read-sel', text: L.readSel, title: L.readSelT, on: { mousedown: (e) => e.preventDefault(), click: () => readSelection(v) } });
       if (!readAloudSupported()) selBtn.disabled = true;
       sec.appendChild(h('div', { cls: 'dv-tools dv-read' }, [selBtn]));

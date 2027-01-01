@@ -44,7 +44,7 @@ import { parseNarration, narrationMap, marksMap, splitKey, speakerError, needsSp
 import { isJapanese, LATIN_MAX, parseRange, fontFaceCss, FONTS, fontByFamily, FONT_LIST, normalizeEdits } from './build-core.mjs';
 import { planAttachments, problemText, isAttachPath, inspectAttachment, blocking, nameProblem, roleProblem, attachmentMime, ATTACH_ROLES } from './attachments.mjs';
 import { updateConfig } from './config-file.mjs';
-import { castFaces } from './cast.mjs';
+import { castFaces, castLayout } from './cast.mjs';
 import { stepTiming } from './cast-timing.mjs';
 
 const IX_ID = FORMAT.INDEX_ID, BP = FORMAT.BLOB_PREFIX, SCHEME = FORMAT.URI_SCHEME, RD_ID = FORMAT.READABLE_ID, CFG = FORMAT.CONFIG_FILE;
@@ -421,6 +421,8 @@ async function run(original, filesIn, opts) {
     const cfgCast = (b) => { if (!b) return undefined; try { const c = parseJsonStrict(dec.decode(b)); return isObj(c) && isObj(c.extensions) ? c.extensions.cast : undefined; } catch { return undefined; } };
     const before = cfgCast(own(old, CFG) ? old[CFG] : null), after = cfgCast(NEW.has(CFG) ? NEW.get(CFG) : own(old, CFG) ? old[CFG] : null);
     if (!deepEqual(before, after)) refuse('cast', `the characters (extensions.cast in ${CFG}) changed, which changes the layout: the file must be rebuilt (tier B)`);
+    // 話者の宣言が変わって、キャラクターのいる側が変わるとき（cast.speakers。§2.4）も
+    if (speakersChanged && !deepEqual(castLayout(after, oldSegs.speakers), castLayout(after, newSegs.speakers))) refuse('cast', 'the speakers changed, which changes the sides with a character: the file must be rebuilt (tier B)');
   }
   // 段階の口述原稿をまるごと消したら、その音声の記録と塊も消す（§5.4。知らせる）。直しただけの段階の音声は残す（古いと分かる）
   const audioRemoved = Object.keys(oldAudio).filter((k) => !segByKey.has(k));

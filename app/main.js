@@ -33,7 +33,7 @@ import { readInWorker, probeWorker, workspaceFromPortable, archiveFiles, folderF
 import { rightsOf, requiresChangeNote, addEdit } from './rights.js';
 import { LICENSES, FIRST_SAVE_LICENSES, licenseChoice, fileInfoPatch, changedOnly } from './file-info.js';
 import { LIMITS, newDocId, playOnly, exportedState, FORMAT_VERSION, readPortable, excludedReason, sha256Hex, sameJson } from '../kit/core/portable.mjs';
-import { playerShowsEdits, playerShowsLabels, parsePlayerJson, PLAYER_JSON } from '../kit/core/player.mjs';
+import { playerShowsEdits, playerShowsLabels, playerShowsNames, parsePlayerJson, PLAYER_JSON } from '../kit/core/player.mjs';
 import { normalize as normPosix } from '../kit/core/path-posix.mjs';
 import { analyzeSlideIds } from '../kit/core/build-core.mjs';
 import { catalogueMessage, NOT_IN_CATALOGUE, fixableBy2 } from '../kit/core/parts2.mjs';
@@ -493,6 +493,7 @@ function showNotice() {
   if (P && P.mislabelled) lines.push(['notice-mislabel', T.codeMislabelled]);
   if (P && P.readOnly && !P.earlier) lines.push(['notice-readonly', T.readOnlyNotice(P.readOnly)]);
   else if (P && P.tierAOnly) lines.push(['notice-tier-a', T.tierAOnlyNotice(P.tierAOnly)]);
+  if (P && !P.readOnly && P.speakerLines) lines.push(['notice-speaker-lines', T.speakerLinesNotice(P.speakerLines)]);
   if (P && !P.readOnly && P.sourceMatches === false) lines.push(['notice-mismatch', T.mismatchNotice]);
   if (P && P.sourceOnly && !P.handle) lines.push(['notice-source-only', T.sourceOnlyNotice]);
   const n = $('notice'); n.innerHTML = '';
@@ -533,6 +534,8 @@ function showNotice() {
   if (missing.length && S.ws) n.append(el('p', { id: 'notice-theme', text: T.themeMissing(missing, TF.handle ? TF.state : 'none', TF.handle ? TF.handle.name : '') + ' ' }, themeButtons()));
   n.hidden = !n.childNodes.length;
 }
+// 話者の印（format 1.2 の speakers-v1）のなかったファイルの台本で、今は印として読む行の数（format spec 1.2 §8.2：保存の前に知らせる）
+const speakerLinesIn = (text) => text.split(/\r?\n/).filter((l) => /^\s*(?:\[(?:\d+|concl)\]\s*)?(?:Facilitator|Peer)\s*[:：]/.test(l) || /^\s*@speaker(?=\s|$)/.test(l)).length;
 // 取り下げた版を記録している部品庫の部品：プレビューの組み立てと、開いた 1 ファイルの索引で組んだ（記録の版で）もの。タグで重ねる
 function yankedNow() {
   const m = new Map();
@@ -2065,7 +2068,8 @@ async function openPortableNow(input) {
   const narr0 = r.files.get ? r.files.get('narration.md') : r.files['narration.md'];
   const P = { index: r.index, deckMeta: r.deckMeta, name, handle, warnings: r.warnings, readOnly: null, tierAOnly: null, rightsOk: !!input.fresh, fresh: !!input.fresh, extended, mislabelled, codeReasons: reasons, codeOk: true, saved: null,
     neverSaved: !!input.fresh && !handle && !(input.replacing && S.portable && !S.portable.neverSaved),   // AI の返事を貼り付けて作った：まだどのファイルにもない
-    original: new TextDecoder().decode(bytes), narr0: narr0 ? new TextDecoder().decode(narr0) : null, sourceMatches: r.sourceMatches, lastTier: null };
+    original: new TextDecoder().decode(bytes), narr0: narr0 ? new TextDecoder().decode(narr0) : null, sourceMatches: r.sourceMatches, lastTier: null,
+    speakerLines: narr0 && !(r.index.requires || []).includes('speakers-v1') ? speakerLinesIn(new TextDecoder().decode(narr0)) : 0 };
   resetDeck(ws, P);
   S.deckFile = r.index.entry;
   if (extended) S.codeOk = true;                          // 開く前に聞いて「始める」を押した
@@ -2555,6 +2559,11 @@ function editsNotShown(P, a) {
 // 段 A の保存で強調の吹き出しが増えるか変わるのに、ファイルのプレーヤーがそれを描かない（LABELS_SHOWN_SINCE より前・ほかのプレーヤー）か。
 // プレビューは今のプレーヤーなので出るが、保存したファイルの再生では出ない（format spec §8.5）。「保存」を選んだ後の扱いは編集の記録と同じ
 const labelsNotShown = (P, a) => !P.labelsKept && a.changes.labels.length > 0 && !playerShowsLabels(P.index && P.index.player);
+// 段 A の保存で話者（宣言か、進行する人・対等に話す人の発言）が増えるか変わるのに、ファイルのプレーヤーが名前を出さない（NAMES_SHOWN_SINCE より前）か（format spec 1.2 §7.2）
+function namesNotShown(P, a) {
+  const has = (x) => !!x && Array.isArray(x.requires) && x.requires.includes('speakers-v1'), list = (x) => (x && x.metadata && x.metadata.speakers) || null;
+  return !P.namesKept && has(a.index) && (!has(P.index) || !sameJson(list(a.index), list(P.index))) && !playerShowsNames(P.index && P.index.player);
+}
 // プレーヤーを新しくするときの元と先の版（再ビルドの確かめのわけに入れる。handoff #53、規格化 11/18）。先はこのエディタが同梱する kit/player.json の版
 function playerVersions(P) {
   const pl = P.index && P.index.player;
@@ -2624,12 +2633,12 @@ async function savePortableBound(mode) {
     }
     // 添付にライブの結果（参加者の記録。前のバージョンで取り込んだもの）を持つファイル：段 A は塊をそのまま残すので使わず、組み直す保存で外す（拡張 live §3）
     if (a.ok && liveResultsAttached(files)) a = { ok: false, code: 'live-results', reason: 'live session results under attachments/ are left out by rebuilding (live extension §3)' };
-    // 編集の記録か強調の吹き出しを足すのに、ファイルのプレーヤーがそれを表示しない：知らせて、プレーヤーを新しくする保存（段 B の組み直し）を選べるようにする。
+    // 編集の記録・強調の吹き出し・話者の名前を足すのに、ファイルのプレーヤーがそれを表示しない：知らせて、プレーヤーを新しくする保存（段 B の組み直し）を選べるようにする。
     // 選んだら段 A の結果を使わず、下の段 B の道（「スライドを再ビルドして保存します」とプレーヤーが変わる知らせ）をそのまま通る
     let updatePlayer = false;
-    const noEdits = a.ok && editsNotShown(P, a), noLabels = a.ok && labelsNotShown(P, a);
-    if (noEdits || noLabels) {
-      const what = noEdits && noLabels ? 'both' : noLabels ? 'labels' : 'edits';
+    const noEdits = a.ok && editsNotShown(P, a), noLabels = a.ok && labelsNotShown(P, a), noNames = a.ok && namesNotShown(P, a);
+    if (noEdits || noLabels || noNames) {
+      const what = [noEdits && 'edits', noLabels && 'labels', noNames && 'names'].filter(Boolean);
       status('');
       const pl = P.index && P.index.player, canRebuild = !P.tierAOnly;
       const v = await ask({ title: T.oldPlayerTitle(what), kind: 'warn', body: [el('p', { id: 'old-player', text: T.oldPlayerBody(what) }),
@@ -2638,7 +2647,7 @@ async function savePortableBound(mode) {
       buttons: [{ id: 'cancel', label: T.cancel }, { id: 'save', label: T.save, pri: !canRebuild }, ...(canRebuild ? [{ id: 'update-player', label: T.oldPlayerUpdate, pri: true }] : [])] });
       if (!live()) { cancelled(); return; }
       if (v === 'update-player') updatePlayer = true;
-      else if (v === 'save') { if (noEdits) P.oldPlayerKept = true; if (noLabels) P.labelsKept = true; }
+      else if (v === 'save') { if (noEdits) P.oldPlayerKept = true; if (noLabels) P.labelsKept = true; if (noNames) P.namesKept = true; }
       else { status(''); return; }
       status(T.saving);
     }
@@ -2726,7 +2735,7 @@ async function savePortableBound(mode) {
     const clean = rev !== null && ws.markClean(rev);
     // 本当に保存した：このブラウザに残した変更を消す。保存の途中で編集があった：新しい元のファイルで残し直す
     if (keeper) { if (clean) keeper.saved(); else keeper.savedDirty(); }
-    P.index = index; P.deckMeta = deckMeta; P.saved = html; P.original = html; P.lastTier = tier; P.sourceMatches = true;
+    P.index = index; P.deckMeta = deckMeta; P.saved = html; P.original = html; P.lastTier = tier; P.sourceMatches = true; P.speakerLines = 0;
     // 最後に保存した状態（ファイル ▾ の「最後に保存した状態に戻す…」。元に戻すの履歴は保存しても消さない。handoff #86）：
     // 途中で編集がなければ今の中身（写さない）、あれば保存し始めたときの写し
     P.savedFiles = clean && ws.refs ? ws.refs() : files;

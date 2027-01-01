@@ -1742,6 +1742,27 @@ function castName(nm, lang){
   if (pick === null) pick = keys[0];
   return pick !== undefined && typeof nm[pick] === "string" ? nm[pick] : "";
 }
+function castRole(r){ return r === "novice" || r === "peer" ? "novice" : "expert"; }   // キャラクターの側（facilitator は expert、peer は novice）
+// 発言の話し手の頭（CAST.cast の番号。なければ -1）。話者の割り当て → 役の順
+function castHead(t){
+  if (!t) return -1;
+  var k = DECK.turnDeclared(t) ? t.speaker : t.role;
+  return CAST.who && CAST.who[k] !== undefined ? CAST.who[k] : CAST.roles[castRole(t.role) === "novice" ? 1 : 0];
+}
+// 同じ側に頭がいくつもあるとき、その側に出す 1 つ（§2）：今の発言までに、そのスライドのその側で最後に話した人。まだだれも話していなければ、初めに話す人（いなければ初めの頭）
+function castShown(i, k, j){
+  var out = [], max = slides[i]._max;
+  ["left", "right"].forEach(function(sd){
+    var hs = []; CAST.cast.forEach(function(x, h){ if (x.side === sd) hs.push(h); });
+    if (!hs.length) return;
+    if (hs.length === 1){ out.push(hs[0]); return; }
+    var a, x, T, h;
+    for (x = k; x >= 0; x--){ T = capTurns(i, x); for (a = x === k ? Math.min(j, T.length - 1) : T.length - 1; a >= 0; a--){ h = castHead(T[a]); if (hs.indexOf(h) >= 0){ out.push(h); return; } } }
+    for (x = k; x <= max; x++){ T = capTurns(i, x); for (a = 0; a < T.length; a++){ h = castHead(T[a]); if (hs.indexOf(h) >= 0){ out.push(h); return; } } }
+    out.push(hs[0]);
+  });
+  return out;
+}
 function readCast(){
   var ext = json("deck-extensions"), c = castObj(ext) ? ext.cast : null;
   if (!castObj(c) || c.v !== 1 || !castObj(c.characters)) return null;
@@ -1773,10 +1794,21 @@ function readCast(){
   ["expert", "novice"].forEach(function(r){
     if (typeof roles[r] === "string" && chars[roles[r]]) cast.push({role: r, id: roles[r], side: side[r] === "left" || side[r] === "right" ? side[r] : DEF[r]});
   });
+  // 話者ごとのキャラクター（§2 speakers。format 1.2）：宣言した話者の id か facilitator・peer → heads の番号。ほかの鍵は使わない。
+  // 立つ側はその話者の役の側（facilitator は expert、peer は novice の側）。同じ側に同じキャラクターが重なれば 1 つの頭
+  var who = null, sp = castObj(c.speakers) ? c.speakers : {}, roleOf = {facilitator: "facilitator", peer: "peer"};
+  (Array.isArray(DECK.META.speakers) ? DECK.META.speakers : []).forEach(function(s){ if (s && DECK.SPEAKERS[s.id]) roleOf[s.id] = s.role; });
+  Object.keys(sp).forEach(function(k){
+    if (!castOwn(roleOf, k) || typeof sp[k] !== "string" || !chars[sp[k]]) return;
+    var r = castRole(roleOf[k]), sd = side[r] === "left" || side[r] === "right" ? side[r] : DEF[r], h = -1;
+    cast.forEach(function(x, j){ if (h < 0 && x.id === sp[k] && x.side === sd) h = j; });
+    if (h < 0) h = cast.push({role: r, id: sp[k], side: sd}) - 1;
+    who = who || dict(null); who[k] = h;
+  });
   var form = (c.form === "face" || c.form === "band") && cast.length ? c.form : null;
   // facePart（§2）：描いた顔を描くライブラリのパーツの name@version。形が違えば使わない（自分の顔を描く）
   var facePart = typeof c.facePart === "string" && /^[a-z][a-z0-9-]{0,63}@\d{1,6}\.\d{1,6}\.\d{1,6}(?:-[0-9A-Za-z][0-9A-Za-z.-]{0,31})?(?:\+[0-9A-Za-z.-]{1,32})?$/.test(c.facePart) ? c.facePart : null;
-  return {form: form, chars: chars, cast: cast, faces: dict(castObj(c.faces) ? c.faces : null), timing: dict(castObj(c.timing) ? c.timing : null), facePart: facePart};
+  return {form: form, chars: chars, cast: cast, who: who, roles: [0, 1].map(function(n){ var r = ["expert", "novice"][n], h = -1; cast.forEach(function(x, j){ if (h < 0 && x.role === r && x.id === roles[r]) h = j; }); return h; }), faces: dict(castObj(c.faces) ? c.faces : null), timing: dict(castObj(c.timing) ? c.timing : null), facePart: facePart};
 }
 var CAST = readCast();
 // 見る人の選び（§2.6）：キャラクターと台詞（字幕）を、ファイルごとにこの端末に覚える（kit/track.js の進み具合と同じ鍵の作り方）。
@@ -1853,7 +1885,7 @@ function capChunks(i, k){
     function push(s){
       s = s.trim();
       var p = full.indexOf(s, at); if (p >= 0) at = p + s.length;
-      out.push({text: s, role: t.role, turn: n, first: first, name: names ? DECK.turnName(t) : null, declaredName: DECK.turnDeclared(t) ? DECK.turnName(t) : null, runs: p >= 0 ? DECK.textRuns(full, t.textSegments, p, s.length) : [{text: s}]});
+      out.push({text: s, role: t.role, t: t, turn: n, first: first, name: names ? DECK.turnName(t) : null, declaredName: DECK.turnDeclared(t) ? DECK.turnName(t) : null, runs: p >= 0 ? DECK.textRuns(full, t.textSegments, p, s.length) : [{text: s}]});
       first = false;
     }
     var parts = String(t.text || "").match(/(?:[^。！？!?.]|\.(?!\s|$))+(?:[。！？!?]+|\.(?=\s|$)|$)\s*/g) || [];
@@ -1913,7 +1945,7 @@ function drawCaption(i, k, t){
   // キャラクターのいるファイル（拡張 cast §2.2）：台詞はその役のキャラクターの色の枠で、band でキャラクターを出していれば帯の中の頭の横に。
   // そのほか（face・キャラクターを隠した band）は、ふつうの字幕の頭に話し手の名前。
   // 宣言した話者のいる段階（c.name）では、キャラクターの有無によらず名前を出す。宣言した名前はキャラクターの名前より先
-  var who = CAST_HAS_FORM ? function(role){ var r = CAST.cast.filter(function(x){ return x.role === role; })[0]; return r ? CAST.chars[r.id] : null; } : null;
+  var who = CAST_HAS_FORM ? function(t){ var r = CAST.cast[castHead(t)]; return r ? CAST.chars[r.id] : null; } : null;
   var named = !!who && !(CAST.form === "band" && CAST_ON);
   var key = i + ":" + k + ":" + j + ":" + (CAP.size || "") + ":" + (named ? 1 : 0);
   if (CAP.key === key) return;
@@ -1922,7 +1954,7 @@ function drawCaption(i, k, t){
   shown.forEach(function(c){
     var p = document.createElement("span");
     p.className = "cap-line" + (c.role === "novice" ? " novice" : "");
-    var ch = who && who(c.role === "novice" ? "novice" : "expert");
+    var ch = who && who(c.t);
     if (ch){
       p.style.setProperty("--cast-colour", "var(--" + ch.colour + ")");
     }
@@ -2156,19 +2188,22 @@ function castDraw(i, k, t){
     else if (a && paused && paused.key === key && paused.audio !== null) audioT = paused.audio - audioOffset(a);
   }
   var turns = capTurns(i, k), n = turns.length, tg = castTiming(key), tt = tg && tg.turns, j = CP.speakingTurn(tt, n, audioT);
-  var role = n ? turns[j] && turns[j].role === "novice" ? "novice" : "expert" : null;
+  var role = n ? castRole(turns[j] && turns[j].role) : null, head = n ? castHead(turns[j]) : -1, up = castShown(i, k, j);
   var expr = CP.faceAt(CAST.faces[key], tt, a && a.cues, audioT, j);
   if (!CAST_EXPR[expr]) expr = "neutral";
   var open = !REDUCE && CP.mouthOpen({mouth: tg && tg.mouth, turns: tt, n: n, audioT: audioT, speaking: speaking});
   var frame = {key: key, slideTime: motion, audioT: audioT, speaking: speaking, role: role, chars: {}};
-  CST.chars.forEach(function(x){
-    var me = role === x.role, eye = REDUCE || !x.blinks ? "open" : CP.eyesAt(x.c.blink, x.id, s._key, motion, x.half);
+  CST.chars.forEach(function(x, h){
+    var on = up.indexOf(h) >= 0;
+    if (x.el.hidden === on) x.el.hidden = !on;
+    if (!on) return;   // 同じ側のほかの人
+    var me = h === head, eye = REDUCE || !x.blinks ? "open" : CP.eyesAt(x.c.blink, x.id, s._key, motion, x.half);
     var sw = REDUCE ? {x: 0, y: 0} : CP.swayAt(x.swayM, motion), ex = me ? expr : "neutral", mo = me && open;
     var dim = role !== null && !me;
     x.face.set(eye, mo, ex);
     var tr = "translate(" + sw.x.toFixed(2) + "px," + sw.y.toFixed(2) + "px)";
     if (x.last !== tr + dim){ x.last = tr + dim; x.sway.style.transform = tr; x.el.classList.toggle("speaking", !dim); x.el.classList.toggle("dim", dim); }
-    frame.chars[x.id] = {eyes: eye, mouth: mo ? "open" : "closed", expression: ex, dim: dim, x: +sw.x.toFixed(2), y: +sw.y.toFixed(2)};
+    if (!frame.chars[x.id] || me) frame.chars[x.id] = {eyes: eye, mouth: mo ? "open" : "closed", expression: ex, dim: dim, x: +sw.x.toFixed(2), y: +sw.y.toFixed(2)};
   });
   CST.frame = frame;
 }
@@ -2201,10 +2236,12 @@ DECK.castFrame = function(){ return CST.el && CAST_ON && CST.frame ? JSON.parse(
 var CAST_SIG = null;
 DECK.castStep = function(key){
   if (!CAST_HAS_FORM) return null;
-  if (CAST_SIG === null) CAST_SIG = CP.fnv1a32(JSON.stringify({chars: CAST.chars, cast: CAST.cast, form: CAST.form}));
+  if (CAST_SIG === null) CAST_SIG = CP.fnv1a32(JSON.stringify({chars: CAST.chars, cast: CAST.cast, form: CAST.form, who: CAST.who || undefined}));
   var c = String(key).lastIndexOf(":"), i = slides.findIndex(function(s){ return s._key === String(key).slice(0, c); });
   var k = i < 0 ? -1 : stepIndexOf(slides[i], String(key).slice(c + 1));
-  return {sig: CAST_SIG, faces: CAST.faces[key] || null, timing: CAST.timing[key] || null, off: typeof k === "number" && k >= 0 ? castOffset(i, k) : null};
+  // 同じ側に頭がいくつもあれば、だれを出すかがほかのステップの台本でも変わる
+  var many = k >= 0 && ["left", "right"].some(function(sd){ return CAST.cast.filter(function(x){ return x.side === sd; }).length > 1; });
+  return {sig: CAST_SIG, shown: many ? (capTurns(i, k).length ? capTurns(i, k) : [null]).map(function(t, j){ return castShown(i, k, j); }) : undefined, faces: CAST.faces[key] || null, timing: CAST.timing[key] || null, off: typeof k === "number" && k >= 0 ? castOffset(i, k) : null};
 };
 // ファイルの情報に出すクレジットとライセンス（§8。kit/tools.js の ? の窓）
 DECK.castCredits = function(){

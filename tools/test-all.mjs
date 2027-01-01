@@ -370,6 +370,7 @@ steps.push(
   // 拡張 cast の場所（handoff #142 の 3）：face の顔の隅・結論の行と縦組みの列を短く、band の帯の上へ、form がなければ変えない、顔の四角の中の本文（castHeadBody）、印刷で空く
   ['test-cast-layout', ['tools/test-cast-layout.mjs', path.join(tmp, 'cast-layout')]],
   // 拡張 cast のプレーヤー（handoff #142 の 4）：初めの様子と k、ファイルごとに覚える、話している役と口、同じ (i, k, t) は同じ絵、瞬きと動きを減らす設定、印刷・本の形、ctx.cast、動画のキャラクターなし、帯と進み具合の線
+  ['test-speakers-edit', ['tools/test-speakers-edit.mjs']],   // 編集アプリの台本の欄の話者（選ぶ・足す・名前を変える）
   ['test-speakers-view', ['tools/test-speakers-view.mjs']],   // 話者の名前（字幕・発表者ビュー・台本で読む。format spec §8.2、Player P3）
   ['test-cast-player', ['tools/test-cast-player.mjs', path.join(tmp, 'cast-player')]],
   // 印刷でも章の扉（sec）の背景が落ちない（backlog #57）：print の媒体の print-color-adjust・背景色、背景のグラフィックなしの pdf の画素

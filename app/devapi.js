@@ -4,7 +4,7 @@
 import { short } from '../kit/core/sha1.mjs';
 import { READ_LIMITS, ReadOverError, utf8Length } from '../kit/core/bounded-read-core.mjs';
 import { normPin, entryStrokes, strokesCentroid, normPart } from '../kit/core/comment-core.mjs';
-import { rewriteNarration, narrationRev, rawTurns, splitKey, isStepKey, narrationWord, applyNarrationReading } from '../kit/core/narration-core.mjs';
+import { rewriteNarration, narrationRev, rawTurns, splitKey, isStepKey, narrationWord, applyNarrationReading, editSpeakers, speakersOf } from '../kit/core/narration-core.mjs';
 import { checkWord, isWellFormedReading } from '../kit/core/readings.mjs';
 
 function parseRange(s) {
@@ -95,7 +95,7 @@ export function createDevApi(ctx) {
         const [sk, st] = splitKey(u.searchParams.get('key') || '');
         const text = await ws.readText('narration.md', NARR);
         if (!live()) return CANCEL();
-        return ok({ key: `${sk}:${st}`, slideKey: sk, stepKey: st, rev: narrationRev(text ?? '', sk, st), ...rawTurns(text, sk, st) });
+        return ok({ key: `${sk}:${st}`, slideKey: sk, stepKey: st, rev: narrationRev(text ?? '', sk, st), speakers: speakersOf(text ?? ''), ...rawTurns(text, sk, st) });
       }
       if (method === 'POST' && p === '/__dev/narration') {
         const order = ctx.slideOrder();
@@ -109,7 +109,7 @@ export function createDevApi(ctx) {
           if (!live()) return CANCEL();
           const text = cur ?? M.narrHead;
           if (narrationRev(text, sk, st) !== body.rev) return err(409, M.narrConflict);
-          const turns = body.turns.filter((t) => t && typeof t === 'object').map((t) => ({ role: String(t.role || ''), text: String(t.text ?? '') }));
+          const turns = body.turns.filter((t) => t && typeof t === 'object').map((t) => ({ role: String(t.role || ''), ...(typeof t.speaker === 'string' ? { speaker: t.speaker } : {}), text: String(t.text ?? '') }));
           const out = rewriteNarration(text, sk, st, turns, order);
           if (out !== text) {
             const no = ctx.beforeWrite && await ctx.beforeWrite('narration');
@@ -125,6 +125,30 @@ export function createDevApi(ctx) {
             if (live()) await ctx.afterWrite();
           }
           return ok({ ok: true, changed: out !== text, rev: narrationRev(out, sk, st) });
+        });
+      }
+      // 話者の欄：宣言を足す・名前を変える（宣言と発言を 1 度に）・消す（kit/core/narration-core.mjs の editSpeakers）
+      if (method === 'POST' && p === '/__dev/narration/speakers') {
+        return await serial(async () => {
+          if (!live()) return CANCEL();
+          const cur = await ws.readText('narration.md', NARR);
+          if (!live()) return CANCEL();
+          const text = cur ?? M.narrHead, r = editSpeakers(text, body && typeof body === 'object' ? body : {});
+          if (r.problem) return { ...err(400, M.badNarr), code: r.problem };
+          if (r.text !== text) {
+            const no = ctx.beforeWrite && await ctx.beforeWrite('narration');
+            if (!live()) return CANCEL();
+            if (no) return err(403, no);
+            fits(r.text, NARR, 'narration.md');
+            if (cur !== null) await ws.backup('narration.md', NARR);
+            if (!live()) return CANCEL();
+            if ((await ws.readText('narration.md', NARR)) !== cur) return err(409, M.narrConflict);
+            if (!live()) return CANCEL();
+            await ws.writeText('narration.md', r.text, { live });
+            if (live() && ctx.onWrite) ctx.onWrite({ kind: 'narration', file: 'narration.md', before: cur, after: r.text, max: NARR.max });
+            if (live()) await ctx.afterWrite();
+          }
+          return ok({ ok: true, id: r.id || null, n: r.n || 0 });
         });
       }
       // 読み方（#101）：同じ語がほかのステップに何か所あるか・付いている読み（except の段階は数えない）

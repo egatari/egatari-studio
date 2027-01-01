@@ -16,7 +16,7 @@
 //   stepFaces(turns) → [[turn, bound | null, 表情], …]（§2 の faces の 1 段階分。知らない表情は入れない）
 //   stripImageMetadata(bytes, mime) → Uint8Array | null（kit/core/image-meta.mjs から。PNG の tEXt・zTXt・iTXt・eXIf・tIME など、WebP の EXIF・XMP を外す。読めなければ null）
 //   imageInfo(bytes) → {mime, w, h} | null（PNG か WebP だけ）
-//   castLayout(data) → {form, sides, size, scale, attr} | null（§2.4 の場所。form がなければ null。sides：キャラクターのいる側 ['left'?, 'right'?]、
+//   castLayout(data, speakers) → {form, sides, size, scale, attr} | null（§2.4 の場所。form がなければ null。sides：キャラクターのいる側 ['left'?, 'right'?]、
 //       size：顔の大きさ（face だけ。'small' | 'medium' | 'large'、band は null）、scale：頭の四角の 1 辺の --cast-head に対する倍（1・1.5・2）、
 //       attr：<html data-cast> の値（"face right"・"face left right large"・"band"。kit/cast.css が読む。組み立てが書く。small は書かない）
 //   CAST_SIZES：顔の大きさ（§2 size）と、その倍（kit/core/layout-scan.mjs は data-cast の語から同じ倍を読む）
@@ -76,6 +76,11 @@ export function validateCast(cast) {
     if (!isObj(cast.side)) bad('side', 'side');
     else for (const r of Object.keys(cast.side)) if (!['expert', 'novice'].includes(r) || !['left', 'right'].includes(cast.side[r])) bad(`side.${r}`, 'side');
   }
+  // 話者ごとのキャラクター（§2 speakers。1.2）：{"<宣言した話者の id>|facilitator|peer": "<キャラクターの id>"}。宣言にない鍵は castSpeakers が知らせる
+  if (own(cast, 'speakers')) {
+    if (!isObj(cast.speakers)) bad('speakers', 'speakers');
+    else for (const k of Object.keys(cast.speakers)) if (typeof cast.speakers[k] !== 'string' || !ids.has(cast.speakers[k])) bad(`speakers.${k}`, 'roleUnknown', { id: String(cast.speakers[k]) });
+  }
   return { findings, images };
 
   function character(c, at, id) {
@@ -121,6 +126,12 @@ export function validateCast(cast) {
       }
     }
   }
+}
+
+// speakers（§2）の、宣言した話者でも facilitator・peer でもない鍵（プレーヤーは使わない）：[{sev: 'warn', code: 'castSpeakerUnknown', a: {ids}}] か []
+export function castSpeakers(cast, speakers = []) {
+  const ids = isObj(cast) && isObj(cast.speakers) ? Object.keys(cast.speakers).filter((k) => k !== 'facilitator' && k !== 'peer' && !speakers.some((s) => s.id === k)) : [];
+  return ids.length ? [{ sev: 'warn', code: 'castSpeakerUnknown', a: { ids } }] : [];
 }
 
 // ---------------------------------------------------------------- 台本の表情 → faces（§2：[turn, bound, 表情]）
@@ -177,6 +188,7 @@ function base64(b) {
 // ---------------------------------------------------------------- 組み立て
 export function buildCast(cast, { read, segs } = {}) {
   const { findings, images } = validateCast(cast);
+  if (!findings.some((f) => f.code === 'castInvalid')) findings.push(...castSpeakers(cast, segs && segs.speakers));
   const stripped = {}, uris = {};
   let total = 0;
   for (const im of images) {
@@ -224,12 +236,18 @@ export function castImages(data, ref) {
   return out;
 }
 // 場所（§2.4）：役の側は side（既定 expert 右・novice 左）。1 人の話し手のファイルは expert だけ。form がなければ場所を変えない（null）
-export function castLayout(data) {
+// speakers：台本の話者の宣言。speakers（§2）のキャラクターは、その話者の役の側（facilitator は expert、peer は novice の側）
+export function castLayout(data, speakers = []) {
   if (!isObj(data) || !['face', 'band'].includes(data.form)) return null;
   const roles = isObj(data.roles) ? data.roles : {}, side = isObj(data.side) ? data.side : {};
   const DEF = { expert: 'right', novice: 'left' };
   const set = new Set();
   for (const r of ['expert', 'novice']) if (typeof roles[r] === 'string') set.add(side[r] === 'left' || side[r] === 'right' ? side[r] : DEF[r]);
+  const sideOf = (r) => { const x = r === 'novice' || r === 'peer' ? 'novice' : 'expert'; return side[x] === 'left' || side[x] === 'right' ? side[x] : DEF[x]; };
+  for (const k of isObj(data.speakers) ? Object.keys(data.speakers) : []) {
+    const role = k === 'facilitator' || k === 'peer' ? k : (speakers.find((s) => s.id === k) || {}).role;
+    if (role && typeof data.speakers[k] === 'string') set.add(sideOf(role));
+  }
   const sides = ['left', 'right'].filter((x) => set.has(x));
   if (data.form !== 'face') return { form: data.form, sides, size: null, scale: 1, attr: 'band' };
   const size = own(CAST_SIZES, data.size) ? data.size : 'small';
@@ -256,6 +274,7 @@ const WHY = {
   roles: { ja: () => '{"expert": "<id>", "novice": "<id>"} の形にしてください', en: () => 'use {"expert": "<id>", "novice": "<id>"}' },
   expert: { ja: () => 'form を書いたときは、roles.expert に話し手のキャラクターの id を書いてください', en: () => 'with "form", set roles.expert to the id of the speaker\'s character' },
   roleUnknown: { ja: (a) => `キャラクター "${a.id}" が characters にありません`, en: (a) => `character "${a.id}" is not in "characters"` },
+  speakers: { ja: () => '{"<話者の id>": "<キャラクターの id>"} の形にしてください（宣言していない進行する人・対等に話す人は facilitator・peer）', en: () => 'use {"<speaker id>": "<character id>"} (facilitator and peer for turns of these roles without a declared speaker)' },
   side: { ja: () => '{"expert": "right", "novice": "left"} のように、"left" か "right" にしてください', en: () => 'use "left" or "right", as in {"expert": "right", "novice": "left"}' },
   name: { ja: () => '名前は文字列か、{"ja": "…", "en": "…"} のように言語ごとの文字列にしてください', en: () => 'a name is a string, or strings per language such as {"ja": "…", "en": "…"}' },
   colour: { ja: () => 'テーマの色の役割の名前（term・emph・accent2 など）にしてください', en: () => 'use the name of a theme colour role (term, emph, accent2, …)' },
@@ -311,6 +330,10 @@ export const CAST_MESSAGES = {
   castLarge: {
     ja: (a) => `キャラクターの画像が合わせて ${mb(a.n)} あり、ファイルが重くなります（目安は ${mb(a.warn)} まで）`,
     en: (a) => `the character images total ${mb(a.n)}, which makes the file heavy (aim for ${mb(a.warn)} or less).`,
+  },
+  castSpeakerUnknown: {
+    ja: (a) => `extensions.cast.speakers の ${a.ids.map((x) => `"${x}"`).join('・')} は、台本で宣言した話者（@speaker）にありません。このキャラクターの割り当ては使われません`,
+    en: (a) => `extensions.cast.speakers names ${a.ids.map((x) => `"${x}"`).join(', ')}, which ${a.ids.length === 1 ? 'is not a speaker' : 'are not speakers'} declared in the script (@speaker). ${a.ids.length === 1 ? 'This entry is' : 'These entries are'} not used.`,
   },
   castNoCredit: {
     ja: (a) => `キャラクター "${a.id}" の絵に credit がありません。絵の作者と出典を credit に書いてください（再配布を禁じる素材はファイルに入れられません）`,

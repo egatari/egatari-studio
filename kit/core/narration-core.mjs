@@ -190,6 +190,39 @@ export function renameSpeaker(text, id, name) {
   const out = lines.map((l, j) => l + (parts[2 * j + 1] ?? '')).join('');
   return turnsShape(parseNarration(out)) === turnsShape(before) ? { text: out } : { problem: 'text' };
 }
+// 話者の宣言を足す：最後の宣言の次に（なければ台本の初めに。空行を 1 つはさむ）。list：[{id, role, name}]（確かめたもの）
+export function insertSpeakers(text, list) {
+  if (!list.length) return String(text);
+  const eol = String(text).includes('\r\n') ? '\r\n' : '\n', lines = String(text).split(/\r?\n/), ids = speakersOf(text).map((s) => s.id);
+  const add = list.map((s) => `@speaker ${s.id} ${s.role} ${s.name}`).join(eol) + eol;
+  const at = ids.length ? lines.findIndex((l) => isSpeakerLine(l) && parseSpeakerLine(l).speaker?.id === ids[ids.length - 1]) + 1 : 0;
+  const parts = String(text).split(/(\r?\n)/);
+  const head = parts.slice(0, 2 * at).join(''), rest = parts.slice(2 * at).join('');
+  return head + add + (at || !rest.trim() ? '' : eol) + rest;
+}
+// 編集画面の話者の欄（台本の欄の「話者…」）：op は
+//   {op: 'add', name, role} → {text, id, n}（n：「<名前>:」で始まっていて、その人の発言になったステップの数）
+//   {op: 'rename', id, name} → {text}、{op: 'remove', id} → {text}（発言がある人は 'used' で断る）
+// できないときは {problem}（renameSpeaker と同じ語か 'role'・'used'）
+export function editSpeakers(text, op) {
+  const segs = parseNarration(text), list = segs.speakers;
+  if (op.op === 'rename') return renameSpeaker(text, String(op.id), String(op.name ?? '').trim());
+  if (op.op === 'remove') {
+    if (!list.some((s) => s.id === op.id)) return { problem: 'unknown' };
+    if (segs.some((s) => s.turns.some((t) => t.speaker === op.id))) return { problem: 'used' };
+    const parts = String(text).split(/(\r?\n)/);
+    const j = parts.findIndex((l, x) => x % 2 === 0 && isSpeakerLine(l) && parseSpeakerLine(l).speaker?.id === op.id);
+    parts.splice(j, 2);
+    return { text: parts.join('') };
+  }
+  if (op.op !== 'add') return { problem: 'unknown' };
+  let id = 'speaker-1';
+  for (let k = 2; list.some((s) => s.id === id); k++) id = `speaker-${k}`;
+  const p = parseSpeakerLine(`@speaker ${id} ${String(op.role ?? '').trim() || '-'} ${String(op.name ?? '').trim()}`, list);
+  if (!p.speaker) return { problem: p.problem === 'form' ? 'name' : p.problem };
+  const out = insertSpeakers(text, [p.speaker]);
+  return { text: out, id, n: parseNarration(out).filter((s) => s.turns.some((t) => t.speaker === id)).length };
+}
 // 発言の区切りと話者と本文（名前は入れない）。書き換えの前後で、だれの発言かが変わっていないかを比べる
 const turnsShape = (segs) => JSON.stringify(segs.map((s) => [s.slideKey, s.stepKey, s.turns.map((t) => [t.role, t.speaker ?? null, t.raw])]));
 

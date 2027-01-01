@@ -88,7 +88,7 @@ const TX = {
     langReq: REQUEST_WORDS.ja.langReq,
     speakersLegend: '話す人', speakers: { 1: '1 人で説明する', 2: '2 人（説明する人と、質問する人）' }, speakersShort: { 1: '1 人で説明', 2: '2 人で説明と質問' },
     speakersReq: REQUEST_WORDS.ja.speakersReq,
-    wishesLabel: 'そのほかの希望（なくてもよい）', wishesNote: '話す人は 2 人まで',
+    wishesLabel: 'そのほかの希望（なくてもよい）', wishesNote: '3 人以上で話すときは、名前と役をここに書きます',
     needTopic: '② の「タイトル」を書いてください',
     ph: {
       teaching: { title: '例：てこのはたらき', audience: '例：小学 6 年生', content: '例：\n・てこには支点・力点・作用点がある\n・支点から力点が遠いほど、小さな力で持ち上がる\n・身の回りのてこ（はさみ、くぎ抜き）', wishes: '例：小学生にわかる言葉で、問いかけを多めに' },
@@ -266,7 +266,7 @@ const TX = {
     langReq: REQUEST_WORDS.en.langReq,
     speakersLegend: 'Speakers', speakers: { 1: 'One person explains', 2: 'Two (an explainer and a questioner)' }, speakersShort: { 1: 'one speaker', 2: 'two speakers' },
     speakersReq: REQUEST_WORDS.en.speakersReq,
-    wishesLabel: 'Other wishes (optional)', wishesNote: 'At most two speakers',
+    wishesLabel: 'Other wishes (optional)', wishesNote: 'For three or more speakers, write their names and roles here',
     needTopic: 'Write the title in step 2.',
     ph: {
       teaching: { title: 'e.g. How levers work', audience: 'e.g. Year 6 pupils', content: 'e.g.\n• A lever has a fulcrum, an effort and a load\n• The farther the effort is from the fulcrum, the less force it takes\n• Levers around us (scissors, a claw hammer)', wishes: 'e.g. Words a child understands, with plenty of questions' },

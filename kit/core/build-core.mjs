@@ -1245,7 +1245,7 @@ export function build(env0, srcPath, opts = {}) {
   // latin.css はテーマの後のまま（日本語以外のデッキの字の既定。docs/reference.md「Themes」）
   // 拡張 cast の場所（extensions/cast.md §2.4、kit/cast.css）：form のあるときだけ。体裁（layouts.css）の後・テーマの前（テーマが --cast-head などを替えられる）。
   // <html> に data-cast を書く（下の a1）。form がなければ CSS も属性も入れない（出力は cast のないファイルと同じ体裁）
-  const castLay = cast ? castLayout(cast) : null;
+  const castLay = cast ? castLayout(cast, segs.speakers) : null;
   const headCss = `<style id="deck-base">\n${styleSafe(`${fonts.css}${kcss}\n${read(KIT, 'base.css')}\n${read(KIT, 'layouts.css')}\n${castLay ? read(KIT, 'cast.css') + '\n' : ''}${opts.articleCss || ''}\n${theme.css}\n${isJapanese(lang) ? '' : read(KIT, 'latin.css')}`)}</style>`;
   if (!/id="bar"/.test(html)) html = html.replace(/<\/body>/, '<div id="bar"></div><div id="jump"></div>\n</body>');
   // 作業フォルダの組み立ても、設定のファイルの metadata.completion を deck-meta に写す（format spec §9.2。再生器の記録が終えた判定を読む。1 ファイルと同じ）。

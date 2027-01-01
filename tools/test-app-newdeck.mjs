@@ -445,7 +445,7 @@ export async function testNewDeckFlow({ browser, BASE, ok, watch, shotDir }) {
     // 詳しく：今の答えを見出しに
     await p4.click('#paste-more-h');
     await p4.check('#paste-speakers-2');
-    ok((await text(p4, '#paste-more-h')) === '詳しく：日本語・2 人で説明と質問' && (await text(p4, '#paste-wishes-note')) === '話す人は 2 人まで' && (await text(p4, '#paste-speakers')).includes('2 人（説明する人と、質問する人）'), 'S4 ②: the 詳しく summary follows the speakers; the wishes field notes 「話す人は 2 人まで」');
+    ok((await text(p4, '#paste-more-h')) === '詳しく：日本語・2 人で説明と質問' && (await text(p4, '#paste-wishes-note')) === '3 人以上で話すときは、名前と役をここに書きます' && (await text(p4, '#paste-speakers')).includes('2 人（説明する人と、質問する人）'), 'S4 ②: the 詳しく summary follows the speakers; the wishes field notes 「話す人は 2 人まで」');
     await p4.check('#paste-language-other');
     await p4.fill('#paste-language-name', '中国語');
     ok((await text(p4, '#paste-more-h')) === '詳しく：中国語・2 人で説明と質問', 'S4 ②: 「その他」 opens a language field and the summary shows it');

@@ -6,6 +6,9 @@ import { plural } from '../kit/core/plural.mjs';
 // SPDX のライセンスの名前を、ふつうに書く形に（CC-BY-4.0 → CC BY 4.0）。ほかの名前はそのまま
 const ccName = (lic) => (/^CC-/i.test(lic) ? lic.replace(/-/g, ' ') : lic);
 import { PARTS_GALLERY, PARTS_CATALOGUE } from './parts-gallery.js';
+// 古いプレーヤーで表示されないもの（app/main.js の what：edits・labels・names の並び）
+const jaShown = (w) => w.map((x) => ({ edits: '編集の記録', labels: '強調の吹き出し', names: '話者の名前' }[x])).join('と');
+const enShown = (w) => w.map((x) => ({ edits: 'the edit record', labels: 'the emphasis labels', names: 'the speakers\' names' }[x])).join(' and ');
 const FORMAT_NOW = FORMAT.VERSIONS.at(-1);   // 書き出す形式の版（使い方の「形式」）
 const FX = FORMAT.FILE_EXT;   // 拡張子は kit/core/format.mjs だけに書く
 // 新しい教材として保存するときの名前の案（<元の名前>-new<拡張子>）
@@ -372,11 +375,12 @@ const ja = {
   playerChangeTitle: 'プレーヤーが変わります', playerChangeGo: '保存',
   playerChangeBody: (from, to) => `このファイルは ${from} で再生します。保存すると、${to} で再生するファイルになります。元のプレーヤーのままにするには、キャンセルしてください。`,
   // 段 A の保存で編集の記録か強調の吹き出しを足すのに、ファイルのプレーヤーがそれを表示しない（format spec §7.3・§8.5。app/main.js の editsNotShown・labelsNotShown）。w：'edits' | 'labels' | 'both'
-  oldPlayerTitle: (w) => `${{ edits: '編集の記録', labels: '強調の吹き出し', both: '編集の記録と強調の吹き出し' }[w]}が表示されません`,
-  oldPlayerBody: (w) => `この Egatari ファイルのプレーヤーは古いため、${{ edits: '編集の記録', labels: '強調の吹き出し', both: '編集の記録と強調の吹き出し' }[w]}はファイルに入りますが、再生するときに表示されません。`,
+  oldPlayerTitle: (w) => `${jaShown(w)}が表示されません`,
+  oldPlayerBody: (w) => `この Egatari ファイルのプレーヤーは古いため、${jaShown(w)}はファイルに入りますが、再生するときに表示されません。`,
   oldPlayerWhich: (p) => `このファイルのプレーヤー：${p}`, oldPlayerNone: '（書かれていません）',
-  oldPlayerUpdateHint: (w) => `「プレーヤーを更新して保存」では、スライドを再ビルドして、このエディタの今のプレーヤーを含めて保存します。再生するときに${{ edits: '編集の記録', labels: '強調の吹き出し', both: '編集の記録と強調の吹き出し' }[w]}が表示されます。「保存」では、プレーヤーはそのままです。`,
+  oldPlayerUpdateHint: (w) => `「プレーヤーを更新して保存」では、スライドを再ビルドして、このエディタの今のプレーヤーを含めて保存します。再生するときに${jaShown(w)}が表示されます。「保存」では、プレーヤーはそのままです。`,
   oldPlayerUpdate: 'プレーヤーを更新して保存',
+  speakerLinesNotice: (n) => `台本の ${n} 行が「Facilitator:」「Peer:」か「@speaker」で始まっています。このエディタでは、これらを話者の指定として読みます（読み上げず、発言を分けます）。本文のつもりなら、保存の前に台本を直してください`,
   tierBGap: '編集の前と後のスライドを並べて比べる機能はまだありません（今後のバージョンで追加します）。保存した後にプレビューで確認してください。',
   tierAOnlyTitle: '再ビルドしない保存ができません', tierAOnlySave: (w) => `このファイルは再ビルドできないので（${w}）、台本・音声・秒数の変更だけを保存できます。今の変更はそれに収まりません。`,
   tierAOnlyNotice: (w) => `このファイルは再ビルドできないので、台本・音声・秒数だけを編集できます（スライドは編集できません）：${w}`,
@@ -582,6 +586,7 @@ const ja = {
     micNo: 'マイクを使えません：', micHint: 'ブラウザのアドレス欄の左でマイクを許可してください', tooLong: (s) => `${s} 秒を超えたので録音を停止しました`, empty: '音がありません（無音を削ると何も残りませんでした）',
     emptyClicks: '録音が短すぎます（開始・停止の操作音を除くと何も残りませんでした）',
     fail: 'できませんでした：', busy: '音声のパネルが音声を作って書き込んでいる最中です。終わってから開いてください',
+    who: { expert: '説明する人', novice: '質問する人', facilitator: '進行する人', peer: '対等に話す人' },
     noSeg: 'このステップの台本がありません', noSegs: '台本がありません。先に台本を書いてください',
     chipLabel: (n, N, b) => `タイミング ${n} / ${N}${b && b.type === 'mark' ? '（強調：' + b.id + '）' : b && b.type === 'clear' ? '（強調の解除）' : ''}`,
     opened: (N) => `録音モード。${N} ステップ。Space で録音の開始と停止、Enter で確定して次のステップへ、Backspace で再録音、左右の矢印でステップの移動、C でタイミング設定、Esc で閉じます`,
@@ -951,11 +956,12 @@ const en = {
     'player-update': v.from && v.to ? `To update the player from ${v.from} to ${v.to}, the slides are rebuilt and saved.` : 'To update the player, the slides are rebuilt and saved.' }[c] || `The file could not be saved without rebuilding (${c}).`),
   playerChangeTitle: 'The player will change', playerChangeGo: 'Save',
   playerChangeBody: (from, to) => `This file plays with ${from}. After saving, it will play with ${to}. To keep the original player, choose Cancel.`,
-  oldPlayerTitle: (w) => `${{ edits: 'The edit record', labels: 'The emphasis labels', both: 'The edit record and the emphasis labels' }[w]} will not be shown`,
-  oldPlayerBody: (w) => `The player of this Egatari file is old: ${{ edits: 'the edit record is saved in the file, but it is', labels: 'the emphasis labels are saved in the file, but they are', both: 'the edit record and the emphasis labels are saved in the file, but they are' }[w]} not shown when the file is played.`,
+  oldPlayerTitle: (w) => `${enShown(w).replace(/^t/, 'T')} will not be shown`,
+  oldPlayerBody: (w) => `The player of this Egatari file is old: ${enShown(w)} ${w.join() === 'edits' ? 'is saved in the file, but it is' : 'are saved in the file, but they are'} not shown when the file is played.`,
   oldPlayerWhich: (p) => `Player of this file: ${p}`, oldPlayerNone: '(not stated)',
-  oldPlayerUpdateHint: (w) => `“Update the player and save” rebuilds the slides and saves the file with the current player of this editor, which shows ${{ edits: 'the edit record', labels: 'the emphasis labels', both: 'the edit record and the emphasis labels' }[w]} when played. “Save” keeps the player as it is.`,
+  oldPlayerUpdateHint: (w) => `“Update the player and save” rebuilds the slides and saves the file with the current player of this editor, which shows ${enShown(w)} when played. “Save” keeps the player as it is.`,
   oldPlayerUpdate: 'Update the player and save',
+  speakerLinesNotice: (n) => `${n} ${plural(n, 'line')} of the script ${n === 1 ? 'starts' : 'start'} with “Facilitator:”, “Peer:” or “@speaker”. This editor reads them as speaker marks (they are not read aloud, and they separate turns). If they are meant as text, change the script before saving`,
   tierBGap: 'A side-by-side comparison of the slides before and after is not available yet (planned for a later version). Check the preview after saving.',
   tierAOnlyTitle: 'Cannot save without rebuilding', tierAOnlySave: (w) => `This file cannot be rebuilt (${w}), so only changes to script, audio and timing can be saved. The current changes go beyond that.`,
   tierAOnlyNotice: (w) => `This file cannot be rebuilt, so only script, audio and timing can be edited (not the slides): ${w}`,
@@ -1156,6 +1162,7 @@ const en = {
     micNo: 'Cannot use the microphone: ', micHint: 'Allow the microphone from the left of the address bar', tooLong: (s) => `Stopped recording after ${s} s`, empty: 'No sound (nothing is left after trimming silence)',
     emptyClicks: 'The recording is too short (nothing is left after removing the start and stop clicks)',
     fail: 'Failed: ', busy: 'The Audio panel is making or writing audio. Open this when it is done',
+    who: { expert: 'Explainer', novice: 'Questioner', facilitator: 'Facilitator', peer: 'Peer' },
     noSeg: 'This step has no script', noSegs: 'There is no script. Write the script first',
     chipLabel: (n, N, b) => `timing ${n} / ${N}${b && b.type === 'mark' ? ' (emphasis: ' + b.id + ')' : b && b.type === 'clear' ? ' (clear emphasis)' : ''}`,
     opened: (N) => `Recording mode. ${N} ${plural(N, 'step')}. Space starts and stops recording, Enter uses the take and goes to the next step, Backspace retakes, the left and right arrows move between steps, C places timing, Escape closes`,

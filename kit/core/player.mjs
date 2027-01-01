@@ -13,6 +13,7 @@
 //   EDITS_SHOWN_SINCE            編集の記録（metadata.edits、format spec §3.6.1）を再生のときに表示する最初の再生器の版（"1.9.0"。ここだけに書く）
 //   compareVersions(a, b)        X.Y.Z（後ろの "+dev…" などの build の印は見ない）の大小：-1 | 0 | 1。読めなければ null
 //   LABELS_SHOWN_SINCE           強調の吹き出し（{mark:…|label=…}、format spec §8.5）を描く最初の再生器の版（"1.20.0"。ここだけに書く）
+//   NAMES_SHOWN_SINCE            話者の名前（台本の @speaker、format spec 1.2 §8.2）を字幕などに出す最初の再生器の版（ここだけに書く）。playerShowsNames(player)
 //   playerShowsLabels(player)    索引の player の再生器が吹き出しを描くか（決め方は playerShowsEdits と同じ）
 //   playerShowsEdits(player)     索引の player {name, version} の再生器が edits を表示するか。Egatari Player の EDITS_SHOWN_SINCE 以上だけ true
 //                                （ほかの再生器・player がない・版が読めないものは、表示するか分からないので false）
@@ -94,6 +95,7 @@ export function compareVersions(a, b) {
   return 0;
 }
 export const LABELS_SHOWN_SINCE = '1.20.0';
+export const NAMES_SHOWN_SINCE = '1.21.0';
 function playerSince(player, since) {
   if (!isObj(player) || player.name !== PLAYER.name) return false;
   const c = compareVersions(player.version, since);
@@ -101,6 +103,7 @@ function playerSince(player, since) {
 }
 export const playerShowsEdits = (player) => playerSince(player, EDITS_SHOWN_SINCE);
 export const playerShowsLabels = (player) => playerSince(player, LABELS_SHOWN_SINCE);
+export const playerShowsNames = (player) => playerSince(player, NAMES_SHOWN_SINCE);
 
 export async function resolvePlayer(env) {
   // kit/ の下は組み立てが実行系を読むところ（env.KIT）から、ほかはリポジトリの根から

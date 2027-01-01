@@ -104,7 +104,7 @@ function make(name, c, o = {}) {
   const dir = path.join(work, name);
   const put = (rel, bytes) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), bytes); };
   put('deck.html', DECK_HTML);
-  put('narration.md', NARR);
+  put('narration.md', o.narr || NARR);
   put('components/cast-log/index.js', LOG);
   const segs = {};
   for (const [key, a, turns] of [['s-aaaaaa:0', A0, A0.turns], ['s-aaaaaa:1', A1, null], ['s-bbbbbb:0', B0, null]]) {
@@ -530,6 +530,37 @@ await t('the file info (?) shows each character\'s credit and license; lines: ba
   assert.deepEqual(big.h, [320, 320], 'large: the heads are 320 px');
   assert.ok(big.l >= 320 && big.r <= 1280 - 320, `large: lines kept between the heads (${big.l}, ${big.r})`);
   await L.ctx.close();
+});
+
+// ---------------------------------------------------------------- 話者ごとのキャラクター（§2 speakers、format 1.2）
+await t('speakers: each declared speaker has a character; on a shared side the one that spoke last shows, before any the first that will; undeclared keys are ignored', async () => {
+  const SPK = { v: 1, form: 'face', characters: { ...CHARS, chika: { name: 'チカ', colour: 'accent2', look: { kind: 'face', style: 'square' } }, dan: { name: 'ダン', colour: 'muted', look: { kind: 'face', style: 'round' } } },
+    roles: { expert: 'bob', novice: 'alice' }, speakers: { okawa: 'chika', facilitator: 'dan', gone: 'dan' } };
+  const narr = `@speaker okawa expert 大川\n@speaker yu novice ユウ\n\n## 一枚目 {#s-aaaaaa}\n[0] ユウ: はい。\n[1] 大川: 次です。\n## 二枚目 {#s-bbbbbb}\n[0] Facilitator: 進めます。\n## 三枚目 {#s-cccccc}\n[0] Expert: 役の人です。\n`;
+  const made = make('speakers', SPK, { narr, docId: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e06' });
+  assert.ok(/data-cast="face left right"/.test(made.html));
+  const p = await open(made.out, { query: '?mode=video&captions=1' });
+  const at = async (i, k) => { const f = await frameAt(p, i, k, 0.5); return Object.keys(f.chars).sort().map((id) => id + (f.chars[id].dim ? '-' : '+')).join(' '); };
+  assert.equal(await at(0, 0), 'alice+ chika-', 'before anyone on the right has spoken: the first that will; yu is not listed, so the questioner role\'s character');
+  assert.equal(await at(0, 1), 'alice- chika+');
+  assert.equal(await at(1, 0), 'alice- dan+', 'facilitator without a declared speaker');
+  assert.equal(await at(2, 0), 'alice- bob+', 'the role\'s character');
+  assert.equal(await at(0, 1), 'alice- chika+', 'the same after going back');
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#deck-cast .cast-char')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.dataset.id).sort()), ['alice', 'chika'], 'one head per side is drawn');
+  const sig = await p.evaluate(() => DECK.castStep('s-aaaaaa:0').shown);
+  assert.equal(sig.length, 1);
+  assert.equal(p.errs.length, 0, p.errs.join('; '));
+  await p.screenshot({ path: path.join(work, 'speakers.png') });
+  await p.ctx.close();
+  const r = await open(made.out);
+  await r.keyboard.press('s');
+  await r.evaluate(() => DECK.go(0, 1, false));
+  const cap = await r.evaluate(() => DECK.caption());
+  assert.ok(cap.startsWith('大川') && !cap.includes('チカ'), 'the declared name, not the character\'s: ' + cap);
+  await r.ctx.close();
+  // 役が expert だけでも、novice の側の話者にキャラクターがあれば左もあける
+  const one = make('speakers-one', { ...SPK, roles: { expert: 'bob' }, speakers: { yu: 'alice' } }, { narr, docId: '7f1d2a52-8a5e-4c3b-9d7e-0a1b2c3d4e07' });
+  assert.ok(/data-cast="face left right"/.test(one.html));
 });
 
 // ---------------------------------------------------------------- 8. 顔のパーツ（facePart）

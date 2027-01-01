@@ -153,12 +153,12 @@ export function createRecMode(o) {
     const box = $('rec-script');
     box.textContent = '';
     if (!seg) { box.appendChild(mkEl('p', { cls: 'rm-empty', text: L.noSeg })); return; }
-    const two = roles && roles.has('novice');
+    const two = (roles && roles.has('novice')) || seg.turns.some((t) => t.speaker || t.role === 'facilitator' || t.role === 'peer');
     let n = 0;
     const total = seg.bounds.length;
     for (const t of seg.turns) {
       const p = mkEl('p', {});
-      if (two) p.appendChild(mkEl('span', { cls: 'rm-role' + (t.role === 'novice' ? ' novice' : ''), text: t.role === 'novice' ? 'Novice' : 'Expert' }));
+      if (two) p.appendChild(mkEl('span', { cls: 'rm-role' + (t.role === 'novice' || t.role === 'peer' ? ' novice' : ''), text: t.speakerName || L.who[t.role] || L.who.expert }));
       for (const piece of String(t.raw).split(BOUND)) {
         if (/^\{(?:cue|mark:)/.test(piece)) {
           const b = seg.bounds[n] || { type: 'cue' };

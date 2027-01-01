@@ -159,12 +159,13 @@ Standard parts fit any file; a part set after §6 adds the parts for its materia
 
 - One section per slide, **in slide order, for every slide (cover included)**: `## <slide heading>` (R-headings), no `{#id}` (R-noids).
 - **R-narr-steps** Step labels `[0]`, `[1]`, … and `[concl]`. **Every step of every slide has script lines** (step 0 to max, and `[concl]` if the slide has a conclusion line), and there are **no labels for steps that do not exist** (a `static` cover has only `[0]`; a slide without a conclusion line has no `[concl]`; never `[01]`). Within a step, talk only about what appears at that step.
-- **R-dialogue** **One narrator by default**: write no speaker names. Write a dialogue only when asked (if asked for three or more speakers, keep two roles and say so first): lines start with `Expert:` or `Novice:` (continuation lines indented; a line without a speaker is Expert), shaped as a cognitive apprenticeship:
+- **R-dialogue** **One narrator by default**: write no speaker names. Write a dialogue only when asked<!--free--> (3+: `@speaker <id> <expert|novice> <name>` first, turns `<name>:`)<!--/free-->: lines start with `Expert:` or `Novice:` (continuation lines indented; a line without a speaker is Expert), shaped as a cognitive apprenticeship:
   - Novice is never a mere backchannel: Novice voices the question a learner is likely to have, or paraphrases (“So …, is that right?”)
   - Expert answers and adds one example or analogy, or confirms (or corrects) the paraphrase and takes one step further
   - Only at a comprehension fork (where learners tend to misunderstand, or a “why” remains): at most one exchange per slide, 2–3 turns. Elsewhere Expert alone
   - Never a turn that is only “I see”, or that repeats the previous turn. Example: `Novice: So a larger rate always gets there faster?` `Expert: Not always. Too large, and each step jumps across the valley, like striding downhill onto the opposite slope.`
-- `{note:…}`: presenter directions.
+<!--paid-->  - If asked for three or more speakers, or for named ones: before the first `## `, write one line per person, `@speaker <id> <role> <name>` (the id starts with a lowercase letter and has only lowercase letters, digits and `-`; the role is `expert`, `novice`, `facilitator` or `peer`), and start that person’s lines with `<name>:`. Example: `@speaker host facilitator Host` and `[0] Host: Let’s begin.` No `:` in a name
+<!--/paid-->- `{note:…}`: presenter directions.
 - `{cue}`: a sync point inside a step, one per entry of the part’s `cues(k)` (only where a part’s README asks for it; otherwise omit).
 - `{mark:ID}`, `{mark:ID|effect}`, `{mark:ID|effect|hold=seconds}`, `{mark:clear}`: placed **right before** the words about the target; at most 1–2 per step; still say the thing in words. {{contract §7 "Effects:"}}
 <!--paid-->- `{lang:tag|text}`: wraps a passage in another language than the script (such as an English sentence in a Japanese script); it is spoken with a voice for that language. Write one word's reading with `{display|reading}`.

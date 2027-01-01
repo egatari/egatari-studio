@@ -12,6 +12,8 @@
 //    e. 1.19.2 で強調に label= を足す → 「強調の吹き出しが表示されません」。「プレーヤーを更新して保存」→ 今のプレーヤー。「保存」→ 段 A、もう知らせない。label= を消すだけなら知らせない
 //    f. 1.8.0 で編集の記録と label= の両方 → 1 つの知らせに両方の名前
 //    g. 1.20.0 で label= を足す → 知らせない
+//    h. 1.20.0 で発言を進行する人にする → 「話者の名前が表示されません」。「保存」→ 段 A、もう知らせない。1.21.0 のファイルなら知らせない
+//    i. speakers-v1 のないファイルの台本に「Peer:」で始まる行：開いたときに知らせ、保存すると消える
 // 1.8.0 のファイル：この Studio で詰めたファイルの player.version だけを書き換えたもの（読む側は版を問わない。中身の再生器は今のもの）。
 // 編集アプリは索引の player だけを見て知らせるので、知らせと保存の試験にはこれで足りる（古い再生器が表示しないことは試さない）
 import fs from 'node:fs';
@@ -23,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { launch } from '../kit/browser.mjs';
 import { FORMAT } from '../kit/core/format.mjs';
 import { scanDocument, replaceIndexText, readPortable } from '../kit/core/portable.mjs';
-import { PLAYER, EDITS_SHOWN_SINCE, LABELS_SHOWN_SINCE, compareVersions, playerShowsEdits, playerShowsLabels } from '../kit/core/player.mjs';
+import { PLAYER, EDITS_SHOWN_SINCE, LABELS_SHOWN_SINCE, NAMES_SHOWN_SINCE, compareVersions, playerShowsEdits, playerShowsLabels, playerShowsNames } from '../kit/core/player.mjs';
 import { parseNarration } from '../kit/core/narration-core.mjs';
 import { clickDlg, clickShows } from './click-retry.mjs';
 import { scaled } from './wait-scale.mjs';
@@ -69,9 +71,10 @@ async function withPlayerVersion(html, version) {
   const ix = JSON.parse(scanDocument(h).byId.get(FORMAT.INDEX_ID).text);
   return replaceIndexText(h, JSON.stringify({ ...ix, player: { ...ix.player, version } }));
 }
-const FILES = { old: await withPlayerVersion(mine, '1.8.0'), cur: await withPlayerVersion(mine, '1.9.0'), v071: await withPlayerVersion(mine, '1.19.2'), v120: await withPlayerVersion(mine, '1.20.0') };
+const FILES = { old: await withPlayerVersion(mine, '1.8.0'), cur: await withPlayerVersion(mine, '1.9.0'), v071: await withPlayerVersion(mine, '1.19.2'), v120: await withPlayerVersion(mine, '1.20.0'), v121: await withPlayerVersion(mine, '1.21.0') };
+ok(NAMES_SHOWN_SINCE === '1.21.0' && playerShowsNames({ name: PLAYER.name, version: '1.21.0' }) && !playerShowsNames({ name: PLAYER.name, version: '1.20.0' }) && playerShowsNames(CUR), `the player of this Studio shows speakers' names (${CUR.version})`);
 ok(playerShowsLabels(CUR), `the player of this Studio shows labels (${CUR.version})`);
-for (const [k, v] of [['old', '1.8.0'], ['cur', '1.9.0'], ['v071', '1.19.2'], ['v120', '1.20.0']]) {
+for (const [k, v] of [['old', '1.8.0'], ['cur', '1.9.0'], ['v071', '1.19.2'], ['v120', '1.20.0'], ['v121', '1.21.0']]) {
   const r = await readPortable(FILES[k]);
   ok(r.index.player.version === v && r.deckMeta.player.version === v && r.preDraft === false && r.sourceMatches, `fixture ${k}: index and deck-meta carry Egatari Player ${v}, a 1.0 file that reads`);
 }
@@ -271,6 +274,44 @@ try {
     await openAndEditScript(page, 'label 1.20.0', 'v120', LABEL);
     const s = await saveAsAuthor(page, true); await s.saving; await waitClean(page);
     ok(!s.notice && (await state(page)).lastTier === 'A', 'g. 1.20.0: no notice');
+    await ctx.close();
+  }
+  // h. 進行する人の発言にする
+  const asRole = async (page, role, text = null) => {
+    const g = await page.evaluate((k) => window.__APP_TEST.api('GET', '/__dev/narration?key=' + encodeURIComponent(k)), NKEY);
+    const r = await page.evaluate(([k, rev, turns]) => { const i = k.lastIndexOf(':'); return window.__APP_TEST.api('POST', '/__dev/narration', { slideKey: k.slice(0, i), stepKey: k.slice(i + 1), rev, turns }); }, [NKEY, g.rev, g.turns.map((t) => ({ role, text: text || t.text }))]);
+    ok(r && r._status === 200, `the turn is now ${role}`);
+  };
+  for (const v of ['v120', 'v121']) {
+    const { ctx, page } = await openPage('names-' + v, 'ja');
+    await openAndEditScript(page, 'names ' + v, v, '（直した）');
+    await asRole(page, 'facilitator');
+    const s = await saveAsAuthor(page, true);
+    if (v === 'v120') {
+      ok(s.notice && (await page.textContent('#dlg-title')) === '話者の名前が表示されません', "h. 1.20.0: the notice names the speakers' names");
+      if (s.notice) await clickDlg(page, '#dlg-save');
+    } else ok(!s.notice, 'h. 1.21.0: no notice');
+    await s.saving; await waitClean(page);
+    const saved = await savedOf(page);
+    ok((await state(page)).lastTier === 'A' && saved.index.requires.includes('speakers-v1') && /\] Facilitator: /.test(dec.decode(saved.files['narration.md'])), `h. ${v}: saved without rebuilding, requires has speakers-v1`);
+    if (v === 'v120') {
+      await asRole(page, 'peer');
+      const s2 = await saveAsAuthor(page); await s2.saving; await waitClean(page);
+      ok(!s2.notice, 'h. 1.20.0: no notice again while the document is open');
+      // i. 同じ台本で speakers-v1 のないファイル（1.1 の編集アプリが書いたものに当たる）
+      const html = await page.evaluate(async () => (await window.__APP_TEST.saveHandle.getFile()).text());
+      const ix = JSON.parse(scanDocument(html).byId.get(FORMAT.INDEX_ID).text);
+      FILES.peer = await replaceIndexText(html, JSON.stringify({ ...ix, requires: ix.requires.filter((x) => x !== 'speakers-v1') }));
+    }
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await openPage('speaker-lines', 'ja');
+    await openAndEditScript(page, 'speaker lines', 'peer', '（直した）');
+    ok(/台本の 1 行が/.test(await page.textContent('#notice-speaker-lines').catch(() => '')), 'i. a file without speakers-v1 whose script has a line starting with "Peer:": told on opening');
+    await asRole(page, 'peer', '直しました。');
+    const s = await saveAsAuthor(page, true); if (s.notice) await clickDlg(page, '#dlg-save'); await s.saving; await waitClean(page);
+    ok(!(await page.$('#notice-speaker-lines')), 'i. gone after saving');
     await ctx.close();
   }
 } catch (e) {

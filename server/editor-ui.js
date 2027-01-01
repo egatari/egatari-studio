@@ -56,7 +56,11 @@ const STR = {
     toSlide: 'Click to go to the slide', nStale: (k) => 'You are editing a different step than the one shown (' + k + '). It will switch after you save or cancel',
     nLine: (n) => 'narration.md line ' + n, nNone: 'No script yet', revertT: 'Revert to before editing', nTitle: 'Script', step: 'Step ', closeN: 'Close (n)',
     discard: 'Discard unsaved changes?', slide: (n, t) => 'Slide ' + n + ': ' + t, dirty: 'Unsaved changes', nEmpty: 'No script for this step yet. Start with “Add a turn”',
-    speaker: 'Speaker', expert: 'Explainer (Expert)', novice: 'Questioner (Novice)', tPlace: 'What to say. {cue} marks a sync point. To set how a word is read, select it and press “Pronunciation…”', tLabel: 'What to say',
+    speaker: 'Speaker', expert: 'Explainer (Expert)', novice: 'Questioner (Novice)', facilitator: 'Facilitator', peer: 'Peer', rw: { expert: 'explainer', novice: 'questioner', facilitator: 'facilitator', peer: 'peer' }, spkOf: (n, r) => n + ' (' + r + ')',
+    spk: 'Speakers…', spkT: 'Add a named speaker, or change a name', spkTitle: 'Named speakers', spkNone: 'No named speakers yet. Add one, and the name appears in the list of each line', spkName: 'Name', spkRole: 'Role', spkAdd: 'Add', spkSet: 'Change name', spkDel: 'Delete', spkClose: 'Close',
+    spkDirty: 'Save or revert the script first', spkAdded: (n, k) => 'Added ' + n + (k ? '. Lines in ' + k + (k === 1 ? ' step' : ' steps') + ' that start with this name are now theirs' : ''), spkRenamed: (n) => 'Changed the name to ' + n + ' in the whole script. The audio stays as it is', spkDeleted: (n) => 'Deleted ' + n,
+    spkWhy: { dupName: 'Another speaker has that name', text: 'A line of the script starts with that name, so it cannot be used', used: 'This speaker has lines in the script. Change their speaker first', unknown: 'The script has changed. Open this again' }, spkBad: 'That name cannot be used (no : or { }, and not Expert, Novice, Facilitator, Peer, E or N)',
+    tPlace: 'What to say. {cue} marks a sync point. To set how a word is read, select it and press “Pronunciation…”', tLabel: 'What to say',
     langT: (tag) => 'Read in the language “' + tag + '” with a voice of that language. Click to edit',
     pron: 'Pronunciation…', pronT: 'Set how a word or symbol is read aloud (select it in the script first)', pTitle: (w) => 'Pronunciation of “' + w + '”', pLabel: 'Pronunciation', pPh: 'e.g. theta',
     pFrom: { step: 'Filled in from the same word elsewhere in this script', dict: 'Filled in from your dictionary' },
@@ -84,7 +88,11 @@ const STR = {
     toSlide: 'クリックでそのスライドへ', nStale: (k) => '表示中のステップ（' + k + '）とは別のステップを編集中です。保存かキャンセルのあとで切り替わります',
     nLine: (n) => 'narration.md ' + n + ' 行目', nNone: 'まだ台本がありません', revertT: '編集前に戻す', nTitle: '台本', step: 'ステップ ', closeN: '閉じる（n）',
     discard: '保存していない変更を破棄しますか', slide: (n, t) => 'スライド ' + n + '：' + t, dirty: '未保存の変更があります', nEmpty: 'このステップの台本はまだありません。「発言を追加」で書き始めます',
-    speaker: '話者', expert: '説明する人（Expert）', novice: '質問する人（Novice）', tPlace: '話す内容。{cue} で同期点。読み方は、語を選んで「読み方…」で付けます', tLabel: '話す内容',
+    speaker: '話者', expert: '説明する人（Expert）', novice: '質問する人（Novice）', facilitator: '進行する人（Facilitator）', peer: '対等に話す人（Peer）', rw: { expert: '説明する人', novice: '質問する人', facilitator: '進行する人', peer: '対等に話す人' }, spkOf: (n, r) => n + '（' + r + '）',
+    spk: '話者…', spkT: '名前の付いた話者を足す・名前を変える', spkTitle: '名前の付いた話者', spkNone: '名前の付いた話者はまだいません。足すと、発言ごとの話者の一覧に名前が出ます', spkName: '名前', spkRole: '役', spkAdd: '追加', spkSet: '名前を変更', spkDel: '削除', spkClose: '閉じる',
+    spkDirty: '台本を保存するか元に戻してから使ってください', spkAdded: (n, k) => n + ' を追加しました' + (k ? '。この名前で始まる ' + k + ' ステップの行が、この人の発言になりました' : ''), spkRenamed: (n) => '台本のすべてで名前を ' + n + ' に変えました。音声はそのまま使えます', spkDeleted: (n) => n + ' を削除しました',
+    spkWhy: { dupName: 'その名前の話者は、ほかにいます', text: 'その名前で始まる行が台本にあるので使えません', used: 'この人の発言が台本にあります。先に発言の話者を変えてください', unknown: '台本が変わっています。開き直してください' }, spkBad: 'その名前は使えません（: と { } は入れられません。Expert・Novice・Facilitator・Peer・E・N も使えません）',
+    tPlace: '話す内容。{cue} で同期点。読み方は、語を選んで「読み方…」で付けます', tLabel: '話す内容',
     langT: (tag) => '言語「' + tag + '」の部分。その言語の声で読みます。押すと書き換えられます',
     pron: '読み方…', pronT: '語や記号の読み方を付けます（台本の欄で語を選んでから押します）', pTitle: (w) => '「' + w + '」の読み方', pLabel: '読み方', pPh: '例：シータ',
     pFrom: { step: '同じ台本のほかの所と同じ読み方を入力しました', dict: '辞書の読み方を入力しました' },
@@ -155,7 +163,8 @@ const CSS = [
   '#dev-narr .dv-body{flex:1;overflow:auto;padding:8px 14px 14px}',
   '.dev-turn{background:#fff;border:1px solid #e0e4ec;border-radius:8px;padding:8px;margin-bottom:8px}',
   '.dev-turn .dv-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}.dev-turn .dv-row .dv-sp{flex:1}',
-  '.dev-turn select{padding:2px 6px;font-size:13px}',
+  '#dev-narr .dv-spk{border:1px solid #c7d2fe;background:#f5f7ff;border-radius:8px;padding:8px;margin:8px 0}#dev-narr .dv-spk[hidden]{display:none}#dev-narr .dv-spk .dv-row{display:flex;align-items:center;gap:6px;margin:6px 0}#dev-narr .dv-spk input{flex:1;min-width:0;padding:3px 6px;font-size:13px}#dev-narr .dv-spk select{padding:2px 4px;font-size:13px}',
+  '.dev-turn select{max-width:100%;min-width:0;padding:2px 6px;font-size:13px}',
   '.dev-turn.novice{border-left:4px solid #f59e0b}.dev-turn.expert{border-left:4px solid #2563eb}',
   '.dev-turn .dv-text{display:block;width:100%;min-height:70px;padding:6px 8px;font-size:14px;line-height:2.1;white-space:pre-wrap;word-break:break-word;background:#fff;border:1px solid #c7ccd6;border-radius:6px;outline:none;cursor:text}',
   '.dev-turn .dv-text:focus{outline:2px solid #93b4f5;outline-offset:0;border-color:#2563eb}',
@@ -297,6 +306,8 @@ export function strokesCentroidOf(S) {
 }
 const splitKey = (key) => { const p = key.lastIndexOf(':'); return [key.slice(0, p), key.slice(p + 1)]; };
 // 口述原稿の書き方（{cue}・{φ|ファイ}・{mark:…}）を外して読める文にする（次の段階の見せ方だけ）
+const ROLES = ['expert', 'novice', 'facilitator', 'peer'];
+const sideOf = (r) => (r === 'novice' || r === 'peer' ? 'novice' : 'expert');
 const plain = (s) => String(s || '').replace(/\{lang:[^{}|]*\|([^{}]*)\}/g, '$1').replace(/\{([^{}|]*)\|[^{}]*\}/g, '$1').replace(/\{[^{}]*\}/g, '');
 
 export function createEditorUI(o) {
@@ -767,12 +778,14 @@ export function createEditorUI(o) {
     Promise.all([info ? info : loadInfo(), api('GET', '/__dev/narration?key=' + encodeURIComponent(key))]).then(([, j]) => {
       if (narr !== cur) return;
       if (j._status !== 200) { cur.error = j._offline ? L.offline : (j.error || L.loadFail); renderDrawer(false); return; }
-      cur.turns = (Array.isArray(j.turns) ? j.turns : []).map((t) => ({ role: t.role === 'novice' ? 'novice' : 'expert', text: String(t.text ?? '') }));
+      cur.turns = (Array.isArray(j.turns) ? j.turns : []).map((t) => ({ role: ROLES.includes(t.role) ? t.role : 'expert', ...(typeof t.speaker === 'string' ? { speaker: t.speaker } : {}), text: String(t.text ?? '') }));
+      cur.speakers = (Array.isArray(j.speakers) ? j.speakers : []).filter((s) => s && typeof s.id === 'string' && ROLES.includes(s.role)).map((s) => ({ id: s.id, role: s.role, name: String(s.name ?? '') }));
       cur.line = j.line; cur.rev = j.rev;
       if (!slideOf(cur.slideKey)) cur.error = L.noSlideKey;
       renderDrawer(false);
     });
   }
+  let spkOpen = false, spkMsg = null;   // 話者の欄を開いているか・書いた後に出す 1 行（欄は作り直される）
   function renderDrawer(loading) {
     drawer.innerHTML = '';
     const s = slideOf(narr.slideKey);
@@ -801,34 +814,87 @@ export function createEditorUI(o) {
     const narrLang = () => textLang(narr.turns.map((t) => t.text).join(' ')) ;
     const pmsg = h('div', { cls: 'dv-pmsg', id: 'dev-pron-why', role: 'status', 'aria-live': 'polite' });
     const list = h('div', { cls: 'dv-turns' }); body.appendChild(list);
+    // 発言の話者：宣言した話者は "@<id>"、ほかは役の名前
+    const people = narr.speakers || [];
+    const whoOf = (t) => (t.speaker && people.some((s) => s.id === t.speaker) ? '@' + t.speaker : t.role);
+    const turnOf = (v) => { const s = v[0] === '@' ? people.find((x) => '@' + x.id === v) : null; return s ? { role: s.role, speaker: s.id } : { role: v, speaker: undefined }; };
+    // 足す発言の話者：交互（1 つ前の発言の、その前の人）。1 人しか話していなければ、ほかの宣言した話者か、もう一方の役
+    const nextWho = () => {
+      const a = narr.turns, l = a[a.length - 1], p = a[a.length - 2];
+      if (!l) return 'expert';
+      if (p && whoOf(p) !== whoOf(l)) return whoOf(p);
+      const o = l.speaker && people.find((s) => s.id !== l.speaker);
+      return o ? '@' + o.id : sideOf(l.role) === 'expert' ? 'novice' : 'expert';
+    };
     function drawTurns() {
       list.innerHTML = ''; fields = []; closePron();
       if (!narr.turns.length) list.appendChild(h('div', { cls: 'dev-empty', text: L.nEmpty }));
       narr.turns.forEach((t, j) => {
-        const sel = h('select', { 'aria-label': L.speaker }, [h('option', { value: 'expert', text: L.expert }), h('option', { value: 'novice', text: L.novice })]);
-        sel.value = t.role;
+        const sel = h('select', { 'aria-label': L.speaker }, [...people.map((s) => h('option', { value: '@' + s.id, text: L.spkOf(s.name, L.rw[s.role]) })), ...ROLES.map((r) => h('option', { value: r, text: L[r] }))]);
+        sel.value = whoOf(t);
         const sf = createScriptField(doc, { value: t.text, label: L.tLabel, placeholder: L.tPlace, lang: narrLang(), langTitle: L.langT,
           onInput: (v) => { t.text = v; markDirty(); }, onKeydown: keys, onReading: (a) => openPron(j, a) });
         const ta = sf.el;
         fields[j] = sf;
         ta.addEventListener('focus', () => { lastField = j; });
-        const card = h('div', { cls: 'dev-turn ' + t.role }, [
+        const card = h('div', { cls: 'dev-turn ' + sideOf(t.role) }, [
           h('div', { cls: 'dv-row' }, [sel, h('span', { cls: 'dv-sp' }),
             j > 0 ? h('button', { cls: 'dv-ghost', text: '↑', title: L.up, on: { click: () => { const x = narr.turns.splice(j, 1)[0]; narr.turns.splice(j - 1, 0, x); markDirty(); drawTurns(); } } }) : null,
             h('button', { cls: 'dv-ghost', text: L.del, title: L.delT, on: { click: () => { narr.turns.splice(j, 1); markDirty(); drawTurns(); } } })]),
           ta]);
-        sel.addEventListener('change', () => { t.role = sel.value; card.className = 'dev-turn ' + t.role; markDirty(); });
+        sel.addEventListener('change', () => { Object.assign(t, turnOf(sel.value)); card.className = 'dev-turn ' + sideOf(t.role); markDirty(); });
         list.appendChild(card);
       });
     }
     drawTurns();
-    const last = () => (narr.turns.length ? narr.turns[narr.turns.length - 1].role : 'novice');
     const pronBtn = h('button', { id: 'dev-pron-btn', text: L.pron, title: L.pronT, on: { mousedown: (e) => e.preventDefault(), click: () => openPron(null) } });
     body.appendChild(h('div', { cls: 'dv-tools' }, [pronBtn, h('button', { text: L.add, on: { click: () => {
-      narr.turns.push({ role: last() === 'expert' ? 'novice' : 'expert', text: '' }); markDirty(); drawTurns();
+      narr.turns.push({ ...turnOf(nextWho()), text: '' }); markDirty(); drawTurns();
       const tas = list.querySelectorAll('.dv-text'); if (tas.length) tas[tas.length - 1].focus();
-    } } })]));
+    } } }), h('button', { id: 'dev-spk-btn', text: L.spk, title: L.spkT, 'aria-expanded': String(spkOpen), on: { click: () => { spkOpen = !spkOpen; drawSpeakers(true); } } })]));
+    const spkBox = h('div', { cls: 'dv-spk', id: 'dev-spk', role: 'group', 'aria-label': L.spkTitle }); body.appendChild(spkBox);
+    drawSpeakers(false);
     body.appendChild(pmsg);
+    // ---------------------------------------------------------------- 話者の欄：名前の付いた話者を足す・名前を変える・消す（台本の全体に 1 度で書く）
+    function drawSpeakers(focus) {
+      spkBox.textContent = ''; spkBox.hidden = !spkOpen;
+      const btn = drawer.querySelector('#dev-spk-btn'); if (btn) btn.setAttribute('aria-expanded', String(spkOpen));
+      if (!spkOpen) { if (focus && btn) btn.focus(); return; }
+      const msg = h('div', { cls: 'dv-from', id: 'dev-spk-msg', role: 'status', 'aria-live': 'polite' });
+      const me = narr;
+      const send = (op, done) => {
+        if (me.dirty) { msg.textContent = L.spkDirty; return; }
+        for (const b of spkBox.querySelectorAll('button')) b.disabled = true;
+        api('POST', '/__dev/narration/speakers', op).then((j) => {
+          if (j._status !== 200) { for (const b of spkBox.querySelectorAll('button')) b.disabled = false; msg.textContent = j._offline ? L.offline : j.code ? L.spkWhy[j.code] || L.spkBad : j.error || L.saveFail; return; }
+          spkMsg = { key: me.key, text: done(j) };
+          if (narr === me || (narr && narr.key === me.key && !narr.dirty)) narrFollow(true);
+        });
+      };
+      spkBox.appendChild(h('div', { cls: 'dv-lab', text: L.spkTitle }));
+      if (!people.length) spkBox.appendChild(h('div', { cls: 'dv-from', text: L.spkNone }));
+      for (const s of people) {
+        const nm = h('input', { type: 'text', value: s.name, 'aria-label': L.spkName, maxlength: '80', 'data-id': s.id });
+        nm.value = s.name;
+        const go = () => { const v = nm.value.trim(); if (v !== s.name) send({ op: 'rename', id: s.id, name: v }, () => L.spkRenamed(v)); };
+        nm.addEventListener('keydown', (e) => enter(e, go));
+        spkBox.appendChild(h('div', { cls: 'dv-row' }, [nm, h('span', { cls: 'dv-m', text: L.rw[s.role] }), h('button', { text: L.spkSet, on: { click: go } }),
+          h('button', { cls: 'dv-ghost', text: L.spkDel, 'aria-label': L.spkDel + ' ' + s.name, on: { click: () => send({ op: 'remove', id: s.id }, () => L.spkDeleted(s.name)) } })]));
+      }
+      const name = h('input', { type: 'text', id: 'dev-spk-name', placeholder: L.spkName, 'aria-label': L.spkName, maxlength: '80' });
+      const role = h('select', { id: 'dev-spk-role', 'aria-label': L.spkRole }, ROLES.map((r) => h('option', { value: r, text: L.rw[r] })));
+      const add = () => { const v = name.value.trim(); if (!v) { name.focus(); return; } send({ op: 'add', name: v, role: role.value }, (j) => L.spkAdded(v, Math.max(0, Math.floor(num(j.n))))); };
+      name.addEventListener('keydown', (e) => enter(e, add));
+      spkBox.appendChild(h('div', { cls: 'dv-row' }, [name, role, h('button', { id: 'dev-spk-add', text: L.spkAdd, on: { click: add } })]));
+      spkBox.appendChild(msg);
+      if (spkMsg && spkMsg.key === narr.key) { msg.textContent = spkMsg.text; spkMsg = null; }
+      if (focus) name.focus();
+      function enter(e, fn) {
+        if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); fn(); }
+        else if (e.key === 'Escape') { e.preventDefault(); spkOpen = false; drawSpeakers(true); }
+        e.stopPropagation();
+      }
+    }
     // ---------------------------------------------------------------- 読み方の欄（#101。設計は handoff/pronounce-design-2026-11-04.md）
     function closePron(refocus) {
       if (!pron) return;
@@ -1013,7 +1079,7 @@ export function createEditorUI(o) {
       if (!box.isConnected || !pos || pos.nextKey !== want) return;
       const turns = Array.isArray(j.turns) ? j.turns : [];
       if (!turns.length) box.appendChild(h('p', { text: L.noNarr }));
-      for (const t of turns) box.appendChild(h('p', {}, [t.role === 'novice' ? h('span', { cls: 'dv-role', text: 'Novice' }) : null, plain(t.text)]));
+      for (const t of turns) box.appendChild(h('p', {}, [t.speaker || t.role !== 'expert' ? h('span', { cls: 'dv-role', text: ((Array.isArray(j.speakers) ? j.speakers : []).find((s) => s && s.id === t.speaker) || {}).name || L.rw[t.role] || L.rw.expert }) : null, plain(t.text)]));
     });
   }
 
