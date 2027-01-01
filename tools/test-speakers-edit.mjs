@@ -93,6 +93,10 @@ try {
     await page.waitForFunction(() => /ほかにいます/.test(document.querySelector('#dev-spk-msg').textContent));
     await page.click('#dev-spk button[aria-label="削除 ユウ"]');
     await page.waitForFunction(() => /発言が台本にあります/.test(document.querySelector('#dev-spk-msg').textContent));
+    // 知らせが出た後にプレビューが読み込み直される（保存の後の組み直しが遅れて届く）と、欄は作り直される。知らせは残る
+    await page.evaluate(() => { document.querySelector('#dev-spk').dataset.old = '1'; const f = document.getElementById('preview'); if (f.srcdoc) f.srcdoc = f.srcdoc; else f.src = f.src; });
+    await page.waitForFunction(() => { const e = document.querySelector('#dev-spk'); return e && !e.dataset.old && e.querySelector('#dev-spk-msg'); }, null, { timeout: scaled(20000) });
+    assert.match(await page.textContent('#dev-spk-msg'), /発言が台本にあります/);
     await page.fill('#dev-spk [data-id="speaker-1"]', 'ミン');
     await page.press('#dev-spk [data-id="speaker-1"]', 'Enter');
     const s = await until(/@speaker speaker-1 novice ミン\n/);

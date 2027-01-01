@@ -785,7 +785,7 @@ export function createEditorUI(o) {
       renderDrawer(false);
     });
   }
-  let spkOpen = false, spkMsg = null;   // 話者の欄を開いているか・書いた後に出す 1 行（欄は作り直される）
+  let spkOpen = false, spkMsg = null;   // 話者の欄を開いているか・結果の 1 行（{key, text}。プレビューの読み込み直しで欄は作り直されるので、同じステップにいる間、次の操作まで残す）
   function renderDrawer(loading) {
     drawer.innerHTML = '';
     const s = slideOf(narr.slideKey);
@@ -808,7 +808,7 @@ export function createEditorUI(o) {
     if (narr.error) { saveBtn.disabled = true; showErr(nmsg, narr.error); return; }
     const pendingN = () => [...narr.pendingAll.values()].reduce((n, x) => n + x.n, 0);
     const dirtyText = () => (pendingN() ? L.dirtyAll(pendingN()) : L.dirty);
-    const markDirty = () => { narr.edit++; narr.dirty = true; narr.saved = null; status.textContent = dirtyText(); status.className = 'dv-st dv-dirty'; updateSide(); };
+    const markDirty = () => { narr.edit++; narr.dirty = true; narr.saved = null; spkMsg = null; status.textContent = dirtyText(); status.className = 'dv-st dv-dirty'; updateSide(); };
     // 台本の欄（server/script-field.js）と、読み方の欄（#101）。fields：発言ごとの欄、lastField：最後に入った欄
     let fields = [], lastField = 0, pron = null;
     const narrLang = () => textLang(narr.turns.map((t) => t.text).join(' ')) ;
@@ -859,14 +859,16 @@ export function createEditorUI(o) {
     function drawSpeakers(focus) {
       spkBox.textContent = ''; spkBox.hidden = !spkOpen;
       const btn = drawer.querySelector('#dev-spk-btn'); if (btn) btn.setAttribute('aria-expanded', String(spkOpen));
-      if (!spkOpen) { if (focus && btn) btn.focus(); return; }
+      if (!spkOpen) { spkMsg = null; if (focus && btn) btn.focus(); return; }
       const msg = h('div', { cls: 'dv-from', id: 'dev-spk-msg', role: 'status', 'aria-live': 'polite' });
       const me = narr;
+      const say = (text) => { spkMsg = text ? { key: me.key, text } : null; const e = drawer && drawer.querySelector('#dev-spk-msg'); if (e && narr && narr.key === me.key) e.textContent = text; };
       const send = (op, done) => {
         if (me.dirty) { msg.textContent = L.spkDirty; return; }
+        say('');
         for (const b of spkBox.querySelectorAll('button')) b.disabled = true;
         api('POST', '/__dev/narration/speakers', op).then((j) => {
-          if (j._status !== 200) { for (const b of spkBox.querySelectorAll('button')) b.disabled = false; msg.textContent = j._offline ? L.offline : j.code ? L.spkWhy[j.code] || L.spkBad : j.error || L.saveFail; return; }
+          if (j._status !== 200) { for (const b of spkBox.querySelectorAll('button')) b.disabled = false; say(j._offline ? L.offline : j.code ? L.spkWhy[j.code] || L.spkBad : j.error || L.saveFail); return; }
           spkMsg = { key: me.key, text: done(j) };
           if (narr === me || (narr && narr.key === me.key && !narr.dirty)) narrFollow(true);
         });
@@ -887,7 +889,7 @@ export function createEditorUI(o) {
       name.addEventListener('keydown', (e) => enter(e, add));
       spkBox.appendChild(h('div', { cls: 'dv-row' }, [name, role, h('button', { id: 'dev-spk-add', text: L.spkAdd, on: { click: add } })]));
       spkBox.appendChild(msg);
-      if (spkMsg && spkMsg.key === narr.key) { msg.textContent = spkMsg.text; spkMsg = null; }
+      if (spkMsg && spkMsg.key === narr.key) msg.textContent = spkMsg.text; else spkMsg = null;
       if (focus) name.focus();
       function enter(e, fn) {
         if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); fn(); }
