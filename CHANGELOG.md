@@ -8,6 +8,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- Unreleased changes are fragments in changes/*.md (see CONTRIBUTING.md "Changelog"); node tools/changelog.mjs --release X.Y.Z moves them here. -->
 
+## [0.9.0] - 2027-01-02
+
+### Added
+
+- Script: named speakers. Declare them at the top of `narration.md` with `@speaker <id> <role> <name>`, then start a turn with `<name>:`. `Facilitator:` and `Peer:` join `Expert:` and `Novice:`.
+- Player: when a script declares two or more speakers, captions start every turn with the speaker's name, also in steps where only one person speaks. Turns of undeclared speakers start with a word for their role. With one declared speaker, this happens only in steps where someone else also speaks; without declarations, captions are as before. The presenter view and the script pane name speakers in the same way, and passages in another language are marked with that language.
+- `egatari tts`: a voice for each named speaker, with `speakers` in `voice.json` or `--voices <id>=<voice>`. The Audio panel has a voice picker for each speaker, for AI voice made on this computer and in Google Colab. Read-aloud with the device's voices also gives each speaker a voice of their own when the device has enough.
+- Join: speakers with the same name and role become one, ids that clash are renewed, and audio that was up to date stays so. The editor app asks for a new name when two files have speakers of the same name with different roles.
+- Characters (`extensions.cast`): `speakers` gives each named speaker a character. Characters on the same side take turns: the one that spoke last shows.
+- Editor: choose the speaker of each turn from the list, and add, rename or delete named speakers with **Speakers…** in the script panel. Renaming changes the declaration and all of that person's turns at once.
+- Editor: a notice when a script with speakers is saved into a file whose player does not show their names (with **Update the player and save**), and when an older file has lines that are now read as speaker marks.
+- Instructions for the AI: three or more speakers, or named ones, are written with `@speaker` instead of being reduced to two roles.
+
+### Changed
+
+- Files now follow Egatari 1.2 (`version` 1.2 in the index and `deck-meta`), which adds named speakers and the language of passages in the script's display text. Files of versions 1.0 and 1.1 open, play and save as before. Studio 0.8 opens 1.2 files, but refuses to edit a file that has named speakers.
+- The embedded player reports `formats: ["1.0", "1.1", "1.2"]` and `player: "1.2"` in its `ready` message.
+- Egatari Player 1.21.0 (the bundled player that files carry, `player` in the index and `deck-meta`): minor release. Captions, the presenter view, the script pane and printed scripts name the speakers a script declares; passages in another language are marked with that language; characters can be given to speakers, and those on the same side take turns. It follows Egatari Player 1.2 and plays Egatari 1.0, 1.1 and 1.2. Files made earlier keep their own player.
+- Editor: the Audio panel, recording mode and the script panel's next step name the roles in the language of the screen (Explainer, Questioner, …) instead of Expert and Novice.
+- Japanese screens and captions: the speakers' roles are now 説明役, 質問役, 進行役 and 対話役 (説明する人 and 質問する人 before). Scripts are written as before (`Expert:`, `Novice:`).
+
+### Fixed
+
+- A script line, heading or speaker declaration with tens of thousands of spaces no longer makes the editor or the commands hang for seconds.
+
 ## [0.8.2] - 2026-12-31
 
 ### Security
@@ -2051,7 +2076,8 @@ First public release.
 - Docs: README (English and Japanese), the contract (`docs/contract.md`), a reference of every option, syntax and key (`docs/reference.md`, `docs/reference.ja.md`), guides for the dev server and video, CONTRIBUTING, SECURITY, issue forms
 - Tests (`npm test`) and GitHub Actions running them on Node 22 and 24, plus a TTS dry-run through video export
 
-[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/egatari/egatari-studio/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/egatari/egatari-studio/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/egatari/egatari-studio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/egatari/egatari-studio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/egatari/egatari-studio/compare/v0.7.1...v0.8.0
